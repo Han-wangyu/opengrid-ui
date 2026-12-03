@@ -1,16 +1,26 @@
 import { expect, test } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import type { EditBatch } from '../../packages/core/src/engine/protocol';
 
 function paste(grid: Locator, text: string) {
   return grid.evaluate((element, value) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', value);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    // Firefox empties the DataTransfer supplied in a synthetic ClipboardEvent initializer.
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    element.dispatchEvent(event);
   }, text);
 }
 
-test('@m3 pastes across 180 rows, refreshes sorted windows, and undoes after worker replay', async ({ page }) => {
-  await page.goto('/benchmark/?sheet');
+for (const engine of ['js', 'wasm']) {
+  test(`@m3 pastes across 180 rows, refreshes sorted windows, and undoes after ${engine} worker replay`, async ({ page }) => {
+    await sortedPaste(page, engine);
+  });
+}
+
+async function sortedPaste(page: Page, engine: string) {
+  await page.goto(`/benchmark/?sheet&engine=${engine}`);
   const grid = page.getByRole('grid', { name: 'Benchmark grid' });
   const revenue = (row: number) => grid.locator(`[data-og-row-index="${row}"] [data-og-col-id="revenue"]`);
   await expect(revenue(0)).toBeVisible();
@@ -31,6 +41,91 @@ test('@m3 pastes across 180 rows, refreshes sorted windows, and undoes after wor
   await grid.focus();
   await page.keyboard.press('Control+Shift+z');
   await expect(revenue(0)).toHaveText('-90000');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+}
+
+interface ObservedEdit {
+  epoch: number;
+  txId: string;
+  revision: number;
+  mode: EditBatch['mode'];
+  columns: [string, number][];
+}
+
+declare global {
+  interface Window {
+    editBatches: ObservedEdit[];
+    loseEditAck: boolean;
+  }
+}
+
+test('@m3 retries a columnar paste whose acknowledgement was lost and preserves undo on WASM', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.editBatches = [];
+    window.loseEditAck = false;
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', event => {
+          if (!window.loseEditAck || event.data.payload?.kind !== 'edit') return;
+          window.loseEditAck = false;
+          event.stopImmediatePropagation();
+          this.dispatchEvent(new ErrorEvent('error', { message: 'Lost the edit acknowledgement' }));
+        });
+      }
+
+      postMessage(message: { datasetEpoch: number; payload: { kind: string; batch?: EditBatch } }, transfer?: Transferable[]) {
+        const { batch } = message.payload;
+        if (message.payload.kind === 'edit' && batch) {
+          window.editBatches.push({
+            epoch: message.datasetEpoch, txId: batch.txId, revision: batch.baseRevision, mode: batch.mode,
+            columns: batch.mode === 'cells' ? batch.changes.map(patch => [patch.columnId, 1])
+              : batch.changes.map(patch => [patch.columnId, patch.rowIds.length]),
+          });
+        }
+        super.postMessage(message, transfer ?? []);
+      }
+    };
+  });
+  await page.goto('/benchmark/?sheet&engine=wasm');
+  const grid = page.getByRole('grid', { name: 'Benchmark grid' });
+  const firstRow = grid.locator('[data-og-row-index="0"]');
+  const metric = (column: number) => firstRow.locator(`[data-og-col-id="metric-${column}"]`);
+  const revenue = firstRow.locator('[data-og-col-id="revenue"]');
+  await grid.getByRole('button', { name: 'Revenue' }).click();
+  await expect(revenue).toHaveText('2');
+  const priorMetric = await metric(1).textContent();
+
+  await metric(0).click();
+  await paste(grid, '-100');
+  await expect(metric(0)).toHaveText('-100');
+  await page.evaluate(() => { window.loseEditAck = true; });
+  const tsv = Array.from({ length: 180 }, (_, index) => `${-1000 - index}\t${-2000 - index}`).join('\r\n');
+  await paste(grid, tsv);
+  await expect(metric(0)).toHaveText('-1000');
+  await expect(metric(1)).toHaveText('-2000');
+  await expect(revenue).toHaveText('2');
+
+  const attempts = await page.evaluate(() => window.editBatches);
+  expect(attempts).toHaveLength(4);
+  const [initial, interrupted, replay, retry] = attempts as [ObservedEdit, ObservedEdit, ObservedEdit, ObservedEdit];
+  expect(initial).toMatchObject({ mode: 'cells', revision: 0, columns: [['metric-0', 1]] });
+  expect(interrupted).toMatchObject({
+    mode: 'columnar-patch', revision: 1, columns: [['metric-0', 180], ['metric-1', 180]],
+  });
+  expect(replay.epoch).toBeGreaterThan(initial.epoch);
+  expect(replay).toEqual({ ...initial, epoch: replay.epoch });
+  expect(retry).toEqual({ ...interrupted, epoch: replay.epoch });
+
+  await grid.focus();
+  await page.keyboard.press('Control+z');
+  await expect(metric(0)).toHaveText('-100');
+  await expect(metric(1)).toHaveText(priorMetric!);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(metric(0)).toHaveText('-1000');
+  await expect(metric(1)).toHaveText('-2000');
+  expect(await page.evaluate(() => window.editBatches.slice(-2).map(({ revision, mode }) => [revision, mode])))
+    .toEqual([[2, 'columnar-patch'], [3, 'columnar-patch']]);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -54,6 +149,9 @@ test('@m3 keeps an IME editor open and validates a whole paste before writing', 
   await expect(page.getByRole('alert')).toHaveText(/cannot be negative/);
   await expect(grid.getByRole('gridcell', { name: '14' })).toBeVisible();
   await expect(grid.getByRole('gridcell', { name: '28' })).toBeVisible();
+
+  await paste(grid, '99\r\n'.repeat(150_000));
+  await expect(grid.locator('[role=gridcell][data-og-col-id=score]')).toHaveText(['99', '99', '99', '99']);
 });
 
 test('@m3 fills drag selections, reports aggregates, and copies TSV', async ({ page, context }) => {

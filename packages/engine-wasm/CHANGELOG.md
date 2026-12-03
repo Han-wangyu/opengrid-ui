@@ -1,5 +1,11 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.10
+
+### Patch Changes
+
+- Reuse valid compute views after display-only edits. Keep a dense JavaScript sort projection for edited numeric cells, and verify columnar paste and recovery across the JavaScript and WebAssembly Workers.
+
 ## 0.1.9
 
 ### Patch Changes

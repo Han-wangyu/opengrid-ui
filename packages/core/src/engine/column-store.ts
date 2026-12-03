@@ -13,6 +13,7 @@ export class ColumnStore {
   readonly rowIds: readonly string[] | undefined;
   private readonly slots: Map<string, number> | undefined;
   private readonly columns: Map<string, Column>;
+  private numericView: { column: Column; values: Float64Array } | undefined;
 
   constructor({ length, columns, rowIds, schemaVersion }: Dataset) {
     if (!Number.isSafeInteger(length) || length < 0 || length > 0xffffffff) throw new Error('Invalid dataset length');
@@ -42,6 +43,16 @@ export class ColumnStore {
   value(column: Column, slot: number): CellValue {
     const edit = column.edits.get(slot);
     return edit === undefined ? column.data[slot] ?? null : edit;
+  }
+
+  numericValues(column: Column, data: NumericColumn, edits: ReadonlyMap<number, number>): NumericColumn {
+    if (!edits.size) return data;
+    if (this.numericView?.column === column) return this.numericView.values;
+    const values = this.numericView?.values ?? new Float64Array(data.length);
+    values.set(data);
+    for (const [slot, value] of edits) values[slot] = value;
+    this.numericView = { column, values };
+    return values;
   }
 
   private slot(rowId: string): number {
@@ -75,6 +86,10 @@ export class ColumnStore {
       for (const [slot, value] of rows) {
         inverse.push({ rowId: this.id(slot), columnId, value: this.value(column, slot) });
         column.edits.set(slot, value);
+        if (this.numericView?.column === column) {
+          if (typeof value === 'number') this.numericView.values[slot] = value;
+          else this.numericView = undefined;
+        }
       }
     }
     return inverse;

@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.9
-npm install "$release/opengrid-ui-core-0.1.9.tgz" "$release/opengrid-ui-pro-0.1.9.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.10
+npm install "$release/opengrid-ui-core-0.1.10.tgz" "$release/opengrid-ui-pro-0.1.10.tgz"
 ```
 
 ```tsx

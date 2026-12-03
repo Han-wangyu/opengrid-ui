@@ -4,6 +4,28 @@ import type { CellValue, ComputeView } from './protocol';
 export type NumericFilter = (index: Uint32Array, values: NumericColumn, allowed: readonly number[], edits: ReadonlyMap<number, number>) => Uint32Array;
 export type NumericSort = (index: Uint32Array, values: NumericColumn, desc: boolean, edits?: ReadonlyMap<number, number>) => Uint32Array;
 
+export function sameView(left: ComputeView, right: ComputeView): boolean {
+  const orders = left.sort ?? [];
+  const nextOrders = right.sort ?? [];
+  const filters = left.filters ?? [];
+  const nextFilters = right.filters ?? [];
+  return orders.length === nextOrders.length && filters.length === nextFilters.length
+    && orders.every(({ id, desc }, index) => {
+      const next = nextOrders[index]!;
+      return id === next.id && (desc ?? false) === (next.desc ?? false);
+    })
+    && filters.every(({ id, values }, index) => {
+      const next = nextFilters[index]!;
+      return id === next.id && values.length === next.values.length
+        && values.every((value, offset) => value === next.values[offset] || Object.is(value, next.values[offset]));
+    });
+}
+
+function numericEdits(edits: ReadonlyMap<number, CellValue>): ReadonlyMap<number, number> | undefined {
+  for (const value of edits.values()) if (typeof value !== 'number') return;
+  return edits as ReadonlyMap<number, number>;
+}
+
 function compare(a: CellValue, b: CellValue): number {
   if (Object.is(a, b)) return 0;
   if (a === null) return 1;
@@ -34,8 +56,10 @@ export function indexView(store: ColumnStore, options: ComputeView, numericSort?
       const { data, edits } = filter.column;
       const values = [...filter.accepted];
       if (!(data instanceof Float64Array || data instanceof Int32Array)
-        || !values.every(value => typeof value === 'number') || ![...edits.values()].every(value => typeof value === 'number')) return true;
-      index = numericFilter(index, data, values as number[], edits as ReadonlyMap<number, number>);
+        || !values.every(value => typeof value === 'number')) return true;
+      const overlay = numericEdits(edits);
+      if (!overlay) return true;
+      index = numericFilter(index, data, values as number[], overlay);
       return false;
     });
     for (const slot of index) {
@@ -51,12 +75,12 @@ export function indexView(store: ColumnStore, options: ComputeView, numericSort?
   if (!primary) return index;
   const { data, edits } = primary.column;
   if (order.length === 1 && (data instanceof Float64Array || data instanceof Int32Array)) {
-    if (numericSort && [...edits.values()].every(value => typeof value === 'number')) {
-      return numericSort(index, data, primary.desc, edits as ReadonlyMap<number, number>);
-    }
-    if (!edits.size) {
+    const overlay = numericEdits(edits);
+    if (overlay) {
+      if (numericSort) return numericSort(index, data, primary.desc, overlay);
+      const values = store.numericValues(primary.column, data, overlay);
       const direction = primary.desc ? -1 : 1;
-      return index.sort((a, b) => direction * compare(data[a]!, data[b]!));
+      return index.sort((a, b) => direction * compare(values[a]!, values[b]!));
     }
   }
   return index.sort((a, b) => {

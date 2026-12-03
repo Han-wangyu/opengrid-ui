@@ -1,5 +1,13 @@
 # @opengrid-ui/arco
 
+## 0.1.10
+
+### Patch Changes
+
+- Reuse valid compute views after display-only edits. Keep a dense JavaScript sort projection for edited numeric cells, and verify columnar paste and recovery across the JavaScript and WebAssembly Workers.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.10
+
 ## 0.1.9
 
 ### Patch Changes

@@ -39,17 +39,20 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     update: (point: CellPoint, prior: CellValue) => CellValue | undefined,
   ): Promise<CellPatch[]> {
     const patch: CellPatch[] = [];
-    const rows = await read(range);
+    const columnIds = idsFor(range);
+    const rows = await read(range, columnIds);
     const options = props.spreadsheet!;
     for (const [index, row] of rows.entries()) {
-      for (const [offset, id] of idsFor(range).entries()) {
+      for (const [offset, id] of columnIds.entries()) {
         const previous = options.value(row.value, id);
         const now = update({ row: range.top + index, column: range.left + offset }, previous);
         if (now === undefined || Object.is(now, previous)) continue;
         if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
         const change = { rowId: String(row.id), columnId: id, value: now };
-        const error = await options.validate?.(change);
-        if (typeof error === 'string' || error === false) throw new Error(typeof error === 'string' ? error : 'Cell validation failed');
+        if (options.validate) {
+          const error = await options.validate(change);
+          if (typeof error === 'string' || error === false) throw new Error(typeof error === 'string' ? error : 'Cell validation failed');
+        }
         patch.push(change);
       }
     }
@@ -60,7 +63,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     const primary = selections[selections.length - 1];
     if (!primary || !input.length) return;
     const start = bounds(primary);
-    const width = Math.max(...input.map(row => row.length));
+    const width = input.reduce((max, row) => Math.max(max, row.length), 0);
     const range = {
       ...start,
       bottom: Math.min(length - 1, Math.max(start.bottom, start.top + input.length - 1)),

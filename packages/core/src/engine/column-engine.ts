@@ -1,5 +1,5 @@
 import { ColumnStore } from './column-store';
-import { indexView } from './view-index';
+import { indexView, sameView } from './view-index';
 import type { NumericFilter, NumericSort } from './view-index';
 import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewportQuery } from './protocol';
 
@@ -21,6 +21,14 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
     return store;
   }
 
+  function refresh(view: View, current: ColumnStore) {
+    if (view.dirty) {
+      view.index = indexView(current, view.options, numericSort, numericFilter);
+      view.dirty = false;
+    }
+    return view.index?.length ?? current.length;
+  }
+
   return {
     async reset(input: Dataset) {
       store = new ColumnStore(input);
@@ -30,21 +38,26 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
     },
     async view(viewId: string, options: ComputeView) {
       const current = dataset();
-      const index = indexView(current, options, numericSort, numericFilter);
+      const prior = views.get(viewId);
+      if (prior && sameView(prior.options, options)) {
+        return { viewId, revision, length: refresh(prior, current) };
+      }
+      const definition: ComputeView = {
+        sort: options.sort?.map(column => ({ ...column })) ?? [],
+        filters: options.filters?.map(({ id, values }) => ({ id, values: [...values] })) ?? [],
+      };
       const dependencies = new Set([...(options.sort ?? []), ...(options.filters ?? [])].map(column => column.id));
-      views.set(viewId, { options, index, dependencies, dirty: false });
-      return { viewId, revision, length: index?.length ?? current.length };
+      const view: View = { options: definition, index: null, dependencies, dirty: true };
+      const length = refresh(view, current);
+      views.set(viewId, view);
+      return { viewId, revision, length };
     },
     async window({ viewId, revision: expected, rowRange, columnIds }: ViewportQuery) {
       const current = dataset();
       if (expected !== revision) throw new Error(`Revision conflict. Expected ${expected}, current ${revision}`);
       const view = views.get(viewId);
       if (!view) throw new Error(`Unknown view ${viewId}`);
-      if (view.dirty) {
-        view.index = indexView(current, view.options, numericSort, numericFilter);
-        view.dirty = false;
-      }
-      const length = view.index?.length ?? current.length;
+      const length = refresh(view, current);
       const start = Math.max(0, Math.min(length, rowRange[0]));
       const end = Math.max(start, Math.min(length, rowRange[1]));
       const slotAt = (offset: number) => view.index?.[offset + start] ?? offset + start;
@@ -62,9 +75,9 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
       if (batch.schemaVersion !== current.schemaVersion) throw new Error('Schema revision conflict');
       if (batch.baseRevision !== revision) throw new Error(`Revision conflict. Expected ${batch.baseRevision}, current ${revision}`);
       const inverse = current.apply(batch);
-      const edited = new Set(inverse.map(change => change.columnId));
+      const edited = [...new Set(inverse.map(change => change.columnId))];
       for (const view of views.values()) {
-        if ([...edited].some(column => view.dependencies.has(column))) view.dirty = true;
+        if (edited.some(column => view.dependencies.has(column))) view.dirty = true;
       }
       const ack = { txId: batch.txId, revision: ++revision, inverse };
       acknowledgements.set(batch.txId, ack);

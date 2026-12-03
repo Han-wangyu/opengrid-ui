@@ -4,7 +4,11 @@
 
 `EditBatch` carries a transaction ID, base revision and schema version. Cell edits and columnar patches resolve stable row IDs to slots before any mutation. The engine validates the full batch before application, caches the ACK for replay, and assigns one new revision. View dependencies determine whether an edit invalidates sort or filter order.
 
+Request an existing view ID with the same sort and filter definition to get its current revision and length. A display-only edit preserves the computed row order. An edit to a dependency marks the view dirty and the next view or window request rebuilds it once. View definitions are captured when installed, so changing a caller's arrays takes effect only after its next view request.
+
 Rust, WebAssembly and JavaScript share acceptance cases. The Rust path uses owned transferable buffers across workers. Recovery replays confirmed edits after restoring an authoritative snapshot. Remote persistence is confirmed by the host server.
+
+If the Worker transport fails after an edit was applied but before its ACK reaches the caller, the recovering client replays the confirmed log and resubmits the interrupted transaction with the same ID. The spreadsheet receives one ACK and can undo the whole batch.
 
 The v1 expression subset and typed errors are recorded in [ADR 0005](../adr/0005-optional-enterprise-engines.md). JavaScript and Rust/WASM run the same contract cases with stable ordering, filtered windows, transaction replay, resets and revision conflicts. Numeric columns stay in WASM memory across repeated sorts. Column edits update the native numeric data before sorting or filtering, while mixed data uses the JavaScript comparator.
 

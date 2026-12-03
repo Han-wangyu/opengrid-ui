@@ -107,3 +107,65 @@ it('pushes numeric set filters to the backend while preserving string filtering'
   await engine.edit({ txId: 'rev1', baseRevision: 0, schemaVersion: 1, mode: 'cells', changes: [{ rowId: 'c', columnId: 'price', value: 'bad' }] });
   expect((await engine.window(read('filtered', 1))).rowIds).toEqual(['b']);
 });
+
+it('reuses the view index for display edits and refreshes dependent views once', async () => {
+  let sorts = 0;
+  let filters = 0;
+  const engine = createColumnEngine((index, values, desc, edits) => {
+    sorts++;
+    const value = (slot: number) => edits?.get(slot) ?? values[slot]!;
+    return index.sort((a, b) => (desc ? -1 : 1) * (value(a) - value(b)));
+  }, (index, values, allowed, edits) => {
+    filters++;
+    return index.filter(slot => allowed.includes(edits.get(slot) ?? values[slot]!));
+  });
+  await engine.reset(input);
+  const definition = { sort: [{ id: 'price' }], filters: [{ id: 'price', values: [10, 20] }] };
+  await engine.view('current', definition);
+  await engine.edit({ txId: 'display', baseRevision: 0, schemaVersion: 1, mode: 'cells',
+    changes: [{ rowId: 'a', columnId: 'name', value: 'Updated' }] });
+  await expect(engine.view('current', {
+    sort: [{ id: 'price', desc: false }], filters: [{ id: 'price', values: [10, 20] }],
+  })).resolves.toEqual({ viewId: 'current', revision: 1, length: 3 });
+  expect((await engine.window(read('current', 1))).columns.name).toEqual(['Updated', 'C', null]);
+  expect([sorts, filters]).toEqual([1, 1]);
+
+  definition.filters[0]!.values.push(30);
+  await engine.edit({ txId: 'dependent', baseRevision: 1, schemaVersion: 1, mode: 'cells',
+    changes: [{ rowId: 'a', columnId: 'price', value: 30 }] });
+  expect((await engine.window(read('current', 2))).rowIds).toEqual(['b', 'd']);
+  expect(await engine.view('current', {
+    sort: [{ id: 'price' }], filters: [{ id: 'price', values: [10, 20] }],
+  })).toEqual({ viewId: 'current', revision: 2, length: 2 });
+  expect([sorts, filters]).toEqual([2, 2]);
+
+  expect(await engine.view('current', definition)).toEqual({ viewId: 'current', revision: 2, length: 4 });
+  expect((await engine.window(read('current', 2))).rowIds).toEqual(['b', 'd', 'c', 'a']);
+  expect([sorts, filters]).toEqual([3, 3]);
+});
+
+it('keeps the edited numeric sort projection current across column switches and mixed values', async () => {
+  const engine = createColumnEngine();
+  const price = new Int32Array([30, 10, 20, 20]);
+  const units = new Int32Array([2, 3, 4, 5]);
+  await engine.reset({ ...input, columns: { price, units } });
+  const set = (baseRevision: number, columnId: string, value: number | string) => engine.edit({
+    txId: String(baseRevision), baseRevision, schemaVersion: 1, mode: 'cells', changes: [{ rowId: 'a', columnId, value }],
+  });
+  const order = async (id: string, revision: number) => {
+    await engine.view(id, { sort: [{ id }] });
+    return (await engine.window({ ...read(id, revision), columnIds: [id] })).rowIds;
+  };
+  await set(0, 'price', 0.5);
+  expect(await order('price', 1)).toEqual(['a', 'b', 'd', 'c']);
+  await set(1, 'price', 40);
+  expect(await order('price', 2)).toEqual(['b', 'd', 'c', 'a']);
+  await set(2, 'units', 1);
+  expect(await order('units', 3)).toEqual(['a', 'c', 'b', 'd']);
+  await set(3, 'price', 'closed');
+  expect(await order('price', 4)).toEqual(['b', 'd', 'c', 'a']);
+  await set(4, 'price', -1);
+  expect(await order('price', 5)).toEqual(['a', 'b', 'd', 'c']);
+  expect([...price]).toEqual([30, 10, 20, 20]);
+  expect([...units]).toEqual([2, 3, 4, 5]);
+});

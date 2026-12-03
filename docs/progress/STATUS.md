@@ -104,6 +104,16 @@ The browser cases exercise drag and keyboard ordering, focus after a move, colum
 
 The release candidate passed `pnpm verify:m4` with 60 unit tests, 35 Chromium tests and the packed React 17–19 matrix. The two sidebar scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
 
+## v0.1.10
+
+A display-only edit keeps the current sort and filter order. Editing a dependency rebuilds the view when requested. JavaScript reuses a dense buffer for sorting a typed numeric column with edits.
+
+The 500,000-row browser cases paste across virtual windows on both Worker backends. A second WASM case drops a columnar paste's ACK after the write and verifies replay into a new dataset epoch, a single logical commit, and undo and redo.
+
+An in-process comparison on Apple M5 Pro and Node 22.23.5 measured a 500,000-row edit, same-definition view request, and read of a 384-row window. Across 20 alternating samples per case, JavaScript p95 for a display-only edit fell from 86.83 ms in v0.1.9 to 0.29 ms. For an edit to the sorted column it fell from 185.35 ms to 83.53 ms. These measurements cover the engine calls.
+
+The release candidate passed `pnpm verify:m4` with 62 unit tests, 37 Chromium tests, the packed React 17–19 matrix and native parity. Four spreadsheet scenarios also passed in Firefox and WebKit. The three 500,000-row scenarios passed through the Bun 1.4.4 test runner.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
