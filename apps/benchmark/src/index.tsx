@@ -16,10 +16,11 @@ import { useBenchmark } from './run';
 const params = new URLSearchParams(location.search);
 const initialRows = params.get('rows') === '50000' ? 50_000 : 500_000;
 const columnCount = 28;
+const editable = params.has('sheet');
 const identity = (row: ComputedRow) => String(row.sequence);
 
 function Benchmark({ length }: { length: number }) {
-  const { source, scope, timing, sorting, sort, error, setError } = useBenchmark(length, columnCount);
+  const { source, scope, timing, sorting, sort, error, setError, commit, restart } = useBenchmark(length, columnCount, editable);
   const [design, setDesign] = useState<'arco' | 'antd'>('antd');
   const [mode, setMode] = useState<'light' | 'dark'>('light');
   const handle = useRef<GridHandle<ComputedRow>>(null);
@@ -40,6 +41,7 @@ function Benchmark({ length }: { length: number }) {
       </label>
       <button type="button" onClick={() => handle.current?.scrollToRow(0)}>First row</button>
       <button type="button" onClick={() => handle.current?.scrollToRow(length - 1)}>Last row</button>
+      {editable && <button type="button" onClick={() => { void restart(); }}>Restart worker</button>}
     </div>
     <div className="metrics" aria-live="polite">
       {[
@@ -56,6 +58,10 @@ function Benchmark({ length }: { length: number }) {
           label="Benchmark grid" columns={columns} {...(source && { source })} rowHeight={36} height={480}
           getRowId={identity} handle={handle} sorting={sorting} onSortChange={sort}
           onViewportError={onError}
+          {...(commit && { spreadsheet: {
+            commit, value: (row, col) => row[col] ?? null, canEdit: (_, col) => col !== 'sequence',
+            onError,
+          } })}
         />
       </Theme>
     </div>

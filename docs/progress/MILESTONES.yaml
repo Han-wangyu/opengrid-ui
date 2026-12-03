@@ -17,12 +17,12 @@ milestones:
     tasks: [query-store, schema, toolbar, pagination, persistence, migration, race-e2e]
   - id: M3
     depends_on: [M2]
-    status: in_progress
+    status: verified
     gate: pnpm verify:m3
     tasks: [ranges, tsv, keyboard, edit-transactions, history, worker-recovery, ime-e2e]
   - id: M4
     depends_on: [M3]
-    status: pending
+    status: in_progress
     gate: pnpm verify:m4
     tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, wasm, formulas]
   - id: M5

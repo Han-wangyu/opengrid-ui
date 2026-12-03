@@ -1,6 +1,7 @@
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import type { CSSProperties, Key, ReactNode, Ref } from 'react';
 import type { SortColumn } from '../engine/protocol';
+import type { SpreadsheetOptions } from './sheet-types';
 
 export interface GridColumn<T> {
   id: string;
@@ -38,6 +39,7 @@ export interface GridProps<T> {
   columns: readonly GridColumn<T>[];
   getRowId(row: T, index: number): Key;
   label?: string;
+  spreadsheet?: SpreadsheetOptions<T>;
   height?: number;
   rowHeight?: number;
   columnWidths?: Readonly<Record<string, number>>;

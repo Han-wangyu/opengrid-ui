@@ -1,0 +1,240 @@
+import React, { useEffect, useRef, useState } from 'react';
+import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import { bounds, fillBounds, navigate, pointIn, selectRange } from '../engine/selection';
+import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
+import { formatTSV, parseTSV, rangeStats } from '../engine/tsv';
+import type { RangeStats } from '../engine/tsv';
+import type { GridProps, GridRow } from './types';
+import { sheetLabels } from './sheet-types';
+import { useSheetData } from './sheet-data';
+
+const empty: readonly CellRange[] = [];
+let nextGridId = 0;
+
+interface SelectionViewport {
+  rows: number;
+  columns: readonly string[];
+  page: number;
+  rowAt(index: number): GridRow<unknown> | undefined;
+  ensure(point: CellPoint): void;
+}
+
+interface Edit<T> {
+  point: CellPoint;
+  row: GridRow<T>;
+  text: string;
+}
+
+interface Gesture {
+  base: readonly CellRange[];
+  range?: RangeBounds;
+  point: CellPoint;
+}
+
+function samePoint(a: CellPoint | undefined, b: CellPoint) {
+  return a?.row === b.row && a.column === b.column;
+}
+
+function atPointer(event: PointerEvent): CellPoint | undefined {
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role=gridcell]');
+  const row = target?.closest('[data-og-row-index]')?.getAttribute('data-og-row-index');
+  const column = target?.getAttribute('aria-colindex');
+  if (row != null && column != null) return { row: Number(row), column: Number(column) - 1 };
+  return undefined;
+}
+
+export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionViewport, 'rowAt'> & {
+  rowAt(index: number): GridRow<T> | undefined;
+}) {
+  const options = props.spreadsheet;
+  const labels = { ...sheetLabels, ...options?.labels };
+  const data = useSheetData(props, viewport.columns, viewport.rows);
+  const [local, setLocal] = useState(options?.defaultSelections ?? empty);
+  const selections = options?.selections ?? local;
+  const ranges = selections.map(bounds);
+  const primary = selections[selections.length - 1];
+  const [editing, setEditing] = useState<Edit<T>>();
+  const [fillPreview, setFillPreview] = useState<RangeBounds>();
+  const [stats, setStats] = useState<RangeStats>();
+  const [menu, setMenu] = useState<{ point: CellPoint; x: number; y: number }>();
+  const drag = useRef<Gesture>();
+  const root = useRef<HTMLDivElement>();
+  const [ownId] = useState(() => `og-cell-${++nextGridId}`);
+  const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
+  const report = (error: unknown) => options?.onError?.(error);
+
+  function set(next: readonly CellRange[]) {
+    if (!options?.selections) setLocal(next);
+    options?.onSelectionChange?.(next);
+  }
+
+  function markRoot(element: HTMLElement) {
+    const grid = element.closest<HTMLDivElement>('[role=grid]');
+    if (grid) {
+      root.current = grid;
+      grid.focus({ preventScroll: true });
+    }
+  }
+
+  function begin(event: PointerEvent, point: CellPoint, fill = false) {
+    if (!options || event.button !== 0) return;
+    if (!fill && (event.target as Element).closest('input, button, select, a, textarea, [contenteditable=true]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu(undefined);
+    markRoot(event.currentTarget as HTMLElement);
+    const base = fill ? selections : selectRange(
+      selections, point, event.shiftKey ? 'extend' : event.ctrlKey || event.metaKey ? 'add' : 'replace',
+    );
+    drag.current = { base, point, ...(fill && primary && { range: bounds(primary) }) };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    if (!fill) set(base);
+  }
+
+  function move(event: PointerEvent) {
+    const gesture = drag.current;
+    if (!gesture) return;
+    const point = atPointer(event);
+    if (!point || samePoint(point, gesture.point)) return;
+    gesture.point = point;
+    if (gesture.range) setFillPreview(fillBounds(gesture.range, point));
+    else set(selectRange(gesture.base, point, 'extend'));
+  }
+
+  function end(apply = true) {
+    const gesture = drag.current;
+    drag.current = undefined;
+    setFillPreview(undefined);
+    if (apply && gesture?.range) {
+      const original = gesture.range;
+      const destination = fillBounds(original, gesture.point);
+      void data.fill(original, destination).then(() => {
+        set([{ anchor: { row: destination.top, column: destination.left }, focus: { row: destination.bottom, column: destination.right } }]);
+      }, report);
+    }
+  }
+
+  function openEditor(point: CellPoint, row: GridRow<T> | undefined, input?: string) {
+    const id = viewport.columns[point.column];
+    if (!options || !row || !id || options.canEdit?.(row.value, id) === false) return;
+    const value = options.value(row.value, id);
+    setEditing({ point, row, text: input ?? String(value ?? '') });
+  }
+
+  function saveEdit(text: string) {
+    if (!editing) return;
+    const { point, row } = editing;
+    setEditing(undefined);
+    root.current?.focus({ preventScroll: true });
+    void data.edit(point, row, text).catch(report);
+  }
+
+  function cancelEdit() {
+    setEditing(undefined);
+    root.current?.focus({ preventScroll: true });
+  }
+
+  function keydown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!options || editing || event.nativeEvent.isComposing || !viewport.rows || !viewport.columns.length) return;
+    if (event.target !== event.currentTarget && (event.target as Element).closest('button, input, textarea, select, a')) return;
+    root.current = event.currentTarget;
+    const point = primary?.focus ?? { row: 0, column: 0 };
+    const modifier = event.ctrlKey || event.metaKey;
+    const key = event.key;
+    if (key === 'Escape') { setMenu(undefined); set([]); return; }
+    if (modifier && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
+      event.preventDefault();
+      void (key.toLowerCase() === 'y' || event.shiftKey ? data.redo() : data.undo()).catch(report);
+      return;
+    }
+    if (modifier && key.toLowerCase() === 'a') {
+      event.preventDefault();
+      set([{ anchor: { row: 0, column: 0 }, focus: { row: viewport.rows - 1, column: viewport.columns.length - 1 } }]);
+      return;
+    }
+    const typed = !modifier && !event.altKey && key.length === 1;
+    if (key === 'F2' || typed) {
+      event.preventDefault();
+      openEditor(point, viewport.rowAt(point.row), typed ? key : undefined);
+      return;
+    }
+    const next = navigate(point, key, viewport.rows, viewport.columns.length, viewport.page, modifier, event.shiftKey);
+    if (!next) return;
+    event.preventDefault();
+    set(selectRange(selections, next, event.shiftKey && key !== 'Tab' ? 'extend' : 'replace'));
+    viewport.ensure(next);
+  }
+
+  async function copy() {
+    const matrices = await Promise.all(ranges.map(range => data.values(range)));
+    await navigator.clipboard.writeText(matrices.map(formatTSV).join('\r\n\r\n'));
+  }
+
+  function copyCells(event: ClipboardEvent) {
+    if (!options || editing || ranges.length === 0) return;
+    event.preventDefault();
+    void copy().catch(report);
+  }
+
+  function pasteCells(event: ClipboardEvent) {
+    if (!options || editing || ranges.length === 0) return;
+    event.preventDefault();
+    const text = event.clipboardData.getData('text/plain');
+    void Promise.resolve().then(() => data.paste(selections, parseTSV(text))).catch(report);
+  }
+
+  function context(event: MouseEvent, point: CellPoint) {
+    if (!options) return;
+    event.preventDefault();
+    markRoot(event.currentTarget as HTMLElement);
+    if (!ranges.some(range => pointIn(range, point.row, point.column))) {
+      set(selectRange(selections, point, 'replace'));
+    }
+    setMenu({ point, x: Math.min(event.clientX, window.innerWidth - 165), y: Math.min(event.clientY, window.innerHeight - 130) });
+  }
+
+  useEffect(() => {
+    if (!options || options.statusBar === false || !primary) { setStats(undefined); return; }
+    let live = true;
+    void Promise.all(ranges.map(data.values)).then(matrices => {
+      if (live) setStats(rangeStats(matrices.flat(2)));
+    }, report);
+    return () => { live = false; };
+  }, [primary, props.source, props.rows, options?.statusBar]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: globalThis.PointerEvent) => {
+      if (!(event.target as Element).closest('.og-sheet-menu')) setMenu(undefined);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [menu]);
+
+  const selected = (point: CellPoint) => ranges.some(range => pointIn(range, point.row, point.column));
+  const filled = (point: CellPoint) => fillPreview && pointIn(fillPreview, point.row, point.column);
+  const fillCorner = ranges[ranges.length - 1];
+  const canFill = (point: CellPoint) => fillCorner && point.row === fillCorner.bottom && point.column === fillCorner.right;
+
+  function item(label: string, action: () => void, key = label) {
+    return <button type="button" role="menuitem" key={key} onClick={() => { setMenu(undefined); action(); }}>{label}</button>;
+  }
+
+  return {
+    enabled: !!options, active: primary?.focus, cellId, labels, editing,
+    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), openEditor, keydown, copyCells, pasteCells, context, saveEdit, cancelEdit,
+    status: options && stats ? <div className="og-sheet-status" role="status">
+      <span>{labels.count} {stats.count}</span>
+      {stats.average !== null && <>
+        <span>{labels.sum} {stats.sum}</span><span>{labels.average} {Number(stats.average.toFixed(3))}</span>
+        <span>{labels.min} {stats.min}</span><span>{labels.max} {stats.max}</span>
+      </>}
+    </div> : null,
+    menu: menu && <div className="og-grid og-sheet-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+      {item(labels.copy, () => { void copy().catch(report); })}
+      {item(labels.undo, () => { void data.undo().catch(report); })}
+      {item(labels.redo, () => { void data.redo().catch(report); })}
+      {options?.contextMenu?.map(action => item(action.label, () => action.action(menu.point, selections), action.id))}
+    </div>,
+  };
+}

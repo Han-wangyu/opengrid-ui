@@ -1,0 +1,41 @@
+import type { CellPatch, CellValue } from '../engine/protocol';
+import type { PatchCommit } from '../engine/history';
+import type { CellPoint, CellRange } from '../engine/selection';
+
+export interface SheetLabels {
+  editor: string;
+  fill: string;
+  copy: string;
+  undo: string;
+  redo: string;
+  count: string;
+  sum: string;
+  average: string;
+  min: string;
+  max: string;
+}
+
+export interface SheetMenuItem {
+  id: string;
+  label: string;
+  action(point: CellPoint, selections: readonly CellRange[]): void;
+}
+
+export interface SpreadsheetOptions<T> {
+  value(row: T, columnId: string): CellValue;
+  commit: PatchCommit;
+  canEdit?(row: T, columnId: string): boolean;
+  validate?(change: CellPatch): string | boolean | undefined | Promise<string | boolean | undefined>;
+  selections?: readonly CellRange[];
+  defaultSelections?: readonly CellRange[];
+  onSelectionChange?(selections: readonly CellRange[]): void;
+  onError?(error: unknown): void;
+  labels?: Partial<SheetLabels>;
+  contextMenu?: readonly SheetMenuItem[];
+  statusBar?: boolean;
+}
+
+export const sheetLabels: SheetLabels = {
+  editor: 'Edit cell', fill: 'Fill selection', copy: 'Copy', undo: 'Undo', redo: 'Redo',
+  count: 'Count', sum: 'Sum', average: 'Average', min: 'Min', max: 'Max',
+};

@@ -18,3 +18,5 @@ The [milestones](ROADMAP.md) define observable launch criteria. [Package contrac
 The first virtualizer uses an eight-million-pixel physical scroll track and arithmetic row coordinates. It measures its live viewport and keeps an overscanned window plus a prefetched worker chunk. The reference benchmark runs Chromium against the production build and records ingestion, paint, sort, scroll traces and heap measurements separately.
 
 Pro's committed query is distinct from form drafts and asynchronously restored column preferences. One query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. Export consumers receive the query corresponding to the last accepted batch of rows. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
+
+Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. The edit interface accepts an authoritative transaction ACK and inverse patches. A recovering Worker client replays confirmed batches against the retained dataset, rebuilds active views and then resumes queued work.

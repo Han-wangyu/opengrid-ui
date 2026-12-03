@@ -3,6 +3,7 @@ import { Button, Message, Modal, Tooltip } from '@arco-design/web-react';
 import { AntHost } from './antd-host';
 import { ThemeFixtures } from './theme';
 import { CrudFixtures } from './crud';
+import { SheetFixture } from './sheet';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -25,4 +26,6 @@ const basic = (
   </React.StrictMode>
 );
 
-export const fixture = new URLSearchParams(location.search).has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode> : basic;
+const flags = new URLSearchParams(location.search);
+export const fixture = flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
+  : flags.has('sheet') ? <SheetFixture /> : basic;

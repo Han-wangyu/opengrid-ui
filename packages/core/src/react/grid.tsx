@@ -1,6 +1,8 @@
 import React, { useCallback, useImperativeHandle, useMemo, useState } from 'react';
 import { columnWindow, physicalRowOffset, rowWindow } from '../engine/geometry';
 import { useColumns } from './columns';
+import { CellEditor } from './cell-editor';
+import { useSpreadsheet } from './spreadsheet';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
 import { useViewport } from './viewport';
@@ -30,6 +32,27 @@ export function Grid<T>(props: GridProps<T>) {
   );
   const visible = useRows(props, range, boxes.map(box => box.id));
 
+  const sheet = useSpreadsheet(props, {
+    rows: length, columns: layout.boxes.map(box => box.id),
+    page: Math.max(1, Math.floor(availableHeight / rowHeight)),
+    rowAt: index => visible.rows[index - visible.start],
+    ensure(point) {
+      const vertical = rowWindow(length, rowHeight, availableHeight, viewport.top, 0);
+      if (point.row < vertical.start || point.row >= vertical.end) {
+        element?.scrollTo({ top: physicalRowOffset(point.row, length, rowHeight, availableHeight) });
+      }
+      const box = layout.boxes[point.column];
+      if (!element || !box || box.pin) return;
+      const left = viewport.left + layout.leftWidth;
+      const right = viewport.left + viewport.width - layout.rightWidth;
+      if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
+      else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+    },
+  });
+  const active = sheet.active;
+  const activeId = active && active.row >= visible.start && active.row < visible.start + visible.rows.length
+    && boxes.some(box => box.index === active.column) ? sheet.cellId(active) : undefined;
+
   useImperativeHandle(props.handle, () => ({
     table,
     scrollToRow(index) {
@@ -37,11 +60,16 @@ export function Grid<T>(props: GridProps<T>) {
     },
   }), [table, element, length, rowHeight, availableHeight]);
 
-  return (
+  return (<>
     <div
       className={['og-grid', props.className].filter(Boolean).join(' ')}
       role="grid" aria-label={label} aria-rowcount={length + headerCount}
       aria-colcount={layout.boxes.length} style={props.style}
+      {...(sheet.enabled && {
+        tabIndex: 0, 'aria-activedescendant': activeId, 'aria-multiselectable': true,
+        onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
+        onPointerMove: sheet.move, onPointerUp: sheet.end, onPointerCancel: sheet.cancelGesture,
+      })}
     >
       <div className="og-scroll" data-og-scroll="" ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
         <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>
@@ -57,20 +85,36 @@ export function Grid<T>(props: GridProps<T>) {
                 key={row.id} className="og-row" role="row" aria-rowindex={rowIndex + headerCount + 1}
                 data-og-row-index={rowIndex} style={{ top, height: rowHeight }}
               >
-                {boxes.map(box => (
-                  <div
+                {boxes.map(box => {
+                  const point = { row: rowIndex, column: box.index };
+                  const column = columnsById.get(box.id);
+                  const selected = sheet.enabled && sheet.selected(point);
+                  const editing = sheet.editing?.point.row === rowIndex && sheet.editing.point.column === box.index;
+                  return <div
                     key={box.id} className="og-cell" role="gridcell" aria-colindex={box.index + 1}
-                    data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined} data-og-align={columnsById.get(box.id)?.align}
+                    data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined} data-og-align={column?.align}
                     style={{ left: box.start, width: box.width }}
+                    {...(sheet.enabled && {
+                      id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
+                      'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,
+                      onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => sheet.begin(event, point),
+                      onDoubleClick: () => sheet.openEditor(point, row),
+                      onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
+                    })}
                   >
-                    {columnsById.get(box.id)?.value?.(row.value, rowIndex)}
-                  </div>
-                ))}
+                    {editing && sheet.editing ? <CellEditor key={sheet.cellId(point)} label={sheet.labels.editor}
+                      value={sheet.editing.text} save={sheet.saveEdit} cancel={sheet.cancelEdit} />
+                      : column?.value?.(row.value, rowIndex)}
+                    {sheet.enabled && !editing && sheet.canFill(point) && <button type="button" className="og-fill-handle"
+                      aria-label={sheet.labels.fill} tabIndex={-1} onPointerDown={event => sheet.begin(event, point, true)} />}
+                  </div>;
+                })}
               </div>;
             })}
           </div>
         </div>
       </div>
     </div>
-  );
+    {sheet.status}{sheet.menu}
+  </>);
 }

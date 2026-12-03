@@ -120,6 +120,12 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     rows: [...rows], columns: leaves.filter(column => preferences.columnVisibility[column.id] ?? !column.hidden),
     query: state.dataQuery ?? state.query,
   });
+  const spreadsheet = props.spreadsheet && {
+    ...props.spreadsheet,
+    ...(props.cellSelection && { selections: props.cellSelection }),
+    ...(props.defaultCellSelection && { defaultSelections: props.defaultCellSelection }),
+    ...(props.onCellSelectionChange && { onSelectionChange: props.onCellSelectionChange }),
+  };
   const queryFields = leaves.filter(column => column.query);
   const filterColumn = leaves.find(column => column.id === filter);
   const loading = state.status === 'idle' || state.status === 'loading';
@@ -158,6 +164,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         <Grid<T> columns={rendered} rows={rows} {...(source && { source })} getRowId={getRowId} handle={grid}
           label={label ?? messages.label} {...(height !== undefined && { height })}
           {...(props.onViewportError && { onViewportError: props.onViewportError })}
+          {...(spreadsheet && { spreadsheet })}
           rowHeight={props.rowHeight ?? heights[preferences.density]} columnWidths={preferences.columnSizing}
           onColumnWidthsChange={value => change('columnSizing', value)}
           sorting={state.query.sorting} onSortChange={sorting => controller.dispatch({ sorting }, 'sort')}

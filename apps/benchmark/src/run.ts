@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { computedSource, createDefaultEngine } from '@opengrid-ui/core';
-import type { ComputedRow, ComputeEngine, GridRowSource, SortColumn } from '@opengrid-ui/core';
+import { computedSource, createDefaultEngine, createRecoveringWorkerEngine, patchCommit } from '@opengrid-ui/core';
+import type { ComputedRow, ComputeEngine, GridRowSource, PatchCommit, RecoveringEngine, SortColumn } from '@opengrid-ui/core';
 import { makeDataset } from './dataset';
 
 interface BenchmarkState {
@@ -13,7 +13,11 @@ declare global {
   interface Window { __opengridBenchmark?: BenchmarkState }
 }
 
-export function useBenchmark(length: number, count: number) {
+export function useBenchmark(length: number, count: number, editable: boolean) {
+  const [commit, setCommit] = useState<PatchCommit>();
+  const recoverable = useRef<RecoveringEngine | undefined>(undefined);
+  const sortingRef = useRef<readonly SortColumn[]>([]);
+  const revision = useRef(0);
   const [source, setSource] = useState<GridRowSource<ComputedRow>>();
   const [sorting, setSorting] = useState<readonly SortColumn[]>([]);
   const [error, setError] = useState('');
@@ -30,7 +34,9 @@ export function useBenchmark(length: number, count: number) {
 
   useEffect(() => {
     window.__opengridBenchmark = {};
-    const active = createDefaultEngine(length);
+    recoverable.current = editable ? createRecoveringWorkerEngine() : undefined;
+    const active = recoverable.current ?? createDefaultEngine(length);
+    revision.current = 0;
     engine.current = active;
     let live = true;
     const started = performance.now();
@@ -42,6 +48,14 @@ export function useBenchmark(length: number, count: number) {
       performance.mark('og-data-ready');
       awaiting.current = { time: performance.now(), kind: 'paintMs' };
       setSource(computedSource(active, view));
+      if (editable) setCommit(() => patchCommit(active, {
+        schemaVersion: 1, revision: () => revision.current,
+        async change(ack) {
+          revision.current = ack.revision;
+          const next = await active.view('default', { sort: sortingRef.current });
+          if (live) setSource(computedSource(active, next));
+        },
+      }));
     })().catch(reason => { if (live) setError(String(reason)); });
     return () => {
       live = false;
@@ -49,7 +63,7 @@ export function useBenchmark(length: number, count: number) {
       engine.current = undefined;
       active.dispose();
     };
-  }, [length, count, clock]);
+  }, [length, count, clock, editable]);
 
   useEffect(() => {
     const root = scope.current;
@@ -76,6 +90,7 @@ export function useBenchmark(length: number, count: number) {
     const sequence = ++sortSequence.current;
     const time = performance.now();
     setSorting(next);
+    sortingRef.current = next;
     try {
       const view = await active.view('default', { sort: next });
       if (sequence !== sortSequence.current) return;
@@ -86,5 +101,14 @@ export function useBenchmark(length: number, count: number) {
     }
   }
 
-  return { scope, source, timing, error, sorting, sort, setError };
+  async function restart() {
+    const active = recoverable.current;
+    if (!active) return;
+    try {
+      await active.restart();
+      const view = await active.view('default', { sort: sortingRef.current });
+      setSource(computedSource(active, view));
+    } catch (reason) { setError(String(reason)); }
+  }
+  return { scope, source, timing, error, sorting, sort, setError, commit, restart };
 }

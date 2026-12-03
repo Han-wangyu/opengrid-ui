@@ -17,7 +17,9 @@ Paint measurements begin after data ingestion. CDP traces, raw samples and the e
 
 M2 passed `pnpm verify:m2` locally. ProGrid provides query schema, abortable requests, opt-in history restore, tabs, column preferences, migration converters, CSV and an Excel export hook. Packed browser samples exercise migration, StrictMode, deep links, back navigation, late preferences and ignored cancellation.
 
+M3 passed `pnpm verify:m3` locally. Browser tests copied and filled TSV ranges, verified IME composition and atomic batch validation, and pasted 180 rows across a 500,000-row worker viewport. The sorted projection kept edits after restart, undo and redo.
+
 ## Next tasks
 
-- M3 starts with range editing, TSV operations, transaction history and worker recovery.
+- M4 starts with WASM sorting and formulas, followed by enterprise row models, pivot, Excel and charts.
 - npm publishing requires access to the `@opengrid-ui` scope. The M5 pilot requires an authorized React 17 and Arco list page.

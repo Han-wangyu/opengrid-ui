@@ -10,14 +10,18 @@ interface Pending {
 
 export interface WorkerEngineOptions {
   createWorker?: () => Worker;
+  initialEpoch?: number;
 }
 
+export class WorkerTransportError extends Error {}
+
 export function createWorkerEngine({
+  initialEpoch = 0,
   createWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }),
 }: WorkerEngineOptions = {}): ComputeEngine {
   const worker = createWorker();
   const pending = new Map<string, Pending>();
-  let epoch = 0;
+  let epoch = initialEpoch;
   let revision = 0;
   let sequence = 0;
   let failure: Error | undefined;
@@ -28,8 +32,8 @@ export function createWorkerEngine({
     for (const entry of pending.values()) entry.reject(error);
     pending.clear();
   }
-  worker.addEventListener('error', event => close(new Error(event.message || 'The compute worker failed')));
-  worker.addEventListener('messageerror', () => close(new Error('A compute worker message could not be read')));
+  worker.addEventListener('error', event => close(new WorkerTransportError(event.message || 'The compute worker failed')));
+  worker.addEventListener('messageerror', () => close(new WorkerTransportError('A compute worker message could not be read')));
   worker.addEventListener('message', ({ data }: MessageEvent<WorkerReply>) => {
     const entry = pending.get(data.requestId);
     if (!entry) return;

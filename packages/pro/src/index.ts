@@ -1,5 +1,5 @@
 export { ProGrid } from './react/pro-grid';
-export type { ExportSnapshot, ProGridProps, QueryFormOptions, TabItem, SelectionRange } from './react/types';
+export type { ExportSnapshot, ProGridProps, QueryFormOptions, TabItem } from './react/types';
 export { useOpenGrid } from './react/api';
 export type { OpenGridApi } from './react/api';
 export type { ProLocale, ProMessages } from './react/locale';

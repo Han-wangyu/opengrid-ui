@@ -6,3 +6,6 @@ export { createDefaultEngine, createWorkerEngine } from './worker/client';
 export type { WorkerEngineOptions } from './worker/client';
 export { computedSource } from './react/computed-source';
 export type { ComputedRow } from './react/computed-source';
+export { createRecoveringWorkerEngine } from './worker/recovery';
+export type { RecoveringEngine, RecoveringWorkerOptions } from './worker/recovery';
+export type { SheetLabels, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';

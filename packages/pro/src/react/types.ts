@@ -1,5 +1,5 @@
 import type { Key, ReactNode } from 'react';
-import type { GridProps } from '@opengrid-ui/core';
+import type { CellRange, GridProps } from '@opengrid-ui/core';
 import type { ColumnPreferences, Density, PersistenceOptions } from '../persistence/preferences';
 import type { GridQuery, GridRequest, Pagination, QueryReason, TabCountRequest } from '../query/contract';
 import type { URLSyncOptions } from '../query/url';
@@ -24,11 +24,6 @@ export interface ExportSnapshot<T> {
   rows: readonly T[];
   columns: readonly ProColumn<T>[];
   query: GridQuery;
-}
-
-export interface SelectionRange {
-  start: { row: number; column: number };
-  end: { row: number; column: number };
 }
 
 export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting' | 'columnWidths' | 'onColumnWidthsChange' | 'onSortChange'> {
@@ -70,6 +65,9 @@ export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting
   defaultColumnSizing?: ColumnPreferences['columnSizing'];
   onColumnSizingChange?(value: ColumnPreferences['columnSizing']): void;
   selectable?: boolean;
+  cellSelection?: readonly CellRange[];
+  defaultCellSelection?: readonly CellRange[];
+  onCellSelectionChange?(selection: readonly CellRange[]): void;
   rowSelection?: readonly Key[];
   defaultRowSelection?: readonly Key[];
   onRowSelectionChange?(value: readonly Key[]): void;
