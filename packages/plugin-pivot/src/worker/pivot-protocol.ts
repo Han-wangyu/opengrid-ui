@@ -32,9 +32,10 @@ type PivotResult = {
 
 export type PivotReply = { id: number; ok: true; backend: PivotBackend; result: PivotResult } | { id: number; ok: false; message: string };
 
-export function planPivot<T>({ rowFields, columnFields, measures, maxPivotColumns }: PivotSessionLayout<T>): PivotPlan {
+export function planPivot<T>({ rowFields, columnFields, measures, maxPivotColumns, filter }: PivotSessionLayout<T>): PivotPlan {
   return {
     rowFields, ...(columnFields && { columnFields }), ...(maxPivotColumns !== undefined && { maxPivotColumns }),
+    ...(filter && { filter }),
     measures: measures.map(({ columnId, aggregate, label, id }) => ({
       columnId, aggregate: typeof aggregate === 'function' ? 'custom' : aggregate,
       ...(label !== undefined && { label }), ...(id !== undefined && { id }),

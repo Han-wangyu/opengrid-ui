@@ -27,6 +27,12 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   await grouped.getByRole('gridcell', { name: /东区$/ }).locator('..').getByRole('button', { name: '展开分组' }).click();
   await expect(grouped.getByRole('gridcell', { name: /沿海$/ })).toBeVisible();
   await expect(grouped.getByRole('gridcell', { name: /西区$/ })).toBeVisible();
+  await page.getByRole('tab', { name: '透视', exact: true }).click();
+  const pivot = page.getByRole('complementary', { name: '透视与分组' });
+  await pivot.getByRole('tab', { name: '筛选' }).click();
+  await expect(pivot.getByRole('combobox', { name: '匹配条件' })).toBeVisible();
+  await pivot.getByRole('tab', { name: '结果列' }).click();
+  await expect(pivot.getByRole('checkbox', { name: '金额', exact: true })).toBeChecked();
   await expect(page.getByRole('link', { name: 'Agent Skill' })).toHaveAttribute('href', './agent-skill.md');
   const skill = await page.request.get('/docs/agent-skill.md');
   expect(await skill.text()).toContain('name: opengrid');

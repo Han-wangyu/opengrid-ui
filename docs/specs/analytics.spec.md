@@ -16,6 +16,8 @@ const { report, pending, error } = usePivot(rows, {
 
 The default accessor reads scalar properties. Pass a stable `value(row, columnId)` for nested or derived values and replace the rows snapshot when your data changes. The Worker receives the required columns, reuses them when the layout changes, and returns complete reports. For custom aggregates, it supplies each bucket's values to the host callback in source order. Keep custom aggregate callbacks stable across renders.
 
+Pass a `filter` expression to apply typed conditions and nested AND/OR groups before aggregation. The Worker projects the referenced fields on demand. Later filter applications reuse their columns and retain the original row order for source-order reducers. Inline `pivot` and `groupRows` also accept the expression.
+
 `createPivotSession(rows, value)` exposes the same background execution to non-React callers. Call `run(layout)` to compute the latest layout and `dispose()` to release the Worker. A newer layout supersedes a pending request.
 
 ### Native numeric aggregation
@@ -25,6 +27,14 @@ With at least 50,000 rows and a numeric reducer, the pivot Worker loads its bund
 Inspect `backend` on the hook or session after a report completes. Smaller inputs and sessions with unavailable WebAssembly use the JavaScript Worker. Pass `acceleration: 'js'` to choose that backend explicitly. The pivot tarball includes its own copy of the numeric kernel.
 
 Run `OPENGRID_BENCH_RUNS=5 pnpm verify:pivot` to compare the two backends at 500,000 and 5,000,000 rows in a packed React 17 host. The check compares whole reports and records first-report and transposition samples.
+
+### Pivot sidebar
+
+Import `@opengrid-ui/plugin-pivot/styles.css` for the styled, collapsible panel. Use `fields`, `value` and `onChange` for the controlled pivot layout. Add fields by drag or with the selectors. Reorder fields and measures with drag or the Move up and Move down buttons. Arrow keys, Home and End navigate the sidebar tabs.
+
+Pass `columnSettings={{ fields: reportColumns, value: columnState, onChange: setColumnState }}` to expose the Columns tab. Its state stores the order and hidden IDs. Render `visiblePivotColumns(reportColumns, columnState)` in the grid. New columns follow previously ordered columns in the order supplied by the report.
+
+Pass `filters={{ value: filter, onChange: setFilter, setOptions }}` to expose Filters, and forward the applied `filter` to `usePivot`. Edits stay in the tab until Apply filters. Clear filters clears the draft and applied expression. Supply `setOptions` keyed by field ID to offer typed checkboxes for One of. Applications can use `uniqueValues` to collect values and counts from local data.
 
 ## Formulas
 

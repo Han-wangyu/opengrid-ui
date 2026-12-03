@@ -1,4 +1,5 @@
 import type { CellValue } from '@opengrid-ui/core/engine';
+import { filterFields, snapshotFilter } from '../engine/filters';
 import { pivot } from '../engine/pivot';
 import type { PivotOptions, PivotReport } from '../engine/pivot';
 import { planPivot, resolvePivot } from './pivot-protocol';
@@ -97,7 +98,9 @@ export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>
       return inProcess();
     }
     const plan = planPivot(layout);
-    const fields = new Set([...plan.rowFields, ...(plan.columnFields ?? []), ...plan.measures.map(measure => measure.columnId)]);
+    const fields = new Set([
+      ...plan.rowFields, ...(plan.columnFields ?? []), ...plan.measures.map(measure => measure.columnId), ...filterFields(plan.filter),
+    ]);
     const columns: Array<readonly [string, ProjectedValues]> = [];
     for (const id of fields) {
       if (!sent.has(id)) columns.push([id, await project(rows, id, value, signal)]);
@@ -132,6 +135,7 @@ export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>
         return await query({
           ...layout, rowFields: [...layout.rowFields], measures: layout.measures.map(measure => ({ ...measure })),
           ...(layout.columnFields && { columnFields: [...layout.columnFields] }),
+          ...(layout.filter && { filter: snapshotFilter(layout.filter) }),
         }, active.signal);
       } finally {
         if (previous === active) previous = undefined;

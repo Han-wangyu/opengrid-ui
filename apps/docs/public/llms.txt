@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.8
-npm install "$release/opengrid-ui-core-0.1.8.tgz" "$release/opengrid-ui-pro-0.1.8.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.9
+npm install "$release/opengrid-ui-core-0.1.9.tgz" "$release/opengrid-ui-pro-0.1.9.tgz"
 ```
 
 ```tsx
@@ -46,6 +46,8 @@ Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each col
 Enable Core header reordering with `<Grid columnReordering />`. Drag the grip, activate two grips, or focus a grip and press an arrow key. The [Core contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/core-engine.spec.md#column-reordering) covers grouped headers and storing column order.
 
 Use `useServerTree` with Core to expand remote groups in place. The [server-side row model contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/ssrm.spec.md) describes block requests, projections and retries.
+
+Configure a pivot report with `PivotSidebar`. The sidebar controls result columns, filters and grouping, and applies filters through the existing pivot Worker. [Pivot sidebar](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/analytics.spec.md#pivot-sidebar)
 
 The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.md`. Coding agents can read the guide and migration instructions from the same version as the installed package.
 
@@ -109,6 +111,8 @@ Enterprise features are explicit imports. Core supports pinned rows, dynamic hei
 The [server-side tree](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/ssrm.spec.md) keeps a sparse list of spans for the expanded hierarchy. Core reads the requested window through its tree source capability and renders loaded siblings while child blocks resolve.
 
 [Pivot and formula sessions](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/analytics.spec.md) use dedicated Workers when their workflows become active. Large pivot views batch numeric reducers through a lazily loaded Rust kernel. JavaScript retains the layout and source-order semantics, the Worker reuses projected columns, and the host applies custom reducers. Formula sessions keep the dependency graph off the main thread and use acknowledged raw values for recovery.
+
+The pivot session applies filters against its cached projections before aggregation. Sidebar filter drafts stay in the UI until the host applies them. Report-column visibility and order change the rendered columns without a pivot computation.
 
 # Roadmap
 

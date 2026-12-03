@@ -1,6 +1,8 @@
 import type { CellValue } from '@opengrid-ui/core/engine';
 import { accumulator } from './aggregate';
 import type { PivotMeasure } from './aggregate';
+import { compileFilter } from './filters';
+import type { FilterExpression } from './filters';
 
 export interface PivotOptions<T> {
   rowFields: readonly string[];
@@ -8,6 +10,7 @@ export interface PivotOptions<T> {
   measures: readonly PivotMeasure[];
   value(row: T, columnId: string): CellValue;
   maxPivotColumns?: number;
+  filter?: FilterExpression | undefined;
 }
 
 export interface PivotColumn {
@@ -44,6 +47,7 @@ export const measureId = (measure: Omit<PivotMeasure, 'aggregate'> & { aggregate
 
 export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotReport {
   const read = options.value;
+  const accept = options.filter && compileFilter(options.filter, read);
   const byColumn = new Map<string, PivotColumn>();
   const output = new Map<string, { dimensions: CellValue[]; count: number; cells: Map<string, ReturnType<typeof accumulator>> }>();
   const defaultKey = dimensionKey([]);
@@ -54,6 +58,7 @@ export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotRepo
     }
   }
   for (const row of data) {
+    if (accept && !accept(row)) continue;
     const dimensions = options.rowFields.map(field => read(row, field));
     const id = dimensionKey(dimensions);
     let group = output.get(id);
@@ -81,6 +86,7 @@ export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotRepo
 }
 
 export function groupRows<T>(data: Iterable<T>, options: Omit<PivotOptions<T>, 'columnFields'>): GroupRow<T>[] {
+  const accept = options.filter && compileFilter(options.filter, options.value);
   interface Group {
     path: CellValue[];
     buckets: Map<string, Group>;
@@ -93,6 +99,7 @@ export function groupRows<T>(data: Iterable<T>, options: Omit<PivotOptions<T>, '
   });
   const root = make([]);
   for (const row of data) {
+    if (accept && !accept(row)) continue;
     let current = root;
     for (const field of options.rowFields) {
       const value = options.value(row, field);

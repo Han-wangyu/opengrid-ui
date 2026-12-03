@@ -146,3 +146,89 @@ test('@m4 keeps the 500k pivot report correct when its WASM asset is unavailable
   await expect(page.getByLabel('Pivot engine')).toHaveText('JavaScript');
   expect(blocked).toBe(1);
 });
+
+test('@m4 manages pivot report columns and moves grouping fields by drag and keyboard', async ({ page }) => {
+  await observeAnalytics(page);
+  await page.goto('/docs/');
+  await page.getByRole('tab', { name: 'Pivot', exact: true }).click();
+  const grid = page.getByRole('grid', { name: 'Pivot report' });
+  const sidebar = page.getByRole('complementary', { name: 'Pivot and grouping' });
+  const headings = grid.getByRole('columnheader');
+  await expect(grid.getByRole('row', { name: /East.*680/ })).toBeVisible();
+  await sidebar.getByRole('combobox', { name: 'Add Columns' }).selectOption('status');
+  await expect(headings).toHaveText(['Group', 'paid', 'draft']);
+  const tab = sidebar.getByRole('tab', { name: 'Pivot layout' });
+  await tab.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(sidebar.getByRole('tab', { name: 'Columns', exact: true })).toBeFocused();
+
+  const columnsPanel = sidebar.getByRole('tabpanel', { name: 'Columns' });
+  await columnsPanel.getByRole('checkbox', { name: 'paid', exact: true }).uncheck();
+  await expect(headings).toHaveText(['Group', 'draft']);
+  await columnsPanel.getByRole('checkbox', { name: 'paid', exact: true }).check();
+  const moveDraft = columnsPanel.getByRole('button', { name: 'Move up draft' });
+  await moveDraft.press('Enter');
+  await expect(headings).toHaveText(['Group', 'draft', 'paid']);
+  await expect(moveDraft).toBeFocused();
+  await columnsPanel.getByText('draft', { exact: true }).dragTo(
+    columnsPanel.getByRole('listitem').filter({ hasText: 'paid' }), { targetPosition: { x: 40, y: 31 } },
+  );
+  await expect(headings).toHaveText(['Group', 'paid', 'draft']);
+  expect(await page.evaluate(() => window.pivotColumns)).toHaveLength(2);
+
+  await tab.click();
+  const groups = sidebar.getByRole('group', { name: 'Rows', exact: true });
+  await sidebar.getByRole('list', { name: 'Fields' }).getByText('Status', { exact: true })
+    .dragTo(groups.getByRole('listitem').filter({ hasText: 'Region' }), { targetPosition: { x: 40, y: 31 } });
+  await expect(grid.getByRole('row', { name: /East \/ paid.*680/ })).toBeVisible();
+  await groups.getByRole('button', { name: 'Move up Status' }).press('Enter');
+  await expect(grid.getByRole('row', { name: /paid \/ East.*680/ })).toBeVisible();
+
+  const toggle = sidebar.getByRole('button', { name: 'Pivot and grouping', exact: true });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(tab).toBeHidden();
+  await toggle.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+});
+
+test('@m4 applies typed nested filters to a 500k pivot without retransferring projected columns', async ({ page }) => {
+  await observeAnalytics(page);
+  await page.goto('/docs/');
+  await page.getByRole('tab', { name: 'Pivot', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Sample rows' }).selectOption('500000');
+  await expect(page.getByLabel('Pivot engine')).toHaveText('WebAssembly');
+  const grid = page.getByRole('grid', { name: 'Pivot report' });
+  await expect(grid.getByRole('row', { name: /East.*68000000/ })).toBeVisible();
+  const before = await page.evaluate(() => window.pivotColumns.length);
+
+  const sidebar = page.getByRole('complementary', { name: 'Pivot and grouping' });
+  await sidebar.getByRole('tab', { name: 'Filters', exact: true }).click();
+  const panel = sidebar.getByRole('tabpanel', { name: 'Filters' });
+  await panel.getByRole('button', { name: 'Add rule', exact: true }).click();
+  const conditions = panel.locator('.og-pivot-condition');
+  await conditions.nth(0).getByRole('combobox', { name: 'Field' }).selectOption('status');
+  await conditions.nth(0).getByRole('combobox', { name: 'Operator' }).selectOption('in');
+  await conditions.nth(0).getByRole('checkbox', { name: 'paid (300000)' }).check();
+  await panel.getByRole('button', { name: 'Add group', exact: true }).click();
+  await conditions.nth(1).getByRole('combobox', { name: 'Operator' }).selectOption('in');
+  await conditions.nth(1).getByRole('checkbox', { name: 'South (200000)' }).check();
+  const nested = panel.locator('.og-pivot-filter-group').nth(1);
+  await nested.getByRole('button', { name: 'Add rule', exact: true }).click();
+  await conditions.nth(2).getByRole('combobox', { name: 'Field' }).selectOption('amount');
+  await conditions.nth(2).getByRole('combobox', { name: 'Operator' }).selectOption('greater');
+  await conditions.nth(2).getByRole('spinbutton', { name: 'Value', exact: true }).fill('300');
+
+  expect(await page.evaluate(() => window.pivotColumns.length)).toBe(before);
+  await panel.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(grid.getByRole('row', { name: /East.*45000000/ })).toBeVisible();
+  await expect(grid.getByRole('row', { name: /South.*21200000/ })).toBeVisible();
+  await expect(grid.getByRole('row', { name: /West/ })).toHaveCount(0);
+  await expect(page.getByLabel('Pivot engine')).toHaveText('WebAssembly');
+  expect(await page.evaluate(() => window.pivotColumns.at(-1))).toEqual([{ name: 'status', length: 500_000 }]);
+
+  await panel.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(grid.getByRole('row', { name: /East.*68000000/ })).toBeVisible();
+  await expect(grid.getByRole('row', { name: /West.*18000000/ })).toBeVisible();
+  expect(await page.evaluate(() => window.pivotColumns.at(-1))).toEqual([]);
+});

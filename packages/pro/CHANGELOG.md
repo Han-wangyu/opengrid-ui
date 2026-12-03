@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.9
+
+### Patch Changes
+
+- Add result-column visibility and ordering, advanced filters, and drag or keyboard grouping to the pivot sidebar. Apply typed nested filters inside the pivot Worker while reusing projected columns.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.9
+
 ## 0.1.8
 
 ### Patch Changes

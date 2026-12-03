@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.8
-npm install "$release/opengrid-ui-core-0.1.8.tgz" "$release/opengrid-ui-pro-0.1.8.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.9
+npm install "$release/opengrid-ui-core-0.1.9.tgz" "$release/opengrid-ui-pro-0.1.9.tgz"
 ```
 
 ```tsx
@@ -46,6 +46,8 @@ Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each col
 Enable Core header reordering with `<Grid columnReordering />`. Drag the grip, activate two grips, or focus a grip and press an arrow key. The [Core contract](docs/specs/core-engine.spec.md#column-reordering) covers grouped headers and storing column order.
 
 Use `useServerTree` with Core to expand remote groups in place. The [server-side row model contract](docs/specs/ssrm.spec.md) describes block requests, projections and retries.
+
+Configure a pivot report with `PivotSidebar`. The sidebar controls result columns, filters and grouping, and applies filters through the existing pivot Worker. [Pivot sidebar](docs/specs/analytics.spec.md#pivot-sidebar)
 
 The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.md`. Coding agents can read the guide and migration instructions from the same version as the installed package.
 

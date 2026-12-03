@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CellValue } from '@opengrid-ui/core/engine';
+import { equalFilters } from '../engine/filters';
 import type { PivotOptions, PivotReport } from '../engine/pivot';
 import { createPivotSession } from '../worker/pivot-session';
 import type { PivotBackend, PivotSessionLayout, PivotSessionOptions } from '../worker/pivot-protocol';
@@ -10,7 +11,7 @@ function equalFields(left: readonly string[], right: readonly string[]) {
 }
 
 function equalLayout<T>(left: PivotSessionLayout<T>, right: PivotSessionLayout<T>) {
-  return left.maxPivotColumns === right.maxPivotColumns && equalFields(left.rowFields, right.rowFields)
+  return left.maxPivotColumns === right.maxPivotColumns && equalFilters(left.filter, right.filter) && equalFields(left.rowFields, right.rowFields)
     && equalFields(left.columnFields ?? none, right.columnFields ?? none) && left.measures.length === right.measures.length
     && left.measures.every((measure, index) => {
       const other = right.measures[index]!;

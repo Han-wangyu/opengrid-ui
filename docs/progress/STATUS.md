@@ -96,6 +96,14 @@ An isolated legacy-host comparison exercised the original page component and the
 
 The release candidate passed `pnpm verify:m2` with 55 unit tests, 33 Chromium tests and the packed React 17–19 matrix. Both host-page scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
 
+## v0.1.9
+
+The collapsible pivot sidebar exposes result columns, advanced filters and the pivot layout. Report columns can be hidden or reordered without recomputation. Draft filters apply together, and typed nested conditions run against cached Worker projections before grouping and aggregation. The documentation example places the panel to the right of the report.
+
+The browser cases exercise drag and keyboard ordering, focus after a move, column visibility, typed set choices and an AND/OR expression over 500,000 rows. The filtered WASM report reuses the projected row and amount columns and receives only the newly referenced status column.
+
+The release candidate passed `pnpm verify:m4` with 60 unit tests, 35 Chromium tests and the packed React 17–19 matrix. The two sidebar scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

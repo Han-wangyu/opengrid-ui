@@ -7,6 +7,7 @@ import { PivotSidebar, usePivot, uniqueValues, SetFilter } from '@opengrid-ui/pl
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { readWorkbook, writeWorkbook } from '@opengrid-ui/plugin-excel';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
+import '@opengrid-ui/plugin-pivot/styles.css';
 
 interface RecordRow {
   id: string;
@@ -42,10 +43,10 @@ function PivotExample({ records }: { records: readonly RecordRow[] }) {
     ],
   });
   const [filters, setFilters] = useState<readonly CellValue[]>([]);
-  const source = useMemo(() => filters.length ? records.filter(row => filters.includes(row.region)) : records, [filters, records]);
   const regions = useMemo(() => uniqueValues(records, row => row.region), [records]);
-  const { report, backend, pending } = usePivot(source, {
+  const { report, backend, pending } = usePivot(records, {
     rowFields: [...layout.rows], columnFields: [...layout.columns], measures: [...layout.measures], value,
+    ...(filters.length && { filter: { kind: 'condition', field: 'region', operator: 'in', values: filters } }),
   });
   return <section aria-label="Pivot report" style={{ display: 'grid', gridTemplateColumns: '250px 1fr', gap: 12 }}>
     <div>

@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import { pivot } from '../engine/pivot';
 import type { PivotMeasure } from '../engine/aggregate';
+import type { FilterExpression } from '../engine/filters';
 import { createNativePivot } from './native-pivot';
 import { calculatePivot, planPivot, resolvePivot, supportsNativePivot } from './pivot-protocol';
 import type { PivotRequest } from './pivot-protocol';
@@ -76,4 +77,21 @@ it('uses the automatic threshold and keeps duplicate measure identities on the J
   expect(supportsNativePivot({ ...request, plan: { ...request.plan, measures: [
     { columnId: 'amount', aggregate: 'sum' }, { columnId: 'amount', aggregate: 'max', id: 'amount:sum' },
   ] } })).toBe(false);
+});
+
+it('excludes rejected slots from native results while keeping projected numeric buffers', () => {
+  const kernel = { aggregate: vi.fn(stats) };
+  const native = createNativePivot(kernel);
+  const filter: FilterExpression = { kind: 'condition', field: 'site', operator: 'equal', values: ['A'] };
+  const filtered = { ...options, filter };
+  const request = { id: 1, length: rows.length, columns: [], plan: planPivot(filtered) };
+  expect(resolvePivot(calculatePivot(request, columns, native), measures)).toEqual(pivot(filteredRows(), options));
+  expect([...kernel.aggregate.mock.calls[0]![1]]).toEqual([1, 1, 1, 0, 0, 2, 2, 0]);
+  calculatePivot({ ...request, plan: planPivot(options) }, columns, native);
+  expect(kernel.aggregate.mock.calls[1]![0]).toBe(kernel.aggregate.mock.calls[0]![0]);
+  const none = { ...options, columnFields: [], filter: { ...filter, values: ['missing'] } };
+  expect(resolvePivot(calculatePivot({ ...request, plan: planPivot(none) }, columns, native), measures))
+    .toEqual(pivot([], none));
+  expect(kernel.aggregate).toHaveBeenCalledTimes(2);
+  function filteredRows() { return rows.filter(row => row.site === 'A'); }
 });

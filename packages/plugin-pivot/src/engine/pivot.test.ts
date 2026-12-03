@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CellValue } from '@opengrid-ui/core/engine';
-import { compileFilter, uniqueValues } from './filters';
-import type { FilterOperator } from './filters';
+import { compileFilter, equalFilters, filterFields, snapshotFilter, uniqueValues } from './filters';
+import type { FilterExpression, FilterOperator } from './filters';
 import { groupRows, pivot } from './pivot';
 import { createServerRows } from './server';
 import type { BlockResult } from './server';
@@ -60,6 +60,36 @@ describe('pivot and advanced filters', () => {
     expect(solve('empty', 'amount')).toHaveLength(1);
     expect(solve('greater', 'amount', ['10'])).toHaveLength(0);
     expect(uniqueValues(data, row => value(row, 'source'))).toEqual([{ value: 'Retail', count: 2 }, { value: 'Cloud', count: 2 }]);
+  });
+
+  it('filters group members before aggregation and compares filter snapshots using scalar equality', () => {
+    const filter: FilterExpression = { kind: 'group', join: 'and', children: [
+      { kind: 'condition', field: 'source', operator: 'equal', values: ['Cloud'] },
+      { kind: 'group', join: 'or', children: [
+        { kind: 'condition', field: 'amount', operator: 'greater', values: [25] },
+        { kind: 'condition', field: 'amount', operator: 'empty' },
+      ] },
+    ] };
+    const options = { rowFields: ['region', 'group'], measures: [{ columnId: 'amount', aggregate: 'count' }] as const, value, filter };
+    expect(groupRows(data, options).map(item => [item.path, item.count])).toEqual([[['East'], 1], [['West'], 1]]);
+    expect(pivot(data, options).rows.map(item => item.dimensions)).toEqual([['East', 'Harbor'], ['West', 'Pine']]);
+    expect(filterFields(filter)).toEqual(['source', 'amount']);
+    expect(filterFields(undefined)).toEqual([]);
+    expect(equalFilters(filter, structuredClone(filter))).toBe(true);
+    expect(equalFilters(filter, undefined)).toBe(false);
+    const exact: FilterExpression = { kind: 'condition', field: 'amount', operator: 'equal', values: [NaN, -0] };
+    expect(equalFilters(exact, { ...exact, values: [NaN, 0] })).toBe(false);
+    expect(equalFilters(exact, { ...exact, values: [null, -0] })).toBe(false);
+    expect(equalFilters(exact, filter)).toBe(false);
+    const values: CellValue[] = ['Cloud'];
+    const original: FilterExpression = { kind: 'group', join: 'and', children: [
+      { kind: 'condition', field: 'source', operator: 'in', values },
+      { kind: 'condition', field: 'name', operator: 'empty' },
+    ] };
+    const snapshot = snapshotFilter(original);
+    expect(equalFilters(snapshot, original)).toBe(true);
+    values.push('Retail');
+    expect(equalFilters(snapshot, original)).toBe(false);
   });
 
   it('coalesces cached blocks, discards out-of-order results and lazily loads groups', async () => {

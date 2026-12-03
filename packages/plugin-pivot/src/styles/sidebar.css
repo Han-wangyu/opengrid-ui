@@ -1,0 +1,89 @@
+.og-pivot-sidebar {
+  min-width: 0;
+  border: 1px solid var(--og-border, #d9e0e8);
+  border-radius: var(--og-radius, 8px);
+  background: var(--og-bg, #fff);
+  color: var(--og-text, #172534);
+  font: var(--og-font, 14px/1.45 system-ui, sans-serif);
+}
+.og-pivot-sidebar *, .og-pivot-sidebar *::before, .og-pivot-sidebar *::after { box-sizing: border-box; }
+.og-pivot-sidebar [hidden] { display: none; }
+.og-pivot-sidebar button,
+.og-pivot-sidebar select,
+.og-pivot-sidebar input:not([type=checkbox]) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--og-border, #d9e0e8);
+  border-radius: 4px;
+  padding: 4px 7px;
+  background: var(--og-bg, #fff);
+  color: inherit;
+  font: inherit;
+}
+.og-pivot-sidebar button { cursor: pointer; }
+.og-pivot-sidebar button:is(:disabled, [aria-disabled=true]) { cursor: default; opacity: .56; }
+.og-pivot-sidebar :is(button, select, input):focus-visible {
+  outline: 2px solid var(--og-primary, #305fd2);
+  outline-offset: 2px;
+}
+.og-pivot-sidebar input[type=checkbox] { accent-color: var(--og-primary, #305fd2); }
+.og-pivot-sidebar .og-pivot-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  gap: 8px;
+  padding: 10px 12px;
+  font-weight: 650;
+  text-align: start;
+  background: var(--og-header, #f4f7fa);
+}
+.og-pivot-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 0; }
+.og-pivot-tabs button[aria-selected=true] {
+  border-color: var(--og-primary, #305fd2);
+  background: var(--og-primary, #305fd2);
+  color: var(--og-on-primary, #fff);
+}
+.og-pivot-panel { min-width: 0; padding: 10px; }
+.og-pivot-list, .og-pivot-fields { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.og-pivot-fields { display: flex; flex-wrap: wrap; }
+.og-pivot-fields li, .og-pivot-item {
+  min-width: 0;
+  border: 1px solid var(--og-border, #d9e0e8);
+  border-radius: 4px;
+  padding: 3px 6px;
+  cursor: grab;
+}
+.og-pivot-fields li { overflow-wrap: anywhere; background: var(--og-header, #f4f7fa); }
+.og-pivot-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.og-pivot-item-label { min-width: 0; flex: 1 1 90px; cursor: inherit; overflow-wrap: anywhere; }
+label.og-pivot-item-label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.og-pivot-area, .og-pivot-filter-group, .og-pivot-set {
+  min-width: 0;
+  border: 1px solid var(--og-border, #d9e0e8);
+  border-radius: 5px;
+  padding: 7px;
+  margin: 8px 0;
+}
+.og-pivot-area select { margin-top: 6px; }
+.og-pivot-item select { margin-top: 0; }
+.og-pivot-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.og-pivot-actions button { min-width: 27px; }
+.og-pivot-sidebar [data-og-drop-target] {
+  outline: 2px solid var(--og-primary, #305fd2);
+  outline-offset: -2px;
+}
+.og-pivot-condition, .og-pivot-filter-child { display: grid; gap: 5px; min-width: 0; }
+.og-pivot-filter-child { margin-bottom: 8px; }
+.og-pivot-filter-child > button:last-child { justify-self: start; }
+.og-pivot-set { max-height: 160px; overflow: auto; }
+.og-pivot-set > label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}

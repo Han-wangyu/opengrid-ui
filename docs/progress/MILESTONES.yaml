@@ -24,7 +24,7 @@ milestones:
     depends_on: [M3]
     status: verified
     gate: pnpm verify:m4
-    tasks: [pivot, filters, sidebar, ssrm, ssrm-inline-group-expansion, advanced-rows, excel, charts, charts-from-selection, wasm, formulas, automatic-analytics-workers, wasm-pivot-integration]
+    tasks: [pivot, filters, sidebar, sidebar-report-controls, pivot-worker-filters, ssrm, ssrm-inline-group-expansion, advanced-rows, excel, charts, charts-from-selection, wasm, formulas, automatic-analytics-workers, wasm-pivot-integration]
   - id: M5
     depends_on: [M4]
     status: github_verified

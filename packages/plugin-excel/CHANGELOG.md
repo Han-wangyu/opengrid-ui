@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.9
+
+### Patch Changes
+
+- Add result-column visibility and ordering, advanced filters, and drag or keyboard grouping to the pivot sidebar. Apply typed nested filters inside the pivot Worker while reusing projected columns.
+
 ## 0.1.8
 
 ### Patch Changes

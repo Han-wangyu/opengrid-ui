@@ -21,6 +21,7 @@ if (manifest.name === '@opengrid-ui/plugin-pivot' || manifest.name === '@opengri
 if (manifest.name === '@opengrid-ui/plugin-pivot') {
   alias['@opengrid-ui/engine-wasm'] = resolve('../engine-wasm/dist/index.js');
   await cp('../engine-wasm/dist/opengrid.wasm', 'dist/opengrid.wasm');
+  await cp('src/styles/sidebar.css', 'dist/styles.css');
 }
 if (manifest.name === '@opengrid-ui/engine-wasm') {
   const rust = spawnSync('rustup', ['run', 'stable', 'cargo', 'build', '--manifest-path', 'rust/Cargo.toml',

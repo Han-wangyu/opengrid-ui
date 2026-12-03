@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import { pivot } from '../engine/pivot';
 import type { PivotMeasure } from '../engine/aggregate';
+import type { FilterExpression } from '../engine/filters';
 import { calculatePivot, planPivot, resolvePivot } from './pivot-protocol';
 import { createPivotSession } from './pivot-session';
 
@@ -27,4 +28,16 @@ it('keeps synchronous pivot semantics when there is no browser Worker', async ()
   expect(await session.run(options)).toEqual(pivot(rows, options));
   session.dispose();
   await expect(session.run(options)).rejects.toThrow('disposed');
+});
+
+it('filters before computing a worker report and on the in-process fallback', async () => {
+  const filter: FilterExpression = { kind: 'condition', field: 'category', operator: 'equal', values: ['A'] };
+  const layout = { ...options, filter };
+  const expected = pivot([rows[0]!, rows[2]!], options);
+  const columns = new Map(Object.keys(rows[0]!).map(id => [id, rows.map(row => value(row, id))]));
+  const result = calculatePivot({ id: 1, length: rows.length, columns: [], plan: structuredClone(planPivot(layout)) }, columns);
+  expect(resolvePivot(result, measures)).toEqual(expected);
+  const session = createPivotSession(rows, value);
+  expect(await session.run(layout)).toEqual(expected);
+  session.dispose();
 });

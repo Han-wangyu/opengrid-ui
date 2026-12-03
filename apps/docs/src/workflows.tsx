@@ -3,6 +3,7 @@ import '@ant-design/v5-patch-for-react-19';
 import '@arco-design/web-react/dist/css/arco.css';
 import '@opengrid-ui/core/styles.css';
 import '@opengrid-ui/pro/styles.css';
+import '@opengrid-ui/plugin-pivot/styles.css';
 
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
@@ -11,8 +12,8 @@ import { Grid } from '@opengrid-ui/core';
 import type { CellValue } from '@opengrid-ui/core';
 import { createFormulaSession, FormulaError } from '@opengrid-ui/engine-wasm';
 import type { FormulaValue } from '@opengrid-ui/engine-wasm';
-import { PivotSidebar, usePivot } from '@opengrid-ui/plugin-pivot';
-import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
+import { PivotSidebar, uniqueValues, usePivot, visiblePivotColumns } from '@opengrid-ui/plugin-pivot';
+import type { FilterExpression, PivotColumnState, PivotLayout, SidebarFilterSettings, SidebarLabels } from '@opengrid-ui/plugin-pivot';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
 import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
 import { ChartExample } from './chart-example';
@@ -108,15 +109,46 @@ function Crud({ language }: { language: Language }) {
 function Pivot({ language }: { language: Language }) {
   const text = words[language];
   const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
+  const [filter, setFilter] = useState<FilterExpression>();
+  const [columnState, setColumnState] = useState<PivotColumnState>({});
   const [large, setLarge] = useState(false);
   const rows = useMemo(() => large ? Array.from({ length: 500_000 }, (_, index) => invoices[index % invoices.length]!) : invoices, [large]);
   const { report, backend, pending, error } = usePivot(rows, {
-    rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value: readValue,
+    rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value: readValue, filter,
   });
-  const labels = language === 'zh' ? { title: '透视与分组', fields: '字段', rows: '行', columns: '列', measures: '汇总', add: '添加', remove: '移除' } : undefined;
+  const labels: Partial<SidebarLabels> | undefined = language === 'zh' ? {
+    title: '透视与分组', fields: '字段', rows: '行', columns: '列', measures: '汇总', add: '添加', remove: '移除',
+    columnsTab: '结果列', filtersTab: '筛选', pivotTab: '透视布局', moveUp: '上移', moveDown: '下移',
+    applyFilters: '应用筛选', clearFilters: '清除筛选', customReducer: '自定义',
+    reducers: { sum: '求和', avg: '平均', min: '最小值', max: '最大值', count: '计数', first: '首项', last: '末项' },
+  } : undefined;
+  const filterLabels: SidebarFilterSettings['labels'] = language === 'zh' ? {
+    join: '匹配条件', and: '满足全部条件', or: '满足任一条件', field: '字段', operator: '运算符', value: '值',
+    secondValue: '上限', addRule: '添加条件', addGroup: '添加条件组', remove: '移除',
+    options: { equal: '等于', notEqual: '不等于', contains: '包含', startsWith: '开头为', greater: '大于',
+      less: '小于', between: '介于', empty: '为空', in: '在集合内' },
+  } : undefined;
+  const fields = [{ id: 'region', label: text.region }, { id: 'status', label: text.status }, { id: 'amount', label: text.amount, numeric: true }];
+  const setOptions = useMemo(() => {
+    const count = large ? 100_000 : 1;
+    return {
+      region: uniqueValues(invoices, row => row.region).map(option => ({ ...option, count: option.count * count })),
+      status: uniqueValues(invoices, row => row.status).map(option => ({ ...option, count: option.count * count })),
+    };
+  }, [large]);
+  const multipleMeasures = new Set(report.columns.map(column => column.measure)).size > 1;
+  const columns = [
+    { id: 'group', header: text.group, label: text.group, value: (row: typeof report.rows[number]) => row.dimensions.join(' / ') },
+    ...report.columns.map(column => {
+      const dimension = column.dimensions.map(value => value ?? '—').join(' / ');
+      const reducer = column.measure.aggregate;
+      const name = fields.find(field => field.id === column.measure.columnId)?.label ?? column.measure.columnId;
+      const measure = column.measure.label ?? (typeof reducer === 'string' ? name + ' · ' + (labels?.reducers?.[reducer] ?? reducer) : name);
+      const label = multipleMeasures ? [dimension, measure].filter(Boolean).join(' · ') : dimension || name;
+      return { id: column.id, header: label, label, value: (row: typeof report.rows[number]) => row.values[column.id] };
+    }),
+  ];
   return <div className="pivot-play">
-    <PivotSidebar fields={[{ id: 'region', label: text.region }, { id: 'status', label: text.status }, { id: 'amount', label: text.amount, numeric: true }]}
-      value={layout} onChange={setLayout} {...(labels && { labels })} />
     <div aria-busy={pending}>
       <div className="form-row">
         <label>{text.sampleRows} <select value={large ? '500000' : '5'} onChange={event => setLarge(event.currentTarget.value === '500000')}>
@@ -125,14 +157,11 @@ function Pivot({ language }: { language: Language }) {
         {!pending && <output aria-label={text.pivotEngine}>{backend === 'wasm' ? 'WebAssembly' : 'JavaScript'}</output>}
       </div>
       {error !== undefined && <p role="alert">{text.calculateError}</p>}
-      <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={[
-        { id: 'group', header: text.group, value: row => row.dimensions.join(' / ') },
-        ...report.columns.map(column => ({
-          id: column.id, header: column.dimensions.join(' / ') || text.amount,
-          value: (row: typeof report.rows[number]) => row.values[column.id],
-        })),
-      ]} />
+      <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={visiblePivotColumns(columns, columnState)} />
     </div>
+    <PivotSidebar fields={fields} value={layout} onChange={setLayout} {...(labels && { labels })}
+      columnSettings={{ fields: columns, value: columnState, onChange: setColumnState }}
+      filters={{ value: filter, onChange: setFilter, setOptions, ...(filterLabels && { labels: filterLabels }) }} />
   </div>;
 }
 

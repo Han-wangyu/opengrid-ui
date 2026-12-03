@@ -1,4 +1,5 @@
 import type { CellValue } from '@opengrid-ui/core/engine';
+import { compileFilter } from '../engine/filters';
 import type { PivotMeasure } from '../engine/aggregate';
 import { dimensionKey, measureId } from '../engine/pivot';
 import type { PivotColumn, PivotOptions, PivotReport, PivotRow } from '../engine/pivot';
@@ -87,7 +88,7 @@ export function createNativePivot(kernel: NumericKernel) {
 
   return (
     length: number, columns: ReadonlyMap<string, ProjectedValues>,
-    { rowFields, columnFields = [], measures, maxPivotColumns = 256 }: Omit<PivotOptions<number>, 'value'>,
+    { rowFields, columnFields = [], measures, maxPivotColumns = 256, filter }: Omit<PivotOptions<number>, 'value'>,
   ): PivotReport => {
     const rowAt = axisIndex(rowFields, columns);
     const columnAt = axisIndex(columnFields, columns);
@@ -96,7 +97,9 @@ export function createNativePivot(kernel: NumericKernel) {
     const headings: { axis: Axis; column: PivotColumn }[] = [];
     const keys = new Uint32Array(length);
     const needsMembers = measures.some(measure => typeof measure.aggregate === 'function');
-    let bucketCount = 0;
+    const accept = filter && compileFilter<number>(filter, (slot, id) => columns.get(id)![slot]!);
+    // Filtered-out slots retain key zero. Their aggregate is never included in the report.
+    let bucketCount = accept ? 1 : 0;
 
     function addAxis(axis: Axis) {
       axes.add(axis);
@@ -108,6 +111,7 @@ export function createNativePivot(kernel: NumericKernel) {
     if (!columnFields.length) addAxis(columnAt(0));
 
     for (let slot = 0; slot < length; slot++) {
+      if (accept && !accept(slot)) continue;
       const row = rowAt(slot);
       let group = groups.get(row);
       if (!group) groups.set(row, group = { count: 0, buckets: new Map() });
@@ -128,7 +132,7 @@ export function createNativePivot(kernel: NumericKernel) {
     const numeric = new Map<string, readonly NumericStats[]>();
     for (const measure of measures) {
       const id = measure.columnId;
-      if (isNumericMeasure(measure) && !numeric.has(id)) {
+      if (groups.size && isNumericMeasure(measure) && !numeric.has(id)) {
         numeric.set(id, kernel.aggregate(numericColumn(columns.get(id)!), keys, bucketCount));
       }
     }
