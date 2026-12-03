@@ -156,6 +156,14 @@ The packed React 17 / Arco fixture navigates nested categories from page two and
 
 The release candidate passed `pnpm verify:m4` with 70 unit tests, 45 Chromium tests, the packed React 17–19 matrix, and native parity. Both new browser scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.16
+
+Header filters open a schema input beside the header in the owning grid's theme scope. Applying or clearing a column changes only its committed filter and retains the query form's other drafts. Escape and explicit actions return focus to the trigger.
+
+The packed React 17 / Arco fixture applies a header filter from page two, confirms the page reset and draft isolation, and clears the filter while another grid is adjacent. The React 19 / Ant Design fixture checks a narrow viewport, dark theme, Chinese controls, scoped Escape handling, and outside dismissal.
+
+The release candidate passed `pnpm verify:m4` with 72 unit tests, 47 Chromium tests, the packed React 17–19 matrix, and native parity. Both new browser scenarios passed in Firefox, WebKit, and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

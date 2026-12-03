@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { GridColumn } from '@opengrid-ui/core';
+import type { GridQuery } from '../query/contract';
+import { filterValues } from '../query/filters';
+import type { FilterValues } from '../query/filters';
 import type { ColumnPreferences } from '../persistence/preferences';
 import { columnValue } from '../schema/columns';
 import { columnRanks } from '../schema/column-order';
@@ -8,6 +11,7 @@ import type { ProColumn, RowAction } from '../schema/columns';
 import { getValueType } from '../schema/value-types';
 import type { GridEnvironment } from './environment';
 import { ActionMenu } from './action-menu';
+import { ColumnFilter } from './column-filter';
 import type { ProMessages } from './locale';
 
 interface CellOptions {
@@ -15,7 +19,8 @@ interface CellOptions {
   environment: GridEnvironment;
   messages: ProMessages;
   prefs: ColumnPreferences;
-  filter(id: string): void;
+  filters: GridQuery['filters'];
+  filter(id: string, values: FilterValues): void;
 }
 
 function CopyButton({ text, messages }: { text: string; messages: ProMessages }) {
@@ -62,8 +67,8 @@ export function renderColumns<T>(columns: readonly ProColumn<T>[], options: Cell
       const tooltip = help ? environment.tooltip?.(column.tooltip, help) ?? <span title={String(column.tooltip)}>{help}</span> : null;
       const headerActions = <span className="og-pro-column-heading">
         {tooltip}
-        {column.filter && <button type="button" aria-label={messages.filter + ' ' + column.id}
-          onClick={() => options.filter(column.id)}>{messages.filter}</button>}
+        {column.filter && <ColumnFilter column={column} values={filterValues(options.filters, column.id)}
+          locale={options.locale} messages={messages} apply={values => options.filter(column.id, values)} />}
       </span>;
       const pin = prefs.columnPinning.left.includes(column.id) ? 'left' : prefs.columnPinning.right.includes(column.id) ? 'right' : undefined;
       const { pin: priorPin, columns: definitions, value, ...props } = column;

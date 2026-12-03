@@ -142,6 +142,56 @@ describe('query controller', () => {
     await settle();
   });
 
+  it('applies and clears only the column filter without submitting other drafts', async () => {
+    vi.useFakeTimers();
+    const request = vi.fn(async (_query: GridQuery) => data);
+    const committed = { id: 'region', values: ['East'] };
+    const draft = { id: 'region', values: ['West'] };
+    const status = { id: 'status', values: ['Closed'] };
+    const controller = createQueryController({
+      request, defaults: { pagination: paging, filters: [committed] }, autoSearch: 100,
+    });
+    controller.activate();
+    await settle();
+    controller.draft([draft]);
+    controller.filterColumn(status.id, status.values);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(request.mock.calls.map(([query]) => [query.pagination.page, query.filters])).toEqual([
+      [3, [committed]], [1, [committed, status]],
+    ]);
+    expect(controller.getSnapshot().draft).toEqual([draft, status]);
+    controller.filterColumn(status.id, []);
+    await settle();
+    controller.filterColumn(status.id, []);
+    await settle();
+    expect(request.mock.lastCall?.[0].filters).toEqual([committed]);
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(controller.getSnapshot().draft).toEqual([draft]);
+    controller.submit();
+    await settle();
+    expect(request.mock.lastCall?.[0].filters).toEqual([draft]);
+  });
+
+  it('keeps both the draft and committed column value until the controlled host accepts', async () => {
+    const request = vi.fn(async () => data);
+    const onChange = vi.fn();
+    const controller = createQueryController({ request, controlled: { filters: [] }, onChange });
+    controller.activate();
+    await settle();
+    controller.draft(filters);
+    const status = { id: 'status', values: ['Closed'] };
+    controller.filterColumn(status.id, status.values);
+    controller.control({ filters: [] });
+    await settle();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot()).toMatchObject({ query: { filters: [] }, draft: filters });
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ filters: [status] }), { filters: [status] }, 'filter');
+    controller.control({ filters: [status] });
+    await settle();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(controller.getSnapshot()).toMatchObject({ query: { filters: [status] }, draft: [...filters, status] });
+  });
+
   it('handles errors and independent count retries', async () => {
     const request = vi.fn().mockRejectedValueOnce('rows failed').mockResolvedValue(data);
     const requestCounts = vi.fn().mockRejectedValueOnce('counts failed').mockResolvedValue({ all: 12 });

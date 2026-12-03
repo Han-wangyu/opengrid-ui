@@ -109,7 +109,7 @@ function Crud({ language }: { language: Language }) {
   const columns: ProColumn<Invoice>[] = [
     { id: 'id', title: text.invoice, pin: 'left', width: 100, valueType: 'code' },
     { id: 'account', title: text.account, width: 180, query: true, copyable: true },
-    { id: 'status', title: text.status, width: 140, valueType: 'badge', query: true, valueEnum: [
+    { id: 'status', title: text.status, width: 140, valueType: 'badge', query: true, filter: true, valueEnum: [
       { label: text.paid, value: 'paid', color: '#337a57' }, { label: text.draft, value: 'draft', color: '#bc762e' },
     ] },
     { id: 'amount', title: text.amount, width: 160, align: 'right', valueType: 'money', sortable: true },

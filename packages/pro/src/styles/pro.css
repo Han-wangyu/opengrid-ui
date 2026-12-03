@@ -55,3 +55,11 @@
   border: 1px solid var(--og-border, #d9e0e8); border-radius: var(--og-radius, 6px);
   padding: 6px; box-shadow: 0 6px 24px #0002;
 }
+.og-pro.og-column-filter {
+  box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); min-width: 0;
+  max-height: min(20rem, calc(100vh - 16px)); padding: 12px; overscroll-behavior: contain;
+}
+.og-pro .og-pro-column-heading button[data-og-filtered] {
+  border-color: var(--og-primary, #2757cf); color: var(--og-primary, #2757cf);
+}
+.og-theme:has(> .og-column-filter) { z-index: 1; }

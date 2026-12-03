@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.16
+
+### Patch Changes
+
+- Keep header filter edits in a scoped dialog and commit only the selected column.
+
 ## 0.1.15
 
 ### Patch Changes

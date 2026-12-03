@@ -12,6 +12,12 @@ Each visible category level has one stop in the normal tab order. Use the horizo
 
 Focus can move before the host accepts a category. A controlled value determines selection and which results are requested. A host-driven change to the category, filters, or sort order returns to page one when Pro owns pagination. A host-controlled page remains authoritative.
 
+## Column filters
+
+Set `filter: true` to open a column's schema input beside its header. The dialog inherits the owning grid's theme and locale. It starts from the committed value, moves focus to the input, and discards its temporary edits on Escape or outside dismissal. Escape and actions return focus to the filter button.
+
+Search replaces only the committed condition for that column. Clear filter removes it. Each change uses the query controller's normal page reset and controlled-value semantics. The query form reflects the accepted column value and retains its other drafts. The header dialog never schedules its own auto-search.
+
 ## Column order and exports
 
 Set `columnReordering` to enable the Core grips on ProGrid headers. Drag within a pin pane, activate two grips, or move with the arrow keys. The selection checkbox column keeps its position. Whole visible groups carry their hidden columns when moved.

@@ -1,6 +1,8 @@
 import { createStore } from '@opengrid-ui/core/engine';
 import type { ExternalStore } from '@opengrid-ui/core/engine';
 import type { GridQuery, GridRequest, QueryHistory, QueryPatch, QueryReason, QueryResult, TabCountRequest, TabCounts } from './contract';
+import { filterValues, replaceFilter } from './filters';
+import type { FilterValues } from './filters';
 import { requestSlot } from './request-slot';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';
@@ -50,6 +52,7 @@ export interface QueryController<T> extends ExternalStore<QuerySnapshot<T>> {
   reload(): void;
   control(controlled: QueryPatch): void;
   dispatch(patch: QueryPatch, reason: QueryReason): void;
+  filterColumn(id: string, values: FilterValues): void;
   draft(filters: GridQuery['filters']): void;
   submit(): void;
   resetFilters(): void;
@@ -70,7 +73,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let subscribers = 0;
   let restoring = false;
-  let pending: { query: GridQuery; reason: QueryReason; fields: (typeof fields)[number][] } | undefined;
+  let pending: { query: GridQuery; reason: QueryReason; fields: (typeof fields)[number][]; column: string | undefined } | undefined;
 
   function clearDebounce() {
     clearTimeout(debounce);
@@ -103,18 +106,20 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     if (started) store.update(snapshot => ({ ...snapshot, counts: { ...snapshot.counts, status: 'loading', error: undefined } }));
   }
 
-  function commit(next: GridQuery, reason: QueryReason) {
+  function commit(next: GridQuery, reason: QueryReason, column?: string) {
     const state = store.getSnapshot();
     const changed = queryKey(next) !== queryKey(state.query);
     if (!changed && reason !== 'refresh') return;
     const filtersChanged = filterKey(next.filters) !== filterKey(state.query.filters);
-    store.update(snapshot => ({ ...snapshot, query: next, draft: filtersChanged ? next.filters : snapshot.draft }));
+    const draft = column !== undefined ? replaceFilter(state.draft, column, filterValues(next.filters, column))
+      : filtersChanged ? next.filters : state.draft;
+    store.update(snapshot => ({ ...snapshot, query: next, draft }));
     if (changed && reason !== 'history') history?.write(next, 'push');
     load(next);
     if (filtersChanged) loadCounts(next);
   }
 
-  function dispatch(patch: QueryPatch, reason: QueryReason) {
+  function dispatch(patch: QueryPatch, reason: QueryReason, column?: string) {
     clearDebounce();
     const current = store.getSnapshot().query;
     const candidate = { ...current, ...patch };
@@ -123,9 +128,9 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     }
     const changedFields = fields.filter(field => !same(candidate[field], current[field]));
     const deferred = changedFields.filter(field => controlled[field] !== undefined);
-    pending = deferred.length ? { query: candidate, reason, fields: deferred } : undefined;
+    pending = deferred.length ? { query: candidate, reason, fields: deferred, column } : undefined;
     if (changedFields.length) onChange?.(candidate, Object.fromEntries(changedFields.map(field => [field, candidate[field]])), reason);
-    if (!deferred.length) commit(candidate, reason);
+    if (!deferred.length) commit(candidate, reason, column);
   }
 
   function initialize() {
@@ -189,9 +194,13 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
       }
       pending = undefined;
       clearDebounce();
-      commit(next, intent?.reason ?? 'controlled');
+      commit(next, intent?.reason ?? 'controlled', intent?.column);
     },
     dispatch,
+    filterColumn(id, values) {
+      const { filters } = store.getSnapshot().query;
+      if (!same(filterValues(filters, id), values)) dispatch({ filters: replaceFilter(filters, id, values) }, 'filter', id);
+    },
     draft(filters) {
       clearDebounce();
       store.update(snapshot => ({ ...snapshot, draft: filters }));

@@ -34,7 +34,6 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const { state, controller, refresh } = useQuery(props);
   const [selected, setSelected] = useState(props.defaultRowSelection ?? EMPTY_IDS);
   const [fullscreen, setFullscreen] = useState(false);
-  const [filter, setFilter] = useState<string>();
   const workbook = useWorkbookExport(props);
   const selectedIds = props.rowSelection ?? selected;
   const selection = new Set(selectedIds);
@@ -101,7 +100,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
 
   const rendered = renderColumns(columns, {
     environment: env, messages, locale: language, prefs: preferences,
-    filter: id => setFilter(value => value === id ? undefined : id),
+    filters: state.query.filters, filter: controller.filterColumn,
   });
   const settingsColumns = props.toolbar === false ? [] :
     mergeHeaderOrder(columns, preferences.columnOrder, columnTreeIds(rendered)).map(id => schemaById.get(id)!);
@@ -145,7 +144,6 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     ...(props.onCellSelectionChange && { onSelectionChange: props.onCellSelectionChange }),
   };
   const queryFields = leaves.filter(column => column.query);
-  const filterColumn = leaves.find(column => column.id === filter);
   const loading = pageData ? !!pageData.loading : state.status === 'idle' || state.status === 'loading';
   const failed = pageData ? pageData.error != null : state.status === 'error';
   const initialLoading = loading && (pageData ? rows.length === 0 : !state.data && !source);
@@ -164,13 +162,6 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         refresh={refreshAction} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
         xlsx={workbook.start ? () => { void workbook.start?.(snapshot()); } : undefined}
         exporting={workbook.status === 'running'} cancelExport={workbook.cancel}
-      />}
-      {filterColumn && <QueryForm fields={[filterColumn]} options={{}} draft={state.draft} locale={language} messages={messages}
-        change={controller.draft} submit={() => { controller.submit(); setFilter(undefined); }}
-        reset={() => {
-          controller.dispatch({ filters: state.query.filters.filter(item => item.id !== filterColumn.id) }, 'filter');
-          setFilter(undefined);
-        }}
       />}
       {selectable && selectedIds.length > 0 && <div className="og-pro-batch" role="status">
         {props.batchAlertRender?.({ ids: selectedIds, clear: resetSelection }) ??
