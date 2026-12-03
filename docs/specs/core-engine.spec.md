@@ -28,6 +28,8 @@ Pass `columnReordering` to show a grip on every movable Core header. Drag a grip
 
 Leaves and complete groups can move among siblings in the same pin pane. Moving a group moves all its descendants together. A group split across panes anchors each occupied pane. Column widths, sorting, and edit history continue to use column IDs. Spreadsheet selections and cell spans remain at their visual row and column coordinates.
 
+Set `reorderable: false` on a column or group to anchor it. Its grip is hidden and siblings in each occupied pane can move on their own side of it.
+
 ```tsx
 const [order, setOrder] = useState<readonly string[]>([]);
 

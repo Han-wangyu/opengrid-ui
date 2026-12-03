@@ -59,6 +59,7 @@ export async function matrix() {
       writeFile(resolve(cwd, 'package.json'), JSON.stringify({ name: host, version: '1.0.0', private: true, dependencies, devDependencies })),
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
       cp('fixtures/column-order.tsx', resolve(cwd, 'column-order.tsx')),
+      cp('fixtures/pro-column-order.tsx', resolve(cwd, 'pro-column-order.tsx')),
       cp('fixtures/server-tree.tsx', resolve(cwd, 'server-tree.tsx')),
       cp('fixtures/host-page.tsx', resolve(cwd, 'host-page.tsx')),
       cp('fixtures/crud.tsx', resolve(cwd, 'crud.tsx')),

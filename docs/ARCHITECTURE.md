@@ -21,6 +21,8 @@ Core's opt-in column reordering applies sibling preferences to the definitions p
 
 Pro's committed query is distinct from form drafts and asynchronously restored column preferences. One query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. Export consumers receive the query corresponding to the last accepted batch of rows. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
 
+Pro feeds Core header moves into the same column preference as the toolbar. It reconciles the visible heading tree with the schema's hidden leaves and uses the current visible pin panes for export order.
+
 For large local Pro queries, the browser Worker caches sort and filter columns and returns a page of original row positions. Core's compute protocol serves applications that supply full columnar datasets and edit transactions. Both paths avoid feeding the complete row model through TanStack.
 
 When an application supplies [host-owned pages](specs/pro-crud.spec.md#host-owned-pages), Pro keeps the same query intent handling and renders the page supplied by the host. The host controls page loading, retry and the authoritative result metadata.

@@ -4,6 +4,7 @@ import { columnAt, layoutColumns } from './geometry';
 
 interface TestColumn {
   id: string;
+  reorderable?: boolean;
   pin?: 'left' | 'right';
   columns?: readonly TestColumn[];
 }
@@ -59,6 +60,22 @@ it('keeps split groups anchored and keeps ordering inside both inherited and exp
   expect(model.move('missing', { target: 'y', side: 'after' })).toBeUndefined();
   expect(model.move('left', { target: 'other-left', side: 'after' })?.filter(id => id === 'left' || id === 'other-left'))
     .toEqual(['other-left', 'left']);
+});
+
+it('keeps a stationary column in its place without blocking its peers in other panes', () => {
+  const model = createColumnOrder<TestColumn>([
+    { id: 'leading', pin: 'left' },
+    { id: 'selection', pin: 'left', reorderable: false },
+    { id: 'owner', pin: 'left' },
+    { id: 'tenant', pin: 'left' },
+    { id: 'name' }, { id: 'amount' },
+  ], []);
+  expect(model.canMove('selection')).toBe(false);
+  expect(model.neighbor('owner', -1)).toBeUndefined();
+  expect(model.canPlace('owner', { target: 'leading', side: 'before' })).toBe(false);
+  expect(model.move('tenant', { target: 'owner', side: 'before' }))
+    .toEqual(['leading', 'selection', 'tenant', 'owner', 'name', 'amount']);
+  expect(model.neighbor('amount', -1)).toBe('name');
 });
 
 it('hits the virtual center and fixed panes at their displayed coordinates', () => {

@@ -5,6 +5,7 @@ type Side = 'before' | 'after';
 
 interface Column<T> {
   id: string;
+  reorderable?: boolean;
   pin?: Exclude<Pane, null>;
   columns?: readonly T[];
 }
@@ -44,8 +45,8 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
         node.last = node.children[node.children.length - 1]!.last;
         node.panes = new Set(node.children.flatMap(child => [...child.panes]));
       }
-      if (node.panes.size > 1) {
-        // A split group stays anchored in every pane it occupies.
+      if (column.reorderable === false || node.panes.size > 1) {
+        // Fixed headings split the reorder lane in each pane they occupy.
         for (const pane of node.panes) lanes.delete(pane);
       } else {
         const pane = node.panes.values().next().value as Pane;

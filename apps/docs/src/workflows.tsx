@@ -101,7 +101,7 @@ function Crud({ language }: { language: Language }) {
     <Component columns={columns} getRowId={rowId} request={request} requestCounts={tabsCount}
       defaultActiveTab="all" label={text.title} defaultPagination={{ page: 1, pageSize: 3 }}
       tabs={[{ id: 'all', label: text.all }, { id: 'paid', label: text.paid }, { id: 'draft', label: text.draft }]}
-      mode="light" gridLocale={locale(language)} selectable exportXlsx={download} persistence={{ key: 'demo-invoices' }}
+      mode="light" gridLocale={locale(language)} selectable columnReordering exportXlsx={download} persistence={{ key: 'demo-invoices' }}
       form={{ autoSearch: 300 }} />
   </>;
 }

@@ -132,6 +132,14 @@ On Apple M5 Pro with Chromium 159, the median time from Ctrl+A to the status upd
 
 The release candidate passed `pnpm verify:m4` with 63 unit tests, 39 Chromium tests, the packed React 17–19 matrix, and native parity. Both large-selection browser scenarios passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.13
+
+ProGrid header movement and toolbar column settings share the controlled or persisted column order. A moved group keeps its hidden leaves. CSV and Excel exports use the visible columns in their displayed pin panes.
+
+The packed React 17 / Arco scenario moves a group by pointer, reveals a hidden leaf, uses the toolbar to reposition and pin columns, checks both export paths, reloads preferences, and records only one query. The packed React 19 / Ant Design scenario verifies both rejected and accepted controlled changes, Chinese announcements, and keyboard focus.
+
+The release candidate passed `pnpm verify:m4` with 66 unit tests, 41 Chromium tests, the packed React 17–19 matrix, and native parity. Both Pro scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

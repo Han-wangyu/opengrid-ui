@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.13
+
+### Patch Changes
+
+- Connect ProGrid header reordering to its controlled and persistent column preference. Keep hidden leaves with their groups and export visible columns in pin-pane order.
+
 ## 0.1.12
 
 ### Patch Changes

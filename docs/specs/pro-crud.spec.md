@@ -6,6 +6,14 @@ Controlled fields emit change requests. Only new controlled props update the com
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.
 
+## Column order and exports
+
+Set `columnReordering` to enable the Core grips on ProGrid headers. Drag within a pin pane, activate two grips, or move with the arrow keys. The selection checkbox column keeps its position. Whole visible groups carry their hidden columns when moved.
+
+Header moves and toolbar column settings share the `columnOrder` preference. Use `defaultColumnOrder` for an initial preference or pair `columnOrder` with `onColumnOrderChange` for controlled order. The object form of `columnReordering` also accepts `order`, `defaultOrder`, `onOrderChange` and custom grip labels. The top-level Pro order props take precedence over their respective aliases. The emitted preference includes hidden leaves and can be stored through the existing persistence adapter.
+
+CSV and Excel export snapshots enumerate visible schema leaves in the current left, center, and right pane order. The synthetic row selection column is omitted. Export rows and query metadata describe the loaded result.
+
 ## Local datasets
 
 With more than 5,000 local `rows`, Pro runs sorting and filtering in a browser Worker. It extracts the sort and filter columns through the schema accessors and renders the original row objects from the returned positions. Page changes reuse the computed view. An unfiltered, unsorted page uses a direct slice. Small datasets and browsers that cannot load the Worker use the same query rules in process. A supplied `request` or `source` uses its existing data path.

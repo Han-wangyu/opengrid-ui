@@ -15,6 +15,7 @@ export interface GridColumn<T> {
   minWidth?: number;
   maxWidth?: number;
   sortable?: boolean;
+  reorderable?: boolean;
   pin?: 'left' | 'right';
   tanstack?: Partial<ColumnDef<T, unknown>>;
 }

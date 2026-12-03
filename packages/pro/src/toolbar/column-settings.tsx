@@ -3,11 +3,6 @@ import type { ColumnPreferences } from '../persistence/preferences';
 import type { ProMessages } from '../react/locale';
 import type { ProColumn } from '../schema/columns';
 
-export function orderedIds(ids: readonly string[], order: readonly string[]): string[] {
-  const present = new Set(ids);
-  return [...new Set([...order.filter(id => present.has(id)), ...ids])];
-}
-
 export function ColumnSettings<T>({ columns, prefs, change, messages }: {
   columns: readonly ProColumn<T>[];
   prefs: ColumnPreferences;
@@ -16,11 +11,11 @@ export function ColumnSettings<T>({ columns, prefs, change, messages }: {
 }) {
   const moving = useRef<string>();
   const byId = new Map(columns.map(column => [column.id, column]));
-  const ids = orderedIds(columns.map(column => column.id), prefs.columnOrder);
+  const ids = columns.map(column => column.id);
 
-  function move(id: string, before: string) {
+  function move(id: string, target: string) {
     const from = ids.indexOf(id);
-    const to = ids.indexOf(before);
+    const to = ids.indexOf(target);
     if (from < 0 || to < 0 || from === to) return;
     const next = [...ids];
     next.splice(from, 1);
@@ -37,8 +32,9 @@ export function ColumnSettings<T>({ columns, prefs, change, messages }: {
         const pin = prefs.columnPinning.left.includes(id) ? 'left' : prefs.columnPinning.right.includes(id) ? 'right' : '';
         return <li
           key={id} draggable onDragStart={event => { moving.current = id; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', id); }}
-          onDragOver={event => event.preventDefault()}
+          onDragOver={event => { if (moving.current) event.preventDefault(); }}
           onDrop={event => { event.preventDefault(); if (moving.current) move(moving.current, id); moving.current = undefined; }}
+          onDragEnd={() => { moving.current = undefined; }}
         >
           <label><input type="checkbox" checked={prefs.columnVisibility[id] ?? !col.hidden}
             onChange={event => change('columnVisibility', { ...prefs.columnVisibility, [id]: event.currentTarget.checked })} />{label}</label>

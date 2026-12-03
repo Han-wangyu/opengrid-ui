@@ -2,10 +2,10 @@ import React, { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { GridColumn } from '@opengrid-ui/core';
 import type { ColumnPreferences } from '../persistence/preferences';
-import { columnValue, leafColumns } from '../schema/columns';
+import { columnValue } from '../schema/columns';
+import { columnRanks } from '../schema/column-order';
 import type { ProColumn, RowAction } from '../schema/columns';
 import { getValueType } from '../schema/value-types';
-import { orderedIds } from '../toolbar/column-settings';
 import type { GridEnvironment } from './environment';
 import { ActionMenu } from './action-menu';
 import type { ProMessages } from './locale';
@@ -52,8 +52,7 @@ function content<T>(column: ProColumn<T>, row: T, index: number, options: CellOp
 
 export function renderColumns<T>(columns: readonly ProColumn<T>[], options: CellOptions): GridColumn<T>[] {
   const { prefs, messages, environment } = options;
-  const ids = orderedIds(leafColumns(columns).map(column => column.id), prefs.columnOrder);
-  const order = new Map(ids.map((id, index) => [id, index]));
+  const order = columnRanks(columns, prefs.columnOrder);
   function build(source: readonly ProColumn<T>[]): { position: number; column: GridColumn<T> }[] {
     return source.flatMap<{ position: number; column: GridColumn<T> }>(column => {
       const children = column.columns ? build(column.columns) : [];
@@ -69,7 +68,7 @@ export function renderColumns<T>(columns: readonly ProColumn<T>[], options: Cell
       const pin = prefs.columnPinning.left.includes(column.id) ? 'left' : prefs.columnPinning.right.includes(column.id) ? 'right' : undefined;
       const { pin: priorPin, columns: definitions, value, ...props } = column;
       return [{
-        position: children.length ? children[0]!.position : order.get(column.id) ?? 0,
+        position: order.get(column.id) ?? children[0]!.position,
         column: {
           ...props, header: heading, headerActions, value: (row: T, index: number) => content(column, row, index, options),
           ...(pin && { pin }), ...(children.length > 0 && { columns: children.map(child => child.column) }),

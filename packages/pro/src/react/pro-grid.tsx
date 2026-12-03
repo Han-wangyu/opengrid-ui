@@ -4,6 +4,7 @@ import { Grid } from '@opengrid-ui/core';
 import type { GridColumn, GridHandle } from '@opengrid-ui/core';
 import { usePreferences } from '../persistence/use-preferences';
 import type { ColumnPreferences } from '../persistence/preferences';
+import { columnTreeIds, mergeHeaderOrder } from '../schema/column-order';
 import { leafColumns } from '../schema/columns';
 import { Toolbar } from '../toolbar/toolbar';
 import { downloadCSV } from '../toolbar/export';
@@ -21,6 +22,7 @@ import { useQuery } from './use-query';
 
 const heights = { compact: 30, normal: 38, comfortable: 48 };
 const EMPTY_IDS: readonly Key[] = [];
+const RENDERED_COLUMN_ORDER: readonly string[] = [];
 
 export function ProGrid<T>(props: ProGridProps<T>) {
   const { columns, tabs, form, persistence, pageData, label, handle, locale, selectable, getRowId } = props;
@@ -40,11 +42,15 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const total = pageData?.total ?? state.data?.total ?? 0;
   const refreshAction = pageData && !pageData.refresh ? undefined : refresh;
   const leaves = useMemo(() => leafColumns(columns), [columns]);
+  const schemaById = useMemo(() => new Map(leaves.map(column => [column.id, column])), [leaves]);
+  const headerOptions = typeof props.columnReordering === 'object' ? props.columnReordering : undefined;
+  const columnOrder = props.columnOrder ?? headerOptions?.order;
+  const defaultColumnOrder = props.defaultColumnOrder ?? headerOptions?.defaultOrder;
   const { preferences, change } = usePreferences({
     defaults: {
       ...(props.defaultDensity && { density: props.defaultDensity }),
       ...(props.defaultColumnSizing && { columnSizing: props.defaultColumnSizing }),
-      ...(props.defaultColumnOrder && { columnOrder: props.defaultColumnOrder }),
+      ...(defaultColumnOrder && { columnOrder: defaultColumnOrder }),
       ...(props.defaultColumnVisibility && { columnVisibility: props.defaultColumnVisibility }),
       columnPinning: props.defaultColumnPinning ?? {
         left: leaves.filter(column => column.pin === 'left').map(column => column.id),
@@ -54,7 +60,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     controlled: {
       ...(props.density && { density: props.density }),
       ...(props.columnSizing && { columnSizing: props.columnSizing }),
-      ...(props.columnOrder && { columnOrder: props.columnOrder }),
+      ...(columnOrder && { columnOrder }),
       ...(props.columnVisibility && { columnVisibility: props.columnVisibility }),
       ...(props.columnPinning && { columnPinning: props.columnPinning }),
     },
@@ -62,7 +68,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     onChange<K extends keyof ColumnPreferences>(key: K, value: ColumnPreferences[K]) {
       const callbacks: { [K in keyof ColumnPreferences]-?: ((next: ColumnPreferences[K]) => void) | undefined } = {
         density: props.onDensityChange, columnSizing: props.onColumnSizingChange,
-        columnOrder: props.onColumnOrderChange, columnVisibility: props.onColumnVisibilityChange,
+        columnOrder: props.onColumnOrderChange ?? headerOptions?.onOrderChange, columnVisibility: props.onColumnVisibilityChange,
         columnPinning: props.onColumnPinningChange,
       };
       (callbacks[key] as ((next: ColumnPreferences[K]) => void) | undefined)?.(value);
@@ -95,9 +101,11 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     environment: env, messages, locale: language, prefs: preferences,
     filter: id => setFilter(value => value === id ? undefined : id),
   });
+  const settingsColumns = props.toolbar === false ? [] :
+    mergeHeaderOrder(columns, preferences.columnOrder, columnTreeIds(rendered)).map(id => schemaById.get(id)!);
   if (selectable) {
     const selectionColumn: GridColumn<T> = {
-      id: '__og_selection', width: 52, pin: 'left',
+      id: '__og_selection', width: 52, pin: 'left', reorderable: false,
       header: <input type="checkbox" aria-label={messages.selectPage} checked={allChecked} onChange={togglePage} />,
       value: (row, index) => {
         const id = getRowId(row, index);
@@ -119,10 +127,14 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     scrollToRow: api.scrollToRow,
   }));
 
-  const snapshot = () => ({
-    rows: [...rows], columns: leaves.filter(column => preferences.columnVisibility[column.id] ?? !column.hidden),
-    query: (pageData ? pageData.query : state.dataQuery) ?? state.query,
-  });
+  const snapshot = () => {
+    const table = grid.current?.table;
+    const visible = table
+      ? [...table.getLeftLeafColumns(), ...table.getCenterLeafColumns(), ...table.getRightLeafColumns()]
+        .flatMap(column => schemaById.get(column.id) ?? [])
+      : leaves.filter(column => preferences.columnVisibility[column.id] ?? !column.hidden);
+    return { rows: [...rows], columns: visible, query: (pageData ? pageData.query : state.dataQuery) ?? state.query };
+  };
   const spreadsheet = props.spreadsheet && {
     ...schemaSpreadsheet(leaves, props.spreadsheet, language),
     labels: { ...messages.spreadsheet, ...props.spreadsheet.labels },
@@ -145,7 +157,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
       {form !== false && queryFields.length > 0 && <QueryForm fields={queryFields} options={form ?? {}} draft={state.draft}
         locale={language} messages={messages} change={controller.draft} submit={controller.submit} reset={controller.resetFilters} />}
       {props.toolbar !== false && <Toolbar
-        messages={messages} prefs={preferences} columns={leaves} change={change}
+        messages={messages} prefs={preferences} columns={settingsColumns} change={change}
         loading={loading} updatedAt={pageData ? pageData.updatedAt : state.updatedAt} locale={language} fullscreen={fullscreen}
         refresh={refreshAction} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
         xlsx={props.exportXlsx ? () => {
@@ -186,6 +198,11 @@ export function ProGrid<T>(props: ProGridProps<T>) {
           rowLabels={{ expand: messages.expandRow, collapse: messages.collapseRow, drag: messages.dragRow, ...props.rowLabels }}
           {...(props.onViewportError && { onViewportError: props.onViewportError })}
           {...(spreadsheet && { spreadsheet })}
+          {...(props.columnReordering && { columnReordering: {
+            order: RENDERED_COLUMN_ORDER,
+            onOrderChange: (ids: readonly string[]) => change('columnOrder', mergeHeaderOrder(columns, preferences.columnOrder, ids)),
+            labels: { ...messages.columnReordering, ...headerOptions?.labels },
+          } })}
           rowHeight={props.rowHeight ?? heights[preferences.density]} columnWidths={preferences.columnSizing}
           onColumnWidthsChange={value => change('columnSizing', value)}
           sorting={state.query.sorting} onSortChange={sorting => controller.dispatch({ sorting }, 'sort')}
