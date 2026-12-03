@@ -14,3 +14,5 @@ The data plane accepts a columnar dataset, materializes sorted or filtered views
 React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance.
 
 The [milestones](ROADMAP.md) define observable launch criteria. [Package contracts](specs/) and [decision records](adr/) define behavior and document changes.
+
+The first virtualizer uses an eight-million-pixel physical scroll track and arithmetic row coordinates. It measures its live viewport and keeps an overscanned window plus a prefetched worker chunk. The reference benchmark runs Chromium against the production build and records ingestion, paint, sort, scroll traces and heap measurements separately.

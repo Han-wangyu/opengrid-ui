@@ -1,4 +1,5 @@
 import { writeFile, mkdir } from 'node:fs/promises';
+import { benchmark } from './benchmark.mjs';
 import { matrix } from './matrix.mjs';
 import { run } from './process.mjs';
 
@@ -36,12 +37,16 @@ async function e2e(tag) {
   await check('browser', () => pnpm('exec', 'playwright', 'test', ...(tag ? ['--grep', tag] : [])));
 }
 
-if (gate === 'quick') await quick();
-else if (['matrix', 'e2e', 'm0'].includes(gate)) {
-  if (gate === 'm0') await quick();
+if (gate === 'bench') {
+  await check('typescript-build', () => pnpm('build'));
+  if (report.ok) await check('cdp-performance', benchmark);
+} else if (gate === 'quick') await quick();
+else if (['matrix', 'e2e', 'm0', 'm1'].includes(gate)) {
+  if (gate === 'm0' || gate === 'm1') await quick();
   else await check('typescript-build', () => pnpm('build'));
   if (report.ok) await packed();
   if (report.ok && gate !== 'matrix') await e2e(gate === 'm0' ? '@m0' : undefined);
+  if (report.ok && gate === 'm1') await check('cdp-performance', benchmark);
 } else {
   await check('milestone-exit-criteria', () => {
     throw new Error(`The ${gate} acceptance suite has not been implemented yet.`);

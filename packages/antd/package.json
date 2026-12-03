@@ -35,5 +35,8 @@
   },
   "dependencies": {
     "@opengrid-ui/pro": "workspace:^"
+  },
+  "devDependencies": {
+    "antd": "5.0.0"
   }
 }

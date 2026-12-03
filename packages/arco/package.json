@@ -35,5 +35,8 @@
   },
   "dependencies": {
     "@opengrid-ui/pro": "workspace:^"
+  },
+  "devDependencies": {
+    "@arco-design/web-react": "2.62.1"
   }
 }

@@ -50,6 +50,7 @@ export async function matrix() {
     await Promise.all([
       writeFile(resolve(cwd, 'package.json'), JSON.stringify({ name: host, version: '1.0.0', private: true, dependencies, devDependencies })),
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
+      cp('fixtures/theme.tsx', resolve(cwd, 'theme.tsx')),
       cp(`fixtures/${host}/antd-host.tsx`, resolve(cwd, 'antd-host.tsx')),
       cp(`fixtures/${host}/entry.tsx`, resolve(cwd, 'entry.tsx')),
       writeFile(resolve(cwd, 'tsconfig.json'), JSON.stringify({ compilerOptions: {

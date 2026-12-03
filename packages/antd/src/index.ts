@@ -1,2 +1,2 @@
-export { ProGrid } from '@opengrid-ui/pro';
+export { AntdGridTheme, ProGrid } from './theme';
 export type { ProGridProps } from '@opengrid-ui/pro';

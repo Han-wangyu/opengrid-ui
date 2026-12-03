@@ -1,6 +1,7 @@
 import React from 'react';
 import { Button, Message, Modal, Tooltip } from '@arco-design/web-react';
 import { AntHost } from './antd-host';
+import { ThemeFixtures } from './theme';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -18,5 +19,6 @@ export const fixture = (
     <AntHost>
       <AntGrid rows={rows} columns={columns} getRowId={row => row.id} label="Ant Design grid" />
     </AntHost>
+    <ThemeFixtures />
   </React.StrictMode>
 );
