@@ -4,6 +4,7 @@ import { AntHost } from './antd-host';
 import { ThemeFixtures } from './theme';
 import { CrudFixtures } from './crud';
 import { SheetFixture } from './sheet';
+import { EnterpriseFixture } from './enterprise';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -28,4 +29,4 @@ const basic = (
 
 const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
-  : flags.has('sheet') ? <SheetFixture /> : basic;
+  : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture /> : basic;

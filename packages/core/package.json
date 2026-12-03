@@ -25,6 +25,11 @@
       "types": "./dist/engine.d.ts",
       "import": "./dist/engine.js",
       "default": "./dist/engine.js"
+    },
+    "./worker-host": {
+      "types": "./dist/worker/host.d.ts",
+      "import": "./dist/worker/host.js",
+      "default": "./dist/worker/host.js"
     }
   },
   "sideEffects": [
@@ -50,6 +55,9 @@
     "*": {
       "engine": [
         "dist/engine.d.ts"
+      ],
+      "worker-host": [
+        "dist/worker/host.d.ts"
       ]
     }
   }

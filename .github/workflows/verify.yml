@@ -22,6 +22,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - run: rustup target add wasm32-unknown-unknown --toolchain stable
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify:quick

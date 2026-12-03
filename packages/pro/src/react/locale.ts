@@ -1,7 +1,7 @@
 import type { GridLocale } from './environment';
 
 const en = {
-  startDate: 'Start date', endDate: 'End date', label: 'Data grid', search: 'Search', reset: 'Reset', showFilters: 'More filters', hideFilters: 'Fewer filters',
+  expandRow: 'Expand row', collapseRow: 'Collapse row', dragRow: 'Drag row', startDate: 'Start date', endDate: 'End date', label: 'Data grid', search: 'Search', reset: 'Reset', showFilters: 'More filters', hideFilters: 'Fewer filters',
   refresh: 'Refresh', density: 'Density', compact: 'Compact', normal: 'Normal', comfortable: 'Comfortable',
   fullscreen: 'Full screen', exitFullscreen: 'Exit full screen', columns: 'Columns', exportCsv: 'Export CSV',
   exportXlsx: 'Export Excel', more: 'More', copy: 'Copy', copied: 'Copied', loading: 'Loading rows',
@@ -15,7 +15,7 @@ const en = {
 export type ProMessages = typeof en;
 
 const zh: ProMessages = {
-  startDate: '开始日期', endDate: '结束日期', label: '数据表格', search: '查询', reset: '重置', showFilters: '展开筛选', hideFilters: '收起筛选',
+  expandRow: '展开行', collapseRow: '收起行', dragRow: '拖动行', startDate: '开始日期', endDate: '结束日期', label: '数据表格', search: '查询', reset: '重置', showFilters: '展开筛选', hideFilters: '收起筛选',
   refresh: '刷新', density: '密度', compact: '紧凑', normal: '标准', comfortable: '宽松',
   fullscreen: '全屏', exitFullscreen: '退出全屏', columns: '列设置', exportCsv: '导出 CSV',
   exportXlsx: '导出 Excel', more: '更多', copy: '复制', copied: '已复制', loading: '正在加载数据',

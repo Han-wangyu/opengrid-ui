@@ -11,12 +11,14 @@ interface Pending {
 export interface WorkerEngineOptions {
   createWorker?: () => Worker;
   initialEpoch?: number;
+  transferDataset?: boolean;
 }
 
 export class WorkerTransportError extends Error {}
 
 export function createWorkerEngine({
   initialEpoch = 0,
+  transferDataset = false,
   createWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }),
 }: WorkerEngineOptions = {}): ComputeEngine {
   const worker = createWorker();
@@ -50,6 +52,7 @@ export function createWorkerEngine({
 
   function send<T extends Exclude<WorkerResult['kind'], 'error'>>(
     command: WorkerCommand & { kind: T },
+    transfer?: Transferable[],
   ): Promise<Extract<WorkerResult, { kind: T }>> {
     return new Promise((resolve, reject) => {
       if (failure) { reject(failure); return; }
@@ -64,7 +67,7 @@ export function createWorkerEngine({
         },
       });
       try {
-        worker.postMessage(message);
+        worker.postMessage(message, transfer ?? []);
       } catch (error) {
         pending.delete(requestId);
         reject(error);
@@ -76,7 +79,9 @@ export function createWorkerEngine({
     async reset(dataset) {
       epoch++;
       revision = 0;
-      await send({ kind: 'reset', dataset });
+      const transfer = transferDataset ? [...new Set(Object.values(dataset.columns).flatMap(column =>
+        ArrayBuffer.isView(column) && column.buffer instanceof ArrayBuffer ? [column.buffer] : []))] : [];
+      await send({ kind: 'reset', dataset }, transfer);
     },
     async view(id, options) { return (await send({ kind: 'view', id, options })).value; },
     async window(query) { return (await send({ kind: 'window', query })).value; },

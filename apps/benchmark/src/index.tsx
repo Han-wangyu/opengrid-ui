@@ -17,10 +17,11 @@ const params = new URLSearchParams(location.search);
 const initialRows = params.get('rows') === '50000' ? 50_000 : 500_000;
 const columnCount = 28;
 const editable = params.has('sheet');
+const initialWasm = params.get('engine') === 'wasm';
 const identity = (row: ComputedRow) => String(row.sequence);
 
-function Benchmark({ length }: { length: number }) {
-  const { source, scope, timing, sorting, sort, error, setError, commit, restart } = useBenchmark(length, columnCount, editable);
+function Benchmark({ length, wasm }: { length: number; wasm: boolean }) {
+  const { source, scope, timing, sorting, sort, error, setError, commit, restart } = useBenchmark(length, columnCount, editable, wasm);
   const [design, setDesign] = useState<'arco' | 'antd'>('antd');
   const [mode, setMode] = useState<'light' | 'dark'>('light');
   const handle = useRef<GridHandle<ComputedRow>>(null);
@@ -70,6 +71,7 @@ function Benchmark({ length }: { length: number }) {
 
 function App() {
   const [length, setLength] = useState(initialRows);
+  const [wasm, setWasm] = useState(initialWasm);
   return <main>
     <header>
       <div><a href="https://github.com/Han-wangyu/opengrid-ui">OpenGrid</a><h1>Viewport benchmark</h1></div>
@@ -79,7 +81,12 @@ function App() {
         </select>
       </label>
     </header>
-    <Benchmark key={length} length={length} />
+    <label>Engine
+      <select value={wasm ? 'wasm' : 'js'} onChange={event => setWasm(event.currentTarget.value === 'wasm')}>
+        <option value="js">JavaScript Worker</option><option value="wasm">Rust/WASM Worker</option>
+      </select>
+    </label>
+    <Benchmark key={`${length}:${wasm}`} length={length} wasm={wasm} />
   </main>;
 }
 

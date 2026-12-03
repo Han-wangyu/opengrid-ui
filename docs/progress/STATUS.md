@@ -19,7 +19,9 @@ M2 passed `pnpm verify:m2` locally. ProGrid provides query schema, abortable req
 
 M3 passed `pnpm verify:m3` locally. Browser tests copied and filled TSV ranges, verified IME composition and atomic batch validation, and pasted 180 rows across a 500,000-row worker viewport. The sorted projection kept edits after restart, undo and redo.
 
+M4 passed `pnpm verify:m4` locally. The Rust/WebAssembly artifact measured 10.13 kB gzip. The shared engine contract passed ten outcome cases and Chromium measured a 47.7 ms p95 WASM sort at 500,000 rows on the reference machine. Thirteen browser tests covered trees, dynamic heights, merged cells, row drag, pivot, formulas and native XLSX round trips. See [raw benchmark data](../benchmarks/m4-reference.json).
+
 ## Next tasks
 
-- M4 starts with WASM sorting and formulas, followed by enterprise row models, pivot, Excel and charts.
-- npm publishing requires access to the `@opengrid-ui` scope. The M5 pilot requires an authorized React 17 and Arco list page.
+- M5 starts with the bilingual documentation site, agent skill and GitHub release artifacts.
+- The first delivery target is GitHub. npm publishing is deferred. Internal rollout requires a separately verified host pilot.

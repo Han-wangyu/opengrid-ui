@@ -52,3 +52,11 @@
 .og-sheet-menu { position: fixed; z-index: 130; display: grid; min-width: 150px; padding: 4px; box-shadow: 0 6px 24px #0002; }
 .og-sheet-menu button { border: 0; color: inherit; background: transparent; text-align: start; padding: 6px 8px; font: inherit; cursor: pointer; }
 .og-sheet-menu button:hover { background: var(--og-hover, #f5f8fb); }
+.og-sticky-top { position: sticky; top: 0; z-index: 3; }
+.og-sticky-top .og-header { position: relative; }
+.og-rows-bottom { position: sticky; bottom: 0; z-index: 3; }
+.og-row-pinned { position: relative; }
+.og-row-pinned .og-cell { background: var(--og-header, #f4f7fa); }
+.og-detail-row > [role=gridcell] { position: absolute; inset-block: 0; overflow: auto; padding: 8px; background: var(--og-header, #f4f7fa); }
+.og-row-trigger { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 0 6px 0 0; }
+.og-tree-indent { display: inline-block; flex-shrink: 0; }

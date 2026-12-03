@@ -1,0 +1,9 @@
+# 0005. Enterprise plugins and optional WASM
+
+The optional WASM package supplies sorting, numeric set filters and grouped numeric aggregation over typed buffers. The Rust sort is stable and preserves equal values, signed zeros and NaN semantics across both engines. The worker keeps the shared transaction protocol. The WASM bridge copies output across the memory boundary and keeps numeric columns allocated across requests. A separate MIT formula evaluator parses cell references, ranges and expressions, caches results and invalidates transitive dependents.
+
+The expression subset covers arithmetic, comparisons, concatenation, SUM, AVG, AVERAGE, MIN, MAX, COUNT, IF, ROUND, CONCAT and exact VLOOKUP. Formula values carry typed errors. Cross-sheet references and approximate VLOOKUP are outside the v1 subset.
+
+The pivot plugin accepts a server callback with a group path, half-open block range, field projections, sort and filter query, and AbortSignal. Responses supply contiguous rows and the total count. Query invalidation aborts cached work. The block model coalesces identical reads and evicts settled least-recently-used blocks.
+
+The workbook plugin emits Open XML worksheets in a ZIP stream with styled headers, cell styles, widths, merges and multiple sheets. Its reader streams the archive twice to resolve shared strings and sheet names before yielding records. A revision-aware export helper freezes the read snapshot across blocks.

@@ -163,6 +163,18 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         {loading && !state.data && !source && <div className="og-pro-skeleton" role="status">{messages.loading}</div>}
         <Grid<T> columns={rendered} rows={rows} {...(source && { source })} getRowId={getRowId} handle={grid}
           label={label ?? messages.label} {...(height !== undefined && { height })}
+          {...(props.getRowHeight && { getRowHeight: props.getRowHeight })}
+          {...(props.pinnedTopRows && { pinnedTopRows: props.pinnedTopRows })}
+          {...(props.pinnedBottomRows && { pinnedBottomRows: props.pinnedBottomRows })}
+          {...(props.cellSpans && { cellSpans: props.cellSpans })}
+          {...(props.getChildren && { getChildren: props.getChildren })}
+          {...(props.renderDetail && { renderDetail: props.renderDetail })}
+          {...(props.detailHeight !== undefined && { detailHeight: props.detailHeight })}
+          {...(props.expanded && { expanded: props.expanded })}
+          {...(props.defaultExpanded && { defaultExpanded: props.defaultExpanded })}
+          {...(props.onExpandedChange && { onExpandedChange: props.onExpandedChange })}
+          {...(props.onRowMove && { onRowMove: props.onRowMove })}
+          rowLabels={{ expand: messages.expandRow, collapse: messages.collapseRow, drag: messages.dragRow, ...props.rowLabels }}
           {...(props.onViewportError && { onViewportError: props.onViewportError })}
           {...(spreadsheet && { spreadsheet })}
           rowHeight={props.rowHeight ?? heights[preferences.density]} columnWidths={preferences.columnSizing}

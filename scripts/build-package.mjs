@@ -8,10 +8,16 @@ const declarations = spawnSync('tsc', ['-p', 'tsconfig.json'], { stdio: 'inherit
 if (declarations.status !== 0) process.exit(declarations.status ?? 1);
 const entries = ['src/index.ts'];
 if (manifest.name === '@opengrid-ui/core') {
-  entries.push('src/worker.ts', 'src/engine.ts');
+  entries.push('src/worker.ts', 'src/engine.ts', 'src/worker/host.ts');
   await cp('src/styles/grid.css', 'dist/styles.css');
 }
 if (manifest.name === '@opengrid-ui/pro') await cp('src/styles/pro.css', 'dist/styles.css');
+if (manifest.name === '@opengrid-ui/engine-wasm') {
+  const rust = spawnSync('rustup', ['run', 'stable', 'cargo', 'build', '--manifest-path', 'rust/Cargo.toml',
+    '--locked', '--release', '--target', 'wasm32-unknown-unknown'], { stdio: 'inherit' });
+  if (rust.status !== 0) process.exit(rust.status ?? 1);
+  await cp('rust/target/wasm32-unknown-unknown/release/opengrid_wasm.wasm', 'dist/opengrid.wasm');
+}
 await build({
   entryPoints: entries,
   outdir: 'dist',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { computedSource, createDefaultEngine, createRecoveringWorkerEngine, patchCommit } from '@opengrid-ui/core';
+import { computedSource, createDefaultEngine, createRecoveringWorkerEngine, createWorkerEngine, patchCommit } from '@opengrid-ui/core';
 import type { ComputedRow, ComputeEngine, GridRowSource, PatchCommit, RecoveringEngine, SortColumn } from '@opengrid-ui/core';
 import { makeDataset } from './dataset';
 
@@ -13,7 +13,7 @@ declare global {
   interface Window { __opengridBenchmark?: BenchmarkState }
 }
 
-export function useBenchmark(length: number, count: number, editable: boolean) {
+export function useBenchmark(length: number, count: number, editable: boolean, wasm: boolean) {
   const [commit, setCommit] = useState<PatchCommit>();
   const recoverable = useRef<RecoveringEngine | undefined>(undefined);
   const sortingRef = useRef<readonly SortColumn[]>([]);
@@ -34,8 +34,9 @@ export function useBenchmark(length: number, count: number, editable: boolean) {
 
   useEffect(() => {
     window.__opengridBenchmark = {};
-    recoverable.current = editable ? createRecoveringWorkerEngine() : undefined;
-    const active = recoverable.current ?? createDefaultEngine(length);
+    const createWorker = () => new Worker(new URL('./wasm-worker.ts', import.meta.url), { type: 'module' });
+    recoverable.current = editable ? createRecoveringWorkerEngine(wasm ? { createWorker } : {}) : undefined;
+    const active = recoverable.current ?? (wasm ? createWorkerEngine({ createWorker, transferDataset: true }) : createDefaultEngine(length));
     revision.current = 0;
     engine.current = active;
     let live = true;
@@ -63,7 +64,7 @@ export function useBenchmark(length: number, count: number, editable: boolean) {
       engine.current = undefined;
       active.dispose();
     };
-  }, [length, count, clock, editable]);
+  }, [length, count, clock, editable, wasm]);
 
   useEffect(() => {
     const root = scope.current;

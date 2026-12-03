@@ -1,6 +1,6 @@
 import { ColumnStore } from './column-store';
 import { indexView } from './view-index';
-import type { NumericSort } from './view-index';
+import type { NumericFilter, NumericSort } from './view-index';
 import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewportQuery } from './protocol';
 
 interface View {
@@ -10,7 +10,7 @@ interface View {
   dirty: boolean;
 }
 
-export function createColumnEngine(numericSort?: NumericSort): ComputeEngine {
+export function createColumnEngine(numericSort?: NumericSort, numericFilter?: NumericFilter): ComputeEngine {
   let store: ColumnStore | undefined;
   let revision = 0;
   const views = new Map<string, View>();
@@ -30,7 +30,7 @@ export function createColumnEngine(numericSort?: NumericSort): ComputeEngine {
     },
     async view(viewId: string, options: ComputeView) {
       const current = dataset();
-      const index = indexView(current, options, numericSort);
+      const index = indexView(current, options, numericSort, numericFilter);
       const dependencies = new Set([...(options.sort ?? []), ...(options.filters ?? [])].map(column => column.id));
       views.set(viewId, { options, index, dependencies, dirty: false });
       return { viewId, revision, length: index?.length ?? current.length };
@@ -41,7 +41,7 @@ export function createColumnEngine(numericSort?: NumericSort): ComputeEngine {
       const view = views.get(viewId);
       if (!view) throw new Error(`Unknown view ${viewId}`);
       if (view.dirty) {
-        view.index = indexView(current, view.options, numericSort);
+        view.index = indexView(current, view.options, numericSort, numericFilter);
         view.dirty = false;
       }
       const length = view.index?.length ?? current.length;

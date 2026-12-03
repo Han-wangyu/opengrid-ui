@@ -27,5 +27,12 @@
   },
   "scripts": {
     "build": "node ../../scripts/build-package.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@opengrid-ui/core": "workspace:^"
   }
 }

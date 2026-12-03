@@ -69,7 +69,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   }
 
   function markRoot(element: HTMLElement) {
-    const grid = element.closest<HTMLDivElement>('[role=grid]');
+    const grid = element.closest<HTMLDivElement>('[role=grid], [role=treegrid]');
     if (grid) {
       root.current = grid;
       grid.focus({ preventScroll: true });

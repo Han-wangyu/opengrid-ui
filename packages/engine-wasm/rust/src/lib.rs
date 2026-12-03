@@ -1,0 +1,161 @@
+use std::ptr;
+use std::slice;
+
+fn key(value: f64, desc: bool) -> u64 {
+    let encoded = if value.is_nan() {
+        u64::MAX
+    } else {
+        let bits = if value == 0.0 { 0 } else { value.to_bits() };
+        if bits >> 63 == 1 {
+            !bits
+        } else {
+            bits ^ (1 << 63)
+        }
+    };
+    if desc { !encoded } else { encoded }
+}
+
+fn radix_order(values: &[f64], indices: &mut [u32], desc: bool) {
+    if indices.len() < 2 {
+        return;
+    }
+    let keys: Vec<_> = values.iter().map(|&number| key(number, desc)).collect();
+    let key_for = |index: u32| keys[index as usize];
+    let mut spare = vec![0; indices.len()];
+    let mut input: &mut [u32] = indices;
+    let mut output: &mut [u32] = &mut spare;
+    for shift in (0..64).step_by(8) {
+        let mut counts = [0; 256];
+        let byte = |index| ((key_for(index) >> shift) & 255) as usize;
+        for &index in input.iter() {
+            counts[byte(index)] += 1;
+        }
+        let mut position = 0;
+        for count in &mut counts {
+            let amount = *count;
+            *count = position;
+            position += amount;
+        }
+        for &index in input.iter() {
+            let bucket = byte(index);
+            output[counts[bucket]] = index;
+            counts[bucket] += 1;
+        }
+        std::mem::swap(&mut input, &mut output);
+    }
+    // Eight passes place the final order in the caller's original slice.
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn og_allocate(words: usize) -> *mut u64 {
+    Box::into_raw(vec![0u64; words].into_boxed_slice()).cast()
+}
+
+/// # Safety
+/// The pointer and word count describe a live allocation from og_allocate.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn og_release(buffer: *mut u64, words: usize) {
+    unsafe { drop(Box::from_raw(ptr::slice_from_raw_parts_mut(buffer, words))) };
+}
+
+/// # Safety
+/// Pointers describe disjoint allocations sized for their lengths.
+/// Each index is less than length.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn og_sort_numeric(
+    values: *const f64,
+    length: usize,
+    indices: *mut u32,
+    count: usize,
+    descending: u32,
+) {
+    let values = unsafe { slice::from_raw_parts(values, length) };
+    let indices = unsafe { slice::from_raw_parts_mut(indices, count) };
+    radix_order(values, indices, descending != 0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preserves_ties_for_filtered_indices_and_orders_non_finite_values() {
+        let cells = [
+            f64::NAN,
+            -3.0,
+            -0.0,
+            100.0,
+            0.0,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            7.0,
+        ];
+        let mut rows = [0, 6, 4, 2, 3, 1, 5];
+        radix_order(&cells, &mut rows, false);
+        assert_eq!(rows, [6, 1, 4, 2, 3, 5, 0]);
+        radix_order(&cells, &mut rows, true);
+        assert_eq!(rows, [0, 5, 3, 4, 2, 1, 6]);
+        radix_order(&cells, &mut [], true);
+    }
+}
+
+/// # Safety
+/// Pointers describe disjoint allocations with the stated lengths.
+/// Indices address cells within the values allocation.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn og_filter_numeric(
+    values: *const f64,
+    length: usize,
+    indices: *mut u32,
+    count: usize,
+    accepted: *const f64,
+    accepted_count: usize,
+) -> usize {
+    let values = unsafe { slice::from_raw_parts(values, length) };
+    let indices = unsafe { slice::from_raw_parts_mut(indices, count) };
+    let accepted = unsafe { slice::from_raw_parts(accepted, accepted_count) };
+    let mut keys: Vec<_> = accepted.iter().map(|&value| key(value, false)).collect();
+    keys.sort_unstable();
+    let mut found = 0;
+    for offset in 0..indices.len() {
+        let index = indices[offset];
+        if keys
+            .binary_search(&key(values[index as usize], false))
+            .is_ok()
+        {
+            indices[found] = index;
+            found += 1;
+        }
+    }
+    found
+}
+
+/// # Safety
+/// Pointers describe disjoint allocations. Output has groups times four f64 cells.
+/// Every key addresses a group within the output allocation.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn og_aggregate_numeric(
+    values: *const f64,
+    keys: *const u32,
+    length: usize,
+    output: *mut f64,
+    groups: usize,
+) {
+    let values = unsafe { slice::from_raw_parts(values, length) };
+    let keys = unsafe { slice::from_raw_parts(keys, length) };
+    let output = unsafe { slice::from_raw_parts_mut(output, groups * 4) };
+    for cell in output.chunks_exact_mut(4) {
+        cell.copy_from_slice(&[0.0, 0.0, f64::INFINITY, f64::NEG_INFINITY]);
+    }
+    for (&value, &bucket) in values.iter().zip(keys) {
+        if !value.is_finite() {
+            continue;
+        }
+        let start = bucket as usize * 4;
+        let cell = &mut output[start..start + 4];
+        cell[0] += 1.0;
+        cell[1] += value;
+        cell[2] = cell[2].min(value);
+        cell[3] = cell[3].max(value);
+    }
+}

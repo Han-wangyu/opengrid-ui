@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { Grid, reorder } from '@opengrid-ui/core';
+import type { CellValue, GridColumn } from '@opengrid-ui/core';
+import { createFormulaSheet, FormulaError } from '@opengrid-ui/engine-wasm';
+import { PivotSidebar, pivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
+import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
+import { readWorkbook, writeWorkbook } from '@opengrid-ui/plugin-excel';
+import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
+
+interface RecordRow {
+  id: string;
+  name: string;
+  amount: number;
+  region: string;
+  children?: readonly RecordRow[];
+}
+const asia: RecordRow = { id: 'asia', name: 'Asia', amount: 52, region: 'East' };
+const europe: RecordRow = { id: 'europe', name: 'Europe', amount: 46, region: 'West' };
+const regions: RecordRow[] = [
+  { id: 'region', name: 'Regional accounts', amount: 98, region: 'All', children: [asia, europe] },
+  { id: 'platform', name: 'Platform accounts', amount: 22, region: 'East' },
+];
+const flat: RecordRow[] = [asia, europe, regions[1]!];
+const top = [{ id: 'top', name: 'Quarter target', amount: 120, region: 'All' }];
+const bottom = [{ id: 'bottom', name: 'Quarter total', amount: 120, region: 'All' }];
+const getId = (row: RecordRow) => row.id;
+const getChildren = (row: RecordRow) => row.children ?? [];
+const getHeight = (row: RecordRow) => row.id === 'asia' ? 66 : 36;
+const value = (row: RecordRow, id: string): CellValue => id === 'amount' ? row.amount : id === 'region' ? row.region : row.name;
+const columns: GridColumn<RecordRow>[] = [
+  { id: 'name', header: 'Account', width: 230, value: row => row.name },
+  { id: 'region', header: 'Region', width: 120, value: row => row.region },
+  { id: 'amount', header: 'Amount', width: 120, value: row => row.amount },
+];
+
+function PivotExample() {
+  const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
+  const [filters, setFilters] = useState<readonly CellValue[]>([]);
+  const report = pivot(flat.filter(row => !filters.length || filters.includes(row.region)), {
+    rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value,
+  });
+  return <section aria-label="Pivot report" style={{ display: 'grid', gridTemplateColumns: '250px 1fr', gap: 12 }}>
+    <div>
+      <PivotSidebar fields={[{ id: 'region', label: 'Region' }, { id: 'name', label: 'Account' }, { id: 'amount', label: 'Amount', numeric: true }]}
+        value={layout} onChange={setLayout} />
+      <SetFilter label="Region filter" options={uniqueValues(flat, row => row.region)} values={filters} onChange={setFilters} />
+    </div>
+    <Grid rows={report.rows} label="Pivot result" getRowId={row => row.id} columns={[
+      { id: 'dimensions', header: 'Group', value: row => row.dimensions.join(' / ') },
+      ...report.columns.map(column => ({ id: column.id, header: column.dimensions.join(' / ') || 'Amount', value: (row: typeof report.rows[number]) => row.values[column.id] })),
+    ]} />
+  </section>;
+}
+
+export function EnterpriseFixture() {
+  const [array, setArray] = useState(flat);
+  const [formula] = useState(() => createFormulaSheet({ A1: 52, B1: 46, C1: '=SUM(A1:B1)' }));
+  const [sum, setSum] = useState(() => formula.get('C1'));
+  const [firstImported, setFirstImported] = useState('');
+  async function exportWorkbook() {
+    const bytes = await writeWorkbook([{
+      name: 'Accounts', columns: columns.map(column => ({ id: column.id, header: String(column.header) })),
+      rows: array.map(row => [row.name, row.region, row.amount]),
+    }]);
+    const link = document.createElement('a');
+    const href = URL.createObjectURL(new Blob([new Uint8Array(bytes)]));
+    link.href = href;
+    link.download = 'accounts.xlsx';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(href), 0);
+  }
+  return <main style={{ maxWidth: 1000, margin: '20px auto' }}>
+    <Grid
+      rows={regions} columns={columns} label="Regional hierarchy" getRowId={getId} getChildren={getChildren}
+      getRowHeight={getHeight} height={280} pinnedTopRows={top} pinnedBottomRows={bottom}
+      renderDetail={row => <p>Detail for {row.name}</p>} detailHeight={70}
+    />
+    <Grid
+      rows={array} label="Merged rows" columns={columns} getRowId={getId}
+      cellSpans={[{ row: 0, columnId: 'region', colSpan: 2, rowSpan: 2 }]}
+      onRowMove={(from, to) => setArray(current => reorder(current, from.index, to.index))}
+    />
+    <PivotExample />
+    <section aria-label="Formula">
+      <label>First region <input type="number" defaultValue={52} onChange={event => {
+        formula.apply({ A1: event.currentTarget.valueAsNumber });
+        setSum(formula.get('C1'));
+      }} /></label>
+      <output aria-label="Formula result">{sum instanceof FormulaError ? sum.code : sum}</output>
+      <div style={conditionalStyle(0.5, { kind: 'bar', min: 0, max: 1, color: '#f0f0f0' })}>
+        <Sparkline values={[3, 4, 8, 7, 11, 9]} label="Account trend" />
+      </div>
+    </section>
+    <section aria-label="Excel">
+      <button type="button" onClick={() => { void exportWorkbook(); }}>Download workbook</button>
+      <label>Import workbook<input type="file" accept=".xlsx" onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        if (!file) return;
+        void (async () => {
+          for await (const row of readWorkbook(file)) {
+            if (row.row === 2) { setFirstImported(String(row.cells[0] ?? '')); break; }
+          }
+        })();
+      }} /></label>
+      <output>{firstImported}</output>
+    </section>
+  </main>;
+}

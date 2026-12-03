@@ -22,11 +22,11 @@ milestones:
     tasks: [ranges, tsv, keyboard, edit-transactions, history, worker-recovery, ime-e2e]
   - id: M4
     depends_on: [M3]
-    status: in_progress
+    status: verified
     gate: pnpm verify:m4
     tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, wasm, formulas]
   - id: M5
     depends_on: [M4]
-    status: pending
+    status: in_progress
     gate: pnpm verify:m5
     tasks: [bilingual-docs, sandbox, agent-skill, npm, pages, pilot]

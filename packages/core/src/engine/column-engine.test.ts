@@ -70,7 +70,8 @@ describe('columnar compute engine', () => {
   });
 
   it('supports implicit row IDs, mixed values and an accelerated numeric sorter', async () => {
-    const engine = createColumnEngine((ids, values, desc) => ids.sort((a, b) => (desc ? -1 : 1) * (values[a]! - values[b]!)));
+    const engine = createColumnEngine((ids, values, desc, edits) => ids.sort((a, b) =>
+      (desc ? -1 : 1) * ((edits?.get(a) ?? values[a]!) - (edits?.get(b) ?? values[b]!))));
     await engine.reset({ schemaVersion: 1, length: 5, columns: {
       score: new Float64Array([5, 4, 3, 2, 1]), mixed: [null, 'word', 2, false, 1],
     } });
@@ -91,4 +92,18 @@ describe('columnar compute engine', () => {
     await engine.view('reverse', { sort: [{ id: 'score', desc: true }] });
     expect((await engine.window({ ...read('reverse'), columnIds: ['score'] })).rowIds).toEqual(['0', '2', '3', '1', '4']);
   });
+});
+
+it('pushes numeric set filters to the backend while preserving string filtering', async () => {
+  const filtering = (index: Uint32Array, values: Float64Array | Int32Array, allowed: readonly number[], edits: ReadonlyMap<number, number>) =>
+    index.filter(slot => allowed.includes(edits.get(slot) ?? values[slot]!));
+  const engine = createColumnEngine(undefined, filtering);
+  await engine.reset(input);
+  const definition = { filters: [{ id: 'price', values: [20, 30] }, { id: 'name', values: ['C'] }] };
+  await engine.view('filtered', definition);
+  expect((await engine.window(read('filtered'))).rowIds).toEqual(['c', 'b']);
+  await engine.view('mixed-filter', { filters: [{ id: 'price', values: [20, 'string'] }] });
+  expect((await engine.window(read('mixed-filter'))).rowIds).toEqual(['b', 'd']);
+  await engine.edit({ txId: 'rev1', baseRevision: 0, schemaVersion: 1, mode: 'cells', changes: [{ rowId: 'c', columnId: 'price', value: 'bad' }] });
+  expect((await engine.window(read('filtered', 1))).rowIds).toEqual(['b']);
 });

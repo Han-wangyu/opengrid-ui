@@ -9,3 +9,5 @@ export type { ComputedRow } from './react/computed-source';
 export { createRecoveringWorkerEngine } from './worker/recovery';
 export type { RecoveringEngine, RecoveringWorkerOptions } from './worker/recovery';
 export type { SheetLabels, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';
+export { startComputeWorker } from './worker/host';
+export type { CellSpan } from './react/cell-spans';

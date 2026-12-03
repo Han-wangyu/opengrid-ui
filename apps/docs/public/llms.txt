@@ -40,6 +40,8 @@ Pro's committed query is distinct from form drafts and asynchronously restored c
 
 Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. The edit interface accepts an authoritative transaction ACK and inverse patches. A recovering Worker client replays confirmed batches against the retained dataset, rebuilds active views and then resumes queued work.
 
+Enterprise features are explicit imports. Core supports pinned rows, dynamic heights, local cell spans, row drag, trees and nested details. The pivot plugin owns grouping, aggregation, filters and server-side blocks. The Excel plugin owns streamed file IO. Chart rendering and a chart adapter contract live separately. The Rust worker shares the JS transaction and viewport contract while providing native numeric sorting, filters and aggregates.
+
 # Roadmap
 
 | Milestone | Deliverables | Exit criteria |

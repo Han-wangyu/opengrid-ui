@@ -2,7 +2,7 @@ import { createWorkerEngine, WorkerTransportError } from './client';
 import type { WorkerEngineOptions } from './client';
 import type { ComputeEngine, ComputeView, Dataset, EditBatch } from '../engine/protocol';
 
-export interface RecoveringWorkerOptions extends WorkerEngineOptions {
+export interface RecoveringWorkerOptions extends Omit<WorkerEngineOptions, 'transferDataset' | 'initialEpoch'> {
   onRestart?(): void;
 }
 

@@ -27,5 +27,8 @@
   },
   "scripts": {
     "build": "node ../../scripts/build-package.mjs"
+  },
+  "devDependencies": {
+    "@opengrid-ui/core": "workspace:^"
   }
 }

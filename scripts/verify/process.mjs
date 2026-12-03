@@ -16,7 +16,10 @@ export function run(command, args, { cwd, silent = false } = {}) {
     child.on('error', reject);
     child.on('close', code => {
       if (code === 0) resolve(output);
-      else reject(new Error(`${command} ${args.join(' ')} exited ${code}${silent ? '\n' + errors + output : ''}`));
+      else {
+        const details = (errors + output).split('\n').map(line => line.slice(0, 400)).slice(-35).join('\n');
+        reject(new Error(`${command} ${args.join(' ')} exited ${code}${silent ? '\n' + details : ''}`));
+      }
     });
   });
 }

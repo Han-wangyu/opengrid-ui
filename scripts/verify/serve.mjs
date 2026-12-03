@@ -4,7 +4,7 @@ import { resolve, sep, extname } from 'node:path';
 
 const base = resolve('artifacts/matrix');
 const benchmark = resolve('apps/benchmark/dist');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
 createServer(async (request, response) => {
   try {
     const pathname = new URL(request.url, 'http://localhost').pathname;

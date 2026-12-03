@@ -9,6 +9,7 @@ const budgets = {
   paint50kMs: 30,
   paint500kMs: 120,
   sort500kMs: 350,
+  wasmSort500kMs: 80,
   fps: 58,
   blankFrames: 0,
   longTasks: 0,
@@ -18,8 +19,8 @@ function p95(samples) {
   return [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1];
 }
 
-async function load(page, rows) {
-  await page.goto(`${origin}/benchmark/?rows=${rows}`, { waitUntil: 'domcontentloaded' });
+async function load(page, rows, engine = 'js') {
+  await page.goto(`${origin}/benchmark/?rows=${rows}&engine=${engine}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.__opengridBenchmark?.paintMs === 'number');
   return page.evaluate(() => window.__opengridBenchmark);
 }
@@ -85,7 +86,7 @@ async function traceSample(browser, page) {
   return { ...result, heapBytes: metrics.JSHeapUsedSize, chromium: browser.version() };
 }
 
-export async function benchmark() {
+export async function benchmark({ includeWasm = false } = {}) {
   await mkdir(resultsDir, { recursive: true });
   const server = new AbortController();
   const child = await import('node:child_process').then(({ spawn }) => spawn('node', ['scripts/verify/serve.mjs'], {
@@ -119,14 +120,25 @@ export async function benchmark() {
       }
     }
     const scroll = await traceSample(browser, page);
+    const wasmSort = [];
+    if (includeWasm) {
+      for (let index = 0; index < runs; index++) {
+        await load(page, 500_000, 'wasm');
+        await page.getByRole('button', { name: 'Revenue' }).click();
+        await page.waitForFunction(() => typeof window.__opengridBenchmark?.sortMs === 'number');
+        wasmSort.push(await page.evaluate(() => window.__opengridBenchmark.sortMs));
+      }
+    }
     const report = {
       machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model },
       runs, budgets, samples,
       paint50kMs: p95(samples.paint50k), paint500kMs: p95(samples.paint500k),
       sort500kMs: p95(samples.sort500k), scroll,
+      ...(includeWasm && { wasmSort500kMs: p95(wasmSort), wasmSortSamples: wasmSort }),
     };
     const ok = report.paint50kMs < budgets.paint50kMs && report.paint500kMs < budgets.paint500kMs
       && report.sort500kMs < budgets.sort500kMs && scroll.fps >= budgets.fps
+      && (!includeWasm || report.wasmSort500kMs < budgets.wasmSort500kMs)
       && scroll.blankFrames === budgets.blankFrames && scroll.longTasks.length === budgets.longTasks;
     await writeFile(`${resultsDir}/report.json`, JSON.stringify({ ...report, ok }, null, 2) + '\n');
     if (!ok) throw new Error(`Benchmark budgets missed. ${JSON.stringify(report)}`);

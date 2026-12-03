@@ -52,6 +52,7 @@ export async function matrix() {
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
       cp('fixtures/crud.tsx', resolve(cwd, 'crud.tsx')),
       cp('fixtures/sheet.tsx', resolve(cwd, 'sheet.tsx')),
+      cp('fixtures/enterprise.tsx', resolve(cwd, 'enterprise.tsx')),
       cp('fixtures/theme.tsx', resolve(cwd, 'theme.tsx')),
       cp(`fixtures/${host}/antd-host.tsx`, resolve(cwd, 'antd-host.tsx')),
       cp(`fixtures/${host}/entry.tsx`, resolve(cwd, 'entry.tsx')),
