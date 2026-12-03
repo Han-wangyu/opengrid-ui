@@ -1,8 +1,11 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { hosts } from '../../fixtures/hosts.mjs';
 import { run } from './process.mjs';
+
+const checkPackageTypes = fileURLToPath(new URL('./package-types.mjs', import.meta.url));
 
 export async function pack(output) {
   await mkdir(output, { recursive: true });
@@ -65,6 +68,7 @@ export async function matrix() {
       cp('fixtures/schema-sheet.tsx', resolve(cwd, 'schema-sheet.tsx')),
       cp('fixtures/enterprise.tsx', resolve(cwd, 'enterprise.tsx')),
       cp('fixtures/theme.tsx', resolve(cwd, 'theme.tsx')),
+      cp('fixtures/package-exports.mts', resolve(cwd, 'package-exports.mts')),
       cp(`fixtures/${host}/antd-host.tsx`, resolve(cwd, 'antd-host.tsx')),
       cp(`fixtures/${host}/entry.tsx`, resolve(cwd, 'entry.tsx')),
       writeFile(resolve(cwd, 'tsconfig.json'), JSON.stringify({ compilerOptions: {
@@ -94,11 +98,16 @@ export async function matrix() {
       }
     }
     assertReact(versions);
+    const typeChecks = [];
     for (const version of spec.compilers) {
-      await run('node', [`node_modules/ts${version[0]}/bin/tsc`, '--noEmit'], { cwd, silent: true });
+      const compiler = 'ts' + version[0];
+      const resolvers = ['Node16', 'NodeNext', ...(version[0] === '5' ? ['Bundler'] : [])];
+      await run('node', [`node_modules/${compiler}/bin/tsc`, '--noEmit'], { cwd, silent: true });
+      await run('node', [checkPackageTypes, compiler, ...resolvers], { cwd, silent: true });
+      typeChecks.push({ version, resolvers: ['Node10', ...resolvers] });
     }
     await run('node', ['node_modules/vite/bin/vite.js', 'build'], { cwd, silent: true });
-    return { host, react: spec.react, typescript: spec.compilers, licenses: Object.keys(licenses).length };
+    return { host, react: spec.react, typescript: spec.compilers, typeChecks, licenses: Object.keys(licenses).length };
   }));
   const failures = results.filter(result => result.status === 'rejected');
   if (failures.length) throw new Error(failures.map(result => result.reason.message).join('\n'));

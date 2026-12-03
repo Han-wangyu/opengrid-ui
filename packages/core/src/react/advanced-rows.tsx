@@ -12,9 +12,17 @@ interface GridNode<T> {
   detail: boolean;
 }
 
+interface RowModel<T> {
+  rows: readonly T[];
+  nodes: GridNode<T>[] | undefined;
+  offsets: Float64Array | undefined;
+  active: ReadonlySet<Key>;
+  toggle(id: Key): void;
+}
+
 const empty: readonly never[] = [];
 
-export function useRowModel<T>(props: GridProps<T>, fallback: number) {
+export function useRowModel<T>(props: GridProps<T>, fallback: number): RowModel<T> {
   const local = props.rows ?? empty;
   const [defaultExpanded, setExpanded] = useState<readonly Key[]>(props.defaultExpanded ?? empty);
   const expanded = props.expanded ?? defaultExpanded;

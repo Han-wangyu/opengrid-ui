@@ -8,4 +8,8 @@
 
 Use explicit versions for release probes. React 19 hosts install both upstream compatibility entry points. Ant Design feedback uses `App.useApp()`. React 17 can mount through `ReactDOM.render`. Its dependencies never statically import `react-dom/client`.
 
-Fixtures install npm tarballs with strict peers and verification checks that every React dependency resolves the expected version. Vite builds the applications before real-browser interaction tests. `skipLibCheck` follows the host convention for third-party declarations. TypeScript still parses the entire exported declaration chain and typechecks fixture call sites.
+Fixtures install npm tarballs with strict peers and verify that every React dependency resolves the expected version. Vite builds the applications before real-browser interaction tests.
+
+Each compiler checks the application fixture with legacy Node resolution. A separate ESM fixture imports all nine packages and the Core `engine` and `worker-host` subpaths with `Node16` and `NodeNext` resolution. TypeScript 5 also checks `Bundler` resolution. These checks report diagnostics for the fixture and every shipped OpenGrid declaration, with third-party semantic diagnostics outside the gate.
+
+Published declarations use explicit ESM relative specifiers and are checked with TypeScript 4.9 wherever the host matrix supports that compiler.

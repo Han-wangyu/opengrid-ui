@@ -114,6 +114,14 @@ An in-process comparison on Apple M5 Pro and Node 22.23.5 measured a 500,000-row
 
 The release candidate passed `pnpm verify:m4` with 62 unit tests, 37 Chromium tests, the packed React 17–19 matrix and native parity. Four spreadsheet scenarios also passed in Firefox and WebKit. The three 500,000-row scenarios passed through the Bun 1.4.4 test runner.
 
+## v0.1.11
+
+Published declarations resolve with Node16 and NodeNext. TypeScript 4.9 can read the row-layout types, and the Ant Design migration adapter references column types through the public package entry.
+
+The packed matrix passes 18 host, compiler, and module-resolution combinations across React 17–19. The ESM probe imports all nine packages and both Core JavaScript subpaths and typechecks every shipped OpenGrid declaration. The same Node16 probe reproduced missing exports and typed array errors on v0.1.10.
+
+The release candidate passed `pnpm verify:m4` with 62 unit tests, 37 Chromium tests and the native parity checks. All three packed browser hosts passed the smoke scenario in Chromium, Firefox, and WebKit. The five modern TypeScript profiles in the React 17 host also passed with Bun 1.4.4 running the declaration checker.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

@@ -1,7 +1,7 @@
 import { MAX_SCROLL_HEIGHT } from './geometry';
 import type { RowWindow } from './geometry';
 
-export function offsetsFor(heights: readonly number[]) {
+export function offsetsFor(heights: readonly number[]): Float64Array {
   const offsets = new Float64Array(heights.length + 1);
   for (let index = 0; index < heights.length; index++) {
     const height = heights[index]!;

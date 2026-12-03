@@ -1,12 +1,45 @@
 import { build } from 'esbuild';
-import { cp, mkdir, readFile, rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import ts from 'typescript';
+
+async function writeEsmDeclarations(directory) {
+  const entries = await readdir(resolve(directory), { recursive: true, withFileTypes: true });
+  const paths = new Set(entries.filter(entry => entry.isFile() && entry.name.endsWith('.d.ts'))
+    .map(entry => join(entry.parentPath, entry.name)));
+
+  function moduleSpecifier(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return node.moduleSpecifier;
+    if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) return node.argument.literal;
+  }
+
+  await Promise.all([...paths].map(async path => {
+    const input = await readFile(path, 'utf8');
+    const source = ts.createSourceFile(path, input, ts.ScriptTarget.Latest);
+    const edits = [];
+    function visit(node) {
+      const specifier = moduleSpecifier(node);
+      if (specifier && ts.isStringLiteral(specifier) && /^\.{1,2}(\/|$)/.test(specifier.text)) {
+        const target = resolve(dirname(path), specifier.text);
+        const suffix = paths.has(target + '.d.ts') ? '.js' : paths.has(join(target, 'index.d.ts')) ? '/index.js' : '';
+        if (suffix) edits.push({ at: specifier.end - 1, suffix });
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(source);
+    if (!edits.length) return;
+    let output = input;
+    for (const { at, suffix } of edits.reverse()) output = output.slice(0, at) + suffix + output.slice(at);
+    await writeFile(path, output);
+  }));
+}
 
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 await rm('dist', { recursive: true, force: true });
 const declarations = spawnSync('tsc', ['-p', 'tsconfig.json'], { stdio: 'inherit' });
 if (declarations.status !== 0) process.exit(declarations.status ?? 1);
+await writeEsmDeclarations('dist');
 const entries = ['src/index.ts'];
 const alias = {};
 if (manifest.name === '@opengrid-ui/core') {

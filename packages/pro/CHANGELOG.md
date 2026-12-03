@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.11
+
+### Patch Changes
+
+- Fix declarations for Node16 and NodeNext resolution. Keep published typed array signatures compatible with TypeScript 4.9 and check all shipped declarations in packed React 17–19 hosts.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.11
+
 ## 0.1.10
 
 ### Patch Changes

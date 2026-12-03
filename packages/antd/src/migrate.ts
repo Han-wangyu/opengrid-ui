@@ -1,14 +1,15 @@
 import { isValidElement } from 'react';
 import type { ReactNode } from 'react';
-import type { ColumnGroupType, ColumnType } from 'antd/es/table/interface';
+import type { TableColumnsType } from 'antd';
 import { migrateColumn, migrationFields } from '@opengrid-ui/pro';
 import type { MigrationDiagnostic, MigrationResult, ProColumn } from '@opengrid-ui/pro';
 
 const supported = [...migrationFields, 'render', 'hidden'];
+type AntdColumn<T> = TableColumnsType<T>[number];
 
-export function fromAntdColumns<T>(source: readonly (ColumnGroupType<T> | ColumnType<T>)[]): MigrationResult<T> {
+export function fromAntdColumns<T>(source: readonly AntdColumn<T>[]): MigrationResult<T> {
   const diagnostics: MigrationDiagnostic[] = [];
-  function convert(column: ColumnGroupType<T> | ColumnType<T>, index: string): ProColumn<T> {
+  function convert(column: AntdColumn<T>, index: string): ProColumn<T> {
     const group = 'children' in column ? column.children : undefined;
     const dataIndex = 'dataIndex' in column ? column.dataIndex : undefined;
     const field = dataIndex === undefined ? undefined : (Array.isArray(dataIndex) ? dataIndex : [dataIndex]).map(String);
