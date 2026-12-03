@@ -4,14 +4,13 @@ import '@arco-design/web-react/dist/css/arco.css';
 import '@opengrid-ui/core/styles.css';
 import '@opengrid-ui/pro/styles.css';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import { Grid } from '@opengrid-ui/core';
 import type { CellValue } from '@opengrid-ui/core';
 import { createFormulaSession, FormulaError } from '@opengrid-ui/engine-wasm';
 import type { FormulaValue } from '@opengrid-ui/engine-wasm';
-import { writeWorkbook, readCSV, readWorkbook } from '@opengrid-ui/plugin-excel';
 import { PivotSidebar, usePivot } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
@@ -19,6 +18,8 @@ import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
 import { ChartExample } from './chart-example';
 import { messages } from './locale';
 import type { Language } from './locale';
+
+const ServerGroups = lazy(() => import('./server-groups').then(module => ({ default: module.ServerGroups })));
 
 const words = {
   en: {
@@ -64,6 +65,7 @@ const request: GridRequest<Invoice> = async query => {
 };
 
 async function download({ rows, columns }: Pick<ExportSnapshot<Invoice>, 'rows' | 'columns'>) {
+  const { writeWorkbook } = await import('@opengrid-ui/plugin-excel');
   const bytes = await writeWorkbook([{
     name: 'Invoices',
     columns: columns.map(column => ({ id: column.id, header: String(column.title ?? column.id), width: 16 })),
@@ -188,6 +190,7 @@ function Excel({ language }: { language: Language }) {
   const [rows, setRows] = useState<readonly (readonly CellValue[])[]>([]);
   const [error, setError] = useState('');
   const read = async (file: File) => {
+    const { readCSV, readWorkbook } = await import('@opengrid-ui/plugin-excel');
     const preview: CellValue[][] = [];
     if (file.name.toLowerCase().endsWith('.csv')) {
       for await (const row of readCSV(file)) { preview.push(row); if (preview.length === 40) break; }
@@ -219,7 +222,7 @@ function Excel({ language }: { language: Language }) {
   </>;
 }
 
-const demos = { crud: Crud, pivot: Pivot, formula: Formulas, excel: Excel, charts: ChartExample };
+const demos = { crud: Crud, pivot: Pivot, formula: Formulas, excel: Excel, charts: ChartExample, server: ServerGroups };
 export function Workflows({ language }: { language: Language }) {
   const [active, setActive] = useState<keyof typeof demos>('crud');
   const Demo = demos[active];
@@ -228,6 +231,8 @@ export function Workflows({ language }: { language: Language }) {
       {(Object.keys(demos) as (keyof typeof demos)[]).map(key => <button key={key} type="button" role="tab"
         onClick={() => setActive(key)} aria-selected={active === key}>{messages[language][key]}</button>)}
     </div>
-    <div role="tabpanel" aria-label={messages[language][active]}><Demo language={language} /></div>
+    <div role="tabpanel" aria-label={messages[language][active]}>
+      <Suspense fallback={<p role="status">{messages[language].loading}</p>}><Demo language={language} /></Suspense>
+    </div>
   </div>;
 }

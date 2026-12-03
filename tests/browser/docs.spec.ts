@@ -22,6 +22,11 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   await expect(page.getByRole('heading', { name: '在浏览器里操作 50 万行' })).toBeVisible();
   await expect(page.getByRole('link', { name: '同屏对比计算引擎' })).toHaveAttribute('href', './benchmark/?engine=compare&lang=zh');
   await expect(page.frameLocator('iframe[title="在浏览器里操作 50 万行"]').getByRole('grid', { name: '压测表格' })).toHaveAttribute('aria-rowcount', '500002');
+  await page.getByRole('tab', { name: '服务端分组' }).click();
+  const grouped = page.getByRole('treegrid', { name: '服务端账户' });
+  await grouped.getByRole('gridcell', { name: /东区$/ }).locator('..').getByRole('button', { name: '展开分组' }).click();
+  await expect(grouped.getByRole('gridcell', { name: /沿海$/ })).toBeVisible();
+  await expect(grouped.getByRole('gridcell', { name: /西区$/ })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Agent Skill' })).toHaveAttribute('href', './agent-skill.md');
   const skill = await page.request.get('/docs/agent-skill.md');
   expect(await skill.text()).toContain('name: opengrid');

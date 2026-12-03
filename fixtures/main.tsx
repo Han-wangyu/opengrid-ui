@@ -9,6 +9,7 @@ import { EnterpriseFixture } from './enterprise';
 import { LocalWorkerFixture } from './local-worker';
 import { NativePivotFixture } from './native-pivot';
 import { ColumnOrderFixture } from './column-order';
+import { ServerTreeFixture } from './server-tree';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -33,6 +34,7 @@ const basic = (
 
 const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrderFixture controlled={flags.get('column-order') === 'controlled'} /></React.StrictMode>
+  : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />

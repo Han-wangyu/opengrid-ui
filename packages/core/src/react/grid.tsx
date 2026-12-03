@@ -2,7 +2,7 @@ import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } fr
 import type { Key } from 'react';
 import { columnWindow, physicalRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
-import { PinnedRows, useRowModel } from './advanced-rows';
+import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { cellOverlays } from './cell-spans';
 import { useColumns } from './columns';
 import { HeaderRows, HEADER_HEIGHT } from './header';
@@ -76,7 +76,7 @@ export function Grid<T>(props: GridProps<T>) {
     },
   });
   const active = sheet.active;
-  const activeId = active && active.row >= visible.start && active.row < visible.start + visible.rows.length
+  const activeId = active && visible.rows[active.row - visible.start]
     && boxes.some(box => box.index === active.column) ? sheet.cellId(active) : undefined;
 
   useImperativeHandle(props.handle, () => ({
@@ -87,7 +87,7 @@ export function Grid<T>(props: GridProps<T>) {
   return (<>
     <div
       className={['og-grid', props.className].filter(Boolean).join(' ')}
-      role={props.getChildren ? 'treegrid' : 'grid'} aria-label={label}
+      role={props.getChildren || source?.tree ? 'treegrid' : 'grid'} aria-label={label}
       aria-rowcount={length + headerCount + pinnedCount} aria-colcount={layout.boxes.length} style={props.style}
       {...(sheet.enabled && {
         tabIndex: 0, 'aria-activedescendant': activeId, 'aria-multiselectable': true,
@@ -106,11 +106,16 @@ export function Grid<T>(props: GridProps<T>) {
           </div>
           <div className="og-body" role="rowgroup" style={{ height: range.height }}>
             {visible.rows.map((row, ordinal) => {
+              if (!row) return null;
               const rowIndex = visible.start + ordinal;
               const offset = offsetAt(rowIndex);
               const top = range.top + offset - offsetAt(range.start);
               const height = offsetAt(rowIndex + 1) - offset;
               const node = nodes?.[rowIndex];
+              const tree = row.tree ?? (node && {
+                depth: node.depth,
+                ...(node.branch && { branch: { expanded: expanded.has(node.id), toggle: () => toggle(node.id) } }),
+              });
               if (node?.detail) return <div key={row.id} className="og-row og-detail-row" role="row"
                 aria-rowindex={rowIndex + dataIndex} style={{ top, height }}>
                 <div role="gridcell" aria-colspan={layout.boxes.length} style={{ left: viewport.left, width: viewport.width }}>
@@ -119,8 +124,9 @@ export function Grid<T>(props: GridProps<T>) {
               </div>;
               return <div
                 key={row.id} className="og-row" role="row" aria-rowindex={rowIndex + dataIndex}
-                aria-level={props.getChildren && node ? node.depth + 1 : undefined}
-                aria-expanded={node?.branch ? expanded.has(node.id) : undefined}
+                aria-level={tree && (props.getChildren || source?.tree) ? tree.depth + 1 : undefined}
+                aria-expanded={tree?.branch?.expanded}
+                aria-busy={row.tree?.branch?.pending || undefined}
                 data-og-row-index={rowIndex} style={{ top, height }}
                 onDragOver={props.onRowMove ? event => event.preventDefault() : undefined}
                 onDrop={props.onRowMove ? event => {
@@ -156,10 +162,7 @@ export function Grid<T>(props: GridProps<T>) {
                   >
                     {editing ? sheet.renderEditor()
                       : <>
-                        {rendered.index === 0 && node && <span className="og-tree-indent" style={{ width: node.depth * 14 }} />}
-                        {rendered.index === 0 && node?.branch && <button type="button" className="og-row-trigger"
-                          aria-label={expanded.has(node.id) ? props.rowLabels?.collapse ?? 'Collapse row' : props.rowLabels?.expand ?? 'Expand row'}
-                          aria-expanded={expanded.has(node.id)} onClick={() => toggle(node.id)}>{expanded.has(node.id) ? '▾' : '▸'}</button>}
+                        {rendered.index === 0 && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
                         {rendered.index === 0 && props.onRowMove && <button type="button" className="og-row-trigger" draggable
                           aria-label={props.rowLabels?.drag ?? 'Drag row'} onDragStart={event => {
                             dragRow.current = { id: row.id, index: rowIndex };

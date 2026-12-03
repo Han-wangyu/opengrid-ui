@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.7
+
+### Patch Changes
+
+- Add inline server-side group expansion through `useServerTree` and a virtual Core tree source. Read blocks by path, retain visible siblings, retry failed groups, and discard late replies when the query changes.
+
 ## 0.1.6
 
 ### Patch Changes

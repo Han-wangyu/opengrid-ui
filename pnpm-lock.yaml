@@ -246,6 +246,9 @@ importers:
       react:
         specifier: ^17.0.2 || ^18.0.0 || ^19.0.0
         version: 19.2.0
+      use-sync-external-store:
+        specifier: 1.6.0
+        version: 1.6.0(react@19.2.0)
     devDependencies:
       '@opengrid-ui/core':
         specifier: workspace:^
@@ -253,6 +256,9 @@ importers:
       '@opengrid-ui/engine-wasm':
         specifier: workspace:^
         version: link:../engine-wasm
+      '@types/use-sync-external-store':
+        specifier: ^1.5.0
+        version: 1.7.0
 
   packages/pro:
     dependencies:
@@ -6223,6 +6229,10 @@ snapshots:
       tslib: 2.9.1
     optionalDependencies:
       '@types/react': 19.3.3
+
+  use-sync-external-store@1.6.0(react@19.2.0):
+    dependencies:
+      react: 19.2.0
 
   use-sync-external-store@1.6.0(react@19.3.1):
     dependencies:

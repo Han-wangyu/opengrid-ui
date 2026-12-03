@@ -31,11 +31,6 @@ test('@m4 pivots filters, calculates formulas, renders charts, and roundtrips a 
   await pivot.getByRole('checkbox', { name: /West/ }).check();
   await expect(report.getByRole('row', { name: /East/ })).toHaveCount(0);
   await expect(report.getByRole('row', { name: /West.*46/ })).toBeVisible();
-  const server = page.getByRole('region', { name: 'Server-side blocks' });
-  await expect(server.getByRole('gridcell', { name: 'Overview 1', exact: true })).toBeVisible();
-  await server.getByRole('button', { name: 'Open East group' }).click();
-  await expect(server.getByRole('gridcell', { name: 'East 1', exact: true })).toBeVisible();
-  await expect(server.getByRole('gridcell', { name: 'Overview 1', exact: true })).toHaveCount(0);
   await expect(page.getByRole('img', { name: 'Account trend' })).toBeVisible();
   const formula = page.getByRole('region', { name: 'Formula' });
   await formula.getByRole('spinbutton', { name: 'First region' }).fill('100');

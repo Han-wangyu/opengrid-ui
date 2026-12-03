@@ -1,8 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
 import type { ColumnBox } from '../engine/geometry';
 import { offsetsFor } from '../engine/row-layout';
-import type { GridColumn, GridProps } from './types';
+import type { GridColumn, GridProps, GridRowTree } from './types';
 
 interface GridNode<T> {
   id: Key;
@@ -47,6 +47,20 @@ export function useRowModel<T>(props: GridProps<T>, fallback: number) {
     props.onExpandedChange?.(next);
   }
   return { rows, nodes, offsets, active, toggle };
+}
+
+export function TreeControls({ tree: { depth, branch }, labels }: {
+  tree: GridRowTree; labels: GridProps<unknown>['rowLabels'];
+}) {
+  const toggle = useRef<HTMLButtonElement>(null);
+  return <>
+    <span className="og-tree-indent" style={{ width: depth * 14 }} />
+    {branch && <button ref={toggle} type="button" className="og-row-trigger"
+      aria-label={branch.expanded ? labels?.collapse ?? 'Collapse row' : labels?.expand ?? 'Expand row'}
+      aria-expanded={branch.expanded} onClick={branch.toggle}>{branch.pending ? '…' : branch.expanded ? '▾' : '▸'}</button>}
+    {branch?.retry && <button type="button" className="og-row-trigger" aria-label={labels?.retry ?? 'Retry loading row'}
+      onClick={() => { toggle.current?.focus({ preventScroll: true }); branch.retry?.(); }}>↻</button>}
+  </>;
 }
 
 export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId }: {

@@ -3,7 +3,7 @@ import { Grid, reorder } from '@opengrid-ui/core';
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { createFormulaSession, FormulaError } from '@opengrid-ui/engine-wasm';
 import type { FormulaValue } from '@opengrid-ui/engine-wasm';
-import { createServerRows, PivotSidebar, usePivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
+import { PivotSidebar, usePivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { readWorkbook, writeWorkbook } from '@opengrid-ui/plugin-excel';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
@@ -61,30 +61,6 @@ function PivotExample({ records }: { records: readonly RecordRow[] }) {
   </section>;
 }
 
-function ServerSideExample() {
-  const [group, setGroup] = useState<string>();
-  const model = useMemo(() => createServerRows<RecordRow>({
-    blockSize: 30, id: getId,
-    async fetch({ groupPath, range: [start, end] }) {
-      const label = String(groupPath[0] ?? 'Overview');
-      return {
-        total: 150,
-        rows: Array.from({ length: Math.min(150, end) - start }, (_, offset) => ({
-          id: label + (start + offset), name: label + ' ' + (start + offset + 1), region: label, amount: start + offset,
-        })),
-      };
-    },
-  }), []);
-  const source = useMemo(() => model.source(150, group ? [group] : []), [group, model]);
-  return <section aria-label="Server-side blocks">
-    <button type="button" onClick={() => {
-      model.invalidate({ groups: ['region'] });
-      setGroup('East');
-    }} disabled={group === 'East'}>Open East group</button>
-    <Grid label="Remote accounts" columns={columns} source={source} getRowId={getId} height={200} />
-  </section>;
-}
-
 export function EnterpriseFixture({ volume = 0 }: { volume?: number }) {
   const [array, setArray] = useState(flat);
   const records = useMemo(() => volume ? Array.from({ length: volume }, (_, index) => ({
@@ -123,7 +99,6 @@ export function EnterpriseFixture({ volume = 0 }: { volume?: number }) {
       onRowMove={(from, to) => setArray(current => reorder(current, from.index, to.index))}
     />
     <PivotExample records={records} />
-    <ServerSideExample />
     <section aria-label="Formula">
       <label>First region <input type="number" defaultValue={52} onChange={event => {
         const active = formula.current;

@@ -8,6 +8,12 @@ An edit transaction checks its base revision and schema version before it writes
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
 
+## Server tree windows
+
+A `GridRowSource` can provide an optional `tree` viewport. Its `peek` method synchronously returns cached rows, and its `read` method fills the requested window. Both arrays align with the zero-based start index and use an `undefined` slot for an unavailable row. Keep the dense base `read` method for consumers that need every row in a range.
+
+For each available row, `GridRow.tree` supplies the depth and the group's expansion state and actions. Core uses treegrid semantics for those rows. Provide a new source when the flattened layout or branch states change so Core can request the updated view.
+
 ## Column reordering
 
 Pass `columnReordering` to show a grip on every movable Core header. Drag a grip to a compatible header's leading or trailing half. The center pane scrolls when the pointer approaches its edges. To move by one position, focus the grip and use Left or Right. To move with a single-pointer tap sequence, activate the source grip and then the destination grip. Escape cancels the current drag or picked grip.

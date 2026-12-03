@@ -80,8 +80,15 @@ The packed React 17 browser fixture checks accepted and rejected controlled move
 
 The release candidate passed `pnpm verify:m4` with 50 unit tests and 29 Chromium tests, including the packed React 17–19 matrix. The three desktop reorder scenarios also passed in Firefox and WebKit. On the reference Apple M5 Pro with Chromium 159, the 500,000-row viewport measured 10.4 ms p95 and scrolled at 60 fps with zero blank frames or long tasks.
 
+## v0.1.7
+
+The server-side tree expands nested groups inside Core's virtual viewport. It requests blocks for the visible paths, retains loaded siblings during expansion, and offers a retry for a failed branch. Query changes abort pending requests and discard replies that arrive after cancellation.
+
+The packed browser fixtures reach the first and last leaves of a 500,000-row child group with two 16-row blocks for that path. They also verify collapse during a held fetch, request coalescing, branch retry, and rejection of a late reply after a query change. The documentation site includes a bilingual example.
+
+The release candidate passed `pnpm verify:m4` with 55 unit tests, 31 Chromium tests and the packed React 17–19 matrix. Both server tree scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
-- The block cache serves individual server group paths. Inline lazy group expansion still needs an integrated row source and browser verification.

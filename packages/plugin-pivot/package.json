@@ -1,6 +1,6 @@
 {
   "name": "@opengrid-ui/plugin-pivot",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -28,9 +28,13 @@
   "scripts": {
     "build": "node ../../scripts/build-package.mjs"
   },
+  "dependencies": {
+    "use-sync-external-store": "1.6.0"
+  },
   "devDependencies": {
     "@opengrid-ui/core": "workspace:^",
-    "@opengrid-ui/engine-wasm": "workspace:^"
+    "@opengrid-ui/engine-wasm": "workspace:^",
+    "@types/use-sync-external-store": "^1.5.0"
   },
   "peerDependencies": {
     "react": "^17.0.2 || ^18.0.0 || ^19.0.0"

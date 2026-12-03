@@ -22,11 +22,28 @@ export interface GridColumn<T> {
 export interface GridRow<T> {
   id: Key;
   value: T;
+  tree?: GridRowTree;
+}
+
+export interface GridRowTree {
+  depth: number;
+  branch?: {
+    expanded: boolean;
+    pending?: boolean;
+    toggle(): void;
+    retry?: () => void;
+  };
+}
+
+export interface GridTreeViewport<T> {
+  peek(start: number, end: number, columnIds: readonly string[]): readonly (GridRow<T> | undefined)[];
+  read(start: number, end: number, columnIds: readonly string[]): Promise<readonly (GridRow<T> | undefined)[]>;
 }
 
 export interface GridRowSource<T> {
   length: number;
   read(start: number, end: number, columnIds: readonly string[]): Promise<readonly GridRow<T>[]>;
+  tree?: GridTreeViewport<T>;
 }
 
 export interface GridHandle<T> {
@@ -64,7 +81,7 @@ export interface GridProps<T> {
   defaultExpanded?: readonly Key[];
   onExpandedChange?(ids: readonly Key[]): void;
   cellSpans?: readonly CellSpan[];
-  rowLabels?: { expand?: string; collapse?: string; drag?: string };
+  rowLabels?: { expand?: string; collapse?: string; retry?: string; drag?: string };
   onRowMove?(from: { id: Key; index: number }, to: { id: Key; index: number }): void;
   columnWidths?: Readonly<Record<string, number>>;
   onColumnWidthsChange?(widths: Record<string, number>): void;
