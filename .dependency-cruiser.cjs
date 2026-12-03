@@ -1,0 +1,15 @@
+const edges = {
+  icons: [], core: ['icons'], pro: ['core', 'icons'], arco: ['pro', 'core'],
+  antd: ['pro', 'core'], 'engine-wasm': ['core'], 'plugin-pivot': ['core'],
+  'plugin-excel': ['core'], 'plugin-charts': ['core'],
+};
+module.exports = {
+  forbidden: [
+    { name: 'no-cycles', severity: 'error', from: {}, to: { circular: true } },
+    ...Object.entries(edges).map(([name, targets]) => ({
+      name: `layers-${name}`, severity: 'error', from: { path: `^packages/${name}/src/` },
+      to: { path: '^packages/', pathNot: `^packages/(?:${[name, ...targets].join('|')})/` },
+    })),
+  ],
+  options: { doNotFollow: { path: 'node_modules|/dist/' }, tsConfig: { fileName: 'tsconfig.json' }, tsPreCompilationDeps: true },
+};

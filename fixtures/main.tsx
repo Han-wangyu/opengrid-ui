@@ -1,0 +1,22 @@
+import React from 'react';
+import { Button, Message, Modal, Tooltip } from '@arco-design/web-react';
+import { AntHost } from './antd-host';
+import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
+import { ProGrid as AntGrid } from '@opengrid-ui/antd';
+import '@opengrid-ui/core/styles.css';
+import '@arco-design/web-react/dist/css/arco.css';
+
+const rows = [{ id: '1', name: 'Ada Lovelace' }];
+const columns = [{ id: 'name', header: 'Name', value: (row: typeof rows[number]) => row.name }];
+
+export const fixture = (
+  <React.StrictMode>
+    <ArcoGrid rows={rows} columns={columns} getRowId={row => row.id} label="Arco grid" />
+    <Tooltip content="Arco Design tooltip"><Button>Arco tooltip</Button></Tooltip>
+    <Button onClick={() => Message.info('Arco Design message')}>Arco message</Button>
+    <Button onClick={() => Modal.info({ title: 'Arco Design modal' })}>Arco modal</Button>
+    <AntHost>
+      <AntGrid rows={rows} columns={columns} getRowId={row => row.id} label="Ant Design grid" />
+    </AntHost>
+  </React.StrictMode>
+);

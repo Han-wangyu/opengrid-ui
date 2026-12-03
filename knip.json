@@ -1,0 +1,31 @@
+{
+  "ignoreDependencies": [
+    "@types/react",
+    "@types/react-dom",
+    "@types/node",
+    "@vitest/coverage-v8",
+    "@size-limit/file",
+    "@changesets/cli",
+    "license-checker",
+    "dependency-cruiser"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "scripts/**/*.mjs"
+      ],
+      "project": [
+        "scripts/**/*.mjs"
+      ]
+    },
+    "packages/*": {
+      "entry": [
+        "src/index.ts",
+        "src/worker.ts"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx}"
+      ]
+    }
+  }
+}

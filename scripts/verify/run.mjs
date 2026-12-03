@@ -1,0 +1,54 @@
+import { writeFile, mkdir } from 'node:fs/promises';
+import { matrix } from './matrix.mjs';
+import { run } from './process.mjs';
+
+const gate = process.argv[2];
+const report = { gate, ok: true, checks: [] };
+const pnpm = (...args) => run('pnpm', args);
+async function check(name, task) {
+  const start = performance.now();
+  try {
+    const details = await task();
+    report.checks.push({ name, ok: true, durationMs: Math.round(performance.now() - start), ...(Array.isArray(details) && { details }) });
+  } catch (error) {
+    report.ok = false;
+    report.checks.push({ name, ok: false, durationMs: Math.round(performance.now() - start), error: error.message });
+  }
+}
+
+async function quick() {
+  await Promise.all([
+    check('typescript-build', () => pnpm('build')),
+    check('eslint', () => pnpm('lint')),
+    check('vitest-coverage', () => pnpm('test', '--coverage')),
+  ]);
+  if (!report.ok) return;
+  await Promise.all([
+    check('dependency-dag', () => pnpm('exec', 'depcruise', '--config', '.dependency-cruiser.cjs', '--output-type', 'err', 'packages')),
+    check('size-budget', () => pnpm('exec', 'size-limit', '--json')),
+    check('dead-code', () => pnpm('exec', 'knip', '--no-config-hints')),
+  ]);
+}
+async function packed() {
+  await check('isolated-npm-pack', matrix);
+}
+async function e2e(tag) {
+  await check('browser', () => pnpm('exec', 'playwright', 'test', ...(tag ? ['--grep', tag] : [])));
+}
+
+if (gate === 'quick') await quick();
+else if (['matrix', 'e2e', 'm0'].includes(gate)) {
+  if (gate === 'm0') await quick();
+  else await check('typescript-build', () => pnpm('build'));
+  if (report.ok) await packed();
+  if (report.ok && gate !== 'matrix') await e2e(gate === 'm0' ? '@m0' : undefined);
+} else {
+  await check('milestone-exit-criteria', () => {
+    throw new Error(`The ${gate} acceptance suite has not been implemented yet.`);
+  });
+}
+
+await mkdir('artifacts/verification', { recursive: true });
+await writeFile(`artifacts/verification/${gate}.json`, JSON.stringify(report, null, 2) + '\n');
+console.log(JSON.stringify(report));
+process.exitCode = report.ok ? 0 : 1;

@@ -1,0 +1,32 @@
+version: 1
+milestones:
+  - id: M0
+    depends_on: []
+    status: verified
+    gate: pnpm verify:m0
+    tasks: [workspace, package-contracts, pack-fixtures, browser-smoke, quality-gates]
+  - id: M1
+    depends_on: [M0]
+    status: in_progress
+    gate: pnpm verify:m1
+    tasks: [virtual-geometry, tanstack-columns, worker-views, theme-scope, benchmark]
+  - id: M2
+    depends_on: [M1]
+    status: pending
+    gate: pnpm verify:m2
+    tasks: [query-store, schema, toolbar, pagination, persistence, migration, race-e2e]
+  - id: M3
+    depends_on: [M2]
+    status: pending
+    gate: pnpm verify:m3
+    tasks: [ranges, tsv, keyboard, edit-transactions, history, worker-recovery, ime-e2e]
+  - id: M4
+    depends_on: [M3]
+    status: pending
+    gate: pnpm verify:m4
+    tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, wasm, formulas]
+  - id: M5
+    depends_on: [M4]
+    status: pending
+    gate: pnpm verify:m5
+    tasks: [bilingual-docs, sandbox, agent-skill, npm, pages, pilot]

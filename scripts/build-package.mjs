@@ -1,0 +1,24 @@
+import { build } from 'esbuild';
+import { cp, readFile, rm } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+
+const manifest = JSON.parse(await readFile('package.json', 'utf8'));
+await rm('dist', { recursive: true, force: true });
+const declarations = spawnSync('tsc', ['-p', 'tsconfig.json'], { stdio: 'inherit' });
+if (declarations.status !== 0) process.exit(declarations.status ?? 1);
+const entries = ['src/index.ts'];
+if (manifest.name === '@opengrid-ui/core') {
+  entries.push('src/worker.ts');
+  await cp('src/styles/grid.css', 'dist/styles.css');
+}
+await build({
+  entryPoints: entries,
+  outdir: 'dist',
+  bundle: true,
+  packages: 'external',
+  format: 'esm',
+  target: 'es2020',
+  sourcemap: true,
+  minify: true,
+});
+await cp('../../LICENSE', 'dist/LICENSE');

@@ -1,0 +1,16 @@
+# OpenGrid architecture
+
+OpenGrid is a client-side React toolkit for CRUD pages, large datasets, and spreadsheet editing. It is independently maintained and MIT licensed.
+
+| Layer | Ownership |
+| --- | --- |
+| Arco and AntD adapters | Host tokens, scoped overlays and locale, migration converters |
+| Pro | Column schema, form and tabs, query store, column preferences, toolbar, and paged selection |
+| Core | TanStack column model, React external-store bridge, DOM viewport, and spreadsheet interactions |
+| Compute and optional plugins | JavaScript worker, Rust WebAssembly, pivot, Excel, and charts |
+
+The data plane accepts a columnar dataset, materializes sorted or filtered views, returns only the requested viewport, and applies versioned edit transactions. A dataset epoch and query generation help callers discard late responses. Paged CRUD renders supplied rows directly. Its query state has one commit point with cancellation, stale response rejection, URL synchronization and separate tab counts.
+
+React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance.
+
+The [milestones](ROADMAP.md) define observable launch criteria. [Package contracts](specs/) and [decision records](adr/) define behavior and document changes.

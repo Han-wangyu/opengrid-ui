@@ -1,0 +1,48 @@
+# OpenGrid
+
+A React data grid for enterprise CRUD and spreadsheet workflows, with Arco Design and Ant Design adapters. OpenGrid is developed in the open under the MIT license.
+
+The project is in development. The [status board](docs/progress/STATUS.md) links to current results and the [roadmap](docs/ROADMAP.md) lists the criteria for each release milestone.
+
+## Develop
+
+Use Node.js 22 or newer and the pnpm version pinned in `package.json`.
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm verify:m0
+```
+
+The matrix gate packs the workspace libraries and installs them into isolated React 17, 18 and 19 hosts. Reports are written to `artifacts/verification/`.
+
+# OpenGrid architecture
+
+OpenGrid is a client-side React toolkit for CRUD pages, large datasets, and spreadsheet editing. It is independently maintained and MIT licensed.
+
+| Layer | Ownership |
+| --- | --- |
+| Arco and AntD adapters | Host tokens, scoped overlays and locale, migration converters |
+| Pro | Column schema, form and tabs, query store, column preferences, toolbar, and paged selection |
+| Core | TanStack column model, React external-store bridge, DOM viewport, and spreadsheet interactions |
+| Compute and optional plugins | JavaScript worker, Rust WebAssembly, pivot, Excel, and charts |
+
+The data plane accepts a columnar dataset, materializes sorted or filtered views, returns only the requested viewport, and applies versioned edit transactions. A dataset epoch and query generation help callers discard late responses. Paged CRUD renders supplied rows directly. Its query state has one commit point with cancellation, stale response rejection, URL synchronization and separate tab counts.
+
+React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance.
+
+The [milestones](ROADMAP.md) define observable launch criteria. [Package contracts](specs/) and [decision records](adr/) define behavior and document changes.
+
+# Roadmap
+
+| Milestone | Deliverables | Exit criteria |
+| --- | --- | --- |
+| M0 | Workspace, published contracts, fixtures, structured verification | React 17/TS4, 18 and 19 packed hosts typecheck, build and run |
+| M1 | Two-dimensional virtual grid, pinned columns, grouped headers, resizing, worker sorting, native themes, benchmark | 500,000 rows reach the final row and meet agreed paint, scroll, sort and size budgets. Four theme snapshots and dual-locale isolation pass |
+| M2 | Pro schema, value types, tabs, forms, toolbar, persistence, URL, selection, migration adapters | Migrated Arco and AntD examples pass request-race, StrictMode, history and persistence cases |
+| M3 | Range selection, fill handle, TSV, keyboard, editing, undo/redo, aggregates, context menu | Cross-window edit and undo after worker recovery pass on 500,000 rows. IME editing passes in browser |
+| M4 | Grouping, pivot, SSRM, filters, detail, dynamic rows, merging, row drag, tree, Excel, charts, Rust/WASM formulas | Shared engine contract passes in both engines. WASM sort and size budgets pass |
+| M5 | Bilingual documentation, sandbox, benchmark, agent skill, published packages and React 17 adoption pilot | All verification layers pass. Docs and npm packages are reachable. The pilot passes on the agreed real list page |
+
+The two first-release scenarios are a production-style Pro migration and a 500,000-row virtual grid. Performance claims require a recorded Chromium run and reference machine.
