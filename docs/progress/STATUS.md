@@ -45,8 +45,14 @@ All nine packages ship `llms.txt` and the OpenGrid skill inside `dist`. The pack
 
 The `pnpm verify:m4` run passed with 39 unit tests and 18 browser tests. The 500,000-row run measured 17.6 ms paint p95, 66.5 ms JS sort p95 and 33.4 ms WASM sort p95 with 60 fps and zero blank frames or long tasks. Core was 13.37 kB gzip.
 
+## v0.1.3
+
+ProGrid sorts and filters local datasets above 5,000 rows in a browser Worker. It keeps the host's row objects in place, transfers numeric columns, and reuses the computed view on page changes. Browser coverage verifies a 500,000-row packed React 17 / Arco host, a delayed response, manual refresh, data replacement, the remote provider transition, unmount and a failed Worker load.
+
+`pnpm verify:m2` passed with 41 unit tests and 22 browser tests, including the new local Worker performance gate. On Apple M5 Pro with Chromium 159, 500,000 shuffled records measured 116.9 ms p95 for the first sort, 100.4 ms for changing the direction with an existing Worker, and 17.5 ms for the next cached page. See [the raw local samples](../benchmarks/pro-local-v0.1.3.json).
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
-- Large ProGrid `rows` queries currently run in process. The automatic Worker path for sorting and filters must preserve the existing local-query semantics and remote CRUD behavior.
+- Automatic Worker execution for the standalone pivot and formula workflows remains open.

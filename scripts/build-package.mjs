@@ -11,7 +11,10 @@ if (manifest.name === '@opengrid-ui/core') {
   entries.push('src/worker.ts', 'src/engine.ts', 'src/worker/host.ts');
   await cp('src/styles/grid.css', 'dist/styles.css');
 }
-if (manifest.name === '@opengrid-ui/pro') await cp('src/styles/pro.css', 'dist/styles.css');
+if (manifest.name === '@opengrid-ui/pro') {
+  entries.push('src/worker.ts');
+  await cp('src/styles/pro.css', 'dist/styles.css');
+}
 if (manifest.name === '@opengrid-ui/engine-wasm') {
   const rust = spawnSync('rustup', ['run', 'stable', 'cargo', 'build', '--manifest-path', 'rust/Cargo.toml',
     '--locked', '--release', '--target', 'wasm32-unknown-unknown'], { stdio: 'inherit' });

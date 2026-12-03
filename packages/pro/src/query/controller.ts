@@ -24,6 +24,7 @@ export interface QueryOptions<T> {
   defaults?: QueryPatch;
   history?: QueryHistory | undefined;
   onChange?: Change | undefined;
+  onDeactivate?(): void;
   autoSearch?: number | undefined;
   restoreQuery?: (() => Promise<QueryPatch | null>) | undefined;
   restoreTimeoutMs?: number | undefined;
@@ -43,6 +44,7 @@ function queryKey(query: GridQuery): string {
 
 export interface QueryController<T> extends ExternalStore<QuerySnapshot<T>> {
   activate(): () => void;
+  reload(): void;
   control(controlled: QueryPatch): void;
   dispatch(patch: QueryPatch, reason: QueryReason): void;
   draft(filters: GridQuery['filters']): void;
@@ -156,9 +158,14 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
           clearDebounce();
           queryRequest.cancel();
           countRequest.cancel();
+          options.onDeactivate?.();
           store.update(snapshot => ({ ...snapshot, status: 'idle' }));
         });
       };
+    },
+    reload() {
+      queryRequest.cancel();
+      dispatch({}, 'refresh');
     },
     control(nextControlled) {
       if (fields.every(field => same(controlled[field], nextControlled[field]))) return;

@@ -6,6 +6,12 @@ Controlled fields emit change requests. Only new controlled props update the com
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.
 
+## Local datasets
+
+With more than 5,000 local `rows`, Pro runs sorting and filtering in a browser Worker. It extracts the sort and filter columns through the schema accessors and renders the original row objects from the returned positions. Page changes reuse the computed view. An unfiltered, unsorted page uses a direct slice. Small datasets and browsers that cannot load the Worker use the same query rules in process. A supplied `request` or `source` uses its existing data path.
+
+Treat `rows` and `columns` as snapshots. Replacing either snapshot rebuilds local projections. Call `refresh()` after updating data in place or changing what an accessor reads from external state. Switching to a host-managed provider or unmounting the grid releases its Worker.
+
 ## Spreadsheet editors
 
 Enable editing with `spreadsheet={{ commit, validate }}`. Pro reads each cell through the column accessor and opens the current value type's editor. An application can provide `spreadsheet.value` to adapt its stored values or `spreadsheet.renderEditor` to override a specific editor. Core supplies its text editor when a column has no registered editor. A custom editor receives the scalar value, the initial keystroke, and `save` and `cancel` callbacks.

@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { spawn } from 'node:child_process';
 import { cpus, platform, release } from 'node:os';
 import { chromium } from '@playwright/test';
 
@@ -17,6 +18,12 @@ const budgets = {
 
 function p95(samples) {
   return [...samples].sort((a, b) => a - b)[Math.ceil(samples.length * .95) - 1];
+}
+
+function benchmarkRuns() {
+  const runs = Number(process.env.OPENGRID_BENCH_RUNS ?? 10);
+  if (!Number.isInteger(runs) || runs < 5) throw new Error('Use at least five valid benchmark runs');
+  return runs;
 }
 
 async function load(page, rows, engine = 'js') {
@@ -86,27 +93,39 @@ async function traceSample(browser, page) {
   return { ...result, heapBytes: metrics.JSHeapUsedSize, chromium: browser.version() };
 }
 
-export async function benchmark({ includeWasm = false } = {}) {
+async function withBrowser(endpoint, task) {
   await mkdir(resultsDir, { recursive: true });
   const server = new AbortController();
-  const child = await import('node:child_process').then(({ spawn }) => spawn('node', ['scripts/verify/serve.mjs'], {
+  const child = spawn('node', ['scripts/verify/serve.mjs'], {
     signal: server.signal, stdio: 'ignore', env: { ...process.env, OPENGRID_VERIFY_PORT: port },
-  }));
+  });
+  const stopped = new Promise(resolve => child.once('close', resolve));
   child.on('error', error => { if (error.name !== 'AbortError') console.error(error.message); });
   let browser;
   try {
+    let ready = false;
     for (let attempt = 0; attempt < 40; attempt++) {
-      const response = await fetch(`${origin}/benchmark/`).catch(() => undefined);
-      if (response?.ok) break;
+      const response = await fetch(origin + endpoint).catch(() => undefined);
+      if (response?.ok) { ready = true; break; }
       await new Promise(resolve => setTimeout(resolve, 100));
     }
+    if (!ready) throw new Error(`The built fixture is unavailable at ${endpoint}`);
     browser = await chromium.launch({ headless: true });
     const context = await browser.newContext({ viewport: { width: 1280, height: 850 }, deviceScaleFactor: 1 });
     const page = await context.newPage();
+    return await task(browser, page);
+  } finally {
+    await browser?.close();
+    server.abort();
+    await stopped;
+  }
+}
+
+export async function benchmark({ includeWasm = false } = {}) {
+  return withBrowser('/benchmark/', async (browser, page) => {
     await load(page, 50_000);
     const samples = { paint50k: [], paint500k: [], intake50k: [], intake500k: [], sort500k: [] };
-    const runs = Number(process.env.OPENGRID_BENCH_RUNS ?? 10);
-    if (!Number.isInteger(runs) || runs < 5) throw new Error('Use at least five valid benchmark runs');
+    const runs = benchmarkRuns();
     for (const [rows, suffix] of [[50_000, '50k'], [500_000, '500k']]) {
       for (let index = 0; index < runs; index++) {
         const timing = await load(page, rows);
@@ -143,8 +162,56 @@ export async function benchmark({ includeWasm = false } = {}) {
     await writeFile(`${resultsDir}/report.json`, JSON.stringify({ ...report, ok }, null, 2) + '\n');
     if (!ok) throw new Error(`Benchmark budgets missed. ${JSON.stringify(report)}`);
     return [report];
-  } finally {
-    await browser?.close();
-    server.abort();
-  }
+  });
+}
+
+function clickAndPaint(page, target) {
+  return page.evaluate(({ selector, row, expected }) => new Promise((resolve, reject) => {
+    const cell = `[data-og-row-index="${row}"] [data-og-col-id="amount"]`;
+    const action = document.querySelector(selector);
+    if (!action) { reject(new Error(`Action ${selector} is unavailable`)); return; }
+    const start = performance.now();
+    function frame() {
+      const elapsed = performance.now() - start;
+      if (document.querySelector(cell)?.textContent.trim() === expected) resolve(elapsed);
+      else if (elapsed > 5000) reject(new Error(`The grid did not display ${expected} at row ${row}`));
+      else requestAnimationFrame(frame);
+    }
+    action.click();
+    requestAnimationFrame(frame);
+  }), target);
+}
+
+export async function localWorkerBenchmark() {
+  const endpoint = '/react17-arco262-ts4/dist/?local-worker=500000';
+  const sort = '[role="columnheader"][data-og-col-id="amount"] button.og-sort';
+  const targets = [
+    { metric: 'coldSortMs', selector: sort, row: 1, expected: '1' },
+    { metric: 'warmReverseMs', selector: sort, row: 0, expected: '499,999' },
+    { metric: 'nextPageMs', selector: 'button[aria-label="Next page"]', row: 0, expected: '499,979' },
+  ];
+  return withBrowser(endpoint, async (browser, page) => {
+    const samples = { coldSortMs: [], warmReverseMs: [], nextPageMs: [] };
+    const runs = benchmarkRuns();
+    for (let index = 0; index <= runs; index++) {
+      await page.goto(origin + endpoint);
+      await page.locator('[data-og-row-index="1"] [data-og-col-id="amount"]').waitFor();
+      for (const target of targets) {
+        const elapsed = await clickAndPaint(page, target);
+        if (index > 0) samples[target.metric].push(elapsed);
+      }
+      if (page.workers().length !== 1) throw new Error('The local grid must query through one Worker');
+    }
+    const p95Ms = Object.fromEntries(Object.entries(samples).map(([name, values]) => [name, p95(values)]));
+    const ok = p95Ms.coldSortMs < budgets.sort500kMs && p95Ms.warmReverseMs < budgets.sort500kMs;
+    const report = {
+      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, node: process.version, chromium: browser.version() },
+      host: { react: '17.0.2', arco: '2.62.1', rows: 500_000, pageSize: 20, seededShuffledNumericColumn: true },
+      measurement: 'Browser event to the next animation frame that contains the expected value. Cold sorts include projection extraction and Worker startup.',
+      runs, sortBudgetMs: budgets.sort500kMs, p95Ms, samples, ok,
+    };
+    await writeFile(`${resultsDir}/pro-local.json`, JSON.stringify(report, null, 2) + '\n');
+    if (!ok) throw new Error(`Local query benchmark budgets missed. ${JSON.stringify(p95Ms)}`);
+    return [report];
+  });
 }

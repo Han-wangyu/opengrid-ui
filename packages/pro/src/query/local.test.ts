@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import type { ProColumn } from '../schema/columns';
+import { createLocalView } from '../worker/local-view';
 import { localResult } from './local';
+import { fieldKey, localPlan, projectValue } from './local-plan';
 
 const rows = [
   { name: 'Alpha', score: 80, status: 'open', created: '2026-01-01' },
@@ -40,4 +42,45 @@ it('includes date ranges that overlap the filter, including open ends', () => {
     ...defaults, filters: [{ id: 'value', values: ['2026-01-10', '2026-01-20'] }],
   });
   expect(result.rows).toEqual(intervals.slice(0, 3));
+});
+
+it('projects typed filters and sort keys into the same view and pages without resending columns', () => {
+  const rows = [
+    { score: -0, name: 'Älpha', period: ['2026-01-01', '2026-01-10'] },
+    { score: 0, name: 'Beta', period: '/2026-02-10' },
+    { score: -0, name: 'Beta Ångström', period: '2026-01-05/' },
+    { score: -0, name: 'Later', period: '2026-02-09/' },
+  ];
+  const columns: ProColumn<typeof rows[number]>[] = [
+    { id: 'score', valueType: 'digit' }, { id: 'name' }, { id: 'period', valueType: 'dateRange' },
+  ];
+  const query = {
+    ...defaults, pagination: { page: 1, pageSize: 1 },
+    filters: [{ id: 'score', values: [-0] }, { id: 'period', values: ['2026-01-09', '2026-01-11'] }],
+    sorting: [{ id: 'name' }],
+  };
+  const plan = localPlan(query, id => columns.find(column => column.id === id)?.valueType);
+  const projected = [...plan.filters, ...plan.sorting].map(({ field }) =>
+    [fieldKey(field), rows.map(row => projectValue(field.kind, row[field.id as keyof typeof row]))] as const);
+  const view = createLocalView();
+  for (const page of [1, 2, 3]) {
+    const pagination = { ...query.pagination, page };
+    const result = view({ id: page, length: rows.length, plan, pagination, columns: page === 1 ? projected : [] });
+    expect(result.id).toBe(page);
+    expect({ rows: result.rows.map(slot => rows[slot]), total: result.total }).toEqual(localResult(rows, columns, { ...query, pagination }));
+  }
+  const zero = localPlan({ ...query, filters: [{ id: 'score', values: [0] }, query.filters[1]!] },
+    id => columns.find(column => column.id === id)?.valueType);
+  expect(view({ id: 4, length: rows.length, plan: zero, pagination: query.pagination, columns: [] }).rows).toEqual([1]);
+});
+
+it('keeps the input order of ties when sorting dense numeric columns in either direction', () => {
+  const score = Float64Array.of(-0, 0, 10, 10, -3);
+  const view = createLocalView();
+  const run = (desc: boolean, projected: readonly (readonly [string, Float64Array])[]) => view({
+    id: desc ? 2 : 1, length: score.length, columns: projected, pagination: defaults.pagination,
+    plan: localPlan({ ...defaults, sorting: [{ id: 'score', desc }] }, () => 'digit'),
+  }).rows;
+  expect(run(false, [['order:score', score]])).toEqual([4, 0, 1, 2, 3]);
+  expect(run(true, [])).toEqual([2, 3, 0, 1, 4]);
 });

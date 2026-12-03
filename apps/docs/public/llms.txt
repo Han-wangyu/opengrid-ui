@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.2
-npm install "$release/opengrid-ui-core-0.1.2.tgz" "$release/opengrid-ui-pro-0.1.2.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.3
+npm install "$release/opengrid-ui-core-0.1.3.tgz" "$release/opengrid-ui-pro-0.1.3.tgz"
 ```
 
 ```tsx
@@ -36,6 +36,8 @@ export function Invoices() {
 ```
 
 For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
+
+ProGrid automatically sorts and filters local datasets above 5,000 rows in a Worker. Plain pages slice the supplied data directly. The [local query contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/pro-crud.spec.md#local-datasets) describes refresh and data ownership.
 
 Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
 
@@ -87,6 +89,8 @@ The [milestones](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/ROADMA
 The first virtualizer uses an eight-million-pixel physical scroll track and arithmetic row coordinates. It measures its live viewport and keeps an overscanned window plus a prefetched worker chunk. The reference benchmark runs one engine at a time in Chromium against the production build. The public comparison starts both engines on identical datasets and displays each panel's ingestion, paint and sort timings while the two engines share the browser.
 
 Pro's committed query is distinct from form drafts and asynchronously restored column preferences. One query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. Export consumers receive the query corresponding to the last accepted batch of rows. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
+
+For large local Pro queries, the browser Worker caches sort and filter columns and returns a page of original row positions. Core's compute protocol serves applications that supply full columnar datasets and edit transactions. Both paths avoid feeding the complete row model through TanStack.
 
 Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. Core sends scalar values through validation and the edit interface, which accepts an authoritative transaction ACK and inverse patches. Pro selects editors and edit permissions through the same column schema used for display, search and filters. A recovering Worker client replays confirmed batches against the retained dataset, rebuilds active views and then resumes queued work.
 

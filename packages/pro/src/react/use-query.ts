@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useGridStore } from '@opengrid-ui/core';
 import { createQueryController } from '../query/controller';
 import type { QueryController } from '../query/controller';
-import { localResult } from '../query/local';
 import { browserQueryHistory } from '../query/url';
+import { createLocalQuery } from '../worker/local-client';
 import type { ProGridProps } from './types';
 
 function queryProps<T>(props: ProGridProps<T>, useDefaults: boolean) {
@@ -22,16 +22,18 @@ function queryProps<T>(props: ProGridProps<T>, useDefaults: boolean) {
 export function useQuery<T>(props: ProGridProps<T>) {
   const current = useRef(props);
   current.current = props;
-  const controllerRef = useRef<QueryController<T>>();
-  const { rows, request } = props;
-  if (!controllerRef.current) {
+  const runtime = useRef<{ controller: QueryController<T>; local: ReturnType<typeof createLocalQuery<T>> }>();
+  const { rows, columns, request, source } = props;
+  const provider = request ? 'request' : source ? 'source' : 'rows';
+  if (!runtime.current) {
     const mode = props.form && props.form.autoSearch;
-    controllerRef.current = createQueryController({
-      request(query, options) {
+    const local = createLocalQuery<T>();
+    const controller = createQueryController<T>({
+      request(query, { signal }) {
         const host = current.current;
-        return host.request?.(query, options) ?? Promise.resolve(
-          host.source ? { total: host.source.length, rows: [] } : localResult(host.rows ?? [], host.columns, query),
-        );
+        if (host.request) return host.request(query, { signal });
+        if (host.source) return Promise.resolve({ total: host.source.length, rows: [] });
+        return local.run(host.rows ?? [], host.columns, query, signal);
       },
       requestCounts: props.requestCounts ? (filters, options) => current.current.requestCounts!(filters, options) : undefined,
       controlled: queryProps(props, false),
@@ -39,6 +41,7 @@ export function useQuery<T>(props: ProGridProps<T>) {
       history: props.urlSync ? browserQueryHistory(props.urlSync === true ? undefined : props.urlSync) : undefined,
       restoreQuery: props.persistence?.restoreQuery ? () => props.persistence!.restoreQuery!(props.persistence!.key) : undefined,
       restoreTimeoutMs: props.persistence?.queryRestoreTimeoutMs,
+      onDeactivate: local.invalidate,
       autoSearch: mode === true ? 260 : typeof mode === 'number' ? mode : undefined,
       onChange(query, patch, reason) {
         const host = current.current;
@@ -49,16 +52,28 @@ export function useQuery<T>(props: ProGridProps<T>) {
         host.onQueryChange?.(query, reason);
       },
     });
+    runtime.current = { controller, local };
   }
-  const controller = controllerRef.current;
+  const { controller, local } = runtime.current;
   const state = useGridStore(controller, value => value);
   useLayoutEffect(() => { controller.control(queryProps(props, false)); });
-  const input = useRef(rows);
+  const input = useRef({ rows, columns, provider });
   useEffect(() => controller.activate(), [controller]);
   useEffect(() => {
     const previous = input.current;
-    input.current = rows;
-    if (!request && previous !== rows) controller.dispatch({}, 'refresh');
-  }, [controller, rows, request]);
-  return { controller, state };
+    input.current = { rows, columns, provider };
+    if (previous.provider !== provider) {
+      local.invalidate();
+      controller.reload();
+    } else if (provider === 'rows' && (previous.rows !== rows || (rows && previous.columns !== columns))) {
+      controller.reload();
+    }
+  }, [controller, local, columns, rows, provider]);
+  function refresh() {
+    const host = current.current;
+    if (host.request || host.source) return controller.dispatch({}, 'refresh');
+    local.invalidate();
+    controller.reload();
+  }
+  return { controller, state, refresh };
 }

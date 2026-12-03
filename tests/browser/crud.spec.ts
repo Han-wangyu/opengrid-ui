@@ -23,6 +23,7 @@ test('@m2 migrates Arco and Ant columns, keeps selection across pages, and handl
   await ant.getByRole('tab', { name: 'Open records' }).click();
   await expect(ant.getByRole('tab', { name: 'All records' })).toHaveAttribute('aria-selected', 'true');
   await expect(ant.getByRole('gridcell', { name: 'Morrow' })).toBeVisible();
+  expect(page.workers()).toHaveLength(0);
 });
 
 test('@m2 reads a deep link and suppresses stale A to B to A results', async ({ page }) => {

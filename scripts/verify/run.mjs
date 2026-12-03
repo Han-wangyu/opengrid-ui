@@ -1,5 +1,5 @@
 import { writeFile, mkdir } from 'node:fs/promises';
-import { benchmark } from './benchmark.mjs';
+import { benchmark, localWorkerBenchmark } from './benchmark.mjs';
 import { matrix } from './matrix.mjs';
 import { published } from './published.mjs';
 import { run } from './process.mjs';
@@ -53,6 +53,9 @@ else if (['matrix', 'e2e', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5'].includes(gate)) {
   }
   if (report.ok && (gate === 'm1' || gate === 'm4' || gate === 'm5')) {
     await check('cdp-performance', () => benchmark({ includeWasm: gate !== 'm1' }));
+  }
+  if (report.ok && (gate === 'm2' || gate === 'm5')) {
+    await check('pro-local-worker-performance', localWorkerBenchmark);
   }
   if (report.ok && gate === 'm5') await check('published-github-delivery', published);
 } else {

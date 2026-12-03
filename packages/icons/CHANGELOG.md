@@ -1,5 +1,11 @@
 # @opengrid-ui/icons
 
+## 0.1.3
+
+### Patch Changes
+
+- Sort and filter ProGrid's large local datasets in a browser Worker. Cache query columns and computed pages, preserve original row objects and refresh the local data when the host replaces its inputs.
+
 ## 0.1.2
 
 ### Patch Changes

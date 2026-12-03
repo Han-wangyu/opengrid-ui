@@ -6,6 +6,7 @@ import { CrudFixtures } from './crud';
 import { SheetFixture } from './sheet';
 import { SchemaSheetFixture } from './schema-sheet';
 import { EnterpriseFixture } from './enterprise';
+import { LocalWorkerFixture } from './local-worker';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -30,5 +31,6 @@ const basic = (
 
 const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
-  : flags.has('schema-sheet') ? <SchemaSheetFixture ant={flags.get('schema-sheet') === 'ant'} />
-    : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture /> : basic;
+  : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
+    : flags.has('schema-sheet') ? <SchemaSheetFixture ant={flags.get('schema-sheet') === 'ant'} />
+      : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture /> : basic;

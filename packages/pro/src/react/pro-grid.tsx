@@ -27,7 +27,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const env = useGridEnvironment();
   const language = typeof locale === 'string' ? locale : env.locale;
   const messages = messagesFor(env.locale, locale);
-  const { state, controller } = useQuery(props);
+  const { state, controller, refresh } = useQuery(props);
   const [selected, setSelected] = useState(props.defaultRowSelection ?? EMPTY_IDS);
   const [fullscreen, setFullscreen] = useState(false);
   const [filter, setFilter] = useState<string>();
@@ -106,7 +106,6 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     rendered.unshift(selectionColumn);
   }
 
-  function refresh() { controller.dispatch({}, 'refresh'); }
   const api: OpenGridApi<T> = {
     query: state.query, refresh,
     scrollToRow: index => grid.current?.scrollToRow(index),
