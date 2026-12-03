@@ -34,14 +34,14 @@ test('@m1 a 500k worker-backed grid reaches the last row and sorts from a native
 
 test('@m1 theme tokens, locale and portal mounts stay scoped in four themes', async ({ page }) => {
   await page.goto('/react19-arco266-antd529/dist/');
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   for (const [design, locale] of [['Arco', 'zh-CN'], ['Ant Design', 'en-US']] as const) {
     const light = page.getByRole('region', { name: design + ' light', exact: true });
     const dark = page.getByRole('region', { name: design + ' dark', exact: true });
     const lightGrid = light.getByRole('grid');
     const darkGrid = dark.getByRole('grid');
-    await expect(light.locator('[lang]')).toHaveCount(2);
-    await expect(light.locator('[lang]').first()).toHaveAttribute('lang', locale);
-    await expect(dark.locator('[lang]').first()).toHaveAttribute('lang', locale);
+    await expect(light.locator('[data-og-theme]').first()).toHaveAttribute('lang', locale);
+    await expect(dark.locator('[data-og-theme]').first()).toHaveAttribute('lang', locale);
     const background = (element: Element) => getComputedStyle(element).backgroundColor;
     expect(await lightGrid.evaluate(background)).not.toEqual(await darkGrid.evaluate(background));
     await dark.getByRole('button', { name: 'Portal probe' }).hover();

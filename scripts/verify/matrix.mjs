@@ -44,12 +44,13 @@ export async function matrix() {
       ...(spec.types === '19' && { '@ant-design/v5-patch-for-react-19': '1.0.3' }),
     };
     const devDependencies = {
-      '@types/react': spec.types, '@types/react-dom': spec.types, vite: '6.4.6',
+      '@fontsource/inter': '5.2.8', '@types/react': spec.types, '@types/react-dom': spec.types, vite: '6.4.6',
       ...Object.fromEntries(spec.compilers.map(version => ['ts' + version[0], 'npm:typescript@' + version])),
     };
     await Promise.all([
       writeFile(resolve(cwd, 'package.json'), JSON.stringify({ name: host, version: '1.0.0', private: true, dependencies, devDependencies })),
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
+      cp('fixtures/crud.tsx', resolve(cwd, 'crud.tsx')),
       cp('fixtures/theme.tsx', resolve(cwd, 'theme.tsx')),
       cp(`fixtures/${host}/antd-host.tsx`, resolve(cwd, 'antd-host.tsx')),
       cp(`fixtures/${host}/entry.tsx`, resolve(cwd, 'entry.tsx')),

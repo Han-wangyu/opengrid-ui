@@ -70,7 +70,7 @@ export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth 
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
             aria-colindex={first.index + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
-            data-og-col-id={definition.id} data-og-pinned={first.pin ?? undefined}
+            data-og-col-id={definition.id} data-og-pinned={first.pin ?? undefined} data-og-align={definition.align}
             className="og-cell og-header-cell" style={{ left: first.start, width: last.start + last.width - first.start }}
           >
             {!header.isPlaceholder && (sortable
@@ -79,6 +79,7 @@ export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth 
                 onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }]);
               }}>{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></button>
               : definition.header)}
+            {!header.isPlaceholder && definition.headerActions}
             {leaf && header.column.getCanResize() && <SizeHandle
               id={definition.id}
               label={`Resize ${typeof definition.header === 'string' ? definition.header : definition.id}`}

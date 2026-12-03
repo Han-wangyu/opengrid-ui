@@ -2,15 +2,17 @@ import React from 'react';
 import { Button, Message, Modal, Tooltip } from '@arco-design/web-react';
 import { AntHost } from './antd-host';
 import { ThemeFixtures } from './theme';
+import { CrudFixtures } from './crud';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
+import '@opengrid-ui/pro/styles.css';
 import '@arco-design/web-react/dist/css/arco.css';
 
 const rows = [{ id: '1', name: 'Ada Lovelace' }];
 const columns = [{ id: 'name', header: 'Name', value: (row: typeof rows[number]) => row.name }];
 
-export const fixture = (
+const basic = (
   <React.StrictMode>
     <ArcoGrid rows={rows} columns={columns} getRowId={row => row.id} label="Arco grid" />
     <Tooltip content="Arco Design tooltip"><Button>Arco tooltip</Button></Tooltip>
@@ -22,3 +24,5 @@ export const fixture = (
     <ThemeFixtures />
   </React.StrictMode>
 );
+
+export const fixture = new URLSearchParams(location.search).has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode> : basic;

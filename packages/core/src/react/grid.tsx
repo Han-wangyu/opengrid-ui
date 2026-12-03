@@ -60,10 +60,10 @@ export function Grid<T>(props: GridProps<T>) {
                 {boxes.map(box => (
                   <div
                     key={box.id} className="og-cell" role="gridcell" aria-colindex={box.index + 1}
-                    data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined}
+                    data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined} data-og-align={columnsById.get(box.id)?.align}
                     style={{ left: box.start, width: box.width }}
                   >
-                    {columnsById.get(box.id)?.value?.(row.value)}
+                    {columnsById.get(box.id)?.value?.(row.value, rowIndex)}
                   </div>
                 ))}
               </div>;

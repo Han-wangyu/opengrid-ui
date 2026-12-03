@@ -41,8 +41,8 @@ if (gate === 'bench') {
   await check('typescript-build', () => pnpm('build'));
   if (report.ok) await check('cdp-performance', benchmark);
 } else if (gate === 'quick') await quick();
-else if (['matrix', 'e2e', 'm0', 'm1'].includes(gate)) {
-  if (gate === 'm0' || gate === 'm1') await quick();
+else if (['matrix', 'e2e', 'm0', 'm1', 'm2'].includes(gate)) {
+  if (/^m[012]$/.test(gate)) await quick();
   else await check('typescript-build', () => pnpm('build'));
   if (report.ok) await packed();
   if (report.ok && gate !== 'matrix') await e2e(gate === 'm0' ? '@m0' : undefined);

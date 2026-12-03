@@ -1,0 +1,80 @@
+import type { Key, ReactNode } from 'react';
+import type { GridProps } from '@opengrid-ui/core';
+import type { ColumnPreferences, Density, PersistenceOptions } from '../persistence/preferences';
+import type { GridQuery, GridRequest, Pagination, QueryReason, TabCountRequest } from '../query/contract';
+import type { URLSyncOptions } from '../query/url';
+import type { ProColumn } from '../schema/columns';
+import type { ProLocale } from './locale';
+
+export interface TabItem {
+  id: string;
+  label: ReactNode;
+  count?: number;
+  children?: readonly TabItem[];
+}
+
+export interface QueryFormOptions {
+  autoSearch?: boolean | number;
+  collapsedRows?: number;
+  fieldsPerRow?: number;
+  actions?: ReactNode;
+}
+
+export interface ExportSnapshot<T> {
+  rows: readonly T[];
+  columns: readonly ProColumn<T>[];
+  query: GridQuery;
+}
+
+export interface SelectionRange {
+  start: { row: number; column: number };
+  end: { row: number; column: number };
+}
+
+export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting' | 'columnWidths' | 'onColumnWidthsChange' | 'onSortChange'> {
+  columns: readonly ProColumn<T>[];
+  request?: GridRequest<T>;
+  requestCounts?: TabCountRequest;
+  tabs?: readonly TabItem[];
+  form?: false | QueryFormOptions;
+  toolbar?: boolean;
+  urlSync?: boolean | URLSyncOptions;
+  persistence?: PersistenceOptions;
+  locale?: ProLocale;
+  onQueryChange?(query: GridQuery, reason: QueryReason): void;
+  pagination?: Pagination;
+  defaultPagination?: Pagination;
+  onPaginationChange?(value: Pagination): void;
+  sorting?: GridQuery['sorting'];
+  defaultSorting?: GridQuery['sorting'];
+  onSortingChange?(value: GridQuery['sorting']): void;
+  filters?: GridQuery['filters'];
+  defaultFilters?: GridQuery['filters'];
+  onFiltersChange?(value: GridQuery['filters']): void;
+  activeTab?: string | null;
+  defaultActiveTab?: string | null;
+  onActiveTabChange?(value: string | null): void;
+  density?: Density;
+  defaultDensity?: Density;
+  onDensityChange?(value: Density): void;
+  columnVisibility?: ColumnPreferences['columnVisibility'];
+  defaultColumnVisibility?: ColumnPreferences['columnVisibility'];
+  onColumnVisibilityChange?(value: ColumnPreferences['columnVisibility']): void;
+  columnOrder?: ColumnPreferences['columnOrder'];
+  defaultColumnOrder?: ColumnPreferences['columnOrder'];
+  onColumnOrderChange?(value: ColumnPreferences['columnOrder']): void;
+  columnPinning?: ColumnPreferences['columnPinning'];
+  defaultColumnPinning?: ColumnPreferences['columnPinning'];
+  onColumnPinningChange?(value: ColumnPreferences['columnPinning']): void;
+  columnSizing?: ColumnPreferences['columnSizing'];
+  defaultColumnSizing?: ColumnPreferences['columnSizing'];
+  onColumnSizingChange?(value: ColumnPreferences['columnSizing']): void;
+  selectable?: boolean;
+  rowSelection?: readonly Key[];
+  defaultRowSelection?: readonly Key[];
+  onRowSelectionChange?(value: readonly Key[]): void;
+  batchAlertRender?(context: { ids: readonly Key[]; clear(): void }): ReactNode;
+  exportXlsx?(snapshot: ExportSnapshot<T>): Promise<void> | void;
+  renderToolbar?: ReactNode;
+  empty?: ReactNode;
+}

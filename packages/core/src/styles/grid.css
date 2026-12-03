@@ -34,3 +34,5 @@
 .og-resizer { position: absolute; inset: 0 0 0 auto; width: 9px; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
 .og-resizer:hover, .og-resizer:focus-visible { border-inline-end: 2px solid var(--og-primary, #305fd2); }
 .og-theme { position: relative; isolation: isolate; }
+.og-cell[data-og-align=center] { justify-content: center; }
+.og-cell[data-og-align=right] { justify-content: flex-end; }

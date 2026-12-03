@@ -1,4 +1,8 @@
 import React from 'react';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/600.css';
+
+const font = { '--og-font': '14px/1.45 Inter, sans-serif' };
 import { ArcoGridTheme, ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { AntdGridTheme, ProGrid as AntGrid } from '@opengrid-ui/antd';
 import { useGridEnvironment } from '@opengrid-ui/pro';
@@ -22,11 +26,11 @@ export function ThemeFixtures() {
   return <div style={{ display: 'grid', gridTemplateColumns: '400px 400px', gap: 12, paddingTop: 16 }}>
     {(['light', 'dark'] as const).map(mode => <React.Fragment key={mode}>
       <section aria-label={`Arco ${mode}`}>
-        <ArcoGrid rows={data} columns={columns} getRowId={getRowId} mode={mode} gridLocale="zh-CN" label={`Arco ${mode} grid`} />
+        <ArcoGrid rows={data} columns={columns} getRowId={getRowId} mode={mode} tokens={font} gridLocale="zh-CN" label={`Arco ${mode} grid`} />
         <ArcoGridTheme mode={mode} locale="zh-CN"><Probe /></ArcoGridTheme>
       </section>
       <section aria-label={`Ant Design ${mode}`}>
-        <AntGrid rows={data} columns={columns} getRowId={getRowId} mode={mode} gridLocale="en-US" label={`Ant Design ${mode} grid`} />
+        <AntGrid rows={data} columns={columns} getRowId={getRowId} mode={mode} tokens={font} gridLocale="en-US" label={`Ant Design ${mode} grid`} />
         <AntdGridTheme mode={mode} locale="en-US"><Probe /></AntdGridTheme>
       </section>
     </React.Fragment>)}

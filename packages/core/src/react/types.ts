@@ -5,9 +5,11 @@ import type { SortColumn } from '../engine/protocol';
 export interface GridColumn<T> {
   id: string;
   header: ReactNode;
-  value?(row: T): ReactNode;
+  headerActions?: ReactNode;
+  value?(row: T, index: number): ReactNode;
   columns?: readonly GridColumn<T>[];
   width?: number;
+  align?: 'left' | 'center' | 'right';
   minWidth?: number;
   maxWidth?: number;
   sortable?: boolean;

@@ -8,9 +8,10 @@ const declarations = spawnSync('tsc', ['-p', 'tsconfig.json'], { stdio: 'inherit
 if (declarations.status !== 0) process.exit(declarations.status ?? 1);
 const entries = ['src/index.ts'];
 if (manifest.name === '@opengrid-ui/core') {
-  entries.push('src/worker.ts');
+  entries.push('src/worker.ts', 'src/engine.ts');
   await cp('src/styles/grid.css', 'dist/styles.css');
 }
+if (manifest.name === '@opengrid-ui/pro') await cp('src/styles/pro.css', 'dist/styles.css');
 await build({
   entryPoints: entries,
   outdir: 'dist',

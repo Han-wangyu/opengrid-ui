@@ -15,7 +15,9 @@ M1 passed locally on 2026-12-04 with Node 22.23.5 and Chromium 159 on Apple M5 P
 
 Paint measurements begin after data ingestion. CDP traces, raw samples and the exact environment are written under `artifacts/benchmark/`.
 
+M2 passed `pnpm verify:m2` locally. ProGrid provides query schema, abortable requests, opt-in history restore, tabs, column preferences, migration converters, CSV and an Excel export hook. Packed browser samples exercise migration, StrictMode, deep links, back navigation, late preferences and ignored cancellation.
+
 ## Next tasks
 
-- M2 starts with Pro's single query commit controller, URL state and value schema. The migration samples and controlled-query browser regressions follow.
+- M3 starts with range editing, TSV operations, transaction history and worker recovery.
 - npm publishing requires access to the `@opengrid-ui` scope. The M5 pilot requires an authorized React 17 and Arco list page.

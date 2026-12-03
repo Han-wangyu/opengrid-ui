@@ -1,6 +1,13 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  resolve: { alias: {
+    '@opengrid-ui/core/engine': fileURLToPath(new URL('./packages/core/src/engine.ts', import.meta.url)),
+    '@opengrid-ui/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
+    '@opengrid-ui/pro': fileURLToPath(new URL('./packages/pro/src/index.ts', import.meta.url)),
+  } },
+
   test: {
     include: ['packages/**/src/**/*.test.ts'],
     coverage: {

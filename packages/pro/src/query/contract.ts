@@ -18,3 +18,15 @@ export interface QueryResult<T> {
 }
 
 export type GridRequest<T> = (query: GridQuery, options: { signal: AbortSignal }) => Promise<QueryResult<T>>;
+
+export type QueryPatch = Partial<GridQuery>;
+export type QueryReason = 'submit' | 'autoSearch' | 'tab' | 'pagination' | 'sort' | 'filter' | 'history' | 'controlled' | 'refresh';
+
+export interface QueryHistory {
+  read(): QueryPatch;
+  write(query: GridQuery, mode: 'replace' | 'push'): void;
+  listen(listener: () => void): () => void;
+}
+
+export type TabCounts = Readonly<Record<string, number>>;
+export type TabCountRequest = (filters: GridQuery['filters'], options: { signal: AbortSignal }) => Promise<TabCounts>;
