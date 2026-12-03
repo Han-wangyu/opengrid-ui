@@ -21,7 +21,13 @@ M3 passed `pnpm verify:m3` locally. Browser tests copied and filled TSV ranges, 
 
 M4 passed `pnpm verify:m4` locally. The Rust/WebAssembly artifact measured 10.13 kB gzip. The shared engine contract passed ten outcome cases and Chromium measured a 47.7 ms p95 WASM sort at 500,000 rows on the reference machine. Thirteen browser tests covered trees, dynamic heights, merged cells, row drag, pivot, formulas and native XLSX round trips. See [raw benchmark data](../benchmarks/m4-reference.json).
 
-## Next tasks
+## GitHub delivery
 
-- M5 includes the bilingual documentation site, a worker-backed 500,000-row sandbox, four interactive examples, a portable agent skill and nine installable GitHub release packages. The local packed tests and fourteen browser cases pass. The Pages deployment and public artifact checks follow.
-- The first delivery target is GitHub. npm publishing is deferred. Internal rollout requires a separately verified host pilot.
+M5's GitHub gate passed on 2026-12-04. The [v0.1.0 release](https://github.com/Han-wangyu/opengrid-ui/releases/tag/v0.1.0) has nine tarballs and their verified SHA-256 hashes. Core, Pro and Arco installed directly from those public links in a clean React 17 host. The [release commit's CI](https://github.com/Han-wangyu/opengrid-ui/actions/runs/47181143000) passed. The [bilingual site](https://han-wangyu.github.io/opengrid-ui/) loaded the 500,000-row sandbox and formula example over public HTTPS.
+
+The final reference run measured 10.7 ms viewport paint p95 at 500,000 rows, 65.2 ms JS sort p95, 32.3 ms WASM sort p95 and 60.0 fps with zero blank frames and zero long tasks. Core ESM was 12.94 kB gzip. A separate five-million-row, one-column WASM smoke test returned the correct sorted endpoints in 289 ms. See [the final reference samples](../benchmarks/m5-reference.json).
+
+## Follow-up
+
+- npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
+- The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.

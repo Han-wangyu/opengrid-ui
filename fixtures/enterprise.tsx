@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Grid, reorder } from '@opengrid-ui/core';
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { createFormulaSheet, FormulaError } from '@opengrid-ui/engine-wasm';
-import { PivotSidebar, pivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
+import { createServerRows, PivotSidebar, pivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { readWorkbook, writeWorkbook } from '@opengrid-ui/plugin-excel';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
@@ -52,6 +52,30 @@ function PivotExample() {
   </section>;
 }
 
+function ServerSideExample() {
+  const [group, setGroup] = useState<string>();
+  const model = useMemo(() => createServerRows<RecordRow>({
+    blockSize: 30, id: getId,
+    async fetch({ groupPath, range: [start, end] }) {
+      const label = String(groupPath[0] ?? 'Overview');
+      return {
+        total: 150,
+        rows: Array.from({ length: Math.min(150, end) - start }, (_, offset) => ({
+          id: label + (start + offset), name: label + ' ' + (start + offset + 1), region: label, amount: start + offset,
+        })),
+      };
+    },
+  }), []);
+  const source = useMemo(() => model.source(150, group ? [group] : []), [group, model]);
+  return <section aria-label="Server-side blocks">
+    <button type="button" onClick={() => {
+      model.invalidate({ groups: ['region'] });
+      setGroup('East');
+    }} disabled={group === 'East'}>Open East group</button>
+    <Grid label="Remote accounts" columns={columns} source={source} getRowId={getId} height={200} />
+  </section>;
+}
+
 export function EnterpriseFixture() {
   const [array, setArray] = useState(flat);
   const [formula] = useState(() => createFormulaSheet({ A1: 52, B1: 46, C1: '=SUM(A1:B1)' }));
@@ -81,6 +105,7 @@ export function EnterpriseFixture() {
       onRowMove={(from, to) => setArray(current => reorder(current, from.index, to.index))}
     />
     <PivotExample />
+    <ServerSideExample />
     <section aria-label="Formula">
       <label>First region <input type="number" defaultValue={52} onChange={event => {
         formula.apply({ A1: event.currentTarget.valueAsNumber });

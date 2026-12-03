@@ -27,6 +27,7 @@ milestones:
     tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, wasm, formulas]
   - id: M5
     depends_on: [M4]
-    status: in_progress
+    status: github_verified
     gate: pnpm verify:m5
-    tasks: [bilingual-docs, sandbox, agent-skill, npm, pages, pilot]
+    tasks: [bilingual-docs, sandbox, agent-skill, github-release, pages, pilot-assessment]
+    follow_up: [npm-publishing, internal-pilot-rollout]
