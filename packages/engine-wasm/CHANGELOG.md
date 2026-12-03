@@ -1,5 +1,11 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.17
+
+### Patch Changes
+
+- Commit controlled query changes once after all fields are confirmed across host renders.
+
 ## 0.1.16
 
 ### Patch Changes

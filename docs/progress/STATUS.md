@@ -170,6 +170,14 @@ The 500,000-row scroll gate samples the renderer's JavaScript heap during the me
 
 The trace parser tests cover missing markers, missing data, and counters from another thread or time window. `pnpm verify:m5` passed with 74 unit tests, 47 Chromium tests, native parity, and both scroll traces.
 
+## v0.1.17
+
+The query controller now waits for the complete set of controlled acknowledgements before committing a multi-field intent. The packed React 17 / Arco and React 19 / Ant Design fixtures acknowledge category and page in opposite orders. Each fixture keeps the prior rows and URL until confirmation, then records one request and one browser history entry.
+
+Controller tests verify an acknowledged page reused by a newer intent, accepted filter canonicalization and draft preservation, host overrides and independent sorting, and a split history replay without an extra history entry.
+
+The release candidate passed `pnpm verify:m4` with 81 unit tests, 49 Chromium tests, the packed React 17–19 matrix, native parity, and both scroll gates. Both new browser scenarios passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

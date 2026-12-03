@@ -34,14 +34,34 @@ export interface QueryOptions<T> {
 }
 
 const fields = ['pagination', 'sorting', 'filters', 'activeTab'] as const;
+type QueryField = (typeof fields)[number];
+interface QueryIntent {
+  changes: QueryPatch;
+  fields: readonly QueryField[];
+  previous: QueryPatch;
+  reason: QueryReason;
+  column: string | undefined;
+}
 const defaults: GridQuery = { pagination: { page: 1, pageSize: 20 }, sorting: [], filters: [], activeTab: null };
 const same = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b);
 
 function filterKey(filters: GridQuery['filters']): string {
   return JSON.stringify(filters.map(({ id, values }) => [id, values]).sort());
 }
+function sortOrder(sorting: GridQuery['sorting']) {
+  return sorting.map(sort => [sort.id, !!sort.desc]);
+}
 function queryView(query: GridQuery) {
-  return [query.sorting.map(sort => [sort.id, !!sort.desc]), filterKey(query.filters), query.activeTab];
+  return [sortOrder(query.sorting), filterKey(query.filters), query.activeTab];
+}
+function sameField(field: QueryField, left: QueryPatch, right: QueryPatch) {
+  if (Object.is(left[field], right[field])) return true;
+  if (field === 'filters' && left.filters && right.filters) return filterKey(left.filters) === filterKey(right.filters);
+  if (field === 'sorting' && left.sorting && right.sorting) return same(sortOrder(left.sorting), sortOrder(right.sorting));
+  return same(left[field], right[field]);
+}
+function pick(query: QueryPatch, keys: readonly QueryField[]): QueryPatch {
+  return Object.fromEntries(keys.flatMap(key => query[key] === undefined ? [] : [[key, query[key]]]));
 }
 function queryKey(query: GridQuery): string {
   return JSON.stringify([query.pagination.page, query.pagination.pageSize, ...queryView(query)]);
@@ -73,7 +93,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let subscribers = 0;
   let restoring = false;
-  let pending: { query: GridQuery; reason: QueryReason; fields: (typeof fields)[number][]; column: string | undefined } | undefined;
+  let pending: QueryIntent | undefined;
 
   function clearDebounce() {
     clearTimeout(debounce);
@@ -126,11 +146,55 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     if (reason === 'tab' || reason === 'submit' || reason === 'autoSearch' || reason === 'filter' || reason === 'sort') {
       candidate.pagination = { ...candidate.pagination, page: 1 };
     }
-    const changedFields = fields.filter(field => !same(candidate[field], current[field]));
+    const changedFields = fields.filter(field => !sameField(field, candidate, current)
+      || (patch[field] !== undefined && controlled[field] !== undefined && !sameField(field, candidate, controlled)));
+    if (reason === 'refresh' && !changedFields.length) {
+      commit(candidate, reason);
+      return;
+    }
     const deferred = changedFields.filter(field => controlled[field] !== undefined);
-    pending = deferred.length ? { query: candidate, reason, fields: deferred, column } : undefined;
-    if (changedFields.length) onChange?.(candidate, Object.fromEntries(changedFields.map(field => [field, candidate[field]])), reason);
-    if (!deferred.length) commit(candidate, reason, column);
+    const changes = pick(candidate, changedFields);
+    const waitsForHost = deferred.some(field => !sameField(field, candidate, controlled));
+    pending = waitsForHost ? { changes, reason, fields: deferred, previous: controlled, column } : undefined;
+    if (changedFields.length) onChange?.(candidate, changes, reason);
+    if (!waitsForHost) commit({ ...candidate, ...pick(controlled, deferred) }, reason, column);
+  }
+
+  function commitControlled(patch: QueryPatch) {
+    const current = store.getSnapshot().query;
+    const next = { ...current, ...patch };
+    if (controlled.pagination === undefined && !same(queryView(next), queryView(current))) {
+      next.pagination = { ...next.pagination, page: 1 };
+    }
+    clearDebounce();
+    commit(next, 'controlled');
+  }
+
+  function control(next: QueryPatch) {
+    const changed = fields.filter(field => !sameField(field, controlled, next));
+    if (!changed.length) return;
+    controlled = next;
+    const proposed = pending;
+    const current = store.getSnapshot().query;
+    if (proposed) {
+      const matches = (field: QueryField) => sameField(field, proposed.changes, next);
+      if (proposed.fields.every(matches)) {
+        pending = undefined;
+        clearDebounce();
+        const accepted = pick(next, fields.filter(field => changed.includes(field) || proposed.changes[field] !== undefined));
+        commit({ ...current, ...proposed.changes, ...accepted }, proposed.reason, proposed.column);
+        return;
+      }
+      const waiting = proposed.fields.every(field => matches(field) || (next[field] !== undefined
+        && (sameField(field, proposed.previous, next) || sameField(field, current, next))));
+      if (waiting) {
+        const unrelated = changed.filter(field => !proposed.fields.includes(field));
+        if (unrelated.length) commitControlled(pick(next, unrelated));
+        return;
+      }
+    }
+    pending = undefined;
+    commitControlled(next);
   }
 
   function initialize() {
@@ -182,20 +246,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
       queryRequest.cancel();
       dispatch({}, 'refresh');
     },
-    control(nextControlled) {
-      if (fields.every(field => same(controlled[field], nextControlled[field]))) return;
-      controlled = nextControlled;
-      const proposed = pending;
-      const intent = proposed?.fields.every(field => same(proposed.query[field], controlled[field])) ? proposed : undefined;
-      const current = store.getSnapshot().query;
-      const next = { ...(intent?.query ?? current), ...controlled };
-      if (!intent && controlled.pagination === undefined && !same(queryView(next), queryView(current))) {
-        next.pagination = { ...next.pagination, page: 1 };
-      }
-      pending = undefined;
-      clearDebounce();
-      commit(next, intent?.reason ?? 'controlled', intent?.column);
-    },
+    control,
     dispatch,
     filterColumn(id, values) {
       const { filters } = store.getSnapshot().query;

@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.17
+
+### Patch Changes
+
+- Commit controlled query changes once after all fields are confirmed across host renders.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.17
+
 ## 0.1.16
 
 ### Patch Changes
