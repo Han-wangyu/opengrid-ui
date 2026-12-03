@@ -44,7 +44,7 @@ function PivotExample({ records }: { records: readonly RecordRow[] }) {
   const [filters, setFilters] = useState<readonly CellValue[]>([]);
   const source = useMemo(() => filters.length ? records.filter(row => filters.includes(row.region)) : records, [filters, records]);
   const regions = useMemo(() => uniqueValues(records, row => row.region), [records]);
-  const { report, pending } = usePivot(source, {
+  const { report, backend, pending } = usePivot(source, {
     rowFields: [...layout.rows], columnFields: [...layout.columns], measures: [...layout.measures], value,
   });
   return <section aria-label="Pivot report" style={{ display: 'grid', gridTemplateColumns: '250px 1fr', gap: 12 }}>
@@ -53,7 +53,8 @@ function PivotExample({ records }: { records: readonly RecordRow[] }) {
         value={layout} onChange={setLayout} />
       <SetFilter label="Region filter" options={regions} values={filters} onChange={setFilters} />
     </div>
-    <div aria-busy={pending}><Grid rows={report.rows} label="Pivot result" getRowId={row => row.id} columns={[
+    <div aria-busy={pending}><output aria-label="Pivot engine">{pending ? 'Preparing' : backend === 'wasm' ? 'WebAssembly' : 'JavaScript'}</output>
+    <Grid rows={report.rows} label="Pivot result" getRowId={row => row.id} columns={[
       { id: 'dimensions', header: 'Group', value: row => row.dimensions.join(' / ') },
       ...report.columns.map(column => ({ id: column.id, header: column.dimensions.join(' / ') || column.measure.label || 'Amount', value: (row: typeof report.rows[number]) => row.values[column.id] })),
     ]} /></div>

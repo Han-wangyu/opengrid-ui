@@ -66,6 +66,9 @@ export async function engineContract() {
   assert.deepEqual(native.aggregate(new Float64Array([1, 5, NaN, 2]), new Uint32Array([1, 0, 0, 1]), 3), [
     { count: 1, min: 5, max: 5, sum: 5 }, { count: 2, min: 1, max: 2, sum: 3 }, { count: 0, min: null, max: null, sum: 0 },
   ]);
+  assert.deepEqual(native.aggregate(Float64Array.of(0, -0, -0, 0), Uint32Array.of(0, 0, 1, 1), 2), [
+    { count: 2, min: -0, max: 0, sum: 0 }, { count: 2, min: -0, max: 0, sum: 0 },
+  ]);
   native.clear();
   assert.deepEqual(wasm, js);
   return [{ cases: js.length, wasmGzipBytes: gzipBytes, wasmRawBytes: artifact.length }];

@@ -4,7 +4,7 @@ import '@arco-design/web-react/dist/css/arco.css';
 import '@opengrid-ui/core/styles.css';
 import '@opengrid-ui/pro/styles.css';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import { Grid } from '@opengrid-ui/core';
@@ -26,12 +26,14 @@ const words = {
     status: 'Status', amount: 'Amount', workbook: 'Workbook', fetch: 'Download .xlsx', open: 'Import CSV or XLSX',
     formula: 'Formula', first: 'Q1 amount', second: 'Q2 amount', result: 'Result', activity: 'Quarterly activity',
     group: 'Group', mode: 'Design system', title: 'Invoices', pivot: 'Pivot report', calculateError: 'Unable to calculate the result.',
+    sampleRows: 'Sample rows', pivotEngine: 'Pivot engine',
   },
   zh: {
     all: '全部', draft: '草稿', paid: '已付款', invoice: '单号', account: '客户', region: '区域',
     status: '状态', amount: '金额', workbook: '工作簿', fetch: '下载 .xlsx', open: '导入 CSV 或 XLSX',
     formula: '公式', first: '一季度金额', second: '二季度金额', result: '结果', activity: '季度趋势',
     group: '分组', mode: '设计体系', title: '发票', pivot: '透视报表', calculateError: '计算结果失败。',
+    sampleRows: '样例行数', pivotEngine: '透视引擎',
   },
 };
 const invoices = [
@@ -104,7 +106,9 @@ function Crud({ language }: { language: Language }) {
 function Pivot({ language }: { language: Language }) {
   const text = words[language];
   const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
-  const { report, pending, error } = usePivot(invoices, {
+  const [large, setLarge] = useState(false);
+  const rows = useMemo(() => large ? Array.from({ length: 500_000 }, (_, index) => invoices[index % invoices.length]!) : invoices, [large]);
+  const { report, backend, pending, error } = usePivot(rows, {
     rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value: readValue,
   });
   const labels = language === 'zh' ? { title: '透视与分组', fields: '字段', rows: '行', columns: '列', measures: '汇总', add: '添加', remove: '移除' } : undefined;
@@ -112,6 +116,12 @@ function Pivot({ language }: { language: Language }) {
     <PivotSidebar fields={[{ id: 'region', label: text.region }, { id: 'status', label: text.status }, { id: 'amount', label: text.amount, numeric: true }]}
       value={layout} onChange={setLayout} {...(labels && { labels })} />
     <div aria-busy={pending}>
+      <div className="form-row">
+        <label>{text.sampleRows} <select value={large ? '500000' : '5'} onChange={event => setLarge(event.currentTarget.value === '500000')}>
+          <option value="5">5</option><option value="500000">500,000</option>
+        </select></label>
+        {!pending && <output aria-label={text.pivotEngine}>{backend === 'wasm' ? 'WebAssembly' : 'JavaScript'}</output>}
+      </div>
       {error !== undefined && <p role="alert">{text.calculateError}</p>}
       <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={[
         { id: 'group', header: text.group, value: row => row.dimensions.join(' / ') },

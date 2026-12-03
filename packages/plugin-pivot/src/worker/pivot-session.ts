@@ -2,7 +2,7 @@ import type { CellValue } from '@opengrid-ui/core/engine';
 import { pivot } from '../engine/pivot';
 import type { PivotOptions, PivotReport } from '../engine/pivot';
 import { planPivot, resolvePivot } from './pivot-protocol';
-import type { PivotReply, PivotRequest, PivotSessionLayout, ProjectedValues } from './pivot-protocol';
+import type { PivotBackend, PivotReply, PivotRequest, PivotSessionLayout, PivotSessionOptions, ProjectedValues } from './pivot-protocol';
 
 async function project<T>(rows: readonly T[], id: string, value: PivotOptions<T>['value'], signal: AbortSignal): Promise<ProjectedValues> {
   const column = new Array<CellValue>(rows.length);
@@ -56,12 +56,13 @@ function exchange(worker: Worker, request: PivotRequest, signal: AbortSignal): P
   });
 }
 
-export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>['value']) {
+export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>['value'], { acceleration = 'auto' }: PivotSessionOptions = {}) {
   let worker: Worker | undefined;
   let previous: AbortController | undefined;
   let sequence = 0;
   let local = typeof Worker === 'undefined';
   let disposed = false;
+  let backend: PivotBackend = 'js';
   const sent = new Set<string>();
 
   function useLocal() {
@@ -82,13 +83,18 @@ export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>
   }
 
   async function query(layout: PivotSessionLayout<T>, signal: AbortSignal): Promise<PivotReport> {
-    if (local) return pivot(rows, { ...layout, value });
+    function inProcess() {
+      const report = pivot(rows, { ...layout, value });
+      backend = 'js';
+      return report;
+    }
+    if (local) return inProcess();
     let active: Worker;
     try {
       active = worker ??= launch();
     } catch {
       useLocal();
-      return pivot(rows, { ...layout, value });
+      return inProcess();
     }
     const plan = planPivot(layout);
     const fields = new Set([...plan.rowFields, ...(plan.columnFields ?? []), ...plan.measures.map(measure => measure.columnId)]);
@@ -97,23 +103,26 @@ export function createPivotSession<T>(rows: readonly T[], value: PivotOptions<T>
       if (!sent.has(id)) columns.push([id, await project(rows, id, value, signal)]);
       if (signal.aborted) throw signal.reason;
     }
-    if (worker !== active) return pivot(rows, { ...layout, value });
+    if (worker !== active) return inProcess();
     let reply: PivotReply;
     try {
-      const result = exchange(active, { id: ++sequence, length: rows.length, columns, plan }, signal);
+      const result = exchange(active, { id: ++sequence, length: rows.length, columns, plan, acceleration }, signal);
       for (const [id] of columns) sent.add(id);
       reply = await result;
     } catch (error) {
       if (signal.aborted) throw error;
       useLocal();
-      return pivot(rows, { ...layout, value });
+      return inProcess();
     }
     if (signal.aborted) throw signal.reason;
     if (!reply.ok) throw new Error(reply.message);
-    return resolvePivot(reply.result, layout.measures);
+    const report = resolvePivot(reply.result, layout.measures);
+    backend = reply.backend;
+    return report;
   }
 
   return {
+    get backend() { return backend; },
     async run(layout: PivotSessionLayout<T>) {
       if (disposed) throw new Error('The pivot session is disposed');
       previous?.abort();

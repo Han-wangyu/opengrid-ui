@@ -1,0 +1,112 @@
+{
+  "machine": {
+    "os": "darwin",
+    "osRelease": "25.5.0",
+    "cpu": "Apple M5 Pro",
+    "node": "v22.23.5",
+    "chromium": "159.0.8154.6"
+  },
+  "runs": 5,
+  "host": {
+    "react": "17.0.2",
+    "arco": "2.62.1"
+  },
+  "workload": "32 regions × 8 periods, one decimal column, sum, avg, min, max and count",
+  "measurement": "Browser event to the first animation frame containing the confirmed report. Each backend has one warmup. First reports include projection and Worker startup. Transposing reuses projections. JavaScript is selected explicitly.",
+  "results": [
+    {
+      "rows": 500000,
+      "digests": {
+        "region": "71c0b0151956e8f39dc8ebf0eee11cddfb63a911784db05827a3f210428d09fc",
+        "period": "f77723e0fd89a436b7c131ce27a107e2b1af4f43ec915c73e28153a46a6dff25"
+      },
+      "js": {
+        "coldP95Ms": 336.2999999523163,
+        "warmP95Ms": 281.2000000476837,
+        "samples": {
+          "cold": [
+            336.2999999523163,
+            319,
+            320.60000014305115,
+            320,
+            320.89999985694885
+          ],
+          "warm": [
+            264.7999999523163,
+            264.7000000476837,
+            265.2000000476837,
+            265,
+            281.2000000476837
+          ]
+        }
+      },
+      "wasm": {
+        "coldP95Ms": 137.59999990463257,
+        "warmP95Ms": 33.299999952316284,
+        "samples": {
+          "cold": [
+            121.59999990463257,
+            119.79999995231628,
+            137.59999990463257,
+            119.40000009536743,
+            119.5
+          ],
+          "warm": [
+            31.700000047683716,
+            31.700000047683716,
+            31.5,
+            33.299999952316284,
+            33.299999952316284
+          ]
+        }
+      }
+    },
+    {
+      "rows": 5000000,
+      "digests": {
+        "region": "7aec74ffc513a3ccec0b7635f301d4bf479dc21ac2ba91897756d409209582dd",
+        "period": "6d7900fbd1b26190dba2697a307cce9634ffe1603322e802081876ec542f682e"
+      },
+      "js": {
+        "coldP95Ms": 3202.5,
+        "warmP95Ms": 2565.2000000476837,
+        "samples": {
+          "cold": [
+            3202.5,
+            3122.5999999046326,
+            3154.800000190735,
+            3155.5,
+            3139.399999856949
+          ],
+          "warm": [
+            2498.2999999523163,
+            2547.600000143051,
+            2565.2000000476837,
+            2548,
+            2562.199999809265
+          ]
+        }
+      },
+      "wasm": {
+        "coldP95Ms": 1197.2000000476837,
+        "warmP95Ms": 231.40000009536743,
+        "samples": {
+          "cold": [
+            1188.2000000476837,
+            1197.2000000476837,
+            1183.2000000476837,
+            1162.2000000476837,
+            1184.4000000953674
+          ],
+          "warm": [
+            215,
+            231.40000009536743,
+            215,
+            215,
+            215.19999980926514
+          ]
+        }
+      }
+    }
+  ]
+}

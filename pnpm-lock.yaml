@@ -250,6 +250,9 @@ importers:
       '@opengrid-ui/core':
         specifier: workspace:^
         version: link:../core
+      '@opengrid-ui/engine-wasm':
+        specifier: workspace:^
+        version: link:../engine-wasm
 
   packages/pro:
     dependencies:

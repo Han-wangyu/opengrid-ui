@@ -63,6 +63,8 @@ async function workerNamed(page: Page, name: string) {
 
 test('@m4 starts analytics Workers on demand and keeps the most recent pivot layout', async ({ page }) => {
   await observeAnalytics(page);
+  const wasmRequests: string[] = [];
+  page.on('request', request => { if (new URL(request.url()).pathname.endsWith('.wasm')) wasmRequests.push(request.url()); });
   await page.goto('/docs/');
   await expect(page.getByRole('grid', { name: 'Invoices' })).toBeVisible();
   expect(await startedWorkers(page)).toEqual([]);
@@ -75,6 +77,7 @@ test('@m4 starts analytics Workers on demand and keeps the most recent pivot lay
   await expect.poll(() => page.evaluate(() => typeof window.releasePivot)).toBe('function');
   await page.getByRole('combobox', { name: 'Add Rows' }).selectOption('status');
   await expect(report.getByRole('row', { name: /East \/ paid.*680/ })).toBeVisible();
+  expect(wasmRequests).toEqual([]);
   await page.evaluate(() => {
     window.releasePivot!();
     return new Promise(resolve => requestAnimationFrame(resolve));
@@ -85,6 +88,12 @@ test('@m4 starts analytics Workers on demand and keeps the most recent pivot lay
     [{ name: 'status', length: 5 }],
     [],
   ]);
+  const smallPivotClosed = (await workerNamed(page, 'opengrid-pivot'))!.waitForEvent('close');
+  await page.getByRole('combobox', { name: 'Sample rows' }).selectOption('500000');
+  await smallPivotClosed;
+  await expect(page.getByLabel('Pivot engine')).toHaveText('WebAssembly');
+  await expect(report.getByRole('row', { name: /East \/ paid.*68000000/ })).toBeVisible();
+  expect(wasmRequests).toHaveLength(1);
   const pivotClosed = (await workerNamed(page, 'opengrid-pivot'))!.waitForEvent('close');
   await page.getByRole('tab', { name: 'Formulas' }).click();
   await pivotClosed;
@@ -94,7 +103,7 @@ test('@m4 starts analytics Workers on demand and keeps the most recent pivot lay
   await expect(result).toHaveText('#CYCLE!');
   await page.getByRole('textbox', { name: 'Formula', exact: true }).fill('=SUM(A1:A2)');
   await expect(result).toHaveText('680');
-  expect(await startedWorkers(page)).toEqual(['opengrid-pivot', 'opengrid-formulas']);
+  expect(await startedWorkers(page)).toEqual(['opengrid-pivot', 'opengrid-pivot', 'opengrid-formulas']);
   const formulaClosed = (await workerNamed(page, 'opengrid-formulas'))!.waitForEvent('close');
   await page.getByRole('tab', { name: 'CRUD' }).click();
   await formulaClosed;
@@ -106,6 +115,7 @@ test('@m4 pivots 500k packed React 17 rows and recovers an in-flight formula edi
   const report = page.getByRole('grid', { name: 'Pivot result' });
   await expect(report.getByRole('row', { name: /East.*250000.*verified 250000/ })).toBeVisible();
   await expect(report.getByRole('row', { name: /West.*500000.*verified 250000/ })).toBeVisible();
+  await expect(page.getByLabel('Pivot engine')).toHaveText('WebAssembly');
   expect(await page.evaluate(() => window.pivotColumns)).toEqual([
     [{ name: 'region', length: 500_000 }, { name: 'amount', length: 500_000 }],
   ]);
@@ -124,4 +134,15 @@ test('@m4 pivots 500k packed React 17 rows and recovers an in-flight formula edi
   });
   await expect(formula.getByLabel('Formula result')).toHaveText('300');
   expect((await startedWorkers(page)).filter(name => name === 'opengrid-formulas')).toHaveLength(1);
+});
+
+test('@m4 keeps the 500k pivot report correct when its WASM asset is unavailable', async ({ page }) => {
+  let blocked = 0;
+  await page.route('**/*.wasm', route => { blocked++; return route.abort(); });
+  await page.goto('/react17-arco262-ts4/dist/?enterprise&volume=500000');
+  const report = page.getByRole('grid', { name: 'Pivot result' });
+  await expect(report.getByRole('row', { name: /East.*250000.*verified 250000/ })).toBeVisible();
+  await expect(report.getByRole('row', { name: /West.*500000.*verified 250000/ })).toBeVisible();
+  await expect(page.getByLabel('Pivot engine')).toHaveText('JavaScript');
+  expect(blocked).toBe(1);
 });

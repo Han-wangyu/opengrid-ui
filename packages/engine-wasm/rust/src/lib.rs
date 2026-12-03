@@ -97,6 +97,29 @@ mod tests {
         assert_eq!(rows, [0, 5, 3, 4, 2, 1, 6]);
         radix_order(&cells, &mut [], true);
     }
+
+    #[test]
+    fn aggregate_extrema_match_javascript_for_both_zero_orders() {
+        let values = [0.0, -0.0, -0.0, 0.0, f64::INFINITY, f64::NAN, 7.0, -3.0];
+        let keys = [0, 0, 1, 1, 0, 1, 2, 2];
+        let mut output = [0.0f64; 16];
+        unsafe {
+            og_aggregate_numeric(
+                values.as_ptr(),
+                keys.as_ptr(),
+                values.len(),
+                output.as_mut_ptr(),
+                4,
+            );
+        }
+        for group in output[..8].chunks_exact(4) {
+            assert_eq!(group[0], 2.0);
+            assert!(group[2].is_sign_negative());
+            assert!(group[3].is_sign_positive());
+        }
+        assert_eq!(&output[8..12], &[2.0, 4.0, -3.0, 7.0]);
+        assert_eq!(&output[12..], &[0.0, 0.0, f64::INFINITY, f64::NEG_INFINITY]);
+    }
 }
 
 /// # Safety
@@ -155,7 +178,15 @@ pub unsafe extern "C" fn og_aggregate_numeric(
         let cell = &mut output[start..start + 4];
         cell[0] += 1.0;
         cell[1] += value;
-        cell[2] = cell[2].min(value);
-        cell[3] = cell[3].max(value);
+        cell[2] = if cell[2] == 0.0 && value == 0.0 {
+            f64::from_bits(cell[2].to_bits() | value.to_bits())
+        } else {
+            cell[2].min(value)
+        };
+        cell[3] = if cell[3] == 0.0 && value == 0.0 {
+            f64::from_bits(cell[3].to_bits() & value.to_bits())
+        } else {
+            cell[3].max(value)
+        };
     }
 }

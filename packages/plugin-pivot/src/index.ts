@@ -2,7 +2,7 @@ export type { Aggregate, Aggregator, PivotMeasure } from './engine/aggregate';
 export { groupRows, pivot } from './engine/pivot';
 export type { GroupRow, PivotColumn, PivotOptions, PivotReport, PivotRow } from './engine/pivot';
 export { createPivotSession } from './worker/pivot-session';
-export type { PivotSessionLayout } from './worker/pivot-protocol';
+export type { PivotBackend, PivotSessionLayout, PivotSessionOptions } from './worker/pivot-protocol';
 export { compileFilter, uniqueValues } from './engine/filters';
 export type { FilterExpression, FilterOperator } from './engine/filters';
 export { createServerRows } from './engine/server';

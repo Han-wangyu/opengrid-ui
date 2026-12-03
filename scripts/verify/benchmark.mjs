@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpus, platform, release } from 'node:os';
 import { chromium } from '@playwright/test';
 
@@ -165,16 +166,17 @@ export async function benchmark({ includeWasm = false } = {}) {
   });
 }
 
-function clickAndPaint(page, target) {
-  return page.evaluate(({ selector, row, expected }) => new Promise((resolve, reject) => {
-    const cell = `[data-og-row-index="${row}"] [data-og-col-id="amount"]`;
+function clickAndRead(page, target) {
+  return page.evaluate(({ selector, resultSelector, expected, timeout = 5000 }) => new Promise((resolve, reject) => {
     const action = document.querySelector(selector);
     if (!action) { reject(new Error(`Action ${selector} is unavailable`)); return; }
     const start = performance.now();
     function frame() {
       const elapsed = performance.now() - start;
-      if (document.querySelector(cell)?.textContent.trim() === expected) resolve(elapsed);
-      else if (elapsed > 5000) reject(new Error(`The grid did not display ${expected} at row ${row}`));
+      const result = document.querySelector(resultSelector);
+      if (result && (expected === undefined || result.textContent.trim() === expected)) {
+        resolve({ ms: elapsed, text: result.textContent });
+      } else if (elapsed > timeout) reject(new Error(`The grid did not render ${resultSelector}`));
       else requestAnimationFrame(frame);
     }
     action.click();
@@ -197,8 +199,11 @@ export async function localWorkerBenchmark() {
       await page.goto(origin + endpoint);
       await page.locator('[data-og-row-index="1"] [data-og-col-id="amount"]').waitFor();
       for (const target of targets) {
-        const elapsed = await clickAndPaint(page, target);
-        if (index > 0) samples[target.metric].push(elapsed);
+        const { ms } = await clickAndRead(page, {
+          selector: target.selector, expected: target.expected,
+          resultSelector: `[data-og-row-index="${target.row}"] [data-og-col-id="amount"]`,
+        });
+        if (index > 0) samples[target.metric].push(ms);
       }
       if (page.workers().length !== 1) throw new Error('The local grid must query through one Worker');
     }
@@ -213,5 +218,47 @@ export async function localWorkerBenchmark() {
     await writeFile(`${resultsDir}/pro-local.json`, JSON.stringify(report, null, 2) + '\n');
     if (!ok) throw new Error(`Local query benchmark budgets missed. ${JSON.stringify(p95Ms)}`);
     return [report];
+  });
+}
+
+export async function pivotBenchmark() {
+  const endpoint = '/react17-arco262-ts4/dist/?native-pivot=';
+  return withBrowser(endpoint + 500_000, async (browser, page) => {
+    const runs = benchmarkRuns();
+    const report = [];
+    for (const rows of [500_000, 5_000_000]) {
+      const digests = new Map();
+      const results = {};
+      for (const backend of ['js', 'wasm']) {
+        const samples = { cold: [], warm: [] };
+        for (let index = 0; index <= runs; index++) {
+          await page.goto(`${origin}${endpoint}${rows}&pivot-backend=${backend}`);
+          await page.getByRole('button', { name: 'Build pivot' }).waitFor();
+          for (const [stage, action, axis] of [
+            ['cold', '[data-build-pivot]', 'region'], ['warm', '[data-transpose-pivot]', 'period'],
+          ]) {
+            const sample = await clickAndRead(page, {
+              selector: action, timeout: 30_000,
+              resultSelector: `[aria-busy="false"] > [data-pivot-axis="${axis}"][data-pivot-backend="${backend}"]`,
+            });
+            const digest = createHash('sha256').update(sample.text).digest('hex');
+            if (digests.has(axis) && digests.get(axis) !== digest) throw new Error(`Pivot report mismatch at ${rows} rows`);
+            digests.set(axis, digest);
+            if (index > 0) samples[stage].push(sample.ms);
+          }
+        }
+        results[backend] = { coldP95Ms: p95(samples.cold), warmP95Ms: p95(samples.warm), samples };
+      }
+      report.push({ rows, digests: Object.fromEntries(digests), ...results });
+    }
+    const machine = { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, node: process.version, chromium: browser.version() };
+    const output = {
+      machine, runs, host: { react: '17.0.2', arco: '2.62.1' },
+      workload: '32 regions × 8 periods, one decimal column, sum, avg, min, max and count',
+      measurement: 'Browser event to the first animation frame containing the confirmed report. Each backend has one warmup. First reports include projection and Worker startup. Transposing reuses projections. JavaScript is selected explicitly.',
+      results: report,
+    };
+    await writeFile(`${resultsDir}/pivot.json`, JSON.stringify(output, null, 2) + '\n');
+    return report;
   });
 }

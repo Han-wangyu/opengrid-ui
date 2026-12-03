@@ -18,6 +18,14 @@ The default accessor reads scalar properties. Pass a stable `value(row, columnId
 
 `createPivotSession(rows, value)` exposes the same background execution to non-React callers. Call `run(layout)` to compute the latest layout and `dispose()` to release the Worker. A newer layout supersedes a pending request.
 
+### Native numeric aggregation
+
+With at least 50,000 rows and a numeric reducer, the pivot Worker loads its bundled WebAssembly kernel on demand. The kernel computes `sum`, `avg`, `min` and `max` from shared group indices and reuses numeric columns across layouts. Outcomes for sparse intersections, non-finite inputs, record counts, source-order reducers and custom reducers follow the JavaScript pivot contract.
+
+Inspect `backend` on the hook or session after a report completes. Smaller inputs and sessions with unavailable WebAssembly use the JavaScript Worker. Pass `acceleration: 'js'` to choose that backend explicitly. The pivot tarball includes its own copy of the numeric kernel.
+
+Run `OPENGRID_BENCH_RUNS=5 pnpm verify:pivot` to compare the two backends at 500,000 and 5,000,000 rows in a packed React 17 host. The check compares whole reports and records first-report and transposition samples.
+
 ## Formulas
 
 `createFormulaSession` provides asynchronous `get`, `raw`, and `apply` commands. `apply` returns the recalculated cells. Formula errors retain their `FormulaError` type and spreadsheet code across the Worker boundary.

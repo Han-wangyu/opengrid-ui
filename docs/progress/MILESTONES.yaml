@@ -10,6 +10,7 @@ milestones:
     status: verified
     gate: pnpm verify:m1
     tasks: [virtual-geometry, tanstack-columns, worker-views, theme-scope, benchmark, automatic-local-worker]
+    follow_up: [core-column-drag-reorder]
   - id: M2
     depends_on: [M1]
     status: verified
@@ -24,8 +25,8 @@ milestones:
     depends_on: [M3]
     status: verified
     gate: pnpm verify:m4
-    tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, charts-from-selection, wasm, formulas, automatic-analytics-workers]
-    follow_up: [wasm-pivot-integration]
+    tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, charts-from-selection, wasm, formulas, automatic-analytics-workers, wasm-pivot-integration]
+    follow_up: [ssrm-inline-group-expansion]
   - id: M5
     depends_on: [M4]
     status: github_verified

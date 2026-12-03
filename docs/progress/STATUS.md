@@ -59,8 +59,22 @@ The browser suite exercises 500,000 pivot rows with both built-in and custom red
 
 `pnpm verify:m4` passed all 44 unit tests, 24 browser tests, the React 17/18/19 packed matrix, and the Rust and WebAssembly gates.
 
+## v0.1.5
+
+Pivot Workers now run numeric reducers through the bundled WASM kernel for eligible datasets above the threshold. Changing layouts reuses projected data and native numeric columns. Browser coverage verifies the WASM backend on 500,000 records and the same report when the asset is unavailable. The native and JavaScript reports agree at 500,000 and 5,000,000 rows, including after transposing the axes.
+
+The documentation pivot example can switch to 500,000 rows and displays the backend of the latest completed report. The release candidate passed 47 unit tests, 25 browser tests, and the native Rust and WebAssembly checks.
+
+The [reference pivot benchmark](../benchmarks/pivot-v0.1.5.json) ran in the packed React 17 / Arco host on Apple M5 Pro with Chromium 159. The following p95 values use five recorded runs per backend and compare the confirmed report from the first animation frame.
+
+| Rows | First report JS | First report WASM | Transpose JS | Transpose WASM |
+| ---: | ---: | ---: | ---: | ---: |
+| 500,000 | 336.3 ms | 137.6 ms | 281.2 ms | 33.3 ms |
+| 5,000,000 | 3,202.5 ms | 1,197.2 ms | 2,565.2 ms | 231.4 ms |
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
-- The numeric WASM aggregation kernel is available. The pivot workflow still uses the JavaScript accumulator and needs its native aggregation integration.
+- The block cache serves individual server group paths. Inline lazy group expansion still needs an integrated row source and browser verification.
+- Pro has column reordering in its settings panel. Core header drag-to-reorder remains open.

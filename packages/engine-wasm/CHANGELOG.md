@@ -1,5 +1,11 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.5
+
+### Patch Changes
+
+- Use a lazily loaded WebAssembly kernel for numeric pivot reducers on large local datasets. Preserve report order, sparse intersections and host-defined reductions, and expose the active backend for each completed report.
+
 ## 0.1.4
 
 ### Patch Changes

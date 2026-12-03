@@ -37,15 +37,16 @@ export interface GroupRow<T> {
   rows: readonly T[];
 }
 
-const serialize = (values: readonly CellValue[]) => JSON.stringify(values.map(value => typeof value === 'number' && !Number.isFinite(value)
+export const dimensionKey = (values: readonly CellValue[]) => JSON.stringify(values.map(value => typeof value === 'number' && !Number.isFinite(value)
   ? { numeric: String(value) } : value));
-const measureId = (measure: PivotMeasure) => measure.id ?? `${measure.columnId}:${typeof measure.aggregate === 'string' ? measure.aggregate : 'custom'}`;
+export const measureId = (measure: Omit<PivotMeasure, 'aggregate'> & { aggregate: PivotMeasure['aggregate'] | 'custom' }) =>
+  measure.id ?? `${measure.columnId}:${typeof measure.aggregate === 'string' ? measure.aggregate : 'custom'}`;
 
 export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotReport {
   const read = options.value;
   const byColumn = new Map<string, PivotColumn>();
   const output = new Map<string, { dimensions: CellValue[]; count: number; cells: Map<string, ReturnType<typeof accumulator>> }>();
-  const defaultKey = serialize([]);
+  const defaultKey = dimensionKey([]);
   if (!options.columnFields?.length) {
     for (const measure of options.measures) {
       const id = defaultKey + ':' + measureId(measure);
@@ -54,12 +55,12 @@ export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotRepo
   }
   for (const row of data) {
     const dimensions = options.rowFields.map(field => read(row, field));
-    const id = serialize(dimensions);
+    const id = dimensionKey(dimensions);
     let group = output.get(id);
     if (!group) output.set(id, group = { dimensions, count: 0, cells: new Map() });
     group.count++;
     const columns = (options.columnFields ?? []).map(field => read(row, field));
-    const columnKey = serialize(columns);
+    const columnKey = dimensionKey(columns);
     for (const measure of options.measures) {
       const key = columnKey + ':' + measureId(measure);
       if (!byColumn.has(key)) {
@@ -95,7 +96,7 @@ export function groupRows<T>(data: Iterable<T>, options: Omit<PivotOptions<T>, '
     let current = root;
     for (const field of options.rowFields) {
       const value = options.value(row, field);
-      const id = serialize([value]);
+      const id = dimensionKey([value]);
       let group = current.buckets.get(id);
       if (!group) current.buckets.set(id, group = make([...current.path, value]));
       group.count++;
@@ -110,7 +111,7 @@ export function groupRows<T>(data: Iterable<T>, options: Omit<PivotOptions<T>, '
   }
   function finish(group: Group): GroupRow<T> {
     return {
-      id: serialize(group.path), path: group.path, rows: group.rows, count: group.count,
+      id: dimensionKey(group.path), path: group.path, rows: group.rows, count: group.count,
       children: [...group.buckets.values()].map(finish),
       values: Object.fromEntries(options.measures.map((measure, index) => [measureId(measure), group.cells[index]!.value()])),
     };

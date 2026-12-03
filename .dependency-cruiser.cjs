@@ -1,6 +1,6 @@
 const edges = {
   icons: [], core: ['icons'], pro: ['core', 'icons'], arco: ['pro', 'core'],
-  antd: ['pro', 'core'], 'engine-wasm': ['core'], 'plugin-pivot': ['core'],
+  antd: ['pro', 'core'], 'engine-wasm': ['core'], 'plugin-pivot': ['core', 'engine-wasm'],
   'plugin-excel': ['core'], 'plugin-charts': ['core'],
 };
 module.exports = {

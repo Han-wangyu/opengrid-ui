@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import type { PivotOptions, PivotReport } from '../engine/pivot';
 import { createPivotSession } from '../worker/pivot-session';
-import type { PivotSessionLayout } from '../worker/pivot-protocol';
+import type { PivotBackend, PivotSessionLayout, PivotSessionOptions } from '../worker/pivot-protocol';
 
 const none: readonly string[] = [];
 function equalFields(left: readonly string[], right: readonly string[]) {
@@ -25,31 +25,34 @@ function readField(row: unknown, id: string): CellValue {
   return typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean' ? value : null;
 }
 
-export function usePivot<T>(rows: readonly T[], { value = readField, ...layout }: PivotSessionLayout<T> & { value?: PivotOptions<T>['value'] }) {
+export function usePivot<T>(
+  rows: readonly T[],
+  { value = readField, acceleration = 'auto', ...layout }: PivotSessionLayout<T> & PivotSessionOptions & { value?: PivotOptions<T>['value'] },
+) {
   const layoutRef = useRef(layout);
   if (!equalLayout(layoutRef.current, layout)) layoutRef.current = layout;
   const snapshot = layoutRef.current;
   const active = useRef<ReturnType<typeof createPivotSession<T>> | undefined>(undefined);
-  const [state, setState] = useState<{ report: PivotReport; pending: boolean; error?: unknown }>(
-    { report: { rows: [], columns: [] }, pending: true },
+  const [state, setState] = useState<{ report: PivotReport; backend: PivotBackend; pending: boolean; error?: unknown }>(
+    { report: { rows: [], columns: [] }, backend: 'js', pending: true },
   );
 
   useEffect(() => {
-    const session = createPivotSession(rows, value);
+    const session = createPivotSession(rows, value, { acceleration });
     active.current = session;
     return () => session.dispose();
-  }, [rows, value]);
+  }, [rows, value, acceleration]);
 
   useEffect(() => {
     const session = active.current!;
     let live = true;
-    setState(previous => previous.pending ? previous : { report: previous.report, pending: true });
+    setState(previous => previous.pending ? previous : { report: previous.report, backend: previous.backend, pending: true });
     void session.run(snapshot).then(report => {
-      if (live) setState({ report, pending: false });
+      if (live) setState({ report, backend: session.backend, pending: false });
     }, error => {
-      if (live) setState(previous => ({ report: previous.report, pending: false, error }));
+      if (live) setState(previous => ({ ...previous, pending: false, error }));
     });
     return () => { live = false; };
-  }, [rows, value, snapshot]);
+  }, [rows, value, acceleration, snapshot]);
   return state;
 }
