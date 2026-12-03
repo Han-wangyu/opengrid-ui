@@ -166,8 +166,11 @@ export async function benchmark({ includeWasm = false } = {}) {
       }
       wasmScroll = await traceSample(browser, page, 'scroll-wasm-trace.json');
     }
+    const runtime = process.versions.bun
+      ? { name: 'Bun', version: process.versions.bun }
+      : { name: 'Node.js', version: process.versions.node };
     const report = {
-      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, node: process.version },
+      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, runtime },
       runs, budgets, samples,
       paint50kMs: p95(samples.paint50k), paint500kMs: p95(samples.paint500k),
       sort500kMs: p95(samples.sort500k), scroll,
