@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.15
+
+### Patch Changes
+
+- Restore keyboard focus in ProGrid category tabs and reset Pro-owned pagination when the host changes the query view.
+
 ## 0.1.14
 
 ### Patch Changes

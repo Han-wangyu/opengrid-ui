@@ -41,7 +41,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
-  : flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
+  : flags.has('crud') ? <React.StrictMode><CrudFixtures categoryNavigation={flags.get('crud') === 'categories'} /></React.StrictMode>
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />
     : flags.has('schema-sheet') ? <SchemaSheetFixture ant={flags.get('schema-sheet') === 'ant'} />

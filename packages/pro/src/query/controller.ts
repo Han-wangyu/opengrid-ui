@@ -38,9 +38,11 @@ const same = (a: unknown, b: unknown) => Object.is(a, b) || JSON.stringify(a) ==
 function filterKey(filters: GridQuery['filters']): string {
   return JSON.stringify(filters.map(({ id, values }) => [id, values]).sort());
 }
+function queryView(query: GridQuery) {
+  return [query.sorting.map(sort => [sort.id, !!sort.desc]), filterKey(query.filters), query.activeTab];
+}
 function queryKey(query: GridQuery): string {
-  return JSON.stringify([query.pagination.page, query.pagination.pageSize,
-    query.sorting.map(sort => [sort.id, !!sort.desc]), filterKey(query.filters), query.activeTab]);
+  return JSON.stringify([query.pagination.page, query.pagination.pageSize, ...queryView(query)]);
 }
 
 export interface QueryController<T> extends ExternalStore<QuerySnapshot<T>> {
@@ -178,12 +180,16 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     control(nextControlled) {
       if (fields.every(field => same(controlled[field], nextControlled[field]))) return;
       controlled = nextControlled;
-      const confirmed = pending && pending.fields.every(field => same(pending?.query[field], controlled[field]));
-      const next = { ...(confirmed && pending ? pending.query : store.getSnapshot().query), ...controlled };
-      const reason = confirmed && pending ? pending.reason : 'controlled';
+      const proposed = pending;
+      const intent = proposed?.fields.every(field => same(proposed.query[field], controlled[field])) ? proposed : undefined;
+      const current = store.getSnapshot().query;
+      const next = { ...(intent?.query ?? current), ...controlled };
+      if (!intent && controlled.pagination === undefined && !same(queryView(next), queryView(current))) {
+        next.pagination = { ...next.pagination, page: 1 };
+      }
       pending = undefined;
       clearDebounce();
-      commit(next, reason);
+      commit(next, intent?.reason ?? 'controlled');
     },
     dispatch,
     draft(filters) {

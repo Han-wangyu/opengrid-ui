@@ -60,6 +60,32 @@ describe('query controller', () => {
     expect(controller.getSnapshot().query).toMatchObject({ activeTab: 'c', sorting });
   });
 
+  it('resets a local page for host query changes and honors a host-supplied page', async () => {
+    const request = vi.fn(async (_query: GridQuery) => data);
+    const controller = createQueryController({ request, controlled: { activeTab: 'a' }, defaults: { pagination: paging } });
+    controller.activate();
+    await settle();
+    controller.control({ activeTab: 'b' });
+    await settle();
+    controller.dispatch({ pagination: paging }, 'pagination');
+    await settle();
+    controller.control({ activeTab: 'b', filters });
+    await settle();
+    controller.dispatch({ pagination: paging }, 'pagination');
+    await settle();
+    controller.control({ activeTab: 'b', filters, sorting: [{ id: 'term' }] });
+    await settle();
+    controller.dispatch({ pagination: paging }, 'pagination');
+    await settle();
+    controller.control({ activeTab: 'b', filters, sorting: [{ id: 'term', desc: false }] });
+    await settle();
+    controller.control({ activeTab: 'c', pagination: paging });
+    await settle();
+    expect(request.mock.calls.map(([query]) => [query.activeTab, query.pagination.page])).toEqual([
+      ['a', 3], ['b', 1], ['b', 3], ['b', 1], ['b', 3], ['b', 1], ['b', 3], ['c', 3],
+    ]);
+  });
+
   it('drops A to B to A replies, even when the request ignores AbortSignal', async () => {
     const resolvers: ((value: QueryResult<string>) => void)[] = [];
     const requests: { activeTab: string | null; signal: AbortSignal }[] = [];

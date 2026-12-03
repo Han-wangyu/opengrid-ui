@@ -148,6 +148,14 @@ The packed React 17 / Arco browser fixture opens and reads a native XLSX with 1,
 
 The release candidate passed `pnpm verify:m4` with 69 unit tests, 43 Chromium tests, the packed React 17–19 matrix, and native parity. Both export scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.15
+
+ProGrid's category tabs move focus with the arrow keys, Home and End. Each visible category level has a single stop in the tab order, and the grid panel is labelled by the deepest selected category.
+
+The packed React 17 / Arco fixture navigates nested categories from page two and checks both the page and scroll reset. The React 19 / Ant Design fixture verifies that rejected keyboard intents keep the selected category and visible rows, then applies a host-driven change in one page-one request. The query tests also cover host-controlled pages and equivalent sort definitions.
+
+The release candidate passed `pnpm verify:m4` with 70 unit tests, 45 Chromium tests, the packed React 17–19 matrix, and native parity. Both new browser scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

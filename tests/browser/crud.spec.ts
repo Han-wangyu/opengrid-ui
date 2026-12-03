@@ -42,3 +42,81 @@ test('@m2 reads a deep link and suppresses stale A to B to A results', async ({ 
   await page.waitForTimeout(500);
   await expect(panel.getByRole('gridcell', { name: /Lumen \/ request 3/ })).toBeVisible();
 });
+
+test('@m2 navigates nested categories with the keyboard and resets paging and scroll', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?crud=categories');
+  const region = page.getByRole('region', { name: 'Arco migration' });
+  const tabs = region.getByRole('tablist', { name: 'Categories', exact: true });
+  const all = tabs.getByRole('tab', { name: /^All records/ });
+  const open = tabs.getByRole('tab', { name: /^Open records/ });
+  const closed = tabs.getByRole('tab', { name: /^Closed records/ });
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect(all).toHaveAttribute('tabindex', '0');
+  await expect(open).toHaveAttribute('tabindex', '-1');
+  await region.getByRole('button', { name: 'Next page' }).click();
+  const grid = region.getByRole('grid', { name: 'Invoices' });
+  await expect(grid.getByRole('gridcell', { name: 'Northwind' })).toBeVisible();
+  const scroller = grid.locator('[data-og-scroll]');
+  await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  expect(await scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+
+  await all.press('ArrowRight');
+  await expect(open).toBeFocused();
+  await expect(open).toHaveAttribute('aria-selected', 'true');
+  await expect(grid.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(0);
+
+  const children = region.getByRole('tablist', { name: /^Open records/ });
+  const priority = children.getByRole('tab', { name: /^Priority/ });
+  const standard = children.getByRole('tab', { name: /^Standard/ });
+  await page.keyboard.press('Tab');
+  await expect(priority).toBeFocused();
+  await expect(priority).toHaveAttribute('aria-selected', 'false');
+  await page.keyboard.press('End');
+  await expect(standard).toBeFocused();
+  await expect(standard).toHaveAttribute('aria-selected', 'true');
+  const panel = region.getByRole('tabpanel', { name: /^Standard/ });
+  const id = await panel.getAttribute('id');
+  expect(id).toBeTruthy();
+  await expect(standard).toHaveAttribute('aria-controls', id!);
+  await expect(open).toHaveAttribute('aria-controls', id!);
+  await expect(panel.getByRole('gridcell', { name: 'Pillar' })).toBeVisible();
+  await page.keyboard.press('Home');
+  await expect(priority).toBeFocused();
+  await expect(region.getByRole('tabpanel', { name: /^Priority/ })).toBeVisible();
+  await all.press('End');
+  await expect(closed).toBeFocused();
+  await expect(closed).toHaveAttribute('aria-selected', 'true');
+  await expect(children).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(all).toBeFocused();
+  await expect(region.getByRole('tabpanel', { name: /^All records/ })).toBeVisible();
+  await expect.poll(async () => (await calls(page))?.map(({ tab, page }) => [tab, page])).toEqual([
+    ['all', 1], ['all', 2], ['open', 1], ['standard', 1], ['priority', 1], ['closed', 1], ['all', 1],
+  ]);
+});
+
+test('@m2 keeps controlled selection during keyboard focus and starts a host category at page one', async ({ page }) => {
+  await page.goto(host.replace('?crud', '?crud=categories'));
+  const region = page.getByRole('region', { name: 'Ant migration' });
+  const all = region.getByRole('tab', { name: 'All records' });
+  const open = region.getByRole('tab', { name: 'Open records' });
+  const sent = () => page.evaluate(() => window.categoryControl?.map(query => [query.activeTab, query.pagination.page]));
+  await region.getByRole('button', { name: 'Next page' }).click();
+  await expect(region.getByRole('gridcell', { name: 'Northwind' })).toBeVisible();
+  await all.press('ArrowRight');
+  await expect(open).toBeFocused();
+  await expect(open).toHaveAttribute('aria-selected', 'false');
+  await expect(all).toHaveAttribute('aria-selected', 'true');
+  await expect(region.getByRole('tabpanel', { name: 'All records' })).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(region.getByRole('textbox', { name: 'Account' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(all).toBeFocused();
+  expect(await sent()).toEqual([['all', 1], ['all', 2]]);
+
+  await region.getByRole('button', { name: 'Change category from host' }).click();
+  await expect(region.getByRole('tab', { name: 'Closed records' })).toHaveAttribute('aria-selected', 'true');
+  await expect(region.getByRole('tabpanel', { name: 'Closed records' }).getByRole('gridcell', { name: 'Morrow' })).toBeVisible();
+  await expect.poll(sent).toEqual([['all', 1], ['all', 2], ['closed', 1]]);
+});

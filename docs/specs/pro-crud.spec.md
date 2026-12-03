@@ -6,6 +6,12 @@ Controlled fields emit change requests. Only new controlled props update the com
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.
 
+## Category navigation
+
+Each visible category level has one stop in the normal tab order. Use the horizontal arrow keys to move focus and request the adjacent category, wrapping at the ends. Home and End move to the first or last category. Tab enters a visible child level at its selected category or its first item. The grid panel is labelled by the most specific selected category.
+
+Focus can move before the host accepts a category. A controlled value determines selection and which results are requested. A host-driven change to the category, filters, or sort order returns to page one when Pro owns pagination. A host-controlled page remains authoritative.
+
 ## Column order and exports
 
 Set `columnReordering` to enable the Core grips on ProGrid headers. Drag within a pin pane, activate two grips, or move with the arrow keys. The selection checkbox column keeps its position. Whole visible groups carry their hidden columns when moved.

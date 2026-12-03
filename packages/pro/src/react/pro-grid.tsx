@@ -17,7 +17,7 @@ import { messagesFor } from './locale';
 import { Pager } from './pager';
 import { QueryForm } from './query-form';
 import { schemaSpreadsheet } from './schema-spreadsheet';
-import { Tabs } from './tabs';
+import { Tabs, useTabPanel } from './tabs';
 import type { ProGridProps } from './types';
 import { useQuery } from './use-query';
 
@@ -78,6 +78,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
 
   const page = state.query.pagination.page;
   const tab = state.query.activeTab;
+  const tabPanel = useTabPanel(tabs, tab);
   useEffect(() => { grid.current?.scrollToRow(0); }, [tab, page]);
   useEffect(() => {
     if (!fullscreen) return;
@@ -152,7 +153,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const height = fullscreen ? Math.max(280, window.innerHeight - 264) : props.height;
   return <OpenGridContext.Provider value={api as unknown as OpenGridApi<unknown>}>
     <div className={['og-pro', fullscreen && 'og-pro-fullscreen', props.className].filter(Boolean).join(' ')} style={props.style} lang={language}>
-      {tabs?.length ? <Tabs items={tabs} active={tab} counts={state.counts.data} label={messages.tabList}
+      {tabs?.length ? <Tabs items={tabs} path={tabPanel.path} panel={tabPanel.id} counts={state.counts.data} label={messages.tabList}
         change={activeTab => controller.dispatch({ activeTab }, 'tab')} /> : null}
       {state.counts.status === 'error' && <button type="button" onClick={controller.retryCounts}>{messages.retryCounts}</button>}
       {form !== false && queryFields.length > 0 && <QueryForm fields={queryFields} options={form ?? {}} draft={state.draft}
@@ -179,7 +180,10 @@ export function ProGrid<T>(props: ProGridProps<T>) {
       {failed && <div className="og-pro-state" role="alert">{messages.error}
         {refreshAction && <button type="button" onClick={refreshAction} disabled={loading}>{messages.retry}</button>}
       </div>}
-      <div aria-busy={loading}>
+      <div aria-busy={loading} {...(tabPanel.id && {
+        id: tabPanel.id, role: 'tabpanel', tabIndex: 0, 'aria-labelledby': tabPanel.labelledBy,
+        'aria-label': tabPanel.labelledBy ? undefined : label ?? messages.label,
+      })}>
         {initialLoading && <div className="og-pro-skeleton" role="status">{messages.loading}</div>}
         <Grid<T> columns={rendered} rows={rows} {...(source && { source })} getRowId={getRowId} handle={grid}
           label={label ?? messages.label} {...(height !== undefined && { height })}

@@ -1,5 +1,13 @@
 # @opengrid-ui/arco
 
+## 0.1.15
+
+### Patch Changes
+
+- Restore keyboard focus in ProGrid category tabs and reset Pro-owned pagination when the host changes the query view.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.15
+
 ## 0.1.14
 
 ### Patch Changes
