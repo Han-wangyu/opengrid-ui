@@ -94,8 +94,8 @@ function BenchmarkPanel({ length, bench, design, mode, handle, fps }: {
     <div ref={scope} aria-busy={!source}>
       <Theme mode={mode}>
         <Grid<ComputedRow>
-          label={labels.grid} columns={columns} {...(source && { source })} rowHeight={36} height={480}
-          getRowId={identity} handle={handle} sorting={sorting} onSortChange={sort}
+          label={labels.grid} columns={columns} {...(source && { source, onSortChange: sort })} rowHeight={36} height={480}
+          getRowId={identity} handle={handle} sorting={sorting}
           onViewportError={onError}
           {...(commit && { columnReordering, spreadsheet: {
             commit, value: (row, col) => row[col] ?? null, canEdit: (_, col) => col !== 'sequence',

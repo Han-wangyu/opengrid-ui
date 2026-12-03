@@ -56,6 +56,7 @@ declare global {
   interface Window {
     editBatches: ObservedEdit[];
     loseEditAck: boolean;
+    resumeInitialReset?: () => void;
   }
 }
 
@@ -63,11 +64,19 @@ test('@m3 retries a columnar paste whose acknowledgement was lost and preserves 
   await page.addInitScript(() => {
     window.editBatches = [];
     window.loseEditAck = false;
+    let delayReset = true;
     window.Worker = class extends Worker {
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options);
         this.addEventListener('message', event => {
-          if (!window.loseEditAck || event.data.payload?.kind !== 'edit') return;
+          const kind = event.data.payload?.kind;
+          if (delayReset && kind === 'reset') {
+            delayReset = false;
+            event.stopImmediatePropagation();
+            window.resumeInitialReset = () => this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+            return;
+          }
+          if (!window.loseEditAck || kind !== 'edit') return;
           window.loseEditAck = false;
           event.stopImmediatePropagation();
           this.dispatchEvent(new ErrorEvent('error', { message: 'Lost the edit acknowledgement' }));
@@ -92,7 +101,12 @@ test('@m3 retries a columnar paste whose acknowledgement was lost and preserves 
   const firstRow = grid.locator('[data-og-row-index="0"]');
   const metric = (column: number) => firstRow.locator(`[data-og-col-id="metric-${column}"]`);
   const revenue = firstRow.locator('[data-og-col-id="revenue"]');
-  await grid.getByRole('button', { name: 'Revenue' }).click();
+  const sort = grid.getByRole('button', { name: 'Revenue', exact: true });
+  await expect.poll(() => page.evaluate(() => typeof window.resumeInitialReset)).toBe('function');
+  await expect(grid.locator('[role=columnheader][data-og-col-id=revenue]')).toHaveText('Revenue');
+  await expect(sort).toHaveCount(0);
+  await page.evaluate(() => window.resumeInitialReset!());
+  await sort.click();
   await expect(revenue).toHaveText('2');
   const priorMetric = await metric(1).textContent();
 

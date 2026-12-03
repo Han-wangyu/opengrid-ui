@@ -122,6 +122,8 @@ The packed matrix passes 18 host, compiler, and module-resolution combinations a
 
 The release candidate passed `pnpm verify:m4` with 62 unit tests, 37 Chromium tests and the native parity checks. All three packed browser hosts passed the smoke scenario in Chromium, Firefox, and WebKit. The five modern TypeScript profiles in the React 17 host also passed with Bun 1.4.4 running the declaration checker.
 
+The benchmark enables header sorting after the initial compute view is ready. The browser recovery case now holds the first Worker acknowledgement to test the loading-to-sort transition before the edit retry.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
