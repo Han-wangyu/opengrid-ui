@@ -1,0 +1,198 @@
+import '@arco-design/web-react/es/_util/react-19-adapter';
+import '@ant-design/v5-patch-for-react-19';
+import '@arco-design/web-react/dist/css/arco.css';
+import '@opengrid-ui/core/styles.css';
+import '@opengrid-ui/pro/styles.css';
+
+import React, { useMemo, useState } from 'react';
+import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
+import { ProGrid as AntGrid } from '@opengrid-ui/antd';
+import { Grid } from '@opengrid-ui/core';
+import type { CellValue } from '@opengrid-ui/core';
+import { createFormulaSheet, FormulaError } from '@opengrid-ui/engine-wasm';
+import { writeWorkbook, readCSV, readWorkbook } from '@opengrid-ui/plugin-excel';
+import { PivotSidebar, pivot } from '@opengrid-ui/plugin-pivot';
+import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
+import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
+import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
+import { messages } from './locale';
+import type { Language } from './locale';
+
+const words = {
+  en: {
+    all: 'All', draft: 'Draft', paid: 'Paid', invoice: 'Invoice', account: 'Account', region: 'Region',
+    status: 'Status', amount: 'Amount', workbook: 'Workbook', fetch: 'Download .xlsx', open: 'Import CSV or XLSX',
+    formula: 'Formula', first: 'Q1 amount', second: 'Q2 amount', result: 'Result', activity: 'Quarterly activity',
+    group: 'Group', mode: 'Design system', title: 'Invoices', pivot: 'Pivot report',
+  },
+  zh: {
+    all: '全部', draft: '草稿', paid: '已付款', invoice: '单号', account: '客户', region: '区域',
+    status: '状态', amount: '金额', workbook: '工作簿', fetch: '下载 .xlsx', open: '导入 CSV 或 XLSX',
+    formula: '公式', first: '一季度金额', second: '二季度金额', result: '结果', activity: '季度趋势',
+    group: '分组', mode: '设计体系', title: '发票', pivot: '透视报表',
+  },
+};
+const invoices = [
+  { id: 'A-104', account: 'Lumen', region: 'East', status: 'paid', amount: 230 },
+  { id: 'A-105', account: 'Morrow', region: 'West', status: 'draft', amount: 180 },
+  { id: 'A-106', account: 'Northwind', region: 'East', status: 'paid', amount: 450 },
+  { id: 'A-107', account: 'Pillar', region: 'South', status: 'draft', amount: 65 },
+  { id: 'A-108', account: 'Amber', region: 'South', status: 'paid', amount: 212 },
+];
+type Invoice = typeof invoices[number];
+const rowId = (row: Invoice) => row.id;
+const tabsCount = async () => ({ all: 5, paid: 3, draft: 2 });
+const locale = (language: Language) => language === 'zh' ? 'zh-CN' as const : 'en-US' as const;
+const readValue = (row: Invoice, id: string): CellValue => row[id as keyof Invoice] ?? null;
+const request: GridRequest<Invoice> = async query => {
+  const filters = new Map(query.filters.map(filter => [filter.id, filter.values]));
+  const found = invoices.filter(row => {
+    const search = filters.get('account')?.[0];
+    const status = filters.get('status')?.[0];
+    return (!search || row.account.toLowerCase().includes(String(search).toLowerCase()))
+      && (!status || status === row.status)
+      && (!query.activeTab || query.activeTab === 'all' || row.status === query.activeTab);
+  });
+  const sort = query.sorting.find(item => item.id === 'amount');
+  if (sort) found.sort((a, b) => (sort.desc ? -1 : 1) * (a.amount - b.amount));
+  const start = (query.pagination.page - 1) * query.pagination.pageSize;
+  return { rows: found.slice(start, start + query.pagination.pageSize), total: found.length };
+};
+
+async function download({ rows, columns }: Pick<ExportSnapshot<Invoice>, 'rows' | 'columns'>) {
+  const bytes = await writeWorkbook([{
+    name: 'Invoices',
+    columns: columns.map(column => ({ id: column.id, header: String(column.title ?? column.id), width: 16 })),
+    rows: rows.map(row => columns.map(column => readValue(row, column.id))),
+  }]);
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'opengrid-invoices.xlsx';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function Crud({ language }: { language: Language }) {
+  const text = words[language];
+  const [design, setDesign] = useState('antd');
+  const Component = design === 'arco' ? ArcoGrid : AntGrid;
+  const columns: ProColumn<Invoice>[] = [
+    { id: 'id', title: text.invoice, pin: 'left', width: 100, valueType: 'code' },
+    { id: 'account', title: text.account, width: 180, query: true, copyable: true },
+    { id: 'status', title: text.status, width: 140, valueType: 'badge', query: true, valueEnum: [
+      { label: text.paid, value: 'paid', color: '#337a57' }, { label: text.draft, value: 'draft', color: '#bc762e' },
+    ] },
+    { id: 'amount', title: text.amount, width: 160, align: 'right', valueType: 'money', sortable: true },
+  ];
+  return <>
+    <div className="form-row">
+      <label>{text.mode}<select value={design} onChange={event => setDesign(event.currentTarget.value)}>
+        <option value="antd">Ant Design</option><option value="arco">Arco Design</option>
+      </select></label>
+    </div>
+    <Component columns={columns} getRowId={rowId} request={request} requestCounts={tabsCount}
+      defaultActiveTab="all" label={text.title} defaultPagination={{ page: 1, pageSize: 3 }}
+      tabs={[{ id: 'all', label: text.all }, { id: 'paid', label: text.paid }, { id: 'draft', label: text.draft }]}
+      mode="light" gridLocale={locale(language)} selectable exportXlsx={download} persistence={{ key: 'demo-invoices' }}
+      form={{ autoSearch: 300 }} />
+  </>;
+}
+
+function Pivot({ language }: { language: Language }) {
+  const text = words[language];
+  const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
+  const report = useMemo(() => pivot(invoices, {
+    rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value: readValue,
+  }), [layout]);
+  const labels = language === 'zh' ? { title: '透视与分组', fields: '字段', rows: '行', columns: '列', measures: '汇总', add: '添加', remove: '移除' } : undefined;
+  return <div className="pivot-play">
+    <PivotSidebar fields={[{ id: 'region', label: text.region }, { id: 'status', label: text.status }, { id: 'amount', label: text.amount, numeric: true }]}
+      value={layout} onChange={setLayout} {...(labels && { labels })} />
+    <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={[
+      { id: 'group', header: text.group, value: row => row.dimensions.join(' / ') },
+      ...report.columns.map(column => ({
+        id: column.id, header: column.dimensions.join(' / ') || text.amount,
+        value: (row: typeof report.rows[number]) => row.values[column.id],
+      })),
+    ]} />
+  </div>;
+}
+
+function Formulas({ language }: { language: Language }) {
+  const text = words[language];
+  const [sheet] = useState(() => createFormulaSheet({ A1: 230, A2: 450, B1: '=SUM(A1:A2)' }));
+  const [input, setInput] = useState('=SUM(A1:A2)');
+  const [values, setValues] = useState([230, 450]);
+  const outcome = sheet.get('B1');
+  const metric = typeof outcome === 'number' ? outcome : 0;
+  return <>
+    <div className="form-row">
+      {values.map((value, index) => <label key={index}>{index ? text.second : text.first}
+        <input type="number" value={Number.isFinite(value) ? value : ''} onChange={event => {
+          const next = event.currentTarget.valueAsNumber;
+          sheet.apply({ ['A' + String(index + 1)]: Number.isFinite(next) ? next : null });
+          setValues(values.map((old, offset) => offset === index ? next : old));
+        }} /></label>)}
+    </div>
+    <div className="form-row">
+      <label>{text.formula} <input value={input} spellCheck={false} onChange={event => {
+        setInput(event.currentTarget.value);
+        sheet.apply({ B1: event.currentTarget.value });
+      }} /></label>
+      <output className="formula-output" aria-label={text.result} style={conditionalStyle(metric, { kind: 'bar', color: '#dff1e6', min: 0, max: 1000 })}>
+        {outcome instanceof FormulaError ? outcome.code : outcome}
+      </output>
+      <Sparkline kind="area" label={text.activity} values={[150, values[0]!, 300, values[1]!]} />
+    </div>
+  </>;
+}
+
+function Excel({ language }: { language: Language }) {
+  const text = words[language];
+  const [rows, setRows] = useState<readonly (readonly CellValue[])[]>([]);
+  const [error, setError] = useState('');
+  const read = async (file: File) => {
+    const preview: CellValue[][] = [];
+    if (file.name.toLowerCase().endsWith('.csv')) {
+      for await (const row of readCSV(file)) { preview.push(row); if (preview.length === 40) break; }
+    } else {
+      for await (const row of readWorkbook(file)) { preview.push(row.cells); if (preview.length === 40) break; }
+    }
+    setRows(preview);
+  };
+  const cols = (rows[0] ?? []).map((heading, index) => ({
+    id: String(index), header: String(heading ?? ''), value: (row: readonly CellValue[]) => row[index],
+  }));
+  return <>
+    <div className="form-row">
+      <button type="button" onClick={() => {
+        void download({ rows: invoices, columns: [
+          { id: 'id', title: text.invoice }, { id: 'account', title: text.account }, { id: 'amount', title: text.amount },
+        ] }).catch(reason => setError(String(reason)));
+      }}>{text.fetch}</button>
+      <label>{text.open}<input type="file" accept=".csv,.xlsx" onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        if (file) {
+          setError('');
+          void read(file).catch(reason => setError(String(reason)));
+        }
+      }} /></label>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {rows.length > 0 && <Grid label={text.workbook} columns={cols} rows={rows.slice(1)} getRowId={(_, index) => index} height={320} />}
+  </>;
+}
+
+const demos = { crud: Crud, pivot: Pivot, formula: Formulas, excel: Excel };
+export function Workflows({ language }: { language: Language }) {
+  const [active, setActive] = useState<keyof typeof demos>('crud');
+  const Demo = demos[active];
+  return <div className="workflow">
+    <div className="workflow-tabs" role="tablist" aria-label={messages[language].examples}>
+      {(Object.keys(demos) as (keyof typeof demos)[]).map(key => <button key={key} type="button" role="tab"
+        onClick={() => setActive(key)} aria-selected={active === key}>{messages[language][key]}</button>)}
+    </div>
+    <div role="tabpanel" aria-label={messages[language][active]}><Demo language={language} /></div>
+  </div>;
+}

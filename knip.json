@@ -26,6 +26,14 @@
       "project": [
         "src/**/*.{ts,tsx}"
       ]
+    },
+    "apps/docs": {
+      "entry": [
+        "copy-benchmark.mjs"
+      ],
+      "ignoreDependencies": [
+        "@opengrid-ui/benchmark"
+      ]
     }
   }
 }

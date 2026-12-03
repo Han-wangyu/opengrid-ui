@@ -103,6 +103,61 @@ importers:
         specifier: 6.4.6
         version: 6.4.6(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)
 
+  apps/docs:
+    dependencies:
+      '@ant-design/v5-patch-for-react-19':
+        specifier: 1.0.3
+        version: 1.0.3(antd@5.29.3(date-fns@2.30.0)(moment@2.31.0)(react-dom@19.2.0(react@19.2.0))(react@19.2.0))(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@arco-design/web-react':
+        specifier: 2.66.19
+        version: 2.66.19(@types/react@19.3.3)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      '@opengrid-ui/antd':
+        specifier: workspace:^
+        version: link:../../packages/antd
+      '@opengrid-ui/arco':
+        specifier: workspace:^
+        version: link:../../packages/arco
+      '@opengrid-ui/benchmark':
+        specifier: workspace:*
+        version: link:../benchmark
+      '@opengrid-ui/core':
+        specifier: workspace:^
+        version: link:../../packages/core
+      '@opengrid-ui/engine-wasm':
+        specifier: workspace:^
+        version: link:../../packages/engine-wasm
+      '@opengrid-ui/plugin-charts':
+        specifier: workspace:^
+        version: link:../../packages/plugin-charts
+      '@opengrid-ui/plugin-excel':
+        specifier: workspace:^
+        version: link:../../packages/plugin-excel
+      '@opengrid-ui/plugin-pivot':
+        specifier: workspace:^
+        version: link:../../packages/plugin-pivot
+      '@opengrid-ui/pro':
+        specifier: workspace:^
+        version: link:../../packages/pro
+      antd:
+        specifier: 5.29.3
+        version: 5.29.3(date-fns@2.30.0)(moment@2.31.0)(react-dom@19.2.0(react@19.2.0))(react@19.2.0)
+      react:
+        specifier: 19.2.0
+        version: 19.2.0
+      react-dom:
+        specifier: 19.2.0
+        version: 19.2.0(react@19.2.0)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.0.0
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.0.0
+        version: 19.3.0(@types/react@19.3.3)
+      vite:
+        specifier: 6.4.6
+        version: 6.4.6(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)
+
   packages/antd:
     dependencies:
       '@opengrid-ui/pro':

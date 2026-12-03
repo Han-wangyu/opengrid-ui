@@ -1,6 +1,7 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { benchmark } from './benchmark.mjs';
 import { matrix } from './matrix.mjs';
+import { published } from './published.mjs';
 import { run } from './process.mjs';
 
 const gate = process.argv[2];
@@ -41,18 +42,19 @@ if (gate === 'bench' || gate === 'wasm') {
   await check('typescript-build', () => pnpm('build'));
   if (report.ok) await check('cdp-performance', () => benchmark({ includeWasm: gate === 'wasm' }));
 } else if (gate === 'quick') await quick();
-else if (['matrix', 'e2e', 'm0', 'm1', 'm2', 'm3', 'm4'].includes(gate)) {
-  if (/^m[01234]$/.test(gate)) await quick();
+else if (['matrix', 'e2e', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5'].includes(gate)) {
+  if (/^m[012345]$/.test(gate)) await quick();
   else await check('typescript-build', () => pnpm('build'));
   if (report.ok) await packed();
   if (report.ok && gate !== 'matrix') await e2e(gate === 'm0' ? '@m0' : undefined);
-  if (report.ok && gate === 'm4') {
+  if (report.ok && (gate === 'm4' || gate === 'm5')) {
     await check('rust-tests', () => run('rustup', ['run', 'stable', 'cargo', 'test', '--locked', '--manifest-path', 'packages/engine-wasm/rust/Cargo.toml']));
     await check('engine-parity', async () => (await import('./engine-contract.mjs')).engineContract());
   }
-  if (report.ok && (gate === 'm1' || gate === 'm4')) {
-    await check('cdp-performance', () => benchmark({ includeWasm: gate === 'm4' }));
+  if (report.ok && (gate === 'm1' || gate === 'm4' || gate === 'm5')) {
+    await check('cdp-performance', () => benchmark({ includeWasm: gate !== 'm1' }));
   }
+  if (report.ok && gate === 'm5') await check('published-github-delivery', published);
 } else {
   await check('milestone-exit-criteria', () => {
     throw new Error(`The ${gate} acceptance suite has not been implemented yet.`);

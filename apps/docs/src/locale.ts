@@ -1,0 +1,38 @@
+export type Language = 'en' | 'zh';
+
+export const messages = {
+  en: {
+    language: 'Language', live: 'Live grid', examples: 'Examples', docs: 'Quickstart', github: 'GitHub',
+    headline: 'A React grid for real data work.',
+    intro: 'Build CRUD workflows, edit spreadsheet ranges, and scroll 500,000 rows in real DOM. One schema for Arco Design and Ant Design.',
+    openLive: 'Open the live grid', start: 'Get started',
+    compat: 'React 17–19', typed: 'TypeScript 4.9+', license: 'MIT',
+    liveHeading: '500,000 rows in your browser',
+    liveText: 'Sort Revenue, jump to the final row, or select a range and paste a column from your spreadsheet.',
+    benchmark: 'Open benchmark in a new tab', examplesHeading: 'Try the workflows',
+    exampleText: 'Each example runs the published grid or plugin against its own sample data.',
+    crud: 'CRUD', pivot: 'Pivot', formula: 'Formulas', excel: 'Excel', loading: 'Loading example…',
+    quickHeading: 'Install and render',
+    install: 'Install the tagged tarballs from GitHub Releases. Use the Arco or Ant Design adapter for host tokens and locale.',
+    source: 'Read API and compatibility notes', skill: 'Agent skill', machine: 'llms.txt',
+    inert: 'OpenGrid source, tests and benchmark harness', useArco: 'Arco Design', useAnt: 'Ant Design',
+    engine: 'Engine', either: 'Pick a theme for the sample.',
+  },
+  zh: {
+    language: '语言', live: '在线体验', examples: '功能示例', docs: '快速开始', github: 'GitHub',
+    headline: '用于真实数据工作的 React 表格。',
+    intro: '一套列 Schema 适配 Arco Design 和 Ant Design。搭建中台 CRUD、像电子表格一样编辑，在真实 DOM 里滚动 50 万行。',
+    openLive: '体验 50 万行', start: '快速开始',
+    compat: 'React 17–19', typed: 'TypeScript 4.9+', license: 'MIT',
+    liveHeading: '在浏览器里操作 50 万行',
+    liveText: '按营收排序、定位末行，或框选区域后从电子表格粘贴一整列。',
+    benchmark: '在新标签页打开压测', examplesHeading: '体验常用工作流',
+    exampleText: '每个示例都使用实际的表格包或插件，数据为公开样例。',
+    crud: '中台 CRUD', pivot: '透视', formula: '公式', excel: 'Excel', loading: '正在加载示例…',
+    quickHeading: '安装并渲染表格',
+    install: '从 GitHub Releases 安装带版本的包。选用 Arco 或 Ant Design 适配器，接入宿主主题和语言。',
+    source: '阅读 API 和兼容性说明', skill: 'Agent Skill', machine: 'llms.txt',
+    inert: 'OpenGrid 源码、测试和压测工具', useArco: 'Arco Design', useAnt: 'Ant Design',
+    engine: '计算引擎', either: '为示例选择主题。',
+  },
+};

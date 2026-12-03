@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { hosts } from '../../fixtures/hosts.mjs';
 import { run } from './process.mjs';
 
-async function pack(output) {
+export async function pack(output) {
   await mkdir(output, { recursive: true });
   const packages = Object.fromEntries(await Promise.all((await readdir('packages')).sort().map(async name => [
     name, JSON.parse(await readFile(`packages/${name}/package.json`, 'utf8')),

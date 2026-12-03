@@ -1,14 +1,14 @@
 import type { ComputedRow, Dataset, GridColumn } from '@opengrid-ui/core';
 
-export function makeColumns(count: number): GridColumn<ComputedRow>[] {
+export function makeColumns(count: number, chinese = false): GridColumn<ComputedRow>[] {
   return [
-    { id: 'sequence', header: 'Row', width: 100, pin: 'left', value: row => row.sequence },
-    { id: 'activity', header: 'Activity', columns: Array.from({ length: count - 3 }, (_, index) => {
+    { id: 'sequence', header: chinese ? '行号' : 'Row', width: 100, pin: 'left', value: row => row.sequence },
+    { id: 'activity', header: chinese ? '业务指标' : 'Activity', columns: Array.from({ length: count - 3 }, (_, index) => {
       const id = `metric-${index}`;
-      return { id, header: `Metric ${index + 1}`, width: 120, value: row => row[id] };
+      return { id, header: chinese ? `指标 ${index + 1}` : `Metric ${index + 1}`, width: 120, value: row => row[id] };
     }) },
-    { id: 'revenue', header: 'Revenue', width: 112, pin: 'right', sortable: true, value: row => row.revenue },
-    { id: 'units', header: 'Units', width: 88, value: row => row.units },
+    { id: 'revenue', header: chinese ? '营收' : 'Revenue', width: 112, pin: 'right', sortable: true, value: row => row.revenue },
+    { id: 'units', header: chinese ? '单位' : 'Units', width: 88, value: row => row.units },
   ];
 }
 

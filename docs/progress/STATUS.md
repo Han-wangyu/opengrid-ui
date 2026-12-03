@@ -23,5 +23,5 @@ M4 passed `pnpm verify:m4` locally. The Rust/WebAssembly artifact measured 10.13
 
 ## Next tasks
 
-- M5 starts with the bilingual documentation site, agent skill and GitHub release artifacts.
+- M5 includes the bilingual documentation site, a worker-backed 500,000-row sandbox, four interactive examples, a portable agent skill and nine installable GitHub release packages. The local packed tests and fourteen browser cases pass. The Pages deployment and public artifact checks follow.
 - The first delivery target is GitHub. npm publishing is deferred. Internal rollout requires a separately verified host pilot.
