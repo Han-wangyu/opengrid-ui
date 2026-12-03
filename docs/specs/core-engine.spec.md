@@ -10,6 +10,14 @@ The `patchCommit` bridge submits one transaction per spreadsheet action. It send
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
 
+## Scroll benchmark
+
+`pnpm verify:bench` records Chromium's production-build scroll benchmark with the JavaScript Worker. The M4 and M5 gates also run the same 500,000-row scroll with the Rust/WASM Worker. Each pass starts from a sorted view and advances 36 pixels per animation frame. A 250 ms warm-up precedes the roughly two-second measurement.
+
+The first and last measured frames mark the Chrome DevTools trace. The report's `rendererHeap` includes the first, highest and last V8 used-heap samples from that renderer thread, the peak's offset from the start, and the sample count. The report keeps the legacy `heapBytes` point measurement after tracing. Heap observations cover renderer-thread JavaScript allocations. Browser process memory, Worker isolates and WASM linear memory have separate accounting.
+
+The gate requires a complete trace with heap samples, 58 fps or more, zero blank frames and zero tasks of 50 ms or longer. The long-task observer also covers the warm-up and drains pending records at the end of the pass. The trace files and report are written to `artifacts/benchmark/`.
+
 ## Selection summaries
 
 The spreadsheet status bar computes Count, Sum, Average, Min, and Max for the selected rectangles. By default it reads bounded blocks and applies `spreadsheet.value` to preserve custom projections. Overlapping rectangles contribute once per occurrence, and changing the selection discards pending results for the previous selection.

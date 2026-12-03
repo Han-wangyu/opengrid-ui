@@ -1,8 +1,10 @@
+import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpus, platform, release } from 'node:os';
 import { chromium } from '@playwright/test';
+import { scrollMarks, summarizeScrollHeap } from './scroll-heap.mjs';
 
 const port = '4175';
 const origin = 'http://127.0.0.1:' + port;
@@ -34,13 +36,14 @@ async function load(page, rows, engine = 'js') {
 }
 
 async function scrollSample(page) {
-  return page.evaluate(async () => {
+  return page.evaluate(async marks => {
     const scroll = document.querySelector('[data-og-scroll]');
     const header = scroll.querySelector('.og-header');
     const longTasks = [];
-    const observer = new PerformanceObserver(entries => {
-      longTasks.push(...entries.getEntries().filter(entry => entry.duration >= 50).map(entry => entry.duration));
-    });
+    const collectLongTasks = entries => {
+      longTasks.push(...entries.filter(entry => entry.duration >= 50).map(entry => entry.duration));
+    };
+    const observer = new PerformanceObserver(entries => collectLongTasks(entries.getEntries()));
     observer.observe({ type: 'longtask' });
     const timestamps = [];
     let blankFrames = 0;
@@ -49,6 +52,7 @@ async function scrollSample(page) {
       function frame(time) {
         const elapsed = time - begin;
         if (elapsed >= 250) {
+          if (!timestamps.length) performance.mark(marks.start);
           timestamps.push(time);
           const y = header.getBoundingClientRect().bottom + 4;
           const x = scroll.getBoundingClientRect().left + 12;
@@ -59,39 +63,50 @@ async function scrollSample(page) {
           scroll.scrollTop += 36;
           requestAnimationFrame(frame);
         } else {
+          performance.mark(marks.end);
           resolve();
         }
       }
       requestAnimationFrame(frame);
     });
     await new Promise(resolve => setTimeout(resolve, 25));
+    collectLongTasks(observer.takeRecords());
     observer.disconnect();
     const duration = timestamps.at(-1) - timestamps[0];
     return { fps: (timestamps.length - 1) * 1000 / duration, blankFrames, longTasks, frames: timestamps.length };
-  });
+  }, scrollMarks);
 }
 
-async function traceSample(browser, page) {
+async function traceSample(browser, page, file) {
   const client = await page.context().newCDPSession(page);
   await client.send('Performance.enable');
-  await client.send('Tracing.start', { categories: 'devtools.timeline,blink.user_timing', transferMode: 'ReturnAsStream' });
+  await client.send('Tracing.start', {
+    categories: 'devtools.timeline,disabled-by-default-devtools.timeline,blink.user_timing',
+    transferMode: 'ReturnAsStream',
+  });
   const result = await scrollSample(page);
   const trace = new Promise(resolve => client.once('Tracing.tracingComplete', resolve));
   await client.send('Tracing.end');
-  const { stream } = await trace;
+  const { stream, dataLossOccurred } = await trace;
+  assert(stream, 'Chromium did not return the scroll trace');
   let contents = '';
-  if (stream) {
-    let eof;
-    do {
-      const chunk = await client.send('IO.read', { handle: stream });
-      contents += chunk.base64Encoded ? Buffer.from(chunk.data, 'base64').toString('utf8') : chunk.data;
-      eof = chunk.eof;
-    } while (!eof);
-    await client.send('IO.close', { handle: stream });
-  }
-  const metrics = Object.fromEntries((await client.send('Performance.getMetrics')).metrics.map(metric => [metric.name, metric.value]));
-  await writeFile(`${resultsDir}/scroll-trace.json`, contents);
-  return { ...result, heapBytes: metrics.JSHeapUsedSize, chromium: browser.version() };
+  let eof;
+  do {
+    const chunk = await client.send('IO.read', { handle: stream });
+    contents += chunk.base64Encoded ? Buffer.from(chunk.data, 'base64').toString('utf8') : chunk.data;
+    eof = chunk.eof;
+  } while (!eof);
+  await client.send('IO.close', { handle: stream });
+  const metrics = (await client.send('Performance.getMetrics')).metrics;
+  await client.detach();
+  await writeFile(`${resultsDir}/${file}`, contents);
+  assert(!dataLossOccurred, 'Chromium dropped events from the scroll trace');
+  return {
+    ...result,
+    heapBytes: metrics.find(metric => metric.name === 'JSHeapUsedSize')?.value,
+    rendererHeap: summarizeScrollHeap(JSON.parse(contents).traceEvents),
+    chromium: browser.version(),
+  };
 }
 
 async function withBrowser(endpoint, task) {
@@ -139,8 +154,9 @@ export async function benchmark({ includeWasm = false } = {}) {
         }
       }
     }
-    const scroll = await traceSample(browser, page);
+    const scroll = await traceSample(browser, page, 'scroll-trace.json');
     const wasmSort = [];
+    let wasmScroll;
     if (includeWasm) {
       for (let index = 0; index < runs; index++) {
         await load(page, 500_000, 'wasm');
@@ -148,18 +164,20 @@ export async function benchmark({ includeWasm = false } = {}) {
         await page.waitForFunction(() => typeof window.__opengridBenchmark?.sortMs === 'number');
         wasmSort.push(await page.evaluate(() => window.__opengridBenchmark.sortMs));
       }
+      wasmScroll = await traceSample(browser, page, 'scroll-wasm-trace.json');
     }
     const report = {
-      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model },
+      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, node: process.version },
       runs, budgets, samples,
       paint50kMs: p95(samples.paint50k), paint500kMs: p95(samples.paint500k),
       sort500kMs: p95(samples.sort500k), scroll,
-      ...(includeWasm && { wasmSort500kMs: p95(wasmSort), wasmSortSamples: wasmSort }),
+      ...(wasmScroll && { wasmSort500kMs: p95(wasmSort), wasmSortSamples: wasmSort, wasmScroll }),
     };
+    const scrolls = wasmScroll ? [scroll, wasmScroll] : [scroll];
     const ok = report.paint50kMs < budgets.paint50kMs && report.paint500kMs < budgets.paint500kMs
-      && report.sort500kMs < budgets.sort500kMs && scroll.fps >= budgets.fps
-      && (!includeWasm || report.wasmSort500kMs < budgets.wasmSort500kMs)
-      && scroll.blankFrames === budgets.blankFrames && scroll.longTasks.length === budgets.longTasks;
+      && report.sort500kMs < budgets.sort500kMs && (!includeWasm || report.wasmSort500kMs < budgets.wasmSort500kMs)
+      && scrolls.every(result => result.fps >= budgets.fps && result.blankFrames === budgets.blankFrames
+        && result.longTasks.length === budgets.longTasks);
     await writeFile(`${resultsDir}/report.json`, JSON.stringify({ ...report, ok }, null, 2) + '\n');
     if (!ok) throw new Error(`Benchmark budgets missed. ${JSON.stringify(report)}`);
     return [report];

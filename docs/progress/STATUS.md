@@ -164,6 +164,12 @@ The packed React 17 / Arco fixture applies a header filter from page two, confir
 
 The release candidate passed `pnpm verify:m4` with 72 unit tests, 47 Chromium tests, the packed React 17–19 matrix, and native parity. Both new browser scenarios passed in Firefox, WebKit, and through Bun 1.4.4.
 
+## Scroll heap benchmark
+
+The 500,000-row scroll gate samples the renderer's JavaScript heap during the measured frame interval. On Apple M5 Pro, Node 22.23.5 and Chromium 159.0.8154.6, the JavaScript Worker run peaked at 39.0 MiB across 1,085 samples. The Rust/WASM Worker run peaked at 61.2 MiB across 1,087 samples. Each run reached 60.0 fps with zero blank frames and zero long tasks. [Reference measurements](../benchmarks/scroll-heap-reference.json)
+
+The trace parser tests cover missing markers, missing data, and counters from another thread or time window. `pnpm verify:m5` passed with 74 unit tests, 47 Chromium tests, native parity, and both scroll traces.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

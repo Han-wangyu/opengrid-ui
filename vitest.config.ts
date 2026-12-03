@@ -9,7 +9,7 @@ export default defineConfig({
   } },
 
   test: {
-    include: ['packages/**/src/**/*.test.ts'],
+    include: ['packages/**/src/**/*.test.ts', 'scripts/verify/*.test.mjs'],
     coverage: {
       include: ['packages/*/src/engine/**/*.ts', 'packages/pro/src/query/**/*.ts'],
       exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts'],
