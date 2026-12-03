@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.1
-npm install "$release/opengrid-ui-core-0.1.1.tgz" "$release/opengrid-ui-pro-0.1.1.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.2
+npm install "$release/opengrid-ui-core-0.1.2.tgz" "$release/opengrid-ui-pro-0.1.2.tgz"
 ```
 
 ```tsx
@@ -35,9 +35,11 @@ export function Invoices() {
 }
 ```
 
-For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
+For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
 
-Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
+Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
+
+The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.md`. Coding agents can read the guide and migration instructions from the same version as the installed package.
 
 ## Packages
 
@@ -49,7 +51,7 @@ Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each col
 | `engine-wasm` | Numeric sort, filter and aggregation, plus an incremental formula sheet |
 | `plugin-pivot` | Grouping, pivot, advanced filters and server-side blocks |
 | `plugin-excel` | Styled multi-sheet XLSX and streaming CSV/XLSX IO |
-| `plugin-charts` | Sparklines, conditional formatting and chart adapters |
+| `plugin-charts` | Sparklines, conditional formatting and [charts from a spreadsheet selection](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/charts.spec.md) |
 
 ## Verify
 
@@ -63,7 +65,7 @@ pnpm exec playwright install chromium
 pnpm verify:m4
 ```
 
-The [live comparison](https://han-wangyu.github.io/opengrid-ui/benchmark/?engine=compare) sends the same navigation and sort commands to the JS and Rust/WASM workers on 50,000 or 500,000 rows. The [reference benchmarks](docs/benchmarks/m5-reference.json) measure each engine independently. Read [AGENTS.md](AGENTS.md), the [contribution guide](CONTRIBUTING.md), or the [agent skill](skills/opengrid/SKILL.md) before changing the public contract.
+The [live comparison](https://han-wangyu.github.io/opengrid-ui/benchmark/?engine=compare) sends the same navigation and sort commands to the JS and Rust/WASM workers on 50,000 or 500,000 rows. The [reference benchmarks](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/benchmarks/m5-reference.json) measure each engine independently. Read [AGENTS.md](https://github.com/Han-wangyu/opengrid-ui/blob/main/AGENTS.md), the [contribution guide](https://github.com/Han-wangyu/opengrid-ui/blob/main/CONTRIBUTING.md), or the [agent skill](https://github.com/Han-wangyu/opengrid-ui/blob/main/skills/opengrid/SKILL.md) before changing the public contract.
 
 # OpenGrid architecture
 
@@ -80,7 +82,7 @@ The data plane accepts a columnar dataset, materializes sorted or filtered views
 
 React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance.
 
-The [milestones](ROADMAP.md) define observable launch criteria. [Package contracts](specs/) and [decision records](adr/) define behavior and document changes.
+The [milestones](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/ROADMAP.md) define observable launch criteria. [Package contracts](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/specs/) and [decision records](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/adr/) define behavior and document changes.
 
 The first virtualizer uses an eight-million-pixel physical scroll track and arithmetic row coordinates. It measures its live viewport and keeps an overscanned window plus a prefetched worker chunk. The reference benchmark runs one engine at a time in Chromium against the production build. The public comparison starts both engines on identical datasets and displays each panel's ingestion, paint and sort timings while the two engines share the browser.
 
@@ -88,7 +90,7 @@ Pro's committed query is distinct from form drafts and asynchronously restored c
 
 Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. Core sends scalar values through validation and the edit interface, which accepts an authoritative transaction ACK and inverse patches. Pro selects editors and edit permissions through the same column schema used for display, search and filters. A recovering Worker client replays confirmed batches against the retained dataset, rebuilds active views and then resumes queued work.
 
-Enterprise features are explicit imports. Core supports pinned rows, dynamic heights, local cell spans, row drag, trees and nested details. The pivot plugin owns grouping, aggregation, filters and server-side blocks. The Excel plugin owns streamed file IO. Chart rendering and a chart adapter contract live separately. The Rust worker shares the JS transaction and viewport contract while providing native numeric sorting, filters and aggregates.
+Enterprise features are explicit imports. Core supports pinned rows, dynamic heights, local cell spans, row drag, trees and nested details. The pivot plugin owns grouping, aggregation, filters and server-side blocks. The Excel plugin owns streamed file IO. The Charts plugin maps a Core spreadsheet selection to a chart adapter's series and categories. The Rust worker shares the JS transaction and viewport contract while providing native numeric sorting, filters and aggregates.
 
 # Roadmap
 
@@ -105,4 +107,4 @@ The two first-release scenarios are a production-style Pro migration and a 500,0
 
 ## First delivery
 
-The published GitHub release supplies the nine installable tarballs and public documentation. The registry publish and an internal rollout are follow-up activities. The [status board](progress/STATUS.md) records the evidence for the GitHub gate and the current rollout boundary.
+The published GitHub release supplies the nine installable tarballs and public documentation. The registry publish and an internal rollout are follow-up activities. The [status board](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/progress/STATUS.md) records the evidence for the GitHub gate and the current rollout boundary.

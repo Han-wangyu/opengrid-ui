@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { hosts } from '../../fixtures/hosts.mjs';
 import { run } from './process.mjs';
@@ -35,6 +36,10 @@ export async function matrix() {
   const matrixDir = resolve('artifacts/matrix');
   await rm(matrixDir, { recursive: true, force: true });
   const tarballs = await pack(resolve(matrixDir, 'packs'));
+  const agentFiles = await Promise.all([
+    ['llms.txt', 'apps/docs/public/llms.txt'],
+    ['skills/opengrid/SKILL.md', 'skills/opengrid/SKILL.md'],
+  ].map(async ([file, source]) => [file, await readFile(source, 'utf8')]));
   const results = await Promise.allSettled(Object.entries(hosts).map(async ([host, spec]) => {
     const cwd = resolve(matrixDir, host);
     await mkdir(cwd, { recursive: true });
@@ -66,6 +71,10 @@ export async function matrix() {
       writeFile(resolve(cwd, 'vite.config.mjs'), "import { defineConfig } from 'vite';\nexport default defineConfig({ base: './' });\n"),
     ]);
     await run('npm', ['install', '--strict-peer-deps', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd, silent: true });
+    await Promise.all(Object.keys(tarballs).flatMap(name => agentFiles.map(async ([file, expected]) => {
+      const installed = resolve(cwd, 'node_modules', name, 'dist', file);
+      assert.equal(await readFile(installed, 'utf8'), expected, `${host} ${name} ${file}`);
+    })));
     const licenses = JSON.parse(await run('pnpm', ['exec', 'license-checker', '--start', cwd, '--production', '--json'], { silent: true }));
     const allowed = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'Apache-2.0', '(MIT OR CC0-1.0)']);
     for (const [pkg, info] of Object.entries(licenses)) {

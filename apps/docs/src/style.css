@@ -56,6 +56,13 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .pivot-play { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 14px; }
 .pivot-play fieldset { border-radius: 5px; }
 .formula-output { font-size: 28px; font-variant-numeric: tabular-nums; font-weight: 700; padding: 8px 12px; }
+.workflow .chart-instruction { margin-bottom: 12px; }
+.chart-result { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.chart-result figure { margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }
+.chart-result figure svg { display: block; max-width: 100%; margin-top: 8px; }
+.chart-result figcaption, .chart-result dd { font-weight: 650; }
+.chart-result dl { display: grid; text-align: center; font-size: 13px; margin-bottom: 0; }
+.chart-result dd { margin: 0; }
 @media (max-width: 740px) {
   .frame { width: min(100% - 32px, 1180px); }
   .nav-links { display: none; }

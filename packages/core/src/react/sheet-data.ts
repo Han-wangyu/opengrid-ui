@@ -4,6 +4,7 @@ import type { CellPatch, CellValue } from '../engine/protocol';
 import { bounds, pointIn, repeatIndex } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { coerceCell } from '../engine/tsv';
+import type { CellSelectionSnapshot } from './sheet-types';
 import type { GridProps, GridRow } from './types';
 
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], length: number) {
@@ -15,17 +16,23 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     return columns.slice(range.left, range.right + 1);
   }
 
-  async function read(range: RangeBounds) {
-    if (props.source) return props.source.read(range.top, range.bottom + 1, idsFor(range));
+  async function read(range: RangeBounds, columns = idsFor(range)) {
+    if (props.source) return props.source.read(range.top, range.bottom + 1, columns);
     return (props.rows ?? []).slice(range.top, range.bottom + 1).map((value, index) => ({
       id: props.getRowId(value, range.top + index), value,
     }));
   }
 
-  async function values(range: RangeBounds): Promise<CellValue[][]> {
-    const rows = await read(range);
-    return rows.map(row => idsFor(range).map(id => props.spreadsheet!.value(row.value, id)));
+  async function snapshot(range: RangeBounds): Promise<CellSelectionSnapshot> {
+    const columnIds = idsFor(range);
+    const rows = await read(range, columnIds);
+    return {
+      range, columnIds,
+      values: rows.map(row => columnIds.map(id => props.spreadsheet!.value(row.value, id))),
+    };
   }
+
+  const values = async (range: RangeBounds) => (await snapshot(range)).values;
 
   async function patchesFor(
     range: RangeBounds,
@@ -83,5 +90,5 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     return history.apply([change]);
   }
 
-  return { values, paste, fill, edit, undo: history.undo, redo: history.redo };
+  return { snapshot, values, paste, fill, edit, undo: history.undo, redo: history.redo };
 }

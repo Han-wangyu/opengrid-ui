@@ -15,6 +15,7 @@ import { PivotSidebar, pivot } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
 import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
+import { ChartExample } from './chart-example';
 import { messages } from './locale';
 import type { Language } from './locale';
 
@@ -184,7 +185,7 @@ function Excel({ language }: { language: Language }) {
   </>;
 }
 
-const demos = { crud: Crud, pivot: Pivot, formula: Formulas, excel: Excel };
+const demos = { crud: Crud, pivot: Pivot, formula: Formulas, excel: Excel, charts: ChartExample };
 export function Workflows({ language }: { language: Language }) {
   const [active, setActive] = useState<keyof typeof demos>('crud');
   const Demo = demos[active];

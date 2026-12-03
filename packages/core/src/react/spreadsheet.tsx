@@ -8,6 +8,7 @@ import type { CellValue } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
 import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
+import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
 
 const empty: readonly CellRange[] = [];
@@ -60,6 +61,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   const [fillPreview, setFillPreview] = useState<RangeBounds>();
   const [stats, setStats] = useState<RangeStats>();
   const [menu, setMenu] = useState<{ point: CellPoint; x: number; y: number }>();
+  const menuElement = useRef<HTMLDivElement>(null);
   const drag = useRef<Gesture>();
   const root = useRef<HTMLDivElement>();
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
@@ -151,6 +153,12 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
     const modifier = event.ctrlKey || event.metaKey;
     const key = event.key;
     if (key === 'Escape') { setMenu(undefined); set([]); return; }
+    if (key === 'ContextMenu' || (event.shiftKey && key === 'F10')) {
+      event.preventDefault();
+      const cell = document.getElementById(cellId(point))?.getBoundingClientRect();
+      if (cell) openMenu(point, cell.left, cell.bottom);
+      return;
+    }
     if (modifier && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
       event.preventDefault();
       void (key.toLowerCase() === 'y' || event.shiftKey ? data.redo() : data.undo()).catch(report);
@@ -196,10 +204,40 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
     if (!options) return;
     event.preventDefault();
     markRoot(event.currentTarget as HTMLElement);
+    openMenu(point, event.clientX, event.clientY);
+  }
+
+  function openMenu(point: CellPoint, x: number, y: number) {
     if (!ranges.some(range => pointIn(range, point.row, point.column))) {
       set(selectRange(selections, point, 'replace'));
     }
-    setMenu({ point, x: Math.min(event.clientX, window.innerWidth - 165), y: Math.min(event.clientY, window.innerHeight - 130) });
+    setMenu({ point, x: Math.min(x, window.innerWidth - 165), y: Math.min(y, window.innerHeight - 130) });
+  }
+
+  function closeMenu() {
+    setMenu(undefined);
+    root.current?.focus({ preventScroll: true });
+  }
+
+  function menuKeydown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+      return;
+    }
+    const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=menuitem]')];
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const last = buttons.length - 1;
+    let next: number;
+    switch (event.key) {
+      case 'Home': next = 0; break;
+      case 'End': next = last; break;
+      case 'ArrowUp': next = index <= 0 ? last : index - 1; break;
+      case 'ArrowDown': next = index >= last ? 0 : index + 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    buttons[next]?.focus();
   }
 
   useEffect(() => {
@@ -213,6 +251,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
 
   useEffect(() => {
     if (!menu) return;
+    menuElement.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus();
     const close = (event: globalThis.PointerEvent) => {
       if (!(event.target as Element).closest('.og-sheet-menu')) setMenu(undefined);
     };
@@ -226,7 +265,19 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   const canFill = (point: CellPoint) => fillCorner && point.row === fillCorner.bottom && point.column === fillCorner.right;
 
   function item(label: string, action: () => void, key = label) {
-    return <button type="button" role="menuitem" key={key} onClick={() => { setMenu(undefined); action(); }}>{label}</button>;
+    return <button type="button" role="menuitem" tabIndex={-1} key={key} onClick={() => { closeMenu(); action(); }}>{label}</button>;
+  }
+
+  function runMenuAction(action: SheetMenuItem, point: CellPoint) {
+    const range = ranges.reduce<RangeBounds | undefined>((last, candidate) =>
+      pointIn(candidate, point.row, point.column) ? candidate : last, undefined);
+    try {
+      void Promise.resolve(action.action(point, selections, {
+        readSelection: async () => range && data.snapshot(range),
+      })).catch(report);
+    } catch (error) {
+      report(error);
+    }
   }
 
   return {
@@ -239,11 +290,13 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
         <span>{labels.min} {stats.min}</span><span>{labels.max} {stats.max}</span>
       </>}
     </div> : null,
-    menu: menu && <div className="og-grid og-sheet-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+    menu: menu && <div ref={menuElement} className="og-grid og-sheet-menu" role="menu" onKeyDown={menuKeydown}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined); }}
+      style={{ left: menu.x, top: menu.y }}>
       {item(labels.copy, () => { void copy().catch(report); })}
       {item(labels.undo, () => { void data.undo().catch(report); })}
       {item(labels.redo, () => { void data.redo().catch(report); })}
-      {options?.contextMenu?.map(action => item(action.label, () => action.action(menu.point, selections), action.id))}
+      {options?.contextMenu?.map(action => item(action.label, () => runMenuAction(action, menu.point), action.id))}
     </div>,
   };
 }

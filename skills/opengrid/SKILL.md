@@ -13,6 +13,7 @@ Use this skill when adding an OpenGrid table or migrating native Arco or Ant Des
 4. Declare fields, labels, search controls, and renderers in one column schema. Native converters return diagnostics. Resolve any diagnostic relevant to the current page.
 5. Use the single request callback for remote CRUD. Pass AbortSignal to the API and keep pagination and controls in the supplied dual-mode contract. Keep URL ownership with one layer.
 6. For large columnar data, initialize an engine, create a view, and pass `computedSource(engine, view)` to Core. Only enable spreadsheet writes when an authoritative transaction handler is available.
-7. Validate via an isolated consumer install and its actual host build. Exercise deep links, focus, overlays, edit/undo and representative scrolling with Chromium.
+7. For chart actions, use the Charts plugin's `chartMenuItem` in `spreadsheet.contextMenu` and render the `ChartRange` delivered to your app. The selection reader works with local rows and computed viewports.
+8. Validate via an isolated consumer install and its actual host build. Exercise deep links, focus, overlays, edit/undo and representative scrolling with Chromium.
 
 See [API contracts](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/specs), the [live sandbox](https://han-wangyu.github.io/opengrid-ui/) and the [benchmark methodology](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/benchmarks).

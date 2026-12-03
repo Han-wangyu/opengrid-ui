@@ -3,7 +3,14 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.json", "$TURBO_ROOT$/scripts/build-package.mjs", "!rust/target/**"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.json",
+        "$TURBO_ROOT$/scripts/build-package.mjs",
+        "$TURBO_ROOT$/apps/docs/public/llms.txt",
+        "$TURBO_ROOT$/skills/opengrid/SKILL.md",
+        "!rust/target/**"
+      ],
       "outputs": ["dist/**"]
     }
   }

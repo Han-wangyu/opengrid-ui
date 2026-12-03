@@ -29,3 +29,31 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   expect(await llms.text()).toContain('OpenGrid');
   expect(errors).toEqual([]);
 });
+
+test('@m5 builds a chart from the current spreadsheet range and committed values', async ({ page }) => {
+  await page.goto('/docs/');
+  await page.getByRole('tab', { name: 'Charts' }).click();
+  const grid = page.getByRole('grid', { name: 'Monthly sales' });
+  const first = grid.getByRole('gridcell', { name: '2026-01' });
+  const february = grid.locator('[data-og-row-index="1"] [data-og-col-id="sales"]');
+  await february.dblclick();
+  const editor = grid.getByRole('textbox', { name: 'Edit cell' });
+  await editor.fill('245');
+  await editor.press('Enter');
+  await expect(february).toHaveText('245');
+
+  await first.click();
+  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menuitem', { name: 'Copy' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(page.getByRole('menuitem', { name: 'Chart selection' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(grid).toBeFocused();
+  const chart = page.getByRole('region', { name: 'Selected data' });
+  await expect(chart.getByRole('img', { name: 'Sales' })).toBeVisible();
+  await expect(chart.getByRole('img', { name: 'Costs' })).toHaveCount(0);
+  await expect(chart.locator('dt')).toHaveText(['2026-01', '2026-02']);
+  await expect(chart.locator('dd')).toHaveText(['140', '245']);
+});

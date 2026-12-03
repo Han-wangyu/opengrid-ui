@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.2
+
+### Patch Changes
+
+- Include the agent guide and skill in every package. Open spreadsheet context menus from the keyboard, and use the Charts plugin to turn the current selected range into chart data.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.2
+
 ## 0.1.1
 
 ### Patch Changes

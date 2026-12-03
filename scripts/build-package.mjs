@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { cp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
@@ -28,4 +28,9 @@ await build({
   sourcemap: true,
   minify: true,
 });
-await cp('../../LICENSE', 'dist/LICENSE');
+await mkdir('dist/skills/opengrid', { recursive: true });
+await Promise.all([
+  cp('../../LICENSE', 'dist/LICENSE'),
+  cp('../../apps/docs/public/llms.txt', 'dist/llms.txt'),
+  cp('../../skills/opengrid/SKILL.md', 'dist/skills/opengrid/SKILL.md'),
+]);

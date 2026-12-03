@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { CellPatch, CellValue } from '../engine/protocol';
 import type { PatchCommit } from '../engine/history';
-import type { CellPoint, CellRange } from '../engine/selection';
+import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 
 export interface SheetLabels {
   editor: string;
@@ -19,7 +19,17 @@ export interface SheetLabels {
 export interface SheetMenuItem {
   id: string;
   label: string;
-  action(point: CellPoint, selections: readonly CellRange[]): void;
+  action(point: CellPoint, selections: readonly CellRange[], context?: SheetMenuContext): void;
+}
+
+export interface SheetMenuContext {
+  readSelection(): Promise<CellSelectionSnapshot | undefined>;
+}
+
+export interface CellSelectionSnapshot {
+  range: RangeBounds;
+  columnIds: readonly string[];
+  values: readonly (readonly CellValue[])[];
 }
 
 export interface CellEditorContext<T> {

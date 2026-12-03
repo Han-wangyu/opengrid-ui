@@ -35,7 +35,18 @@ The bilingual benchmark adds a [side-by-side mode](https://han-wangyu.github.io/
 
 The release candidate passed `pnpm verify:m4` with 39 unit tests, 17 browser tests and the React 17/18/19 packed matrix. The independent 500,000-row Chromium measurements were 4.9 ms viewport paint p95, 65.8 ms JS sort p95 and 48.5 ms WASM sort p95. Scrolling reached 60 fps with zero blank frames and zero long tasks.
 
+The [v0.1.1 release](https://github.com/Han-wangyu/opengrid-ui/releases/tag/v0.1.1) and [GitHub Actions](https://github.com/Han-wangyu/opengrid-ui/actions/runs/47184623290) passed. The remote installation and Chinese side-by-side benchmark were exercised independently.
+
+## v0.1.2
+
+The Charts workflow turns the current spreadsheet selection into a chart after an acknowledged edit. The browser scenario exercises selecting by keyboard, moving focus through the context menu, reading the committed values, building series, and restoring focus to the grid.
+
+All nine packages ship `llms.txt` and the OpenGrid skill inside `dist`. The packed compatibility gate compares both installed files against their repository sources in each supported host.
+
+The `pnpm verify:m4` run passed with 39 unit tests and 18 browser tests. The 500,000-row run measured 17.6 ms paint p95, 66.5 ms JS sort p95 and 33.4 ms WASM sort p95 with 60 fps and zero blank frames or long tasks. Core was 13.37 kB gzip.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
+- Large ProGrid `rows` queries currently run in process. The automatic Worker path for sorting and filters must preserve the existing local-query semantics and remote CRUD behavior.

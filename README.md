@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.1
-npm install "$release/opengrid-ui-core-0.1.1.tgz" "$release/opengrid-ui-pro-0.1.1.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.2
+npm install "$release/opengrid-ui-core-0.1.2.tgz" "$release/opengrid-ui-pro-0.1.2.tgz"
 ```
 
 ```tsx
@@ -39,6 +39,8 @@ For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarbal
 
 Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
 
+The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.md`. Coding agents can read the guide and migration instructions from the same version as the installed package.
+
 ## Packages
 
 | Package | Provides |
@@ -49,7 +51,7 @@ Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each col
 | `engine-wasm` | Numeric sort, filter and aggregation, plus an incremental formula sheet |
 | `plugin-pivot` | Grouping, pivot, advanced filters and server-side blocks |
 | `plugin-excel` | Styled multi-sheet XLSX and streaming CSV/XLSX IO |
-| `plugin-charts` | Sparklines, conditional formatting and chart adapters |
+| `plugin-charts` | Sparklines, conditional formatting and [charts from a spreadsheet selection](docs/specs/charts.spec.md) |
 
 ## Verify
 

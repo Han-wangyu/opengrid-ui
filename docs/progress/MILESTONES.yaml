@@ -10,6 +10,7 @@ milestones:
     status: verified
     gate: pnpm verify:m1
     tasks: [virtual-geometry, tanstack-columns, worker-views, theme-scope, benchmark]
+    follow_up: [automatic-local-worker]
   - id: M2
     depends_on: [M1]
     status: verified
@@ -24,10 +25,10 @@ milestones:
     depends_on: [M3]
     status: verified
     gate: pnpm verify:m4
-    tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, wasm, formulas]
+    tasks: [pivot, filters, sidebar, ssrm, advanced-rows, excel, charts, charts-from-selection, wasm, formulas]
   - id: M5
     depends_on: [M4]
     status: github_verified
     gate: pnpm verify:m5
-    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, github-release, pages, pilot-assessment]
+    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, pages, pilot-assessment]
     follow_up: [npm-publishing, internal-pilot-rollout]
