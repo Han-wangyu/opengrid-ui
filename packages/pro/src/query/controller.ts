@@ -19,6 +19,7 @@ type Change = (query: GridQuery, patch: QueryPatch, reason: QueryReason) => void
 
 export interface QueryOptions<T> {
   request: GridRequest<T>;
+  isHostPage?(): boolean;
   requestCounts?: TabCountRequest | undefined;
   controlled?: QueryPatch;
   defaults?: QueryPatch;
@@ -75,6 +76,13 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   }
 
   function load(queryToLoad: GridQuery) {
+    if (options.isHostPage?.()) {
+      queryRequest.cancel();
+      store.update(snapshot => snapshot.status === 'ready' && !snapshot.data ? snapshot : {
+        ...snapshot, status: 'ready', data: undefined, dataQuery: undefined, error: undefined, updatedAt: undefined,
+      });
+      return;
+    }
     const started = queryRequest.run(
       queryKey(queryToLoad), signal => request(queryToLoad, { signal }),
       data => store.update(snapshot => ({ ...snapshot, data, dataQuery: queryToLoad, status: 'ready', updatedAt: Date.now() })),

@@ -9,12 +9,12 @@ export function Toolbar<T>({ messages, prefs, columns, change, loading, updatedA
   messages: ProMessages; columns: readonly ProColumn<T>[]; prefs: ColumnPreferences; loading: boolean;
   updatedAt: number | undefined; locale: string; fullscreen: boolean; slot: ReactNode;
   change<K extends keyof ColumnPreferences>(key: K, value: ColumnPreferences[K]): void;
-  refresh(): void; toggle(): void; csv(): void; xlsx: (() => void) | undefined;
+  refresh: (() => void) | undefined; toggle(): void; csv(): void; xlsx: (() => void) | undefined;
 }) {
   return <div className="og-pro-toolbar">
     <div>{slot}</div>
     <div className="og-pro-actions">
-      <button type="button" onClick={refresh} disabled={loading}>{messages.refresh}</button>
+      {refresh && <button type="button" onClick={refresh} disabled={loading}>{messages.refresh}</button>}
       {updatedAt && <time dateTime={new Date(updatedAt).toISOString()}>{new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(updatedAt)}</time>}
       <label>{messages.density}
         <select value={prefs.density} onChange={event => change('density', event.currentTarget.value as Density)}>

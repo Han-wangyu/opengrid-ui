@@ -88,7 +88,15 @@ The packed browser fixtures reach the first and last leaves of a 500,000-row chi
 
 The release candidate passed `pnpm verify:m4` with 55 unit tests, 31 Chromium tests and the packed React 17–19 matrix. Both server tree scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
 
+## v0.1.8
+
+Pro accepts pages already fetched by a host through `pageData`. It renders the supplied page, uses the server total, and delegates query intents and refresh to the host. The fixture also covers a provider change while a previous request is pending.
+
+An isolated legacy-host comparison exercised the original page component and the migrated table with synthetic service responses. All six columns agreed across five page snapshots. The request parameters agreed across eight transitions. Column width persistence, custom cell copying and a late response during filtering passed separately. The internal rollout remains pending.
+
+The release candidate passed `pnpm verify:m2` with 55 unit tests, 33 Chromium tests and the packed React 17–19 matrix. Both host-page scenarios also passed in Firefox and WebKit, and through the Bun 1.4.4 test runner.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
-- The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
+- The isolated legacy-host pilot passed. An internal rollout and its production regression result remain pending.

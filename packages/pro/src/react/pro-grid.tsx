@@ -23,7 +23,8 @@ const heights = { compact: 30, normal: 38, comfortable: 48 };
 const EMPTY_IDS: readonly Key[] = [];
 
 export function ProGrid<T>(props: ProGridProps<T>) {
-  const { columns, tabs, form, persistence, source, label, handle, locale, selectable, getRowId } = props;
+  const { columns, tabs, form, persistence, pageData, label, handle, locale, selectable, getRowId } = props;
+  const source = pageData ? undefined : props.source;
   const env = useGridEnvironment();
   const language = typeof locale === 'string' ? locale : env.locale;
   const messages = messagesFor(env.locale, locale);
@@ -35,7 +36,9 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const selectedIds = props.rowSelection ?? selected;
   const selection = new Set(selectedIds);
   const grid = useRef<GridHandle<T>>(null);
-  const rows = state.data?.rows ?? [];
+  const rows = pageData?.rows ?? state.data?.rows ?? [];
+  const total = pageData?.total ?? state.data?.total ?? 0;
+  const refreshAction = pageData && !pageData.refresh ? undefined : refresh;
   const leaves = useMemo(() => leafColumns(columns), [columns]);
   const { preferences, change } = usePreferences({
     defaults: {
@@ -118,7 +121,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
 
   const snapshot = () => ({
     rows: [...rows], columns: leaves.filter(column => preferences.columnVisibility[column.id] ?? !column.hidden),
-    query: state.dataQuery ?? state.query,
+    query: (pageData ? pageData.query : state.dataQuery) ?? state.query,
   });
   const spreadsheet = props.spreadsheet && {
     ...schemaSpreadsheet(leaves, props.spreadsheet, language),
@@ -129,7 +132,10 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   };
   const queryFields = leaves.filter(column => column.query);
   const filterColumn = leaves.find(column => column.id === filter);
-  const loading = state.status === 'idle' || state.status === 'loading';
+  const loading = pageData ? !!pageData.loading : state.status === 'idle' || state.status === 'loading';
+  const failed = pageData ? pageData.error != null : state.status === 'error';
+  const initialLoading = loading && (pageData ? rows.length === 0 : !state.data && !source);
+  const empty = pageData ? !loading && !failed && total === 0 : state.status === 'ready' && total === 0;
   const height = fullscreen ? Math.max(280, window.innerHeight - 264) : props.height;
   return <OpenGridContext.Provider value={api as unknown as OpenGridApi<unknown>}>
     <div className={['og-pro', fullscreen && 'og-pro-fullscreen', props.className].filter(Boolean).join(' ')} style={props.style} lang={language}>
@@ -140,8 +146,8 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         locale={language} messages={messages} change={controller.draft} submit={controller.submit} reset={controller.resetFilters} />}
       {props.toolbar !== false && <Toolbar
         messages={messages} prefs={preferences} columns={leaves} change={change}
-        loading={loading} updatedAt={state.updatedAt} locale={language} fullscreen={fullscreen}
-        refresh={refresh} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
+        loading={loading} updatedAt={pageData ? pageData.updatedAt : state.updatedAt} locale={language} fullscreen={fullscreen}
+        refresh={refreshAction} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
         xlsx={props.exportXlsx ? () => {
           setExportError(false);
           void Promise.resolve().then(() => props.exportXlsx?.(snapshot())).catch(() => setExportError(true));
@@ -159,9 +165,11 @@ export function ProGrid<T>(props: ProGridProps<T>) {
           <><span>{selectedIds.length} {messages.selected}</span><button type="button" onClick={resetSelection}>{messages.clear}</button></>}
       </div>}
       {exportError && <p role="alert">{messages.exportError}</p>}
-      {state.status === 'error' && <div className="og-pro-state" role="alert">{messages.error}<button type="button" onClick={refresh}>{messages.retry}</button></div>}
+      {failed && <div className="og-pro-state" role="alert">{messages.error}
+        {refreshAction && <button type="button" onClick={refreshAction} disabled={loading}>{messages.retry}</button>}
+      </div>}
       <div aria-busy={loading}>
-        {loading && !state.data && !source && <div className="og-pro-skeleton" role="status">{messages.loading}</div>}
+        {initialLoading && <div className="og-pro-skeleton" role="status">{messages.loading}</div>}
         <Grid<T> columns={rendered} rows={rows} {...(source && { source })} getRowId={getRowId} handle={grid}
           label={label ?? messages.label} {...(height !== undefined && { height })}
           {...(props.getRowHeight && { getRowHeight: props.getRowHeight })}
@@ -182,9 +190,9 @@ export function ProGrid<T>(props: ProGridProps<T>) {
           onColumnWidthsChange={value => change('columnSizing', value)}
           sorting={state.query.sorting} onSortChange={sorting => controller.dispatch({ sorting }, 'sort')}
         />
-        {state.status === 'ready' && (state.data?.total ?? 0) === 0 && <div className="og-pro-state">{props.empty ?? messages.empty}</div>}
+        {empty && <div className="og-pro-state">{props.empty ?? messages.empty}</div>}
       </div>
-      {!source && <Pager pagination={state.query.pagination} total={state.data?.total ?? 0} messages={messages}
+      {!source && props.pager !== false && <Pager pagination={state.query.pagination} total={total} messages={messages}
         change={pagination => controller.dispatch({ pagination }, 'pagination')} />}
     </div>
   </OpenGridContext.Provider>;

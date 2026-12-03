@@ -57,6 +57,7 @@ export async function matrix() {
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
       cp('fixtures/column-order.tsx', resolve(cwd, 'column-order.tsx')),
       cp('fixtures/server-tree.tsx', resolve(cwd, 'server-tree.tsx')),
+      cp('fixtures/host-page.tsx', resolve(cwd, 'host-page.tsx')),
       cp('fixtures/crud.tsx', resolve(cwd, 'crud.tsx')),
       cp('fixtures/local-worker.tsx', resolve(cwd, 'local-worker.tsx')),
       cp('fixtures/native-pivot.tsx', resolve(cwd, 'native-pivot.tsx')),

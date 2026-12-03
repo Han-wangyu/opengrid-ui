@@ -23,12 +23,13 @@ export function useQuery<T>(props: ProGridProps<T>) {
   const current = useRef(props);
   current.current = props;
   const runtime = useRef<{ controller: QueryController<T>; local: ReturnType<typeof createLocalQuery<T>> }>();
-  const { rows, columns, request, source } = props;
-  const provider = request ? 'request' : source ? 'source' : 'rows';
+  const { rows, columns, request, source, pageData } = props;
+  const provider = pageData ? 'page' : request ? 'request' : source ? 'source' : 'rows';
   if (!runtime.current) {
     const mode = props.form && props.form.autoSearch;
     const local = createLocalQuery<T>();
     const controller = createQueryController<T>({
+      isHostPage: () => current.current.pageData !== undefined,
       request(query, { signal }) {
         const host = current.current;
         if (host.request) return host.request(query, { signal });
@@ -71,6 +72,7 @@ export function useQuery<T>(props: ProGridProps<T>) {
   }, [controller, local, columns, rows, provider]);
   function refresh() {
     const host = current.current;
+    if (host.pageData) return host.pageData.refresh?.();
     if (host.request || host.source) return controller.dispatch({}, 'refresh');
     local.invalidate();
     controller.reload();

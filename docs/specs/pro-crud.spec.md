@@ -12,6 +12,22 @@ With more than 5,000 local `rows`, Pro runs sorting and filtering in a browser W
 
 Treat `rows` and `columns` as snapshots. Replacing either snapshot rebuilds local projections. Call `refresh()` after updating data in place or changing what an accessor reads from external state. Switching to a host-managed provider or unmounting the grid releases its Worker.
 
+## Host-owned pages
+
+Use `pageData` when a host's request hook already returns the current page and the full result count. Pro renders the supplied rows and uses `total` for its paginator. The host publishes the next page through props when its request completes.
+
+```tsx
+<ProGrid
+  columns={columns}
+  getRowId={row => row.id}
+  pageData={{ rows: pageRows, total, loading, refresh }}
+  pagination={pagination}
+  onPaginationChange={setPagination}
+/>;
+```
+
+`pageData` takes precedence over `request`, `source`, and local `rows`. Pro emits query intents through its existing callbacks and leaves page requests to the host. Use `pager={false}` to keep a host paginator. The host may supply `loading`, `error`, `refresh`, and `updatedAt` for Pro's feedback and refresh controls. If the host displays a prior result while fetching a new query, pass that result's `query` in `pageData` so exports describe the visible rows.
+
 ## Spreadsheet editors
 
 Enable editing with `spreadsheet={{ commit, validate }}`. Pro reads each cell through the column accessor and opens the current value type's editor. An application can provide `spreadsheet.value` to adapt its stored values or `spreadsheet.renderEditor` to override a specific editor. Core supplies its text editor when a column has no registered editor. A custom editor receives the scalar value, the initial keystroke, and `save` and `cancel` callbacks.

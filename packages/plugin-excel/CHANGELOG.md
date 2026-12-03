@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.8
+
+### Patch Changes
+
+- Accept already paginated results in ProGrid through `pageData`. Keep the host's request lifecycle and server total, and let the host supply its pager, loading state, retry and export query.
+
 ## 0.1.7
 
 ### Patch Changes

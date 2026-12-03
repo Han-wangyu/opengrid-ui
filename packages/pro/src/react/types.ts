@@ -1,7 +1,7 @@
 import type { Key, ReactNode } from 'react';
 import type { CellRange, GridProps, SpreadsheetOptions } from '@opengrid-ui/core';
 import type { ColumnPreferences, Density, PersistenceOptions } from '../persistence/preferences';
-import type { GridQuery, GridRequest, Pagination, QueryReason, TabCountRequest } from '../query/contract';
+import type { GridQuery, GridRequest, Pagination, QueryReason, QueryResult, TabCountRequest } from '../query/contract';
 import type { URLSyncOptions } from '../query/url';
 import type { ProColumn } from '../schema/columns';
 import type { ProLocale } from './locale';
@@ -30,14 +30,24 @@ export interface ProSpreadsheetOptions<T> extends Omit<SpreadsheetOptions<T>, 'v
   value?: SpreadsheetOptions<T>['value'];
 }
 
+export interface ProGridPage<T> extends QueryResult<T> {
+  loading?: boolean;
+  error?: unknown;
+  query?: GridQuery;
+  updatedAt?: number;
+  refresh?(): void;
+}
+
 export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting' | 'columnWidths' | 'onColumnWidthsChange' | 'onSortChange' | 'spreadsheet'> {
   columns: readonly ProColumn<T>[];
   spreadsheet?: ProSpreadsheetOptions<T>;
   request?: GridRequest<T>;
+  pageData?: ProGridPage<T>;
   requestCounts?: TabCountRequest;
   tabs?: readonly TabItem[];
   form?: false | QueryFormOptions;
   toolbar?: boolean;
+  pager?: boolean;
   urlSync?: boolean | URLSyncOptions;
   persistence?: PersistenceOptions;
   locale?: ProLocale;

@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.7
-npm install "$release/opengrid-ui-core-0.1.7.tgz" "$release/opengrid-ui-pro-0.1.7.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.8
+npm install "$release/opengrid-ui-core-0.1.8.tgz" "$release/opengrid-ui-pro-0.1.8.tgz"
 ```
 
 ```tsx
@@ -38,6 +38,8 @@ export function Invoices() {
 For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
 
 ProGrid automatically sorts and filters local datasets above 5,000 rows in a Worker. Plain pages slice the supplied data directly. The [local query contract](docs/specs/pro-crud.spec.md#local-datasets) describes refresh and data ownership.
+
+Pass `pageData` for a page already fetched by the host. Send the current rows and full result count, and use `pager={false}` to keep the host's pagination controls. [Host-owned pages](docs/specs/pro-crud.spec.md#host-owned-pages)
 
 Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
 
