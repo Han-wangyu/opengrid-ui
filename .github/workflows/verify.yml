@@ -3,6 +3,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      capture_theme_baselines:
+        description: Capture Chromium theme baselines on the Linux runner
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -19,7 +25,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm verify:quick
-      - run: pnpm verify:e2e
+      - if: ${{ !inputs.capture_theme_baselines }}
+        run: pnpm verify:e2e
+      - if: ${{ inputs.capture_theme_baselines }}
+        run: pnpm verify:matrix && pnpm exec playwright test --grep 'theme tokens' --update-snapshots
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.capture_theme_baselines }}
+        with:
+          name: linux-theme-baselines
+          path: tests/browser/snapshots/linux
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
