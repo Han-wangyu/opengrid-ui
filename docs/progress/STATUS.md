@@ -140,6 +140,14 @@ The packed React 17 / Arco scenario moves a group by pointer, reveals a hidden l
 
 The release candidate passed `pnpm verify:m4` with 66 unit tests, 41 Chromium tests, the packed React 17–19 matrix, and native parity. Both Pro scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.14
+
+ProGrid can export every row matching the accepted query from a host-owned revision. The workbook handler reads bounded blocks in order. Cancelling or encountering a changed revision prevents the example from saving a workbook and releases the snapshot.
+
+The packed React 17 / Arco browser fixture opens and reads a native XLSX with 1,201 rows from three blocks. During the export it switches category, hides a column, and advances the source revision. The workbook keeps the opening column order, rows, and revision. A second scenario verifies cancellation and rejection of a mismatched block.
+
+The release candidate passed `pnpm verify:m4` with 69 unit tests, 43 Chromium tests, the packed React 17–19 matrix, and native parity. Both export scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

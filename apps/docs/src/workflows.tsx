@@ -15,7 +15,7 @@ import type { FormulaValue } from '@opengrid-ui/engine-wasm';
 import { PivotSidebar, uniqueValues, usePivot, visiblePivotColumns } from '@opengrid-ui/plugin-pivot';
 import type { FilterExpression, PivotColumnState, PivotLayout, SidebarFilterSettings, SidebarLabels } from '@opengrid-ui/plugin-pivot';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
-import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
+import type { ExportSnapshot, GridQuery, GridRequest, OpenExportSnapshot, ProColumn } from '@opengrid-ui/pro';
 import { ChartExample } from './chart-example';
 import { messages } from './locale';
 import type { Language } from './locale';
@@ -50,7 +50,7 @@ const rowId = (row: Invoice) => row.id;
 const tabsCount = async () => ({ all: 5, paid: 3, draft: 2 });
 const locale = (language: Language) => language === 'zh' ? 'zh-CN' as const : 'en-US' as const;
 const readValue = (row: Invoice, id: string): CellValue => row[id as keyof Invoice] ?? null;
-const request: GridRequest<Invoice> = async query => {
+function matchingInvoices(query: Omit<GridQuery, 'pagination'>) {
   const filters = new Map(query.filters.map(filter => [filter.id, filter.values]));
   const found = invoices.filter(row => {
     const search = filters.get('account')?.[0];
@@ -61,17 +61,39 @@ const request: GridRequest<Invoice> = async query => {
   });
   const sort = query.sorting.find(item => item.id === 'amount');
   if (sort) found.sort((a, b) => (sort.desc ? -1 : 1) * (a.amount - b.amount));
+  return found;
+}
+
+const request: GridRequest<Invoice> = async query => {
+  const found = matchingInvoices(query);
   const start = (query.pagination.page - 1) * query.pagination.pageSize;
   return { rows: found.slice(start, start + query.pagination.pageSize), total: found.length };
 };
 
-async function download({ rows, columns }: Pick<ExportSnapshot<Invoice>, 'rows' | 'columns'>) {
+const openInvoiceExport: OpenExportSnapshot<Invoice> = query => {
+  const rows = matchingInvoices(query);
+  const revision = 'invoices-v1';
+  return {
+    revision, total: rows.length, blockSize: 2,
+    async read([start, end], expectedRevision, signal) {
+      signal.throwIfAborted();
+      if (expectedRevision !== revision) throw new Error('Export snapshot revision changed');
+      return { revision, rows: rows.slice(start, end) };
+    },
+  };
+};
+
+async function download({ rows, columns, source, signal }: Pick<ExportSnapshot<Invoice>, 'rows' | 'columns' | 'source' | 'signal'>) {
   const { writeWorkbook } = await import('@opengrid-ui/plugin-excel');
+  async function* cells() {
+    for await (const row of source?.rows ?? rows) yield columns.map(column => readValue(row, column.id));
+  }
   const bytes = await writeWorkbook([{
     name: 'Invoices',
     columns: columns.map(column => ({ id: column.id, header: String(column.title ?? column.id), width: 16 })),
-    rows: rows.map(row => columns.map(column => readValue(row, column.id))),
-  }]);
+    rows: cells(),
+  }], signal ? { signal } : {});
+  signal?.throwIfAborted();
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -101,7 +123,8 @@ function Crud({ language }: { language: Language }) {
     <Component columns={columns} getRowId={rowId} request={request} requestCounts={tabsCount}
       defaultActiveTab="all" label={text.title} defaultPagination={{ page: 1, pageSize: 3 }}
       tabs={[{ id: 'all', label: text.all }, { id: 'paid', label: text.paid }, { id: 'draft', label: text.draft }]}
-      mode="light" gridLocale={locale(language)} selectable columnReordering exportXlsx={download} persistence={{ key: 'demo-invoices' }}
+      mode="light" gridLocale={locale(language)} selectable columnReordering openExportSnapshot={openInvoiceExport}
+      exportXlsx={download} persistence={{ key: 'demo-invoices' }}
       form={{ autoSearch: 300 }} />
   </>;
 }

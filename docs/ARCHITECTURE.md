@@ -19,7 +19,7 @@ The first virtualizer uses an eight-million-pixel physical scroll track and arit
 
 Core's opt-in column reordering applies sibling preferences to the definitions passed to TanStack. A pointer drag resolves the destination against logical column boxes and holds capture on the header while center columns virtualize. The same sibling rules serve keyboard moves and successive grip activation.
 
-Pro's committed query is distinct from form drafts and asynchronously restored column preferences. One query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. Export consumers receive the query corresponding to the last accepted batch of rows. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
+Pro's committed query is distinct from form drafts and asynchronously restored column preferences. One query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. Export consumers receive the query corresponding to the last accepted batch of rows. For full-query Excel export, Pro opens a host-provided revision and passes ordered, validated blocks to the workbook handler. The Excel plugin owns file encoding. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
 
 Pro feeds Core header moves into the same column preference as the toolbar. It reconciles the visible heading tree with the schema's hidden leaves and uses the current visible pin panes for export order.
 

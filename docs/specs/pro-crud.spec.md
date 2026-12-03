@@ -14,6 +14,16 @@ Header moves and toolbar column settings share the `columnOrder` preference. Use
 
 CSV and Excel export snapshots enumerate visible schema leaves in the current left, center, and right pane order. The synthetic row selection column is omitted. Export rows and query metadata describe the loaded result.
 
+## Full-query Excel export
+
+Supply `openExportSnapshot` alongside `exportXlsx` to export all matching rows. Pro calls the opener with the last accepted result's filters, sort order, and active tab. The opener receives the query without pagination and an abort signal. For host-owned pages, set `pageData.query` to the query associated with the displayed page.
+
+Return an `ExportRowSource<T>` with a fixed `revision` and `total`. Implement `read([start, end], revision, signal)` to return the rows in that half-open range and the revision read. Pro requests ordered blocks of 512 rows by default. Set `blockSize` to match the provider's limit. The host must serve each range from the same result revision, in query order.
+
+`exportXlsx` receives `source.rows` as a single-pass async iterable, plus `source.total`, `source.revision`, and `signal`. Read the iterable in the handler and await the workbook writer before returning. For example, feed an async cell-row generator into `writeWorkbook` from `@opengrid-ui/plugin-excel` and save the resulting bytes after checking the signal. The handler's `rows` still contains the loaded page. CSV uses the loaded page.
+
+Each block must contain the requested number of rows and the opened revision. A mismatch fails the export. While the export runs, the toolbar offers cancellation. Unmounting the grid also aborts the operation. Implement optional `close()` to release the host resource after the handler succeeds, fails, or observes cancellation.
+
 ## Local datasets
 
 With more than 5,000 local `rows`, Pro runs sorting and filtering in a browser Worker. It extracts the sort and filter columns through the schema accessors and renders the original row objects from the returned positions. Page changes reuse the computed view. An unfiltered, unsorted page uses a direct slice. Small datasets and browsers that cannot load the Worker use the same query rules in process. A supplied `request` or `source` uses its existing data path.

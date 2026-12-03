@@ -4,7 +4,8 @@ const en = {
   expandRow: 'Expand row', collapseRow: 'Collapse row', dragRow: 'Drag row', startDate: 'Start date', endDate: 'End date', label: 'Data grid', search: 'Search', reset: 'Reset', showFilters: 'More filters', hideFilters: 'Fewer filters',
   refresh: 'Refresh', density: 'Density', compact: 'Compact', normal: 'Normal', comfortable: 'Comfortable',
   fullscreen: 'Full screen', exitFullscreen: 'Exit full screen', columns: 'Columns', exportCsv: 'Export CSV',
-  exportXlsx: 'Export Excel', more: 'More', copy: 'Copy', copied: 'Copied', loading: 'Loading rows',
+  exportXlsx: 'Export Excel', exportingXlsx: 'Exporting Excel…', cancelExport: 'Cancel export',
+  more: 'More', copy: 'Copy', copied: 'Copied', loading: 'Loading rows',
   empty: 'No rows match', error: 'Could not load rows', retry: 'Retry', retryCounts: 'Retry tab counts',
   prev: 'Previous page', next: 'Next page', pageSize: 'Rows per page', page: 'Page', of: 'of', total: 'rows',
   selected: 'selected', clear: 'Clear selection', selectPage: 'Select page', selectRow: 'Select row',
@@ -21,13 +22,16 @@ const en = {
   },
 };
 
-export type ProMessages = typeof en;
+export type ResolvedProMessages = typeof en;
+type WorkbookMessage = 'exportingXlsx' | 'cancelExport';
+export type ProMessages = Omit<ResolvedProMessages, WorkbookMessage> & Partial<Pick<ResolvedProMessages, WorkbookMessage>>;
 
-const zh: ProMessages = {
+const zh: ResolvedProMessages = {
   expandRow: '展开行', collapseRow: '收起行', dragRow: '拖动行', startDate: '开始日期', endDate: '结束日期', label: '数据表格', search: '查询', reset: '重置', showFilters: '展开筛选', hideFilters: '收起筛选',
   refresh: '刷新', density: '密度', compact: '紧凑', normal: '标准', comfortable: '宽松',
   fullscreen: '全屏', exitFullscreen: '退出全屏', columns: '列设置', exportCsv: '导出 CSV',
-  exportXlsx: '导出 Excel', more: '更多', copy: '复制', copied: '已复制', loading: '正在加载数据',
+  exportXlsx: '导出 Excel', exportingXlsx: '正在导出 Excel…', cancelExport: '取消导出',
+  more: '更多', copy: '复制', copied: '已复制', loading: '正在加载数据',
   empty: '暂无匹配数据', error: '加载失败', retry: '重试', retryCounts: '重试分类计数',
   prev: '上一页', next: '下一页', pageSize: '每页行数', page: '第', of: '页，共', total: '行',
   selected: '项已选', clear: '清除选择', selectPage: '选择当前页', selectRow: '选择行',
@@ -46,7 +50,7 @@ const zh: ProMessages = {
 
 export type ProLocale = GridLocale | Partial<ProMessages>;
 
-export function messagesFor(host: GridLocale, override: ProLocale | undefined): ProMessages {
+export function messagesFor(host: GridLocale, override: ProLocale | undefined): ResolvedProMessages {
   if (typeof override === 'string') return override === 'zh-CN' ? zh : en;
   return { ...(host === 'zh-CN' ? zh : en), ...override };
 }

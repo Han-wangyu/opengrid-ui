@@ -24,7 +24,30 @@ export interface ExportSnapshot<T> {
   rows: readonly T[];
   columns: readonly ProColumn<T>[];
   query: GridQuery;
+  source?: ExportRowSnapshot<T>;
+  signal?: AbortSignal;
 }
+
+export interface ExportRowSnapshot<T> {
+  total: number;
+  revision: string | number;
+  rows: AsyncIterable<T>;
+}
+
+export interface ExportRowSource<T> {
+  total: number;
+  revision: string | number;
+  blockSize?: number;
+  read(range: readonly [start: number, end: number], revision: string | number, signal: AbortSignal): Promise<{
+    revision: string | number;
+    rows: readonly T[];
+  }>;
+  close?(): void | Promise<void>;
+}
+
+export type OpenExportSnapshot<T> = (
+  query: Omit<GridQuery, 'pagination'>, signal: AbortSignal,
+) => ExportRowSource<T> | Promise<ExportRowSource<T>>;
 
 export interface ProSpreadsheetOptions<T> extends Omit<SpreadsheetOptions<T>, 'value'> {
   value?: SpreadsheetOptions<T>['value'];
@@ -87,6 +110,7 @@ export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting
   defaultRowSelection?: readonly Key[];
   onRowSelectionChange?(value: readonly Key[]): void;
   batchAlertRender?(context: { ids: readonly Key[]; clear(): void }): ReactNode;
+  openExportSnapshot?: OpenExportSnapshot<T>;
   exportXlsx?(snapshot: ExportSnapshot<T>): Promise<void> | void;
   renderToolbar?: ReactNode;
   empty?: ReactNode;

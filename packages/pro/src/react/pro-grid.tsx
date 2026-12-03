@@ -8,6 +8,7 @@ import { columnTreeIds, mergeHeaderOrder } from '../schema/column-order';
 import { leafColumns } from '../schema/columns';
 import { Toolbar } from '../toolbar/toolbar';
 import { downloadCSV } from '../toolbar/export';
+import { useWorkbookExport } from '../toolbar/use-workbook-export';
 import { OpenGridContext } from './api';
 import type { OpenGridApi } from './api';
 import { renderColumns } from './cells';
@@ -34,7 +35,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const [selected, setSelected] = useState(props.defaultRowSelection ?? EMPTY_IDS);
   const [fullscreen, setFullscreen] = useState(false);
   const [filter, setFilter] = useState<string>();
-  const [exportError, setExportError] = useState(false);
+  const workbook = useWorkbookExport(props);
   const selectedIds = props.rowSelection ?? selected;
   const selection = new Set(selectedIds);
   const grid = useRef<GridHandle<T>>(null);
@@ -160,10 +161,8 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         messages={messages} prefs={preferences} columns={settingsColumns} change={change}
         loading={loading} updatedAt={pageData ? pageData.updatedAt : state.updatedAt} locale={language} fullscreen={fullscreen}
         refresh={refreshAction} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
-        xlsx={props.exportXlsx ? () => {
-          setExportError(false);
-          void Promise.resolve().then(() => props.exportXlsx?.(snapshot())).catch(() => setExportError(true));
-        } : undefined}
+        xlsx={workbook.start ? () => { void workbook.start?.(snapshot()); } : undefined}
+        exporting={workbook.status === 'running'} cancelExport={workbook.cancel}
       />}
       {filterColumn && <QueryForm fields={[filterColumn]} options={{}} draft={state.draft} locale={language} messages={messages}
         change={controller.draft} submit={() => { controller.submit(); setFilter(undefined); }}
@@ -176,7 +175,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         {props.batchAlertRender?.({ ids: selectedIds, clear: resetSelection }) ??
           <><span>{selectedIds.length} {messages.selected}</span><button type="button" onClick={resetSelection}>{messages.clear}</button></>}
       </div>}
-      {exportError && <p role="alert">{messages.exportError}</p>}
+      {workbook.status === 'failed' && <p role="alert">{messages.exportError}</p>}
       {failed && <div className="og-pro-state" role="alert">{messages.error}
         {refreshAction && <button type="button" onClick={refreshAction} disabled={loading}>{messages.retry}</button>}
       </div>}

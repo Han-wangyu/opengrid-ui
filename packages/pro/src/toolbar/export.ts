@@ -1,4 +1,4 @@
-import type { ExportSnapshot } from '../react/types';
+import type { ExportRowSnapshot, ExportRowSource, ExportSnapshot, OpenExportSnapshot } from '../react/types';
 import { columnValue } from '../schema/columns';
 
 function escape(value: unknown) {
@@ -22,4 +22,43 @@ export function downloadCSV<T>(snapshot: ExportSnapshot<T>) {
   anchor.download = 'opengrid.csv';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function exportRows<T>(source: ExportRowSource<T>, signal: AbortSignal): ExportRowSnapshot<T> {
+  const { total, revision, blockSize = 512 } = source;
+  if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid export snapshot total');
+  if (!Number.isSafeInteger(blockSize) || blockSize <= 0) throw new Error('Invalid export block size');
+
+  async function* rows(): AsyncGenerator<T> {
+    for (let start = 0; start < total; start += blockSize) {
+      signal.throwIfAborted();
+      const end = Math.min(start + blockSize, total);
+      const block = await source.read([start, end], revision, signal);
+      signal.throwIfAborted();
+      if (block.revision !== revision) throw new Error('Export snapshot revision changed');
+      if (block.rows.length !== end - start) throw new Error('Export snapshot size changed');
+      yield* block.rows;
+    }
+  }
+  return { total, revision, rows: rows() };
+}
+
+export async function runWorkbookExport<T>(
+  snapshot: ExportSnapshot<T>,
+  open: OpenExportSnapshot<T> | undefined,
+  write: (snapshot: ExportSnapshot<T>) => void | Promise<void>,
+  signal: AbortSignal,
+) {
+  if (!open) {
+    await write(snapshot);
+    return;
+  }
+  const { pagination, ...query } = snapshot.query;
+  const source = await open(query, signal);
+  try {
+    signal.throwIfAborted();
+    await write({ ...snapshot, signal, source: exportRows(source, signal) });
+  } finally {
+    await source.close?.();
+  }
 }

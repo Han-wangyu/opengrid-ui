@@ -1,0 +1,45 @@
+import { expect, it, vi } from 'vitest';
+import type { ExportRowSource, ExportSnapshot } from '../react/types';
+import { runWorkbookExport } from './export';
+
+const page: ExportSnapshot<string> = {
+  rows: ['visible'], columns: [{ id: 'name' }],
+  query: { pagination: { page: 2, pageSize: 1 }, sorting: [], filters: [], activeTab: 'all' },
+};
+
+it('provides the visible page without opening an export snapshot', async () => {
+  const signal = new AbortController().signal;
+  const write = vi.fn();
+  await runWorkbookExport(page, undefined, write, signal);
+  expect(write).toHaveBeenCalledExactlyOnceWith(page);
+});
+
+it('closes a source that opens after cancellation before handing rows to the writer', async () => {
+  const abort = new AbortController();
+  const close = vi.fn();
+  const write = vi.fn();
+  const read = vi.fn();
+  const open = async () => {
+    abort.abort(new Error('cancelled'));
+    return { total: 1, revision: 1, close, read };
+  };
+  await expect(runWorkbookExport(page, open, write, abort.signal)).rejects.toThrow('cancelled');
+  expect(close).toHaveBeenCalledOnce();
+  expect(read).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+});
+
+it('rejects a short export block and releases the source', async () => {
+  const signal = new AbortController().signal;
+  const source: ExportRowSource<string> = {
+    total: 2, blockSize: 2, revision: 'read-1', close: vi.fn(),
+    read: vi.fn(async () => ({ revision: 'read-1', rows: ['too short'] })),
+  };
+  const received: string[] = [];
+  await expect(runWorkbookExport(page, () => source, async ({ source }) => {
+    for await (const row of source!.rows) received.push(row);
+  }, signal)).rejects.toThrow('Export snapshot size changed');
+  expect(received).toEqual([]);
+  expect(source.read).toHaveBeenCalledExactlyOnceWith([0, 2], 'read-1', signal);
+  expect(source.close).toHaveBeenCalledOnce();
+});
