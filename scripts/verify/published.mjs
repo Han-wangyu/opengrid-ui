@@ -16,7 +16,8 @@ export async function published() {
   const names = (await readdir('packages')).sort();
   const tag = 'v' + version;
   const release = repo + '/releases/tag/' + tag;
-  const assets = repo + '/releases/download/' + tag + '/';
+  const download = repo + '/releases/download/' + tag;
+  const assets = download + '/';
   const [homepage, bench, skill, llms, sums] = await Promise.all([
     get(site).then(response => response.text()),
     get(site + 'benchmark/').then(response => response.text()),
@@ -28,6 +29,7 @@ export async function published() {
   assert.match(bench, /OpenGrid Benchmark/);
   assert.match(skill, /name: opengrid/);
   assert.match(llms, /OpenGrid/);
+  assert.equal(llms.match(/^release=(\S+)$/m)?.[1], download, 'The live documentation must link to the release under test');
   const digests = new Map(sums.trim().split('\n').map(line => line.split(/\s+/, 2).reverse()));
   await Promise.all(names.map(async packageName => {
     const asset = `opengrid-ui-${packageName}-${version}.tgz`;
