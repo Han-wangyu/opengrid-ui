@@ -10,6 +10,12 @@ The `patchCommit` bridge submits one transaction per spreadsheet action. It send
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
 
+## Selection summaries
+
+The spreadsheet status bar computes Count, Sum, Average, Min, and Max for the selected rectangles. By default it reads bounded blocks and applies `spreadsheet.value` to preserve custom projections. Overlapping rectangles contribute once per occurrence, and changing the selection discards pending results for the previous selection.
+
+Set `spreadsheet.statusBar` to `'source'` when the source's raw cells agree with `spreadsheet.value`. With `computedSource` and a built-in Worker, the summary reads the current view and returns five scalars. A custom source can implement `summarize` with the same half-open ranges and column order. Sources without that method use the bounded block path. Pass `false` to hide the status bar.
+
 ## Server tree windows
 
 A `GridRowSource` can provide an optional `tree` viewport. Its `peek` method synchronously returns cached rows, and its `read` method fills the requested window. Both arrays align with the zero-based start index and use an `undefined` slot for an unavailable row. Keep the dense base `read` method for consumers that need every row in a range.

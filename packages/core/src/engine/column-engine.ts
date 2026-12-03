@@ -1,13 +1,19 @@
 import { ColumnStore } from './column-store';
+import { createRangeStats } from './range-stats';
 import { indexView, sameView } from './view-index';
 import type { NumericFilter, NumericSort } from './view-index';
-import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewportQuery } from './protocol';
+import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewportRange } from './protocol';
 
 interface View {
   options: ComputeView;
   index: Uint32Array | null;
   dependencies: ReadonlySet<string>;
   dirty: boolean;
+}
+
+function clampRows(length: number, [from, to]: ViewportRange['rowRange']) {
+  const start = Math.max(0, Math.min(length, from));
+  return [start, Math.max(start, Math.min(length, to))] as const;
 }
 
 export function createColumnEngine(numericSort?: NumericSort, numericFilter?: NumericFilter): ComputeEngine {
@@ -27,6 +33,14 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
       view.dirty = false;
     }
     return view.index?.length ?? current.length;
+  }
+
+  function resolveView(viewId: string, expected: number) {
+    const current = dataset();
+    if (expected !== revision) throw new Error(`Revision conflict. Expected ${expected}, current ${revision}`);
+    const view = views.get(viewId);
+    if (!view) throw new Error(`Unknown view ${viewId}`);
+    return { current, view, length: refresh(view, current) };
   }
 
   return {
@@ -52,14 +66,9 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
       views.set(viewId, view);
       return { viewId, revision, length };
     },
-    async window({ viewId, revision: expected, rowRange, columnIds }: ViewportQuery) {
-      const current = dataset();
-      if (expected !== revision) throw new Error(`Revision conflict. Expected ${expected}, current ${revision}`);
-      const view = views.get(viewId);
-      if (!view) throw new Error(`Unknown view ${viewId}`);
-      const length = refresh(view, current);
-      const start = Math.max(0, Math.min(length, rowRange[0]));
-      const end = Math.max(start, Math.min(length, rowRange[1]));
+    async window({ viewId, revision: expected, rowRange, columnIds }) {
+      const { current, view, length } = resolveView(viewId, expected);
+      const [start, end] = clampRows(length, rowRange);
       const slotAt = (offset: number) => view.index?.[offset + start] ?? offset + start;
       const rowIds = Array.from({ length: end - start }, (_, offset) => current.id(slotAt(offset)));
       const columns = Object.fromEntries(columnIds.map(id => {
@@ -67,6 +76,20 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
         return [id, rowIds.map((_, offset) => current.value(column, slotAt(offset)))];
       }));
       return { revision, start, rowIds, columns };
+    },
+    async summarize({ viewId, revision: expected, ranges }) {
+      const { current, view, length } = resolveView(viewId, expected);
+      const stats = createRangeStats();
+      const order = view.index;
+      for (const { rowRange, columnIds } of ranges) {
+        const [start, end] = clampRows(length, rowRange);
+        const columns = columnIds.map(id => current.column(id));
+        for (let offset = start; offset < end; offset++) {
+          const slot = order?.[offset] ?? offset;
+          for (const column of columns) stats.add(current.value(column, slot));
+        }
+      }
+      return stats.result();
     },
     async edit(batch: EditBatch) {
       const current = dataset();

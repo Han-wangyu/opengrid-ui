@@ -1,6 +1,6 @@
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import type { CSSProperties, Key, ReactNode, Ref } from 'react';
-import type { SortColumn } from '../engine/protocol';
+import type { RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
 import type { CellSpan } from './cell-spans';
 import type { SpreadsheetOptions } from './sheet-types';
 
@@ -43,6 +43,7 @@ export interface GridTreeViewport<T> {
 export interface GridRowSource<T> {
   length: number;
   read(start: number, end: number, columnIds: readonly string[]): Promise<readonly GridRow<T>[]>;
+  summarize?(ranges: readonly ViewportRange[]): Promise<RangeStats>;
   tree?: GridTreeViewport<T>;
 }
 

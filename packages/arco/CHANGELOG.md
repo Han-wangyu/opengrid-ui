@@ -1,5 +1,13 @@
 # @opengrid-ui/arco
 
+## 0.1.12
+
+### Patch Changes
+
+- Summarize large spreadsheet selections inside computed Workers. Preserve custom cell projections with bounded reads, and discard superseded selection results.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.12
+
 ## 0.1.11
 
 ### Patch Changes

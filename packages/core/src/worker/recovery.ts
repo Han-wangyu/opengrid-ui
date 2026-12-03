@@ -31,7 +31,7 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
     options.onRestart?.();
   }
 
-  function enqueue<T>(task: (engine: ComputeEngine) => Promise<T>, retry = true) {
+  function enqueue<T>(task: (engine: typeof worker) => Promise<T>, retry = true) {
     const pending = tail.then(async () => {
       if (disposed) throw new Error('Compute engine disposed');
       try { return await task(worker); }
@@ -64,6 +64,7 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
       });
     },
     window(query) { return enqueue(engine => engine.window(query)); },
+    summarize(query) { return enqueue(engine => engine.summarize(query)); },
     edit(batch) {
       return enqueue(async engine => {
         const ack = await engine.edit(batch);

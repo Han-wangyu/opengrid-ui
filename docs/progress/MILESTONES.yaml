@@ -19,7 +19,7 @@ milestones:
     depends_on: [M2]
     status: verified
     gate: pnpm verify:m3
-    tasks: [ranges, tsv, keyboard, edit-transactions, history, worker-recovery, ime-e2e, edit-view-reuse, wasm-paste-and-ack-recovery]
+    tasks: [ranges, tsv, keyboard, edit-transactions, history, worker-recovery, ime-e2e, edit-view-reuse, wasm-paste-and-ack-recovery, worker-selection-summaries]
   - id: M4
     depends_on: [M3]
     status: verified

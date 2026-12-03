@@ -169,3 +169,30 @@ it('keeps the edited numeric sort projection current across column switches and 
   expect([...price]).toEqual([30, 10, 20, 20]);
   expect([...units]).toEqual([2, 3, 4, 5]);
 });
+
+it('summarizes selected cells in the current filtered order after edits', async () => {
+  const engine = createColumnEngine();
+  await engine.reset({
+    schemaVersion: 1, length: 5, rowIds: ['a', 'b', 'c', 'd', 'e'],
+    columns: { price: new Int32Array([30, 10, 20, 20, 40]), name: ['A', '', 'C', true, null], group: ['x', 'x', 'x', 'y', 'x'] },
+  });
+  await engine.view('list', { sort: [{ id: 'price' }], filters: [{ id: 'group', values: ['x'] }] });
+  const ranges = [
+    { rowRange: [-1, 2], columnIds: ['price', 'name'] },
+    { rowRange: [1, 9], columnIds: ['price'] },
+    { rowRange: [8, 2], columnIds: ['name'] },
+  ] as const;
+  const summary = { viewId: 'list', revision: 0, ranges };
+  await expect(engine.summarize!(summary)).resolves.toEqual({ count: 6, sum: 120, average: 24, min: 10, max: 40 });
+  await expect(engine.summarize!({ ...summary, viewId: 'missing' })).rejects.toThrow('Unknown view');
+
+  await engine.edit({
+    txId: 'reorder', baseRevision: 0, schemaVersion: 1, mode: 'cells', changes: [
+      { rowId: 'a', columnId: 'price', value: -0 }, { rowId: 'e', columnId: 'group', value: 'y' },
+    ],
+  });
+  await expect(engine.summarize!(summary)).rejects.toThrow('Revision conflict');
+  await expect(engine.summarize!({ ...summary, revision: 1 })).resolves.toEqual({ count: 5, sum: 40, average: 10, min: -0, max: 20 });
+  await expect(engine.summarize!({ ...summary, revision: 1, ranges: [] }))
+    .resolves.toEqual({ count: 0, sum: 0, average: null, min: null, max: null });
+});

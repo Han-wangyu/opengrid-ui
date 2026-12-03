@@ -21,6 +21,9 @@ export function startComputeWorker(backend: ComputeEngine | Promise<ComputeEngin
         return { kind: 'reset' };
       case 'view': return { kind: 'view', value: await engine.view(command.id, command.options) };
       case 'window': return { kind: 'window', value: await engine.window(command.query) };
+      case 'summarize':
+        if (!engine.summarize) throw new Error('The compute engine does not support selection summaries');
+        return { kind: 'summarize', value: await engine.summarize(command.query) };
       case 'edit': {
         const value = await engine.edit(command.batch);
         revision = Math.max(revision, value.revision);

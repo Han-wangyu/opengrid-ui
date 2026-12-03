@@ -54,7 +54,7 @@ export interface SpreadsheetOptions<T> {
   onError?(error: unknown): void;
   labels?: Partial<SheetLabels>;
   contextMenu?: readonly SheetMenuItem[];
-  statusBar?: boolean;
+  statusBar?: boolean | 'source';
 }
 
 export const sheetLabels: SheetLabels = {

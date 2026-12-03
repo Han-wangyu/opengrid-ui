@@ -38,6 +38,7 @@ const labels = chinese ? {
 if (embed) document.body.classList.add('embedded');
 if (chinese) document.documentElement.lang = 'zh-CN';
 const identity = (row: ComputedRow) => String(row.sequence);
+const cellValue = (row: ComputedRow, column: string) => row[column] ?? null;
 const columnReordering: ColumnReorderingOptions = chinese ? {
   labels: {
     move: header => `移动${header}`,
@@ -98,7 +99,8 @@ function BenchmarkPanel({ length, bench, design, mode, handle, fps }: {
           getRowId={identity} handle={handle} sorting={sorting}
           onViewportError={onError}
           {...(commit && { columnReordering, spreadsheet: {
-            commit, value: (row, col) => row[col] ?? null, canEdit: (_, col) => col !== 'sequence',
+            commit, value: cellValue, canEdit: (_, col) => col !== 'sequence',
+            statusBar: 'source' as const,
             onError,
             ...(chinese && { labels: {
               editor: '编辑单元格', fill: '填充选区', copy: '复制', undo: '撤销', redo: '重做',

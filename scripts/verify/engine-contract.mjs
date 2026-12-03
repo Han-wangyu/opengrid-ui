@@ -36,6 +36,13 @@ async function cases(create) {
     const plan = { sort: [{ id: 'score', desc: false }], filters: [{ id: 'region', values: ['south'] }] };
     await engine.view('south', plan);
     results.push(await pull('south', 0));
+    const selection = {
+      viewId: 'south', revision: 0, ranges: [
+        { rowRange: [0, 2], columnIds: ['score', 'region'] },
+        { rowRange: [1, 7], columnIds: ['score'] },
+      ],
+    };
+    results.push(await engine.summarize(selection));
     const edit = { txId: 'paste', baseRevision: 0, schemaVersion: 1, mode: 'columnar-patch', changes: [
       { columnId: 'score', rowIds: ['d', 'e'], values: [42, 31] },
     ] };
@@ -43,7 +50,9 @@ async function cases(create) {
     assert.deepEqual(await engine.edit(edit), ack);
     await assert.rejects(engine.edit({ ...edit, txId: 'stale' }), /Revision conflict/);
     await assert.rejects(pull('south', 0), /Revision conflict/);
+    await assert.rejects(engine.summarize(selection), /Revision conflict/);
     results.push(ack, await pull('south', 1));
+    results.push(await engine.summarize({ ...selection, revision: 1 }));
     await engine.edit({ txId: 'undo', baseRevision: 1, schemaVersion: 1, mode: 'cells', changes: ack.inverse });
     results.push(await pull('south', 2));
     await engine.reset(dataset);

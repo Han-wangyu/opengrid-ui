@@ -3,7 +3,8 @@ import { createColumnEngine } from './column-engine';
 import { commandHistory, patchCommit } from './history';
 import type { CellPatch, EditBatch } from './protocol';
 import { bounds, clampPoint, fillBounds, navigate, pointIn, repeatIndex, selectRange } from './selection';
-import { coerceCell, formatTSV, parseTSV, rangeStats } from './tsv';
+import { coerceCell, formatTSV, parseTSV } from './tsv';
+import { rangeStats } from './range-stats';
 
 it('extends ranges and supports navigation, clamping and reverse fill', () => {
   const start = { row: 4, column: 1 };

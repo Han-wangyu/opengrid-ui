@@ -31,6 +31,8 @@ const data: Dataset = {
 export async function checkPublishedImports(bytes: ArrayBuffer) {
   const engine: ComputeEngine = await createWasmEngine(createColumnEngine, { bytes });
   await engine.reset(data);
+  const { viewId, revision } = await engine.view('invoices', {});
+  const summary = await engine.summarize?.({ viewId, revision, ranges: [{ rowRange: [0, 1], columnIds: ['total'] }] });
   const commit = patchCommit(engine, { schemaVersion: 1, revision: () => 0, change() {} });
   const report = pivot(rows, { rowFields: [], measures: [{ columnId: 'total', aggregate: 'sum' }],
     value: (row, field) => row[field as keyof Invoice],
@@ -40,7 +42,7 @@ export async function checkPublishedImports(bytes: ArrayBuffer) {
     arco: fromArcoColumns<Invoice>([{ title: 'Total', dataIndex: 'total' }]),
   };
   return {
-    core: { Grid: Grid<Invoice>, engine, commit, startComputeWorker },
+    core: { Grid: Grid<Invoice>, engine, commit, summary, startComputeWorker },
     pro: { ProGrid: ProGrid<Invoice>, options },
     adapters: { AntdGrid: AntdGrid<Invoice>, ArcoGrid: ArcoGrid<Invoice>, migration },
     worksheet: { createFormulaSheet, readCSV, writeWorkbook },

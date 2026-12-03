@@ -20,7 +20,7 @@ export function createWorkerEngine({
   initialEpoch = 0,
   transferDataset = false,
   createWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }),
-}: WorkerEngineOptions = {}): ComputeEngine {
+}: WorkerEngineOptions = {}): ComputeEngine & Required<Pick<ComputeEngine, 'summarize'>> {
   const worker = createWorker();
   const pending = new Map<string, Pending>();
   let epoch = initialEpoch;
@@ -85,6 +85,7 @@ export function createWorkerEngine({
     },
     async view(id, options) { return (await send({ kind: 'view', id, options })).value; },
     async window(query) { return (await send({ kind: 'window', query })).value; },
+    async summarize(query) { return (await send({ kind: 'summarize', query })).value; },
     async edit(batch) { return (await send({ kind: 'edit', batch })).value; },
     dispose() { close(new Error('Compute engine disposed')); },
   };

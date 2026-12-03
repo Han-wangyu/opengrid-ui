@@ -124,6 +124,14 @@ The release candidate passed `pnpm verify:m4` with 62 unit tests, 37 Chromium te
 
 The benchmark enables header sorting after the initial compute view is ready. The browser recovery case now holds the first Worker acknowledgement to test the loading-to-sort transition before the edit retry.
 
+## v0.1.12
+
+The spreadsheet status bar can summarize raw cells in the Worker using the current sorted and filtered view. Custom cell projections retain their accessor and read bounded blocks. A stale summary cannot replace the current selection's statistics.
+
+On Apple M5 Pro with Chromium 159, the median time from Ctrl+A to the status update over 500,000 rows and 28 columns was 983 ms on v0.1.11 and 140 ms on the candidate's JavaScript Worker. The three baseline runs observed main-thread long tasks of 779–786 ms. All three candidate runs returned five values with zero viewport responses or observed main-thread long tasks during the measured interval. The WASM Worker candidate reached a 139 ms median. [Raw measurements](../benchmarks/selection-v0.1.12.json)
+
+The release candidate passed `pnpm verify:m4` with 63 unit tests, 39 Chromium tests, the packed React 17–19 matrix, and native parity. Both large-selection browser scenarios passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

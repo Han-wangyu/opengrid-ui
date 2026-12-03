@@ -2,9 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { bounds, fillBounds, navigate, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
-import { coerceCell, formatTSV, parseTSV, rangeStats } from '../engine/tsv';
-import type { RangeStats } from '../engine/tsv';
-import type { CellValue } from '../engine/protocol';
+import { coerceCell, formatTSV, parseTSV } from '../engine/tsv';
+import type { CellValue, RangeStats } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
 import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
@@ -241,13 +240,16 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   }
 
   useEffect(() => {
-    if (!options || options.statusBar === false || !primary) { setStats(undefined); return; }
-    let live = true;
-    void Promise.all(ranges.map(data.values)).then(matrices => {
-      if (live) setStats(rangeStats(matrices.flat(2)));
-    }, report);
-    return () => { live = false; };
-  }, [primary, props.source, props.rows, options?.statusBar, viewport.columns]);
+    setStats(undefined);
+    if (!options || options.statusBar === false || !primary) return;
+    const selection = new AbortController();
+    void data.summarize(ranges, selection.signal).then(result => {
+      if (!selection.signal.aborted) setStats(result);
+    }, error => {
+      if (!selection.signal.aborted) report(error);
+    });
+    return () => selection.abort();
+  }, [selections, props.source, props.rows, options?.value, options?.statusBar, viewport.columns, viewport.rows]);
 
   useEffect(() => {
     if (!menu) return;

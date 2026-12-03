@@ -38,11 +38,28 @@ export interface EditAck {
   inverse: readonly CellPatch[];
 }
 
-export interface ViewportQuery {
-  viewId: string;
-  revision: number;
+export interface ViewportRange {
   rowRange: readonly [start: number, end: number];
   columnIds: readonly string[];
+}
+
+export interface ViewportQuery extends ViewportRange {
+  viewId: string;
+  revision: number;
+}
+
+export interface SelectionSummaryQuery {
+  viewId: string;
+  revision: number;
+  ranges: readonly ViewportRange[];
+}
+
+export interface RangeStats {
+  count: number;
+  sum: number;
+  average: number | null;
+  min: number | null;
+  max: number | null;
 }
 
 export interface Dataset {
@@ -84,6 +101,7 @@ export interface ComputeEngine {
   reset(dataset: Dataset): Promise<void>;
   view(id: string, options: ComputeView): Promise<ViewResult>;
   window(options: ViewportQuery): Promise<ViewportWindow>;
+  summarize?(query: SelectionSummaryQuery): Promise<RangeStats>;
   edit(batch: EditBatch): Promise<EditAck>;
   dispose(): void;
 }

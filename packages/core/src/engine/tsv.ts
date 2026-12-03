@@ -56,21 +56,3 @@ export function coerceCell(text: string, previous: CellValue): CellValue {
   }
   return text;
 }
-
-export interface RangeStats { count: number; sum: number; average: number | null; min: number | null; max: number | null }
-export function rangeStats(values: Iterable<CellValue>): RangeStats {
-  let count = 0;
-  let numbers = 0;
-  let sum = 0;
-  let min = Infinity;
-  let max = -Infinity;
-  for (const value of values) {
-    if (value !== '' && value !== null) count++;
-    if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-    numbers++;
-    sum += value;
-    min = Math.min(min, value);
-    max = Math.max(max, value);
-  }
-  return { count, sum, average: numbers ? sum / numbers : null, min: numbers ? min : null, max: numbers ? max : null };
-}

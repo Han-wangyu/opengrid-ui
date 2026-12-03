@@ -1,49 +1,78 @@
 import { useMemo, useRef } from 'react';
 import { commandHistory } from '../engine/history';
-import type { CellPatch, CellValue } from '../engine/protocol';
+import type { CellPatch, CellValue, ViewportRange } from '../engine/protocol';
+import { createRangeStats } from '../engine/range-stats';
 import { bounds, pointIn, repeatIndex } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { coerceCell } from '../engine/tsv';
 import type { CellSelectionSnapshot } from './sheet-types';
 import type { GridProps, GridRow } from './types';
 
+const SUMMARY_BLOCK_CELLS = 32_768;
+const SUMMARY_MAIN_THREAD_MS = 8;
+
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], length: number) {
   const config = useRef(props.spreadsheet);
   config.current = props.spreadsheet;
   const history = useMemo(() => commandHistory(patches => config.current!.commit(patches)), [!!props.spreadsheet]);
 
-  function idsFor(range: RangeBounds) {
-    return columns.slice(range.left, range.right + 1);
+  function selectionRange(range: RangeBounds): ViewportRange {
+    return { rowRange: [range.top, range.bottom + 1], columnIds: columns.slice(range.left, range.right + 1) };
   }
 
-  async function read(range: RangeBounds, columns = idsFor(range)) {
-    if (props.source) return props.source.read(range.top, range.bottom + 1, columns);
-    return (props.rows ?? []).slice(range.top, range.bottom + 1).map((value, index) => ({
-      id: props.getRowId(value, range.top + index), value,
+  async function read({ rowRange: [start, end], columnIds }: ViewportRange) {
+    if (props.source) return props.source.read(start, end, columnIds);
+    return (props.rows ?? []).slice(start, end).map((value, index) => ({
+      id: props.getRowId(value, start + index), value,
     }));
   }
 
   async function snapshot(range: RangeBounds): Promise<CellSelectionSnapshot> {
-    const columnIds = idsFor(range);
-    const rows = await read(range, columnIds);
+    const query = selectionRange(range);
+    const rows = await read(query);
     return {
-      range, columnIds,
-      values: rows.map(row => columnIds.map(id => props.spreadsheet!.value(row.value, id))),
+      range, columnIds: query.columnIds,
+      values: rows.map(row => query.columnIds.map(id => props.spreadsheet!.value(row.value, id))),
     };
   }
 
   const values = async (range: RangeBounds) => (await snapshot(range)).values;
+
+  async function summarize(ranges: readonly RangeBounds[], signal: AbortSignal) {
+    const options = props.spreadsheet!;
+    const queries = ranges.map(selectionRange);
+    if (options.statusBar === 'source' && props.source?.summarize) return props.source.summarize(queries);
+
+    const stats = createRangeStats();
+    let started = performance.now();
+    for (const { rowRange: [from, to], columnIds } of queries) {
+      if (!columnIds.length) continue;
+      const block = Math.max(1, Math.floor(SUMMARY_BLOCK_CELLS / columnIds.length));
+      for (let start = Math.max(0, from); start < Math.min(length, to); start += block) {
+        if (signal.aborted) return;
+        if (performance.now() - started >= SUMMARY_MAIN_THREAD_MS) {
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
+          if (signal.aborted) return;
+          started = performance.now();
+        }
+        const rows = await read({ rowRange: [start, Math.min(length, to, start + block)], columnIds });
+        if (signal.aborted) return;
+        for (const row of rows) for (const id of columnIds) stats.add(options.value(row.value, id));
+      }
+    }
+    return stats.result();
+  }
 
   async function patchesFor(
     range: RangeBounds,
     update: (point: CellPoint, prior: CellValue) => CellValue | undefined,
   ): Promise<CellPatch[]> {
     const patch: CellPatch[] = [];
-    const columnIds = idsFor(range);
-    const rows = await read(range, columnIds);
+    const query = selectionRange(range);
+    const rows = await read(query);
     const options = props.spreadsheet!;
     for (const [index, row] of rows.entries()) {
-      for (const [offset, id] of columnIds.entries()) {
+      for (const [offset, id] of query.columnIds.entries()) {
         const previous = options.value(row.value, id);
         const now = update({ row: range.top + index, column: range.left + offset }, previous);
         if (now === undefined || Object.is(now, previous)) continue;
@@ -93,5 +122,5 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     return history.apply([change]);
   }
 
-  return { snapshot, values, paste, fill, edit, undo: history.undo, redo: history.redo };
+  return { snapshot, values, summarize, paste, fill, edit, undo: history.undo, redo: history.redo };
 }

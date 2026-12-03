@@ -1,0 +1,91 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import type { RangeStats, SelectionSummaryQuery } from '../../packages/core/src/engine/protocol';
+
+declare global {
+  interface Window {
+    selectionQueries: SelectionSummaryQuery[];
+    selectionReplies: RangeStats[];
+    selectionWindows: number[];
+    holdSelectionSummary: boolean;
+    releaseSelectionSummary?: () => void;
+  }
+}
+
+async function observeSelection(page: Page) {
+  await page.addInitScript(() => {
+    window.selectionQueries = [];
+    window.selectionReplies = [];
+    window.selectionWindows = [];
+    window.holdSelectionSummary = false;
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', event => {
+          if (!event.isTrusted) return;
+          const result = event.data.payload;
+          if (result?.kind === 'window') window.selectionWindows.push(result.value.rowIds.length);
+          if (result?.kind !== 'summarize') return;
+          window.selectionReplies.push(result.value);
+          if (!window.holdSelectionSummary) return;
+          window.holdSelectionSummary = false;
+          event.stopImmediatePropagation();
+          window.releaseSelectionSummary = () => this.dispatchEvent(new MessageEvent('message', { data: event.data }));
+        });
+      }
+      postMessage(message: { payload: { kind: string; query?: SelectionSummaryQuery } }, transfer?: Transferable[]) {
+        if (message.payload.kind === 'summarize' && message.payload.query) window.selectionQueries.push(message.payload.query);
+        super.postMessage(message, transfer ?? []);
+      }
+    };
+  });
+}
+
+for (const engine of ['js', 'wasm']) {
+  test(`@m3 summarizes 14 million selected cells in the ${engine} worker`, async ({ page }) => {
+    await observeSelection(page);
+    await page.goto(`/benchmark/?sheet&engine=${engine}`);
+    const grid = page.getByRole('grid', { name: 'Benchmark grid' });
+    const row0 = grid.locator('[data-og-row-index="0"]');
+    await expect(row0).toBeVisible();
+    if (engine === 'wasm') {
+      await grid.getByRole('button', { name: 'Revenue' }).click();
+      await expect(row0.locator('[data-og-col-id="revenue"]')).toHaveText('2');
+    }
+
+    await grid.focus();
+    await page.keyboard.press('Control+a');
+    const status = page.locator('.og-sheet-status');
+    await expect(status.getByText('Count 14000000', { exact: true })).toBeVisible();
+    await expect(status.getByText('Sum 379409275662', { exact: true })).toBeVisible();
+    await expect(status.getByText('Average 27100.663', { exact: true })).toBeVisible();
+    await expect(status.getByText('Min 0', { exact: true })).toBeVisible();
+    await expect(status.getByText('Max 999998', { exact: true })).toBeVisible();
+    const traffic = await page.evaluate(() => ({
+      queries: window.selectionQueries, replies: window.selectionReplies, windows: window.selectionWindows,
+    }));
+    expect(traffic.queries).toHaveLength(1);
+    expect(traffic.queries[0]?.ranges).toHaveLength(1);
+    expect(traffic.queries[0]?.ranges[0]?.rowRange).toEqual([0, 500_000]);
+    expect(traffic.queries[0]?.ranges[0]?.columnIds).toHaveLength(28);
+    expect(traffic.replies).toEqual([{ count: 14_000_000, sum: 379_409_275_662,
+      average: 379_409_275_662 / 14_000_000, min: 0, max: 999_998 }]);
+    expect(Math.max(...traffic.windows)).toBeLessThanOrEqual(384);
+
+    if (engine === 'js') {
+      await page.evaluate(() => { window.holdSelectionSummary = true; });
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Control+a');
+      await expect.poll(() => page.evaluate(() => typeof window.releaseSelectionSummary)).toBe('function');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        window.releaseSelectionSummary!();
+        return new Promise(resolve => requestAnimationFrame(resolve));
+      });
+      await expect(status).toHaveCount(0);
+      await row0.locator('[data-og-col-id="revenue"]').click();
+      await expect(status.getByText('Count 1', { exact: true })).toBeVisible();
+    }
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+}

@@ -1,0 +1,121 @@
+{
+  "date": "2026-12-04",
+  "machine": {
+    "cpu": "Apple M5 Pro",
+    "os": "macOS 26.5.1",
+    "chromium": "159.0.8154.6"
+  },
+  "operation": "From Ctrl+A after the first viewport appears to the update of the full selection Count in the DOM.",
+  "rows": 500000,
+  "columns": 28,
+  "observations": [
+    {
+      "name": "v0.1.11",
+      "location": "GitHub Pages",
+      "worker": "js",
+      "samples": [
+        {
+          "elapsedMs": 992,
+          "viewportResponses": [
+            {
+              "rows": 500000,
+              "columns": 28
+            }
+          ],
+          "summaryValues": [],
+          "longTasksMs": [
+            786
+          ]
+        },
+        {
+          "elapsedMs": 983,
+          "viewportResponses": [
+            {
+              "rows": 500000,
+              "columns": 28
+            }
+          ],
+          "summaryValues": [],
+          "longTasksMs": [
+            781
+          ]
+        },
+        {
+          "elapsedMs": 972,
+          "viewportResponses": [
+            {
+              "rows": 500000,
+              "columns": 28
+            }
+          ],
+          "summaryValues": [],
+          "longTasksMs": [
+            779
+          ]
+        }
+      ]
+    },
+    {
+      "name": "v0.1.12 candidate",
+      "location": "Local production build",
+      "worker": "js",
+      "samples": [
+        {
+          "elapsedMs": 140,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        },
+        {
+          "elapsedMs": 140,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        },
+        {
+          "elapsedMs": 139,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        }
+      ]
+    },
+    {
+      "name": "v0.1.12 candidate",
+      "location": "Local production build",
+      "worker": "wasm",
+      "samples": [
+        {
+          "elapsedMs": 130,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        },
+        {
+          "elapsedMs": 139,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        },
+        {
+          "elapsedMs": 140,
+          "viewportResponses": [],
+          "summaryValues": [
+            5
+          ],
+          "longTasksMs": []
+        }
+      ]
+    }
+  ]
+}
