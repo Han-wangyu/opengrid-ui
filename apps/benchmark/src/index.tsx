@@ -10,7 +10,7 @@ import { createRoot } from 'react-dom/client';
 import { ArcoGridTheme } from '@opengrid-ui/arco';
 import { AntdGridTheme } from '@opengrid-ui/antd';
 import { Grid } from '@opengrid-ui/core';
-import type { ComputedRow, GridHandle } from '@opengrid-ui/core';
+import type { ColumnReorderingOptions, ComputedRow, GridHandle } from '@opengrid-ui/core';
 import { makeColumns } from './dataset';
 import { useBenchmark } from './run';
 import { FpsMetric } from './fps';
@@ -38,6 +38,13 @@ const labels = chinese ? {
 if (embed) document.body.classList.add('embedded');
 if (chinese) document.documentElement.lang = 'zh-CN';
 const identity = (row: ComputedRow) => String(row.sequence);
+const columnReordering: ColumnReorderingOptions = chinese ? {
+  labels: {
+    move: header => `移动${header}`,
+    picked: header => `已选中${header}。点按目标列的手柄，或按 Escape 取消。`,
+    moved: (header, target, side) => `已将${header}移到${target}${side === 'before' ? '之前' : '之后'}。`,
+  },
+} : {};
 
 type Design = 'arco' | 'antd';
 type Mode = 'light' | 'dark';
@@ -90,7 +97,7 @@ function BenchmarkPanel({ length, bench, design, mode, handle, fps }: {
           label={labels.grid} columns={columns} {...(source && { source })} rowHeight={36} height={480}
           getRowId={identity} handle={handle} sorting={sorting} onSortChange={sort}
           onViewportError={onError}
-          {...(commit && { spreadsheet: {
+          {...(commit && { columnReordering, spreadsheet: {
             commit, value: (row, col) => row[col] ?? null, canEdit: (_, col) => col !== 'sequence',
             onError,
             ...(chinese && { labels: {

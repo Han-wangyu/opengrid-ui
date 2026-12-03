@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.6
+
+### Patch Changes
+
+- Add opt-in Core column reordering for grouped and pinned virtual grids. Move compatible headers with a mouse or touch drag, two grip activations, or the keyboard, and control the order through the grid's props.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.6
+
 ## 0.1.5
 
 ### Patch Changes

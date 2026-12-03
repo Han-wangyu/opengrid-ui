@@ -33,6 +33,37 @@
 .og-sort { padding: 0; font: inherit; color: inherit; text-align: start; background: transparent; border: 0; cursor: pointer; }
 .og-resizer { position: absolute; inset: 0 0 0 auto; width: 9px; padding: 0; border: 0; background: transparent; cursor: col-resize; touch-action: none; }
 .og-resizer:hover, .og-resizer:focus-visible { border-inline-end: 2px solid var(--og-primary, #305fd2); }
+.og-header-cell[data-og-movable] { padding-inline-start: 30px; }
+.og-column-grip {
+  position: absolute; inset-inline-start: 2px; inset-block: 0;
+  width: 24px; margin: 3px 0; padding: 0; border: 0; border-radius: 4px;
+  color: var(--og-muted, #506275); background: transparent; cursor: grab; touch-action: none;
+}
+.og-column-grip::before {
+  content: ''; position: absolute; left: 9px; top: calc(50% - 6px);
+  width: 2px; height: 2px; border-radius: 50%; background: currentColor;
+  box-shadow: 4px 0, 0 5px, 4px 5px, 0 10px, 4px 10px;
+}
+.og-column-grip:hover, .og-column-grip[aria-pressed=true], .og-column-grip[data-og-col-pick-target] {
+  color: var(--og-primary, #305fd2);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.og-column-grip:focus-visible { outline: 2px solid var(--og-primary, #305fd2); outline-offset: -2px; }
+.og-header-cell[data-og-col-dragging] { background: var(--og-hover, #eef3f9); }
+.og-header-cell[data-og-col-dragging] .og-column-grip { cursor: grabbing; }
+.og-header-cell[data-og-col-drop]::after {
+  content: ''; position: absolute; inset-block: 0; width: 3px; pointer-events: none;
+  border-inline-start: 3px solid var(--og-primary, #305fd2);
+}
+.og-header-cell[data-og-col-drop=before]::after { inset-inline-start: 0; }
+.og-header-cell[data-og-col-drop=after]::after { inset-inline-end: 0; }
+.og-column-announcement {
+  position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .og-column-grip::before { forced-color-adjust: none; color: ButtonText; }
+  .og-header-cell[data-og-col-drop]::after { border-color: Highlight; }
+}
 .og-theme { position: relative; isolation: isolate; }
 .og-cell[data-og-align=center] { justify-content: center; }
 .og-cell[data-og-align=right] { justify-content: flex-end; }

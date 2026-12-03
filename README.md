@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.5
-npm install "$release/opengrid-ui-core-0.1.5.tgz" "$release/opengrid-ui-pro-0.1.5.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.6
+npm install "$release/opengrid-ui-core-0.1.6.tgz" "$release/opengrid-ui-pro-0.1.6.tgz"
 ```
 
 ```tsx
@@ -41,13 +41,15 @@ ProGrid automatically sorts and filters local datasets above 5,000 rows in a Wor
 
 Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
 
+Enable Core header reordering with `<Grid columnReordering />`. Drag the grip, activate two grips, or focus a grip and press an arrow key. The [Core contract](docs/specs/core-engine.spec.md#column-reordering) covers grouped headers and storing column order.
+
 The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.md`. Coding agents can read the guide and migration instructions from the same version as the installed package.
 
 ## Packages
 
 | Package | Provides |
 | --- | --- |
-| `core` | Real DOM virtualization, pinning, keyboard selection, TSV, edit transactions and Worker data windows |
+| `core` | Real DOM virtualization, column pinning and reordering, keyboard selection, TSV, edit transactions and Worker data windows |
 | `pro` | Query schema, tabs, controlled state, URL history, preferences and paged selection |
 | `arco`, `antd` | Scoped tokens, locale and column migration |
 | `engine-wasm` | Numeric sort, filter and aggregation, plus [incremental formula sessions](docs/specs/analytics.spec.md#formulas) |

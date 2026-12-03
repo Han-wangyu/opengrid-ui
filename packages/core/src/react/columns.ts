@@ -1,6 +1,7 @@
 import { createTable, getCoreRowModel } from '@tanstack/table-core';
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import { useMemo } from 'react';
+import { createColumnOrder } from '../engine/column-order';
 import { layoutColumns } from '../engine/geometry';
 import type { GridColumn } from './types';
 
@@ -10,7 +11,7 @@ interface Compiled<T> {
   pinning: { left: string[]; right: string[] };
 }
 
-function definitionsFor<T>(columns: readonly GridColumn<T>[]): Compiled<T> {
+function definitionsFor<T>(columns: readonly GridColumn<T>[], order?: ReturnType<typeof createColumnOrder<GridColumn<T>>>): Compiled<T> {
   const lookup = new Map<string, GridColumn<T>>();
   const pinning = { left: [] as string[], right: [] as string[] };
   function compile(column: GridColumn<T>, inheritedPin?: 'left' | 'right'): ColumnDef<T, unknown> {
@@ -23,11 +24,14 @@ function definitionsFor<T>(columns: readonly GridColumn<T>[]): Compiled<T> {
       ...(column.minWidth !== undefined && { minSize: column.minWidth }),
       ...(column.maxWidth !== undefined && { maxSize: column.maxWidth }),
     };
-    if (column.columns?.length) return { ...common, columns: column.columns.map(child => compile(child, pin)) };
+    if (column.columns?.length) {
+      const children = order?.ordered(column.columns) ?? column.columns;
+      return { ...common, columns: children.map(child => compile(child, pin)) };
+    }
     if (pin) pinning[pin].push(column.id);
     return common;
   }
-  const definitions = columns.map(column => compile(column));
+  const definitions = (order?.ordered(columns) ?? columns).map(column => compile(column));
   return { definitions, lookup, pinning };
 }
 
@@ -48,13 +52,14 @@ function buildTable<T>(definitions: Compiled<T>, sizing: Readonly<Record<string,
   return table;
 }
 
-export function useColumns<T>(columns: readonly GridColumn<T>[], widths: Readonly<Record<string, number>>) {
-  const compiled = useMemo(() => definitionsFor(columns), [columns]);
+export function useColumns<T>(columns: readonly GridColumn<T>[], widths: Readonly<Record<string, number>>, order?: readonly string[]) {
+  const moves = useMemo(() => order && createColumnOrder(columns, order), [columns, order]);
+  const compiled = useMemo(() => definitionsFor(columns, moves), [columns, moves]);
   const table = useMemo(() => buildTable(compiled, widths), [compiled, widths]);
   const layout = useMemo(() => layoutColumns([
     ...table.getLeftLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'left' as const })),
     ...table.getCenterLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: null })),
     ...table.getRightLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'right' as const })),
   ]), [table]);
-  return { table, layout, columnsById: compiled.lookup };
+  return { table, layout, columnsById: compiled.lookup, moves };
 }

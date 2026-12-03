@@ -72,9 +72,16 @@ The [reference pivot benchmark](../benchmarks/pivot-v0.1.5.json) ran in the pack
 | 500,000 | 336.3 ms | 137.6 ms | 281.2 ms | 33.3 ms |
 | 5,000,000 | 3,202.5 ms | 1,197.2 ms | 2,565.2 ms | 231.4 ms |
 
+## v0.1.6
+
+Core headers support opt-in column and whole-group reordering through a grip. The same rules apply to mouse or touch drag, successive grip activation, and keyboard arrow moves. Pin partitions and group ancestry are preserved, and a controlled grid waits for the host to apply its order.
+
+The packed React 17 browser fixture checks accepted and rejected controlled moves, focus, resize, sorting, touch, and cancelling a captured drag. The editable 500,000-row sandbox checks auto-scroll through the virtual column window, positional spreadsheet statistics, and Worker values after dropping a column whose original grip unmounted.
+
+The release candidate passed `pnpm verify:m4` with 50 unit tests and 29 Chromium tests, including the packed React 17–19 matrix. The three desktop reorder scenarios also passed in Firefox and WebKit. On the reference Apple M5 Pro with Chromium 159, the 500,000-row viewport measured 10.4 ms p95 and scrolled at 60 fps with zero blank frames or long tasks.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
 - The block cache serves individual server group paths. Inline lazy group expansion still needs an integrated row source and browser verification.
-- Pro has column reordering in its settings panel. Core header drag-to-reorder remains open.

@@ -9,8 +9,7 @@ milestones:
     depends_on: [M0]
     status: verified
     gate: pnpm verify:m1
-    tasks: [virtual-geometry, tanstack-columns, worker-views, theme-scope, benchmark, automatic-local-worker]
-    follow_up: [core-column-drag-reorder]
+    tasks: [virtual-geometry, tanstack-columns, worker-views, theme-scope, benchmark, automatic-local-worker, core-column-drag-reorder]
   - id: M2
     depends_on: [M1]
     status: verified

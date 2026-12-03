@@ -34,6 +34,17 @@ export interface GridHandle<T> {
   scrollToRow(index: number): void;
 }
 
+export interface ColumnReorderingOptions {
+  order?: readonly string[];
+  defaultOrder?: readonly string[];
+  onOrderChange?(order: readonly string[]): void;
+  labels?: {
+    move?(header: string): string;
+    picked?(header: string): string;
+    moved?(header: string, target: string, side: 'before' | 'after'): string;
+  };
+}
+
 export interface GridProps<T> {
   rows?: readonly T[];
   source?: GridRowSource<T>;
@@ -57,6 +68,7 @@ export interface GridProps<T> {
   onRowMove?(from: { id: Key; index: number }, to: { id: Key; index: number }): void;
   columnWidths?: Readonly<Record<string, number>>;
   onColumnWidthsChange?(widths: Record<string, number>): void;
+  columnReordering?: boolean | ColumnReorderingOptions;
   sorting?: readonly SortColumn[];
   onSortChange?(sorting: readonly SortColumn[]): void;
   onViewportError?(error: unknown): void;

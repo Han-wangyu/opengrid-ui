@@ -7,3 +7,22 @@ Scaled scrolling maps the physical scroll bounds to the full logical row range. 
 An edit transaction checks its base revision and schema version before it writes any cell. An ACK includes inverse cell patches. Undo and redo submit new transactions against the current revision.
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
+
+## Column reordering
+
+Pass `columnReordering` to show a grip on every movable Core header. Drag a grip to a compatible header's leading or trailing half. The center pane scrolls when the pointer approaches its edges. To move by one position, focus the grip and use Left or Right. To move with a single-pointer tap sequence, activate the source grip and then the destination grip. Escape cancels the current drag or picked grip.
+
+Leaves and complete groups can move among siblings in the same pin pane. Moving a group moves all its descendants together. A group split across panes anchors each occupied pane. Column widths, sorting, and edit history continue to use column IDs. Spreadsheet selections and cell spans remain at their visual row and column coordinates.
+
+```tsx
+const [order, setOrder] = useState<readonly string[]>([]);
+
+<Grid
+  columns={columns}
+  rows={rows}
+  getRowId={row => row.id}
+  columnReordering={{ order, onOrderChange: setOrder }}
+/>;
+```
+
+Use `defaultOrder` to initialize an uncontrolled grid. The order is a list of definition IDs that prioritizes siblings independently. Unknown IDs are ignored. Omitted siblings follow specified siblings in definition order. Each completed move proposes the complete tree's IDs in preorder, including group IDs. A controlled grid renders new positions when the host applies an order. Override the grip label and status announcements through `labels.move`, `labels.picked`, and `labels.moved`.

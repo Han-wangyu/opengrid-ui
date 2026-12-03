@@ -60,3 +60,20 @@ export function columnWindow(layout: ReturnType<typeof layoutColumns>, scrollLef
     return box.start + box.width > from && box.start < to ? [box] : [];
   });
 }
+
+export function columnAt(layout: ReturnType<typeof layoutColumns>, scrollLeft: number, viewport: number, x: number) {
+  if (x < 0 || x >= viewport) return undefined;
+  const rightEdge = Math.max(layout.leftWidth, viewport - layout.rightWidth);
+  const pin = x < layout.leftWidth ? 'left' : x >= rightEdge ? 'right' : null;
+  const offset = pin === 'left' ? x : pin === 'right' ? layout.total - layout.rightWidth + x - rightEdge : scrollLeft + x;
+  let start = 0;
+  let end = layout.boxes.length;
+  while (start < end) {
+    const index = (start + end) >>> 1;
+    const box = layout.boxes[index]!;
+    if (offset < box.start) end = index;
+    else if (offset >= box.start + box.width) start = index + 1;
+    else return box.pin === pin ? { id: box.id, offset } : undefined;
+  }
+  return undefined;
+}

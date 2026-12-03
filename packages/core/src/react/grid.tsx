@@ -22,7 +22,12 @@ export function Grid<T>(props: GridProps<T>) {
   const gridData = nodes ? { ...props, rows, getRowId: (row: T, index: number) => nodes[index]?.id ?? props.getRowId(row, index) } : props;
   const [localWidths, setLocalWidths] = useState<Record<string, number>>({});
   const widths = props.columnWidths ?? localWidths;
-  const { table, layout, columnsById } = useColumns(columns, widths);
+  const reorder = typeof props.columnReordering === 'object' ? props.columnReordering : undefined;
+  const orderControlled = reorder?.order !== undefined;
+  const changeOrder = reorder?.onOrderChange;
+  const [localOrder, setLocalOrder] = useState(reorder?.defaultOrder ?? EMPTY);
+  const { table, layout, columnsById, moves } = useColumns(columns, widths,
+    props.columnReordering ? reorder?.order ?? localOrder : undefined);
   const changeWidth = useCallback((id: string, width: number) => {
     const next = { ...widths, [id]: width };
     if (props.columnWidths === undefined) setLocalWidths(next);
@@ -30,6 +35,14 @@ export function Grid<T>(props: GridProps<T>) {
   }, [widths, props.columnWidths, props.onColumnWidthsChange]);
 
   const { element, ref, viewport, onScroll } = useViewport(height);
+  const headerReorder = useMemo(() => moves && {
+    model: moves, layout, scroller: element, labels: reorder?.labels,
+    change(next: readonly string[]) {
+      if (!orderControlled) setLocalOrder(next);
+      changeOrder?.(next);
+    },
+  }, [moves, layout, element, reorder?.labels, orderControlled, changeOrder]);
+  const viewColumnIds = useMemo(() => layout.boxes.map(box => box.id), [layout]);
   const headerCount = table.getHeaderGroups().length;
   const pinnedCount = pinnedTop.length + pinnedBottom.length;
   const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
@@ -48,7 +61,7 @@ export function Grid<T>(props: GridProps<T>) {
   const visible = useRows(gridData, range, boxes.map(box => box.id));
   const overlays = cellOverlays(source ? EMPTY : props.cellSpans ?? EMPTY, visible.start, visible.start + visible.rows.length, length, layout.boxes, boxes);
   const sheet = useSpreadsheet(gridData, {
-    rows: length, columns: layout.boxes.map(box => box.id),
+    rows: length, columns: viewColumnIds,
     page: Math.max(1, Math.floor(availableHeight / rowHeight)),
     rowAt: index => nodes?.[index]?.detail ? undefined : visible.rows[index - visible.start],
     ensure(point) {
@@ -86,7 +99,8 @@ export function Grid<T>(props: GridProps<T>) {
         <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>
           <div className="og-sticky-top">
             <HeaderRows table={table} boxes={boxes} columns={columnsById}
-              sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth} />
+              sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth}
+              reorder={headerReorder} />
             <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight}
               boxes={boxes} columns={columnsById} getId={props.getRowId} />
           </div>

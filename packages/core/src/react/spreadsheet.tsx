@@ -247,7 +247,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
       if (live) setStats(rangeStats(matrices.flat(2)));
     }, report);
     return () => { live = false; };
-  }, [primary, props.source, props.rows, options?.statusBar]);
+  }, [primary, props.source, props.rows, options?.statusBar, viewport.columns]);
 
   useEffect(() => {
     if (!menu) return;
