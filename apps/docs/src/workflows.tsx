@@ -4,14 +4,15 @@ import '@arco-design/web-react/dist/css/arco.css';
 import '@opengrid-ui/core/styles.css';
 import '@opengrid-ui/pro/styles.css';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import { Grid } from '@opengrid-ui/core';
 import type { CellValue } from '@opengrid-ui/core';
-import { createFormulaSheet, FormulaError } from '@opengrid-ui/engine-wasm';
+import { createFormulaSession, FormulaError } from '@opengrid-ui/engine-wasm';
+import type { FormulaValue } from '@opengrid-ui/engine-wasm';
 import { writeWorkbook, readCSV, readWorkbook } from '@opengrid-ui/plugin-excel';
-import { PivotSidebar, pivot } from '@opengrid-ui/plugin-pivot';
+import { PivotSidebar, usePivot } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
 import type { ExportSnapshot, GridRequest, ProColumn } from '@opengrid-ui/pro';
@@ -24,13 +25,13 @@ const words = {
     all: 'All', draft: 'Draft', paid: 'Paid', invoice: 'Invoice', account: 'Account', region: 'Region',
     status: 'Status', amount: 'Amount', workbook: 'Workbook', fetch: 'Download .xlsx', open: 'Import CSV or XLSX',
     formula: 'Formula', first: 'Q1 amount', second: 'Q2 amount', result: 'Result', activity: 'Quarterly activity',
-    group: 'Group', mode: 'Design system', title: 'Invoices', pivot: 'Pivot report',
+    group: 'Group', mode: 'Design system', title: 'Invoices', pivot: 'Pivot report', calculateError: 'Unable to calculate the result.',
   },
   zh: {
     all: '全部', draft: '草稿', paid: '已付款', invoice: '单号', account: '客户', region: '区域',
     status: '状态', amount: '金额', workbook: '工作簿', fetch: '下载 .xlsx', open: '导入 CSV 或 XLSX',
     formula: '公式', first: '一季度金额', second: '二季度金额', result: '结果', activity: '季度趋势',
-    group: '分组', mode: '设计体系', title: '发票', pivot: '透视报表',
+    group: '分组', mode: '设计体系', title: '发票', pivot: '透视报表', calculateError: '计算结果失败。',
   },
 };
 const invoices = [
@@ -103,49 +104,72 @@ function Crud({ language }: { language: Language }) {
 function Pivot({ language }: { language: Language }) {
   const text = words[language];
   const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
-  const report = useMemo(() => pivot(invoices, {
+  const { report, pending, error } = usePivot(invoices, {
     rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value: readValue,
-  }), [layout]);
+  });
   const labels = language === 'zh' ? { title: '透视与分组', fields: '字段', rows: '行', columns: '列', measures: '汇总', add: '添加', remove: '移除' } : undefined;
   return <div className="pivot-play">
     <PivotSidebar fields={[{ id: 'region', label: text.region }, { id: 'status', label: text.status }, { id: 'amount', label: text.amount, numeric: true }]}
       value={layout} onChange={setLayout} {...(labels && { labels })} />
-    <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={[
-      { id: 'group', header: text.group, value: row => row.dimensions.join(' / ') },
-      ...report.columns.map(column => ({
-        id: column.id, header: column.dimensions.join(' / ') || text.amount,
-        value: (row: typeof report.rows[number]) => row.values[column.id],
-      })),
-    ]} />
+    <div aria-busy={pending}>
+      {error !== undefined && <p role="alert">{text.calculateError}</p>}
+      <Grid label={text.pivot} rows={report.rows} getRowId={row => row.id} columns={[
+        { id: 'group', header: text.group, value: row => row.dimensions.join(' / ') },
+        ...report.columns.map(column => ({
+          id: column.id, header: column.dimensions.join(' / ') || text.amount,
+          value: (row: typeof report.rows[number]) => row.values[column.id],
+        })),
+      ]} />
+    </div>
   </div>;
 }
 
 function Formulas({ language }: { language: Language }) {
   const text = words[language];
-  const [sheet] = useState(() => createFormulaSheet({ A1: 230, A2: 450, B1: '=SUM(A1:A2)' }));
+  const active = useRef<ReturnType<typeof createFormulaSession> | undefined>(undefined);
   const [input, setInput] = useState('=SUM(A1:A2)');
   const [values, setValues] = useState([230, 450]);
-  const outcome = sheet.get('B1');
+  const [outcome, setOutcome] = useState<FormulaValue>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const sheet = createFormulaSession({ A1: 230, A2: 450, B1: '=SUM(A1:A2)' });
+    active.current = sheet;
+    void sheet.get('B1').then(value => {
+      if (active.current === sheet) setOutcome(value);
+    }, () => { if (active.current === sheet) setError(true); });
+    return () => { active.current = undefined; sheet.dispose(); };
+  }, []);
+  function apply(changes: Record<string, CellValue>) {
+    const sheet = active.current;
+    if (!sheet) return;
+    void sheet.apply(changes).then(updates => {
+      if (active.current !== sheet) return;
+      setError(false);
+      const value = updates.get('B1');
+      if (value !== undefined) setOutcome(value);
+    }, () => { if (active.current === sheet) setError(true); });
+  }
   const metric = typeof outcome === 'number' ? outcome : 0;
   return <>
     <div className="form-row">
       {values.map((value, index) => <label key={index}>{index ? text.second : text.first}
         <input type="number" value={Number.isFinite(value) ? value : ''} onChange={event => {
           const next = event.currentTarget.valueAsNumber;
-          sheet.apply({ ['A' + String(index + 1)]: Number.isFinite(next) ? next : null });
-          setValues(values.map((old, offset) => offset === index ? next : old));
+          apply({ ['A' + String(index + 1)]: Number.isFinite(next) ? next : null });
+          setValues(previous => previous.map((old, offset) => offset === index ? next : old));
         }} /></label>)}
     </div>
     <div className="form-row">
       <label>{text.formula} <input value={input} spellCheck={false} onChange={event => {
         setInput(event.currentTarget.value);
-        sheet.apply({ B1: event.currentTarget.value });
+        apply({ B1: event.currentTarget.value });
       }} /></label>
       <output className="formula-output" aria-label={text.result} style={conditionalStyle(metric, { kind: 'bar', color: '#dff1e6', min: 0, max: 1000 })}>
         {outcome instanceof FormulaError ? outcome.code : outcome}
       </output>
       <Sparkline kind="area" label={text.activity} values={[150, values[0]!, 300, values[1]!]} />
     </div>
+    {error && <p role="alert">{text.calculateError}</p>}
   </>;
 }
 

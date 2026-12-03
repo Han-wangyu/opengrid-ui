@@ -15,6 +15,7 @@ if (manifest.name === '@opengrid-ui/pro') {
   entries.push('src/worker.ts');
   await cp('src/styles/pro.css', 'dist/styles.css');
 }
+if (manifest.name === '@opengrid-ui/plugin-pivot' || manifest.name === '@opengrid-ui/engine-wasm') entries.push('src/worker.ts');
 if (manifest.name === '@opengrid-ui/engine-wasm') {
   const rust = spawnSync('rustup', ['run', 'stable', 'cargo', 'build', '--manifest-path', 'rust/Cargo.toml',
     '--locked', '--release', '--target', 'wasm32-unknown-unknown'], { stdio: 'inherit' });

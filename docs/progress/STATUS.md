@@ -51,8 +51,16 @@ ProGrid sorts and filters local datasets above 5,000 rows in a browser Worker. I
 
 `pnpm verify:m2` passed with 41 unit tests and 22 browser tests, including the new local Worker performance gate. On Apple M5 Pro with Chromium 159, 500,000 shuffled records measured 116.9 ms p95 for the first sort, 100.4 ms for changing the direction with an existing Worker, and 17.5 ms for the next cached page. See [the raw local samples](../benchmarks/pro-local-v0.1.3.json).
 
+## v0.1.4
+
+The pivot and formula workflows now open Workers on demand. The pivot view reuses projected columns, ignores superseded layouts, and resolves custom reducers on the host. Formula sessions keep their dependency graph in the Worker and recover acknowledged edits after a transport failure.
+
+The browser suite exercises 500,000 pivot rows with both built-in and custom reducers in the packed React 17 / Arco host. It also holds a pivot reply until a newer layout renders and simulates a formula Worker failure with an edit in flight. Both workflows release their Workers when the user leaves the active tab.
+
+`pnpm verify:m4` passed all 44 unit tests, 24 browser tests, the React 17/18/19 packed matrix, and the Rust and WebAssembly gates.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
 - The legacy host suitability and column migration bridge were checked. An actual internal rollout and its regression result remain pending.
-- Automatic Worker execution for the standalone pivot and formula workflows remains open.
+- The numeric WASM aggregation kernel is available. The pivot workflow still uses the JavaScript accumulator and needs its native aggregation integration.

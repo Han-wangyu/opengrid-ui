@@ -23,6 +23,11 @@ export interface PivotRow {
   values: Readonly<Record<string, CellValue>>;
 }
 
+export interface PivotReport {
+  rows: PivotRow[];
+  columns: PivotColumn[];
+}
+
 export interface GroupRow<T> {
   id: string;
   path: readonly CellValue[];
@@ -36,7 +41,7 @@ const serialize = (values: readonly CellValue[]) => JSON.stringify(values.map(va
   ? { numeric: String(value) } : value));
 const measureId = (measure: PivotMeasure) => measure.id ?? `${measure.columnId}:${typeof measure.aggregate === 'string' ? measure.aggregate : 'custom'}`;
 
-export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>) {
+export function pivot<T>(data: Iterable<T>, options: PivotOptions<T>): PivotReport {
   const read = options.value;
   const byColumn = new Map<string, PivotColumn>();
   const output = new Map<string, { dimensions: CellValue[]; count: number; cells: Map<string, ReturnType<typeof accumulator>> }>();

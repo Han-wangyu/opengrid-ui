@@ -33,4 +33,4 @@ const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('crud') ? <React.StrictMode><CrudFixtures /></React.StrictMode>
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
     : flags.has('schema-sheet') ? <SchemaSheetFixture ant={flags.get('schema-sheet') === 'ant'} />
-      : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture /> : basic;
+      : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture volume={Number(flags.get('volume'))} /> : basic;

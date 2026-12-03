@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Grid, reorder } from '@opengrid-ui/core';
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
-import { createFormulaSheet, FormulaError } from '@opengrid-ui/engine-wasm';
-import { createServerRows, PivotSidebar, pivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
+import { createFormulaSession, FormulaError } from '@opengrid-ui/engine-wasm';
+import type { FormulaValue } from '@opengrid-ui/engine-wasm';
+import { createServerRows, PivotSidebar, usePivot, uniqueValues, SetFilter } from '@opengrid-ui/plugin-pivot';
 import type { PivotLayout } from '@opengrid-ui/plugin-pivot';
 import { readWorkbook, writeWorkbook } from '@opengrid-ui/plugin-excel';
 import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
@@ -33,22 +34,29 @@ const columns: GridColumn<RecordRow>[] = [
   { id: 'amount', header: 'Amount', width: 120, value: row => row.amount },
 ];
 
-function PivotExample() {
-  const [layout, setLayout] = useState<PivotLayout>({ rows: ['region'], columns: [], measures: [{ columnId: 'amount', aggregate: 'sum' }] });
+function PivotExample({ records }: { records: readonly RecordRow[] }) {
+  const [layout, setLayout] = useState<PivotLayout>({
+    rows: ['region'], columns: [], measures: [
+      { columnId: 'amount', aggregate: 'sum' },
+      { columnId: 'amount', label: 'Host reducer', aggregate: values => `verified ${values.length}` },
+    ],
+  });
   const [filters, setFilters] = useState<readonly CellValue[]>([]);
-  const report = pivot(flat.filter(row => !filters.length || filters.includes(row.region)), {
-    rowFields: layout.rows, columnFields: layout.columns, measures: layout.measures, value,
+  const source = useMemo(() => filters.length ? records.filter(row => filters.includes(row.region)) : records, [filters, records]);
+  const regions = useMemo(() => uniqueValues(records, row => row.region), [records]);
+  const { report, pending } = usePivot(source, {
+    rowFields: [...layout.rows], columnFields: [...layout.columns], measures: [...layout.measures], value,
   });
   return <section aria-label="Pivot report" style={{ display: 'grid', gridTemplateColumns: '250px 1fr', gap: 12 }}>
     <div>
       <PivotSidebar fields={[{ id: 'region', label: 'Region' }, { id: 'name', label: 'Account' }, { id: 'amount', label: 'Amount', numeric: true }]}
         value={layout} onChange={setLayout} />
-      <SetFilter label="Region filter" options={uniqueValues(flat, row => row.region)} values={filters} onChange={setFilters} />
+      <SetFilter label="Region filter" options={regions} values={filters} onChange={setFilters} />
     </div>
-    <Grid rows={report.rows} label="Pivot result" getRowId={row => row.id} columns={[
+    <div aria-busy={pending}><Grid rows={report.rows} label="Pivot result" getRowId={row => row.id} columns={[
       { id: 'dimensions', header: 'Group', value: row => row.dimensions.join(' / ') },
-      ...report.columns.map(column => ({ id: column.id, header: column.dimensions.join(' / ') || 'Amount', value: (row: typeof report.rows[number]) => row.values[column.id] })),
-    ]} />
+      ...report.columns.map(column => ({ id: column.id, header: column.dimensions.join(' / ') || column.measure.label || 'Amount', value: (row: typeof report.rows[number]) => row.values[column.id] })),
+    ]} /></div>
   </section>;
 }
 
@@ -76,11 +84,20 @@ function ServerSideExample() {
   </section>;
 }
 
-export function EnterpriseFixture() {
+export function EnterpriseFixture({ volume = 0 }: { volume?: number }) {
   const [array, setArray] = useState(flat);
-  const [formula] = useState(() => createFormulaSheet({ A1: 52, B1: 46, C1: '=SUM(A1:B1)' }));
-  const [sum, setSum] = useState(() => formula.get('C1'));
+  const records = useMemo(() => volume ? Array.from({ length: volume }, (_, index) => ({
+    id: String(index), name: `Account ${index}`, amount: index % 2 ? 2 : 1, region: index % 2 ? 'West' : 'East',
+  })) : flat, [volume]);
+  const formula = useRef<ReturnType<typeof createFormulaSession> | undefined>(undefined);
+  const [sum, setSum] = useState<FormulaValue>(null);
   const [firstImported, setFirstImported] = useState('');
+  useEffect(() => {
+    const active = createFormulaSession({ A1: 1, a1: 52, B1: 46, C1: '=SUM(A1:B1)' });
+    formula.current = active;
+    void active.get('C1').then(value => { if (formula.current === active) setSum(value); }, () => {});
+    return () => { formula.current = undefined; active.dispose(); };
+  }, []);
   async function exportWorkbook() {
     const bytes = await writeWorkbook([{
       name: 'Accounts', columns: columns.map(column => ({ id: column.id, header: String(column.header) })),
@@ -104,12 +121,20 @@ export function EnterpriseFixture() {
       cellSpans={[{ row: 0, columnId: 'region', colSpan: 2, rowSpan: 2 }]}
       onRowMove={(from, to) => setArray(current => reorder(current, from.index, to.index))}
     />
-    <PivotExample />
+    <PivotExample records={records} />
     <ServerSideExample />
     <section aria-label="Formula">
       <label>First region <input type="number" defaultValue={52} onChange={event => {
-        formula.apply({ A1: event.currentTarget.valueAsNumber });
-        setSum(formula.get('C1'));
+        const active = formula.current;
+        void active?.apply({ '$A$1': event.currentTarget.valueAsNumber }).then(changed => {
+          if (formula.current === active) setSum(changed.get('C1') ?? null);
+        }, () => {});
+      }} /></label>
+      <label>Second region <input type="number" defaultValue={46} onChange={event => {
+        const active = formula.current;
+        void active?.apply({ B1: event.currentTarget.valueAsNumber }).then(changed => {
+          if (formula.current === active) setSum(changed.get('C1') ?? null);
+        }, () => {});
       }} /></label>
       <output aria-label="Formula result">{sum instanceof FormulaError ? sum.code : sum}</output>
       <div style={conditionalStyle(0.5, { kind: 'bar', min: 0, max: 1, color: '#f0f0f0' })}>

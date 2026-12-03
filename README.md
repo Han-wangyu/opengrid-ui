@@ -9,8 +9,8 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.3
-npm install "$release/opengrid-ui-core-0.1.3.tgz" "$release/opengrid-ui-pro-0.1.3.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.4
+npm install "$release/opengrid-ui-core-0.1.4.tgz" "$release/opengrid-ui-pro-0.1.4.tgz"
 ```
 
 ```tsx
@@ -50,8 +50,8 @@ The installed packages include `dist/llms.txt` and `dist/skills/opengrid/SKILL.m
 | `core` | Real DOM virtualization, pinning, keyboard selection, TSV, edit transactions and Worker data windows |
 | `pro` | Query schema, tabs, controlled state, URL history, preferences and paged selection |
 | `arco`, `antd` | Scoped tokens, locale and column migration |
-| `engine-wasm` | Numeric sort, filter and aggregation, plus an incremental formula sheet |
-| `plugin-pivot` | Grouping, pivot, advanced filters and server-side blocks |
+| `engine-wasm` | Numeric sort, filter and aggregation, plus [incremental formula sessions](docs/specs/analytics.spec.md#formulas) |
+| `plugin-pivot` | Grouping, [Worker-backed pivot views](docs/specs/analytics.spec.md#pivot), advanced filters and server-side blocks |
 | `plugin-excel` | Styled multi-sheet XLSX and streaming CSV/XLSX IO |
 | `plugin-charts` | Sparklines, conditional formatting and [charts from a spreadsheet selection](docs/specs/charts.spec.md) |
 

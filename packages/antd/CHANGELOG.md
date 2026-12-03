@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.4
+
+### Patch Changes
+
+- Run pivot and formula workflows in on-demand browser Workers. Pivot sessions reuse projected columns across layouts and preserve host-defined aggregates. Formula sessions keep their dependency graph in the Worker and recover acknowledged edits when the transport fails.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.4
+
 ## 0.1.3
 
 ### Patch Changes

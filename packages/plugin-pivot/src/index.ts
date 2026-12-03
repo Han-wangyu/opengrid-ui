@@ -1,11 +1,14 @@
 export type { Aggregate, Aggregator, PivotMeasure } from './engine/aggregate';
 export { groupRows, pivot } from './engine/pivot';
-export type { GroupRow, PivotColumn, PivotOptions, PivotRow } from './engine/pivot';
+export type { GroupRow, PivotColumn, PivotOptions, PivotReport, PivotRow } from './engine/pivot';
+export { createPivotSession } from './worker/pivot-session';
+export type { PivotSessionLayout } from './worker/pivot-protocol';
 export { compileFilter, uniqueValues } from './engine/filters';
 export type { FilterExpression, FilterOperator } from './engine/filters';
 export { createServerRows } from './engine/server';
 export type { BlockRequest, BlockResult, ServerOptions, ServerQuery } from './engine/server';
 export { PivotSidebar } from './react/sidebar';
+export { usePivot } from './react/use-pivot';
 export type { PivotField, PivotLayout, SidebarLabels } from './react/sidebar';
 export { FilterBuilder, SetFilter } from './react/filters';
 export type { FilterLabels } from './react/filters';
