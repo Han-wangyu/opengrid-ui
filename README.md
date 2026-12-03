@@ -6,11 +6,11 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 
 ## Install
 
-The first release is distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both scopes from the same release.
+Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.0
-npm install "$release/opengrid-ui-core-0.1.0.tgz" "$release/opengrid-ui-pro-0.1.0.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.1
+npm install "$release/opengrid-ui-core-0.1.1.tgz" "$release/opengrid-ui-pro-0.1.1.tgz"
 ```
 
 ```tsx
@@ -37,6 +37,8 @@ export function Invoices() {
 
 For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
 
+Enable cell editing by passing a `spreadsheet.commit` handler. Pro uses each column's value type for the editor and respects column-level edit permissions during inline edits and pastes. The [Pro contract](docs/specs/pro-crud.spec.md#spreadsheet-editors) describes value adapters and custom editors.
+
 ## Packages
 
 | Package | Provides |
@@ -61,4 +63,4 @@ pnpm exec playwright install chromium
 pnpm verify:m4
 ```
 
-The measured results and the workload are recorded in [the reference benchmark](docs/benchmarks/m4-reference.json). The app and Node tools report new measurements independently of the library claims. Read [AGENTS.md](AGENTS.md), the [contribution guide](CONTRIBUTING.md), or the [agent skill](skills/opengrid/SKILL.md) before changing the public contract.
+The [live comparison](https://han-wangyu.github.io/opengrid-ui/benchmark/?engine=compare) sends the same navigation and sort commands to the JS and Rust/WASM workers on 50,000 or 500,000 rows. The [reference benchmarks](docs/benchmarks/m5-reference.json) measure each engine independently. Read [AGENTS.md](AGENTS.md), the [contribution guide](CONTRIBUTING.md), or the [agent skill](skills/opengrid/SKILL.md) before changing the public contract.

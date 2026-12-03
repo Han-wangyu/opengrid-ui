@@ -72,12 +72,10 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
       : data[repeatIndex(row, source.top, data.length)]?.[repeatIndex(column, source.left, width)]));
   }
 
-  async function edit(point: CellPoint, row: GridRow<T>, text: string) {
-    const id = columns[point.column];
+  async function edit(row: GridRow<T>, id: string, value: CellValue) {
     const options = props.spreadsheet!;
-    if (!id || options.canEdit?.(row.value, id) === false) return;
+    if (options.canEdit?.(row.value, id) === false) return;
     const previous = options.value(row.value, id);
-    const value = coerceCell(text, previous);
     if (Object.is(previous, value)) return;
     const change = { rowId: String(row.id), columnId: id, value };
     const error = await options.validate?.(change);

@@ -67,7 +67,7 @@ function App() {
       <section id="live" className="section live">
         <div className="section-heading">
           <div><h2>{copy.liveHeading}</h2><p>{copy.liveText}</p></div>
-          <a href="./benchmark/" target="_blank" rel="noreferrer">{copy.benchmark} ↗</a>
+          <a href={`./benchmark/?engine=compare&lang=${language}`} target="_blank" rel="noreferrer">{copy.benchmark} ↗</a>
         </div>
         <iframe className="live-frame" src={liveUrl} title={copy.liveHeading} />
       </section>

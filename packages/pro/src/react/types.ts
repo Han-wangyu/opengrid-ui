@@ -1,5 +1,5 @@
 import type { Key, ReactNode } from 'react';
-import type { CellRange, GridProps } from '@opengrid-ui/core';
+import type { CellRange, GridProps, SpreadsheetOptions } from '@opengrid-ui/core';
 import type { ColumnPreferences, Density, PersistenceOptions } from '../persistence/preferences';
 import type { GridQuery, GridRequest, Pagination, QueryReason, TabCountRequest } from '../query/contract';
 import type { URLSyncOptions } from '../query/url';
@@ -26,8 +26,13 @@ export interface ExportSnapshot<T> {
   query: GridQuery;
 }
 
-export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting' | 'columnWidths' | 'onColumnWidthsChange' | 'onSortChange'> {
+export interface ProSpreadsheetOptions<T> extends Omit<SpreadsheetOptions<T>, 'value'> {
+  value?: SpreadsheetOptions<T>['value'];
+}
+
+export interface ProGridProps<T> extends Omit<GridProps<T>, 'columns' | 'sorting' | 'columnWidths' | 'onColumnWidthsChange' | 'onSortChange' | 'spreadsheet'> {
   columns: readonly ProColumn<T>[];
+  spreadsheet?: ProSpreadsheetOptions<T>;
   request?: GridRequest<T>;
   requestCounts?: TabCountRequest;
   tabs?: readonly TabItem[];

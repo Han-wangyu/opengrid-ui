@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { CellPatch, CellValue } from '../engine/protocol';
 import type { PatchCommit } from '../engine/history';
 import type { CellPoint, CellRange } from '../engine/selection';
@@ -21,9 +22,20 @@ export interface SheetMenuItem {
   action(point: CellPoint, selections: readonly CellRange[]): void;
 }
 
+export interface CellEditorContext<T> {
+  row: T;
+  columnId: string;
+  value: CellValue;
+  initialText: string | undefined;
+  label: string;
+  save(value: CellValue): void;
+  cancel(): void;
+}
+
 export interface SpreadsheetOptions<T> {
   value(row: T, columnId: string): CellValue;
   commit: PatchCommit;
+  renderEditor?(context: CellEditorContext<T>): ReactNode;
   canEdit?(row: T, columnId: string): boolean;
   validate?(change: CellPatch): string | boolean | undefined | Promise<string | boolean | undefined>;
   selections?: readonly CellRange[];

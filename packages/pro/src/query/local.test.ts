@@ -26,3 +26,18 @@ it('combines typed filters, local sorting and pagination without mutating record
   expect(localResult(rows, columns, { ...defaults, sorting: [{ id: 'score' }] }).rows).toEqual([rows[1], rows[0], rows[2]]);
   expect(rows[0]?.name).toBe('Alpha');
 });
+
+it('includes date ranges that overlap the filter, including open ends', () => {
+  const intervals = [
+    { value: '2026-01-09/2026-01-12' },
+    { value: ['2026-01-18', '2026-01-22'] },
+    { value: '/2026-01-10' },
+    { value: '2026-01-30/' },
+    { value: null },
+  ];
+  const rangeColumn: ProColumn<typeof intervals[number]>[] = [{ id: 'value', valueType: 'dateRange' }];
+  const result = localResult(intervals, rangeColumn, {
+    ...defaults, filters: [{ id: 'value', values: ['2026-01-10', '2026-01-20'] }],
+  });
+  expect(result.rows).toEqual(intervals.slice(0, 3));
+});

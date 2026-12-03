@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { bounds, fillBounds, navigate, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
-import { formatTSV, parseTSV, rangeStats } from '../engine/tsv';
+import { coerceCell, formatTSV, parseTSV, rangeStats } from '../engine/tsv';
 import type { RangeStats } from '../engine/tsv';
+import type { CellValue } from '../engine/protocol';
+import { CellEditor } from './cell-editor';
 import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
 import { useSheetData } from './sheet-data';
@@ -20,9 +22,10 @@ interface SelectionViewport {
 }
 
 interface Edit<T> {
-  point: CellPoint;
   row: GridRow<T>;
-  text: string;
+  columnId: string;
+  value: CellValue;
+  initialText: string | undefined;
 }
 
 interface Gesture {
@@ -116,22 +119,28 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
 
   function openEditor(point: CellPoint, row: GridRow<T> | undefined, input?: string) {
     const id = viewport.columns[point.column];
-    if (!options || !row || !id || options.canEdit?.(row.value, id) === false) return;
+    if (editing || !options || !row || !id || options.canEdit?.(row.value, id) === false) return;
     const value = options.value(row.value, id);
-    setEditing({ point, row, text: input ?? String(value ?? '') });
-  }
-
-  function saveEdit(text: string) {
-    if (!editing) return;
-    const { point, row } = editing;
-    setEditing(undefined);
-    root.current?.focus({ preventScroll: true });
-    void data.edit(point, row, text).catch(report);
+    setEditing({ row, columnId: id, value, initialText: input });
   }
 
   function cancelEdit() {
     setEditing(undefined);
     root.current?.focus({ preventScroll: true });
+  }
+
+  function renderEditor() {
+    if (!editing) return null;
+    const { row, columnId, value, initialText } = editing;
+    function save(next: CellValue) {
+      cancelEdit();
+      void data.edit(row, columnId, next).catch(report);
+    }
+    return options?.renderEditor?.({ row: row.value, columnId, value, initialText, label: labels.editor, save, cancel: cancelEdit })
+      ?? <CellEditor label={labels.editor} value={initialText ?? String(value ?? '')} save={text => {
+        try { save(coerceCell(text, value)); }
+        catch (error) { cancelEdit(); report(error); }
+      }} cancel={cancelEdit} />;
   }
 
   function keydown(event: KeyboardEvent<HTMLDivElement>) {
@@ -222,7 +231,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
 
   return {
     enabled: !!options, active: primary?.focus, cellId, labels, editing,
-    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), openEditor, keydown, copyCells, pasteCells, context, saveEdit, cancelEdit,
+    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), openEditor, keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>
       {stats.average !== null && <>

@@ -23,3 +23,15 @@ button { cursor: pointer; }
   .embedded header { margin-bottom: 0; }
   .embedded main > :not(header, .controls) { grid-column: 1 / -1; }
 }
+.benchmark-wide { width: min(1440px, calc(100% - 40px)); }
+.comparison-note { color: #465568; margin: 0 0 14px; }
+.benchmark-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-block: 16px; }
+.benchmark-lane { min-width: 0; padding: 14px; background: #fff; border: 1px solid #dae1eb; border-radius: 10px; }
+.benchmark-lane h2 { margin: 0; font-size: 16px; }
+.benchmark-lane .metrics { margin-block: 12px; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); }
+.benchmark-lane .metrics div { padding: 8px; background: #f7f9fb; }
+.benchmark-lane .metrics strong { font-size: 17px; }
+@media (max-width: 800px) {
+  .benchmark-pair { grid-template-columns: 1fr; }
+  .benchmark-wide header { flex-wrap: wrap; }
+}

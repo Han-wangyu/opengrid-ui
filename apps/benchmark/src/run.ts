@@ -13,7 +13,7 @@ declare global {
   interface Window { __opengridBenchmark?: BenchmarkState }
 }
 
-export function useBenchmark(length: number, count: number, editable: boolean, wasm: boolean) {
+export function useBenchmark(length: number, count: number, editable: boolean, wasm: boolean, reference = true) {
   const [commit, setCommit] = useState<PatchCommit>();
   const recoverable = useRef<RecoveringEngine | undefined>(undefined);
   const sortingRef = useRef<readonly SortColumn[]>([]);
@@ -22,18 +22,22 @@ export function useBenchmark(length: number, count: number, editable: boolean, w
   const [sorting, setSorting] = useState<readonly SortColumn[]>([]);
   const [error, setError] = useState('');
   const [timing, setTiming] = useState<BenchmarkState>({});
+  const measured = useRef<BenchmarkState>({});
   const scope = useRef<HTMLDivElement>(null);
   const engine = useRef<ComputeEngine | undefined>(undefined);
   const sortSequence = useRef(0);
   const awaiting = useRef<{ time: number; kind: 'paintMs' | 'sortMs' } | undefined>(undefined);
 
   const clock = useCallback((point: BenchmarkState) => {
-    window.__opengridBenchmark = { ...window.__opengridBenchmark, ...point };
-    setTiming(window.__opengridBenchmark);
-  }, []);
+    const next = { ...measured.current, ...point };
+    measured.current = next;
+    if (reference) window.__opengridBenchmark = next;
+    setTiming(next);
+  }, [reference]);
 
   useEffect(() => {
-    window.__opengridBenchmark = {};
+    measured.current = {};
+    if (reference) window.__opengridBenchmark = {};
     const createWorker = () => new Worker(new URL('./wasm-worker.ts', import.meta.url), { type: 'module' });
     recoverable.current = editable ? createRecoveringWorkerEngine(wasm ? { createWorker } : {}) : undefined;
     const active = recoverable.current ?? (wasm ? createWorkerEngine({ createWorker, transferDataset: true }) : createDefaultEngine(length));
@@ -46,7 +50,7 @@ export function useBenchmark(length: number, count: number, editable: boolean, w
       const view = await active.view('default', {});
       if (!live) return;
       clock({ ingestionMs: performance.now() - started });
-      performance.mark('og-data-ready');
+      if (reference) performance.mark('og-data-ready');
       awaiting.current = { time: performance.now(), kind: 'paintMs' };
       setSource(computedSource(active, view));
       if (editable) setCommit(() => patchCommit(active, {
@@ -64,7 +68,7 @@ export function useBenchmark(length: number, count: number, editable: boolean, w
       engine.current = undefined;
       active.dispose();
     };
-  }, [length, count, clock, editable, wasm]);
+  }, [length, count, clock, editable, wasm, reference]);
 
   useEffect(() => {
     const root = scope.current;
@@ -76,14 +80,14 @@ export function useBenchmark(length: number, count: number, editable: boolean, w
       if (!pending || !root?.querySelector('[data-og-row-index] [data-og-col-id="sequence"]')) return;
       awaiting.current = undefined;
       frame = requestAnimationFrame(() => {
-        if (pending.kind === 'paintMs') performance.mark('og-first-viewport');
+        if (reference && pending.kind === 'paintMs') performance.mark('og-first-viewport');
         clock({ [pending.kind]: performance.now() - pending.time });
       });
     }
     observer.observe(root, { childList: true, subtree: true, characterData: true });
     record();
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [source, clock]);
+  }, [source, clock, reference]);
 
   async function sort(next: readonly SortColumn[]) {
     const active = engine.current;

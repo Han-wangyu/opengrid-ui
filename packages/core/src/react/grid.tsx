@@ -5,7 +5,6 @@ import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import { PinnedRows, useRowModel } from './advanced-rows';
 import { cellOverlays } from './cell-spans';
 import { useColumns } from './columns';
-import { CellEditor } from './cell-editor';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
 import { useSpreadsheet } from './spreadsheet';
@@ -124,9 +123,9 @@ export function Grid<T>(props: GridProps<T>) {
                   const rendered = overlay?.column ?? box;
                   const point = { row: index, column: rendered.index };
                   const column = columnsById.get(rendered.id);
-                  const value = overlay ? rows[index]! : row.value;
+                  const cellRow = overlay ? { id: gridData.getRowId(rows[index]!, index), value: rows[index]! } : row;
                   const selected = sheet.enabled && sheet.selected(point);
-                  const editing = sheet.editing?.point.row === index && sheet.editing.point.column === rendered.index;
+                  const editing = sheet.editing?.row.id === cellRow.id && sheet.editing.columnId === rendered.id;
                   return <div
                     key={box.id} className="og-cell" role="gridcell" aria-colindex={rendered.index + 1}
                     aria-rowspan={overlay?.rows} aria-colspan={overlay?.columns}
@@ -137,12 +136,11 @@ export function Grid<T>(props: GridProps<T>) {
                       id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
                       'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,
                       onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => sheet.begin(event, point),
-                      onDoubleClick: () => sheet.openEditor(point, overlay ? { id: gridData.getRowId(value, index), value } : row),
+                      onDoubleClick: () => sheet.openEditor(point, cellRow),
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
                   >
-                    {editing && sheet.editing ? <CellEditor key={sheet.cellId(point)} label={sheet.labels.editor}
-                      value={sheet.editing.text} save={sheet.saveEdit} cancel={sheet.cancelEdit} />
+                    {editing ? sheet.renderEditor()
                       : <>
                         {rendered.index === 0 && node && <span className="og-tree-indent" style={{ width: node.depth * 14 }} />}
                         {rendered.index === 0 && node?.branch && <button type="button" className="og-row-trigger"
@@ -154,7 +152,7 @@ export function Grid<T>(props: GridProps<T>) {
                             event.dataTransfer.effectAllowed = 'move';
                             event.dataTransfer.setData('text/plain', String(rowIndex));
                           }} onDragEnd={() => { dragRow.current = undefined; }}>⋮⋮</button>}
-                        {column?.value?.(value, index)}
+                        {column?.value?.(cellRow.value, index)}
                       </>}
                     {sheet.enabled && !editing && sheet.canFill(point) && <button type="button" className="og-fill-handle"
                       aria-label={sheet.labels.fill} tabIndex={-1} onPointerDown={event => sheet.begin(event, point, true)} />}

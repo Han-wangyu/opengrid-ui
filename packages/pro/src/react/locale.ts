@@ -10,6 +10,10 @@ const en = {
   selected: 'selected', clear: 'Clear selection', selectPage: 'Select page', selectRow: 'Select row',
   moveUp: 'Move up', moveDown: 'Move down', pin: 'Pin column', none: 'None', left: 'Left', right: 'Right',
   tabList: 'Categories', filter: 'Filter', clearFilter: 'Clear filter', exportError: 'Export failed',
+  spreadsheet: {
+    editor: 'Edit cell', fill: 'Fill selection', copy: 'Copy', undo: 'Undo', redo: 'Redo',
+    count: 'Count', sum: 'Sum', average: 'Average', min: 'Min', max: 'Max',
+  },
 };
 
 export type ProMessages = typeof en;
@@ -24,6 +28,10 @@ const zh: ProMessages = {
   selected: '项已选', clear: '清除选择', selectPage: '选择当前页', selectRow: '选择行',
   moveUp: '上移', moveDown: '下移', pin: '固定列', none: '不固定', left: '左侧', right: '右侧',
   tabList: '分类', filter: '筛选', clearFilter: '清除筛选', exportError: '导出失败',
+  spreadsheet: {
+    editor: '编辑单元格', fill: '填充选区', copy: '复制', undo: '撤销', redo: '重做',
+    count: '计数', sum: '求和', average: '平均值', min: '最小值', max: '最大值',
+  },
 };
 
 export type ProLocale = GridLocale | Partial<ProMessages>;

@@ -1,6 +1,7 @@
 import type { GridQuery, QueryResult } from './contract';
 import { columnValue, leafColumns } from '../schema/columns';
 import type { ProColumn } from '../schema/columns';
+import { rangeDates } from '../schema/cell-value';
 
 export function localResult<T>(rows: readonly T[], columns: readonly ProColumn<T>[], query: GridQuery): QueryResult<T> {
   const lookup = new Map(leafColumns(columns).map(column => [column.id, column]));
@@ -13,8 +14,12 @@ export function localResult<T>(rows: readonly T[], columns: readonly ProColumn<T
     const actual = value(id, row);
     const [first, last] = values;
     const type = lookup.get(id)?.valueType;
-    if (type === 'dateRange' && typeof actual === 'string') {
-      return (first === '' || String(actual) >= String(first)) && (last === '' || String(actual) <= String(last));
+    if (type === 'dateRange') {
+      const range = rangeDates(actual);
+      const [start, end] = range.length ? range : [actual, actual];
+      return (!!start || !!end)
+        && (!first || !end || String(end) >= String(first))
+        && (!last || !start || String(start) <= String(last));
     }
     if ((type === 'text' || type === 'code' || type === undefined) && values.length === 1 && typeof first === 'string') {
       return String(actual ?? '').toLowerCase().includes(first.toLowerCase());

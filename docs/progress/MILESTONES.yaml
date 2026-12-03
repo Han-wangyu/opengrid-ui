@@ -14,7 +14,7 @@ milestones:
     depends_on: [M1]
     status: verified
     gate: pnpm verify:m2
-    tasks: [query-store, schema, toolbar, pagination, persistence, migration, race-e2e]
+    tasks: [query-store, schema, schema-editors, toolbar, pagination, persistence, migration, race-e2e]
   - id: M3
     depends_on: [M2]
     status: verified
@@ -29,5 +29,5 @@ milestones:
     depends_on: [M4]
     status: github_verified
     gate: pnpm verify:m5
-    tasks: [bilingual-docs, sandbox, agent-skill, github-release, pages, pilot-assessment]
+    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, github-release, pages, pilot-assessment]
     follow_up: [npm-publishing, internal-pilot-rollout]

@@ -5,6 +5,7 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/docs/');
   await expect(page.getByRole('heading', { name: 'A React grid for real data work.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Compare both workers' })).toHaveAttribute('href', './benchmark/?engine=compare&lang=en');
   const live = page.frameLocator('iframe[title="500,000 rows in your browser"]');
   const grid = live.getByRole('grid', { name: 'Benchmark grid' });
   await expect(grid).toHaveAttribute('aria-rowcount', '500002');
@@ -19,6 +20,7 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   await page.getByLabel('Language').selectOption('zh');
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
   await expect(page.getByRole('heading', { name: '在浏览器里操作 50 万行' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '同屏对比计算引擎' })).toHaveAttribute('href', './benchmark/?engine=compare&lang=zh');
   await expect(page.frameLocator('iframe[title="在浏览器里操作 50 万行"]').getByRole('grid', { name: '压测表格' })).toHaveAttribute('aria-rowcount', '500002');
   await expect(page.getByRole('link', { name: 'Agent Skill' })).toHaveAttribute('href', './agent-skill.md');
   const skill = await page.request.get('/docs/agent-skill.md');

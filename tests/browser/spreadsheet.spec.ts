@@ -77,3 +77,78 @@ test('@m3 fills drag selections, reports aggregates, and copies TSV', async ({ p
   await page.getByRole('menuitem', { name: 'Copy' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('14\r\n28\r\n14\r\n28');
 });
+
+test('@m3 ProGrid edits schema values through the same validation and history', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?schema-sheet');
+  const grid = page.getByRole('grid', { name: 'Schema editing' });
+  const ada = grid.getByRole('row', { name: /^Ada/ });
+  const cell = (id: string) => ada.locator(`[data-og-col-id="${id}"]`);
+  const revision = page.getByLabel('Revision');
+
+  await cell('status').dblclick();
+  const option = grid.getByRole('combobox', { name: 'Edit cell: Status' });
+  await expect(option).toBeFocused();
+  await option.selectOption({ label: 'Closed' });
+  await option.press('Enter');
+  await expect(cell('status')).toContainText('Closed');
+  await expect(page.getByLabel('Last edit')).toHaveText('[{"rowId":"1","columnId":"status","value":"closed"}]');
+
+  await cell('balance').dblclick();
+  const balance = grid.getByRole('spinbutton', { name: 'Edit cell: Balance' });
+  await balance.fill('-7.50');
+  await balance.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText(/Balance must be nonnegative/);
+  await expect(revision).toHaveText('1');
+  await cell('balance').dblclick();
+  await balance.fill('7.50');
+  await balance.press('Enter');
+  await expect(cell('balance')).toContainText('$7.50');
+  await expect(page.getByLabel('Last edit')).toHaveText('[{"rowId":"1","columnId":"balance","value":7.5}]');
+
+  await cell('units').dblclick();
+  const units = grid.getByRole('spinbutton', { name: 'Edit cell: Units' });
+  await units.fill('9');
+  await units.press('Escape');
+  await expect(cell('units')).toContainText('2 units');
+  await expect(revision).toHaveText('2');
+  await cell('units').dblclick();
+  await units.fill('9');
+  await units.press('Enter');
+  await expect(cell('units')).toContainText('9 units');
+  await expect(revision).toHaveText('3');
+
+  await cell('period').dblclick();
+  const start = grid.getByLabel('Edit cell: Period Start date');
+  const end = grid.getByLabel('Edit cell: Period End date');
+  await expect(start).toHaveValue('2026-11-10');
+  await end.focus();
+  await expect(revision).toHaveText('3');
+  await end.fill('2026-11-18');
+  await end.press('Enter');
+  await expect(cell('period')).toContainText('Nov 18, 2026');
+  await expect(page.getByLabel('Last edit')).toHaveText('[{"rowId":"1","columnId":"period","value":"2026-11-10/2026-11-18"}]');
+  await page.keyboard.press('Control+z');
+  await expect(cell('period')).toContainText('Nov 12, 2026');
+  await page.keyboard.press('Control+Shift+z');
+  await expect(cell('period')).toContainText('Nov 18, 2026');
+
+  await cell('name').dblclick();
+  await expect(grid.locator('[data-og-editing]')).toHaveCount(0);
+  await expect(revision).toHaveText('6');
+  await paste(grid, 'Blocked\topen');
+  await expect(page.getByRole('alert')).toHaveText(/read-only/);
+  await expect(cell('name')).toHaveText('Ada');
+  await expect(revision).toHaveText('6');
+});
+
+test('@m3 a scoped AntD editor inherits the Chinese spreadsheet locale', async ({ page }) => {
+  await page.goto('/react19-arco266-antd529/dist/?schema-sheet=ant');
+  const grid = page.getByRole('grid', { name: 'Schema editing' });
+  await grid.getByRole('gridcell', { name: 'Open' }).dblclick();
+  const option = grid.getByRole('combobox', { name: '编辑单元格: Status' });
+  await expect(option).toBeFocused();
+  await option.selectOption({ label: 'Closed' });
+  await option.press('Enter');
+  await expect(page.getByLabel('Revision')).toHaveText('1');
+  await expect(grid.getByRole('gridcell', { name: 'Closed' })).toHaveCount(2);
+});

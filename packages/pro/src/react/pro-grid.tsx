@@ -14,6 +14,7 @@ import { useGridEnvironment } from './environment';
 import { messagesFor } from './locale';
 import { Pager } from './pager';
 import { QueryForm } from './query-form';
+import { schemaSpreadsheet } from './schema-spreadsheet';
 import { Tabs } from './tabs';
 import type { ProGridProps } from './types';
 import { useQuery } from './use-query';
@@ -121,7 +122,8 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     query: state.dataQuery ?? state.query,
   });
   const spreadsheet = props.spreadsheet && {
-    ...props.spreadsheet,
+    ...schemaSpreadsheet(leaves, props.spreadsheet, language),
+    labels: { ...messages.spreadsheet, ...props.spreadsheet.labels },
     ...(props.cellSelection && { selections: props.cellSelection }),
     ...(props.defaultCellSelection && { defaultSelections: props.defaultCellSelection }),
     ...(props.onCellSelectionChange && { onSelectionChange: props.onCellSelectionChange }),

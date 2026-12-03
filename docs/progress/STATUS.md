@@ -27,6 +27,14 @@ M5's GitHub gate passed on 2026-12-04. The [v0.1.0 release](https://github.com/H
 
 The final reference run measured 10.7 ms viewport paint p95 at 500,000 rows, 65.2 ms JS sort p95, 32.3 ms WASM sort p95 and 60.0 fps with zero blank frames and zero long tasks. Core ESM was 12.94 kB gzip. A separate five-million-row, one-column WASM smoke test returned the correct sorted endpoints in 289 ms. See [the final reference samples](../benchmarks/m5-reference.json).
 
+## v0.1.1
+
+Pro's column schema now activates typed spreadsheet editors and enforces column edit permissions for inline and bulk writes. The packed React 17 / Arco browser fixture verifies typed numeric, option, range and registered editors, validation and edit history. React 19 / Ant Design verifies a scoped Chinese editor.
+
+The bilingual benchmark adds a [side-by-side mode](https://han-wangyu.github.io/opengrid-ui/benchmark/?engine=compare) for identical JS and WASM workloads. Playwright verifies that both 500,000-row grids reach the same last row and produce the same first result after sorting, with an independent timing displayed for each engine.
+
+The release candidate passed `pnpm verify:m4` with 39 unit tests, 17 browser tests and the React 17/18/19 packed matrix. The independent 500,000-row Chromium measurements were 4.9 ms viewport paint p95, 65.8 ms JS sort p95 and 48.5 ms WASM sort p95. Scrolling reached 60 fps with zero blank frames and zero long tasks.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

@@ -2,6 +2,7 @@ import React from 'react';
 import type { ReactNode } from 'react';
 import type { CellValue } from '@opengrid-ui/core';
 import { messagesFor } from '../react/locale';
+import { rangeDates } from './cell-value';
 import type { BuiltinValueType, ValueOption } from './columns';
 
 export interface ValueContext {
@@ -37,6 +38,7 @@ const date = (value: unknown, locale: string, withTime = false) => {
 function input(type: 'text' | 'number' | 'date' | 'datetime-local') {
   return ({ id, value, update, label }: FieldContext) => <input
     id={id || undefined} aria-label={label} type={type} value={text(value)}
+    step={type === 'number' ? 'any' : type === 'datetime-local' ? 1 : undefined}
     onChange={event => {
       const field = event.currentTarget;
       update(field.value === '' ? [] : [type === 'number' ? field.valueAsNumber : field.value]);
@@ -59,11 +61,11 @@ function select({ id, value, label, options, update }: FieldContext) {
 }
 
 function dateRange({ id, label, value, update, locale }: FieldContext) {
-  const [start, end] = Array.isArray(value) ? value as string[] : [];
+  const [start, end] = rangeDates(value);
   const { startDate: from, endDate: to } = messagesFor(locale === 'zh-CN' ? 'zh-CN' : 'en-US', undefined);
   return <div className="og-date-range">
-    <input id={id || undefined} type="date" aria-label={`${label} ${from}`} value={start ?? ''} onChange={event => update([event.currentTarget.value, end ?? ''])} />
-    <input type="date" aria-label={`${label} ${to}`} value={end ?? ''} onChange={event => update([start ?? '', event.currentTarget.value])} />
+    <input id={id || undefined} type="date" aria-label={`${label} ${from}`} value={text(start)} onChange={event => update([event.currentTarget.value, text(end)])} />
+    <input type="date" aria-label={`${label} ${to}`} value={text(end)} onChange={event => update([text(start), event.currentTarget.value])} />
   </div>;
 }
 
@@ -88,7 +90,10 @@ const builtin: Record<BuiltinValueType, ValueType> = {
   date: { render: ({ value, locale }) => date(value, locale), input: input('date'), editor: input('date') },
   dateTime: { render: ({ value, locale }) => date(value, locale, true), input: input('datetime-local'), editor: input('datetime-local') },
   dateRange: {
-    render: ({ value, locale }) => Array.isArray(value) ? value.map(part => date(part, locale)).join(' – ') : text(value),
+    render: ({ value, locale }) => {
+      const parts = rangeDates(value);
+      return parts.length ? parts.map(part => date(part, locale)).filter(Boolean).join(' – ') : text(value);
+    },
     input: dateRange, editor: dateRange,
   },
   select: { render: context => option(context)?.label ?? text(context.value), input: select, editor: select },
