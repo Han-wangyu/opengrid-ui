@@ -29,5 +29,5 @@ milestones:
     depends_on: [M4]
     status: registry_verified
     gate: pnpm verify:m5
-    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, npm-registry-release, pages, pilot-assessment, pilot-local-validation]
-    follow_up: [trusted-publisher-activation, internal-pilot-rollout]
+    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, npm-registry-release, pages, pilot-assessment, pilot-local-validation, trusted-publisher-activation, registry-download-verification]
+    follow_up: [internal-pilot-rollout]

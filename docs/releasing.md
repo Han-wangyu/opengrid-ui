@@ -10,7 +10,7 @@ node scripts/publish-npm.mjs v0.1.25 ./npm-assets --publish
 node scripts/publish-npm.mjs v0.1.25 ./npm-assets --verify
 ```
 
-The verification command waits for packages accepted by npm to appear in the public registry without attempting another publish.
+The verification command waits for public npm downloads and compares them with the GitHub release assets. It can resume verification after npm accepts the uploads.
 
 For later releases, authorize the workflow on each package. With npm 11.15 or newer, run the command below for each published package and complete the owner's two-factor challenge. A new trusted publisher must complete its first successful publication within two days. [npm trust command](https://docs.npmjs.com/cli/commands/npm-trust/) · [Trusted publishing](https://docs.npmjs.com/trusted-publishers/)
 
@@ -25,4 +25,10 @@ gh workflow run npm-publish.yml --ref v0.1.27 -f tag=v0.1.27
 gh workflow run npm-publish.yml --ref v0.1.27 -f tag=v0.1.27 -f publish=true
 ```
 
-After publishing, install the scoped packages into a clean consumer and verify that they resolve from the public npm registry. The versioned GitHub assets remain available for offline or mirrored installation.
+If npm is still processing accepted uploads when the workflow stops, run the verification alone from `main`.
+
+```sh
+gh workflow run npm-publish.yml --ref main -f tag=v0.1.37 -f verify_only=true
+```
+
+After verification, install the scoped packages into a clean consumer. The versioned GitHub assets remain available for offline or mirrored installation.

@@ -9,12 +9,17 @@ on:
         description: Publish to npm with the configured trusted publisher
         type: boolean
         default: false
+      verify_only:
+        description: Verify the public npm downloads for a previously submitted release
+        type: boolean
+        default: false
 concurrency:
   group: npm-publish
 jobs:
   release:
     if: github.ref == 'refs/heads/main' || github.ref == format('refs/tags/{0}', inputs.tag)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
@@ -42,7 +47,16 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
           PUBLISH: ${{ inputs.publish }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
+          if [[ "$PUBLISH" == true && "$VERIFY_ONLY" == true ]]; then
+            echo 'Choose one of publish and verify_only.' >&2
+            exit 1
+          fi
           args=("$TAG" npm-assets)
-          if [[ "$PUBLISH" == true ]]; then args+=(--publish); fi
+          if [[ "$PUBLISH" == true ]]; then
+            args+=(--publish)
+          elif [[ "$VERIFY_ONLY" == true ]]; then
+            args+=(--verify)
+          fi
           node scripts/publish-npm.mjs "${args[@]}"

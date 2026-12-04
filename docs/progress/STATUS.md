@@ -277,7 +277,6 @@ Core queues inline edits, paste, fill, undo and redo before asynchronous validat
 
 ## Follow-up
 
-- Activate GitHub trusted publishing against a new package version.
 - The isolated legacy-host pilot passed. An internal rollout and its production regression result remain pending.
 
 ## Workbook tab order
@@ -361,3 +360,7 @@ The Worker cases select 14 million cells with one summary request and keep the a
 The JS and WASM clipboard regressions copy a full 500,000-row column, check every returned value and record one Worker window in flight per copy. Additional cases confirm that a newer copy supersedes a pending read and that a short block cannot publish partial TSV. The related 45 checks passed across Chromium, Firefox and WebKit, and the same 15 cases passed through Bun 1.4.4. [Clipboard copy decision](../adr/0040-copy-spreadsheet-ranges-in-bounded-windows.md)
 
 On the Apple M5 Pro reference machine, copying 50,000 rows across 28 columns used 43 windows of up to 1,170 rows. Across three Chromium runs, the median sampled additional renderer JS heap fell from 48.0 MiB to 24.7 MiB. Median collection time rose from 160.1 ms to 184.4 ms. The longest sampled main-thread task fell from 105 ms to 59 ms, with zero long tasks in two of the candidate runs. [Raw samples and method](../benchmarks/clipboard-copy.json)
+
+## Trusted publishing and public downloads
+
+npm accepted all nine v0.1.37 packages with GitHub Actions provenance. The workflow's original verification window expired while the registry was processing the uploads. Verification now waits for each version manifest and tarball, checks the downloaded bytes, and can run independently after an accepted upload. A targeted check reproduced the manifest arriving before its tarball, then verified the retry and rejection of changed tarball bytes. [Publishing procedure](../releasing.md)
