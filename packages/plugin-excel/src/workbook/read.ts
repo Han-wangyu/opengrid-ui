@@ -1,12 +1,16 @@
-import { Unzip, UnzipInflate } from 'fflate';
 import { SaxesParser } from 'saxes';
+import { unzipRaw } from 'unzipit';
+import type { ZipEntry } from 'unzipit';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import type { WorkbookReadRow } from './types';
 import { columnOffset, decodeSpreadsheetString } from './xml';
 
-const workbookPath = 'xl/workbook.xml';
-const relationshipsPath = 'xl/_rels/workbook.xml.rels';
-const stringsPath = 'xl/sharedStrings.xml';
+const packageRoot = new URL('https://workbook.invalid/');
+const relationshipNamespaces = [
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+  'http://purl.oclc.org/ooxml/officeDocument/relationships',
+];
+const xmlChunkSize = 64 * 1024;
 const leaf = (name: string) => name.slice(name.lastIndexOf(':') + 1);
 
 function valueText(parser: SaxesParser<{ xmlns: false }>) {
@@ -30,37 +34,31 @@ function valueText(parser: SaxesParser<{ xmlns: false }>) {
   };
 }
 
-function streamXML(input: Blob, files: (name: string) => SaxesParser<{ xmlns: false }> | undefined) {
-  let failure: unknown;
-  const zip = new Unzip(file => {
-    const parser = files(file.name);
-    if (!parser) return;
-    const decoder = new TextDecoder('utf-8');
-    file.ondata = (error, bytes, final) => {
-      if (error) { failure = error; return; }
-      parser.write(decoder.decode(bytes, { stream: !final }));
-      if (final) parser.close();
-    };
-    file.start();
-  });
-  zip.register(UnzipInflate);
-  const reader = input.stream().getReader();
-  return {
-    async *chunks() {
-      try {
-        while (true) {
-          const { value, done } = await reader.read();
-          zip.push(value ?? new Uint8Array(), done);
-          if (failure) throw failure;
-          yield;
-          if (done) break;
-        }
-      } finally {
-        await reader.cancel();
-        reader.releaseLock();
-      }
-    },
-  };
+async function* xmlChunks(entry: ZipEntry, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const reader = (await entry.stream({ chunkSize: xmlChunkSize })).getReader();
+  const decoder = new TextDecoder();
+  const cancel = () => reader.cancel().catch(() => {});
+  const abort = () => { void cancel(); };
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    signal?.throwIfAborted();
+    while (true) {
+      const { value, done } = await reader.read();
+      signal?.throwIfAborted();
+      yield decoder.decode(value, { stream: !done });
+      if (done) break;
+    }
+  } finally {
+    signal?.removeEventListener('abort', abort);
+    await cancel();
+    reader.releaseLock();
+  }
+}
+
+async function parsePart(entry: ZipEntry, parser: Pick<SaxesParser, 'write' | 'close'>, signal?: AbortSignal) {
+  for await (const text of xmlChunks(entry, signal)) parser.write(text);
+  parser.close();
 }
 
 function scalar(kind: string, text: string, shared: readonly string[]): CellValue {
@@ -122,54 +120,73 @@ function sharedStringsParser(strings: string[]) {
   return parser;
 }
 
-export async function* readWorkbook(input: Blob, signal?: AbortSignal): AsyncGenerator<WorkbookReadRow> {
-  const names = new Map<string, string>();
-  const links = new Map<string, string>();
-  const strings: string[] = [];
-  const metadata = streamXML(input, name => {
-    if (name === stringsPath) return sharedStringsParser(strings);
-    if (name !== workbookPath && name !== relationshipsPath) return undefined;
-    const parser = new SaxesParser({ xmlns: false });
-    parser.on('opentag', tag => {
-      const kind = leaf(tag.name);
-      if (name === workbookPath && kind === 'sheet') {
-        const id = tag.attributes['r:id'];
-        const title = tag.attributes.name;
-        if (id && title) names.set(id, decodeSpreadsheetString(title));
-      }
-      if (name === relationshipsPath && kind === 'Relationship') {
-        const { Id, Target, TargetMode } = tag.attributes;
-        if (Id && Target && TargetMode !== 'External') {
-          const part = new URL(Target, 'https://workbook.invalid/xl/').pathname.slice(1);
-          links.set(Id, part);
-        }
-      }
-    });
-    return parser;
+async function readRelationships(entry: ZipEntry | undefined, source: string, signal?: AbortSignal) {
+  const links = new Map<string, { path: string; type: string | undefined }>();
+  if (!entry) return links;
+  const base = new URL(source, packageRoot);
+  const parser = new SaxesParser({ xmlns: false });
+  parser.on('opentag', tag => {
+    if (leaf(tag.name) !== 'Relationship') return;
+    const { Id, Target, Type, TargetMode } = tag.attributes;
+    if (!Id || !Target || TargetMode === 'External') return;
+    const part = new URL(Target, base);
+    if (part.origin === packageRoot.origin) links.set(Id, { path: part.pathname.slice(1), type: Type?.split('/').pop() });
   });
-  const chunks = metadata.chunks();
-  try {
-    let state = await chunks.next();
-    while (!state.done) {
-      if (signal?.aborted) throw signal.reason;
-      state = await chunks.next();
-    }
-  } finally {
-    await chunks.return(undefined);
-  }
+  await parsePart(entry, parser, signal);
+  return links;
+}
 
-  const paths = new Map([...names].flatMap(([id, name]) => {
-    const path = links.get(id);
-    return path ? [[path, name]] : [];
-  }));
-  if (!paths.size) throw new Error('The workbook does not contain any readable worksheets');
-  const rows: WorkbookReadRow[] = [];
-  const reader = streamXML(input, name => {
-    const sheet = paths.get(name);
-    return sheet ? sheetParser(sheet, strings, rows) : undefined;
+async function workbookTabs(entry: ZipEntry, signal?: AbortSignal) {
+  const tabs: { id: string; name: string }[] = [];
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on('opentag', tag => {
+    if (tag.local !== 'sheet') return;
+    const name = tag.attributes.name?.value;
+    const reference = Object.values(tag.attributes).find(attr => attr.local === 'id' && relationshipNamespaces.includes(attr.uri));
+    if (name && reference?.value) tabs.push({ id: reference.value, name: decodeSpreadsheetString(name) });
   });
-  for await (const _ of reader.chunks()) {
-    if (signal?.aborted) throw signal.reason;
-    yield* rows.splice(0);
+  await parsePart(entry, parser, signal);
+  return tabs;
+}
+
+export async function* readWorkbook(input: Blob, signal?: AbortSignal): AsyncGenerator<WorkbookReadRow> {
+  signal?.throwIfAborted();
+  const { entries } = await unzipRaw(input);
+  signal?.throwIfAborted();
+  const parts = new Map(entries.map(entry => [entry.name, entry]));
+  const rootLinks = await readRelationships(parts.get('_rels/.rels'), '', signal);
+  const workbookPath = [...rootLinks.values()].find(link => link.type === 'officeDocument')?.path ?? 'xl/workbook.xml';
+  const workbook = parts.get(workbookPath);
+  if (!workbook) throw new Error('The workbook part is missing');
+  const separator = workbookPath.lastIndexOf('/') + 1;
+  const folder = workbookPath.slice(0, separator);
+  const relationshipsPath = `${folder}_rels/${workbookPath.slice(separator)}.rels`;
+  const links = await readRelationships(parts.get(relationshipsPath), workbookPath, signal);
+  const tabs = await workbookTabs(workbook, signal);
+  const worksheets = tabs.flatMap(({ id, name }) => {
+    const link = links.get(id);
+    return link && (!link.type || link.type === 'worksheet') ? [{ name, path: link.path }] : [];
+  });
+  if (!worksheets.length) throw new Error('The workbook does not contain any readable worksheets');
+
+  const strings: string[] = [];
+  const stringsPath = [...links.values()].find(link => link.type === 'sharedStrings')?.path ?? `${folder}sharedStrings.xml`;
+  const table = parts.get(stringsPath);
+  if (table) await parsePart(table, sharedStringsParser(strings), signal);
+
+  for (const { name, path } of worksheets) {
+    const entry = parts.get(path);
+    if (!entry) throw new Error(`The worksheet part is missing for ${name}`);
+    const rows: WorkbookReadRow[] = [];
+    const parser = sheetParser(name, strings, rows);
+    for await (const text of xmlChunks(entry, signal)) {
+      parser.write(text);
+      for (const row of rows) {
+        signal?.throwIfAborted();
+        yield row;
+      }
+      rows.length = 0;
+    }
+    parser.close();
   }
 }

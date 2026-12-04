@@ -1,0 +1,28 @@
+{
+  "machine": {
+    "os": "macOS",
+    "cpu": "Apple M5 Pro",
+    "runtime": "Node.js 22.23.5"
+  },
+  "fixture": {
+    "fileBytes": 8820723,
+    "tabs": ["Summary", "Events"],
+    "zipWorksheetOrder": ["Events", "Summary"],
+    "summaryRows": 1,
+    "eventRows": 500000,
+    "eventColumns": 3,
+    "summaryRow": ["Tab order", 500000],
+    "eventRowPattern": ["index + 1", "index % 997", "event-{index zero-padded to six digits}"]
+  },
+  "method": "Write the workbook with XlsxWriter in constant-memory mode, then repack it with ZIP_DEFLATED to store Events first. Open a fresh file-backed Blob for each run. The consumer iterates readWorkbook until the first Summary row, asserts its cells, and ends iteration. Count rows yielded, bytes delivered through the whole-file stream, and byte lengths requested through Blob slices. Alternate the tagged npm-ready v0.1.26 GitHub asset and the indexed reader after one warmup each.",
+  "v0.1.26": {
+    "rowsVisited": 500001,
+    "blobBytesAccessed": 17641446,
+    "milliseconds": [1340, 1698.01, 1499.4]
+  },
+  "indexedReader": {
+    "rowsVisited": 1,
+    "blobBytesAccessed": 67456,
+    "milliseconds": [4.41, 3.37, 3.66]
+  }
+}

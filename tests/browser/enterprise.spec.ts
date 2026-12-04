@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 test('@m4 expands trees and details, pins summary rows, and merges or drags cells', async ({ page }) => {
@@ -111,6 +112,13 @@ test('@m4 pivots filters, calculates formulas, renders charts, and roundtrips a 
   expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304');
   await page.getByLabel('Import workbook').setInputFiles({ name: 'accounts.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: bytes });
   await expect(page.getByRole('region', { name: 'Excel' }).getByText('Asia', { exact: true })).toBeVisible();
+});
+
+test('@m4 imports the first workbook tab when the ZIP lists another worksheet first', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?enterprise');
+  const workbook = fileURLToPath(new URL('./fixtures/workbook-tab-order.xlsx', import.meta.url));
+  await page.getByLabel('Import workbook').setInputFiles(workbook);
+  await expect(page.getByRole('region', { name: 'Excel' }).getByRole('status')).toHaveText('Opening balance');
 });
 
 test('@m4 renders and sorts scalar data with the browser WASM worker', async ({ page }) => {
