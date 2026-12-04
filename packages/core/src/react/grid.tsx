@@ -185,7 +185,7 @@ export function Grid<T>(props: GridProps<T>) {
                       id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
                       'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,
                       onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => sheet.begin(event, point),
-                      onDoubleClick: () => sheet.openEditor(point, cellRow),
+                      onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => sheet.doubleClick(event, point, cellRow),
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
                   >
