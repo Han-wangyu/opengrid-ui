@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.40
+
+### Patch Changes
+
+- Report loaded viewport row IDs and pass the canonical row key to column renderers.
+
 ## 0.1.39
 
 ### Patch Changes
