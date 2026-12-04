@@ -174,6 +174,31 @@ test('@m3 keeps an IME editor open and validates a whole paste before writing', 
   await expect(grid.locator('[role=gridcell][data-og-col-id=score]')).toHaveText(['99', '99', '99', '99']);
 });
 
+test('@m3 applies pending edits, pastes and undo in input order', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?sheet=ordered');
+  const grid = page.getByRole('grid', { name: 'Editing fixture' });
+  const score = grid.locator('[role=gridcell][data-og-col-id=score]').first();
+  const revision = page.getByLabel('Edit revision');
+  await score.dblclick();
+  const editor = grid.getByRole('textbox', { name: 'Edit cell' });
+  await editor.fill('21');
+  await editor.press('Enter');
+  const finish = page.getByRole('button', { name: 'Finish validation' });
+  await expect(finish).toBeVisible();
+
+  await paste(grid, '22');
+  await paste(grid, '14');
+  await grid.press('Control+z');
+  await finish.click();
+
+  await expect(revision).toHaveText('4');
+  await expect(score).toHaveText('22');
+  await grid.press('Control+Shift+z');
+  await expect(revision).toHaveText('5');
+  await expect(score).toHaveText('14');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('@m3 fills drag selections, reports aggregates, and copies TSV', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/react17-arco262-ts4/dist/?sheet');

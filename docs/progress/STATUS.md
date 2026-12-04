@@ -265,6 +265,10 @@ Core indexes merged cells and keeps the logical anchor for paint, ARIA, keyboard
 
 `pnpm verify:m4` passed 111 unit tests, 59 browser tests, the packed React 17–19 and TypeScript matrix, and the native engine checks. Both merged-cell scenarios also passed in Firefox and WebKit and through Bun. [Merged-cell contract](../specs/core-engine.spec.md#merged-cells)
 
+## Spreadsheet command ordering
+
+Core queues inline edits, paste, fill, undo and redo before asynchronous validation or submission. A packed React 17 test holds an inline validator while two pastes and an undo arrive. It checks that undo restores the first pasted value and that redo applies the second paste. [Edit contract](../specs/core-engine.spec.md#edit-and-selection-contracts)
+
 ## Follow-up
 
 - Activate GitHub trusted publishing against a new package version.

@@ -16,6 +16,8 @@ Pinned columns stay above center spans. Painting stays inside the physical scrol
 
 An edit transaction checks its base revision and schema version before it writes any cell. An ACK includes inverse cell patches. Undo and redo submit new transactions against the current revision.
 
+Inline edits, paste, fill, undo and redo enter the command queue in input order. Paste and fill capture row and column identities from the visible ordering when requested. When commands overlap, validation and patch preparation account for earlier successful writes to those cells. A failed command leaves history intact and releases the next command.
+
 The `patchCommit` bridge submits one transaction per spreadsheet action. It sends edits of at least 128 cells as columnar patches. On a single typed numeric column, the JavaScript sort can reuse a dense projection of edited values. The projection holds one column per dataset and preserves the original input buffers.
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
