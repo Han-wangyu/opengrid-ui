@@ -13,7 +13,7 @@ import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
 
 const empty: readonly CellRange[] = [];
-const nativeControl = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
+const nativeControlSelector = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
 let nextGridId = 0;
 
 interface SelectionViewport<T> {
@@ -47,9 +47,10 @@ function containingGrid(element: Element) {
 }
 
 function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
-  const { target, currentTarget } = event;
-  return !event.defaultPrevented && target instanceof Element && containingGrid(target) === containingGrid(currentTarget)
-    && (allowControl || !target.closest(nativeControl));
+  const { currentTarget } = event;
+  const target = event.target as Element;
+  return !event.defaultPrevented && currentTarget.contains(target) && containingGrid(target) === containingGrid(currentTarget)
+    && (allowControl || !target.closest(nativeControlSelector));
 }
 
 function atPointer(event: PointerEvent<HTMLDivElement>): CellPoint | undefined {
