@@ -7,16 +7,28 @@ import { bounds, pointIn, repeatIndex } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { dataBounds } from '../engine/sheet-rows';
 import type { SheetRowOrder } from '../engine/sheet-rows';
-import { coerceCell, parseTSV } from '../engine/tsv';
+import { coerceCell, formatTSV, parseTSV } from '../engine/tsv';
 import type { CellSelectionSnapshot } from './sheet-types';
 import type { GridProps, GridRow } from './types';
 
-const SUMMARY_BLOCK_CELLS = 32_768;
-const SUMMARY_MAIN_THREAD_MS = 8;
+const SELECTION_BLOCK_ROWS = 4_096;
+const SELECTION_BLOCK_CELLS = 32_768;
+const SELECTION_MAIN_THREAD_MS = 8;
+
+function* selectionBlocks(query: ViewportRange, length: number): Iterable<ViewportRange> {
+  const { rowRange: [from, to], columnIds } = query;
+  if (!columnIds.length) return;
+  const size = Math.min(SELECTION_BLOCK_ROWS, Math.max(1, Math.floor(SELECTION_BLOCK_CELLS / columnIds.length)));
+  const end = Math.min(length, to);
+  for (let start = Math.max(0, from); start < end; start += size) {
+    yield { rowRange: [start, Math.min(end, start + size)], columnIds };
+  }
+}
 
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], visualLength: number, order: SheetRowOrder | undefined) {
   const history = useMemo(() => createHistory(), [!!props.spreadsheet]);
   const length = order?.length ?? visualLength;
+  const options = props.spreadsheet!;
 
   function selectionRange(range: RangeBounds): ViewportRange {
     return { rowRange: [range.top, range.bottom + 1], columnIds: columns.slice(range.left, range.right + 1) };
@@ -43,39 +55,59 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     const rows = await read(query);
     return {
       range, columnIds: query.columnIds,
-      values: rows.map(row => query.columnIds.map(id => props.spreadsheet!.value(row.value, id))),
+      values: rows.map(row => query.columnIds.map(id => options.value(row.value, id))),
       ...(order && { rowIndices: rows.map((_, index) => order.at(projected.top + index)) }),
     };
   }
 
-  const values = async (range: RangeBounds) => (await snapshot(range)).values;
+  async function clipboardText(ranges: readonly RangeBounds[], signal: AbortSignal) {
+    const chunks: string[] = [];
+    let started = performance.now();
+    for (const [index, range] of ranges.entries()) {
+      if (index) chunks.push('\r\n\r\n');
+      let hasRows = false;
+      const query = selectionRange(dataBounds(range, order));
+      for (const block of selectionBlocks(query, length)) {
+        signal.throwIfAborted();
+        if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
+          signal.throwIfAborted();
+          started = performance.now();
+        }
+        const rows = await read(block);
+        signal.throwIfAborted();
+        const [start, end] = block.rowRange;
+        if (rows.length !== end - start) throw new Error(`Clipboard source returned ${rows.length} rows for [${start}, ${end})`);
+        if (hasRows) chunks.push('\r\n');
+        chunks.push(formatTSV(rows.map(row => query.columnIds.map(id => options.value(row.value, id)))));
+        hasRows = true;
+      }
+    }
+    return chunks;
+  }
 
   async function summarize(ranges: readonly RangeBounds[], signal: AbortSignal) {
-    const options = props.spreadsheet!;
     const queries = ranges.map(range => selectionRange(dataBounds(range, order)));
     if (options.statusBar === 'source' && props.source?.summarize) return props.source.summarize(queries);
 
     const stats = createRangeStats();
     let started = performance.now();
-    for (const { rowRange: [from, to], columnIds } of queries) {
-      if (!columnIds.length) continue;
-      const block = Math.max(1, Math.floor(SUMMARY_BLOCK_CELLS / columnIds.length));
-      for (let start = Math.max(0, from); start < Math.min(length, to); start += block) {
+    for (const query of queries) {
+      for (const block of selectionBlocks(query, length)) {
         if (signal.aborted) return;
-        if (performance.now() - started >= SUMMARY_MAIN_THREAD_MS) {
+        if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
           await new Promise<void>(resolve => setTimeout(resolve, 0));
           if (signal.aborted) return;
           started = performance.now();
         }
-        const rows = await read({ rowRange: [start, Math.min(length, to, start + block)], columnIds });
+        const rows = await read(block);
         if (signal.aborted) return;
-        for (const row of rows) for (const id of columnIds) stats.add(options.value(row.value, id));
+        for (const row of rows) for (const id of block.columnIds) stats.add(options.value(row.value, id));
       }
     }
     return stats.result();
   }
 
-  const options = props.spreadsheet!;
   const submit: PatchCommit = patches => options.commit(patches);
   async function validate(change: CellPatch) {
     const error = await options.validate?.(change);
@@ -154,5 +186,5 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     }, submit);
   }
 
-  return { snapshot, values, summarize, paste, fill, edit, undo: () => history.undo(submit), redo: () => history.redo(submit) };
+  return { snapshot, clipboardText, summarize, paste, fill, edit, undo: () => history.undo(submit), redo: () => history.redo(submit) };
 }

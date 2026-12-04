@@ -355,3 +355,9 @@ The 54 cross-browser checks covered focus entry, return, delayed rows, merges an
 Select All on v0.1.35 sent the active cell to the far corner of a 500,000-row grid, where the virtualizer had no mounted cell to reference. The sheet retains the active cell when a whole sheet, row or column is selected. A controlled host can adopt the full range later using the same endpoint coordinates. Clipboard and status summaries use the full range, and editing and arrow navigation use the active cell.
 
 The Worker cases select 14 million cells with one summary request and keep the active descendant and viewport in place. React 17 cases exercise whole-row and whole-column shortcuts, a full-column clipboard copy and a delayed controlled selection followed by editing. The related 48 checks passed in Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 16 cases with its Playwright runner. [Bulk selection decision](../adr/0039-retain-the-active-cell-during-bulk-selection.md)
+
+## Bounded clipboard copy
+
+The JS and WASM clipboard regressions copy a full 500,000-row column, check every returned value and record one Worker window in flight per copy. Additional cases confirm that a newer copy supersedes a pending read and that a short block cannot publish partial TSV. The related 45 checks passed across Chromium, Firefox and WebKit, and the same 15 cases passed through Bun 1.4.4. [Clipboard copy decision](../adr/0040-copy-spreadsheet-ranges-in-bounded-windows.md)
+
+On the Apple M5 Pro reference machine, copying 50,000 rows across 28 columns used 43 windows of up to 1,170 rows. Across three Chromium runs, the median sampled additional renderer JS heap fell from 48.0 MiB to 24.7 MiB. Median collection time rose from 160.1 ms to 184.4 ms. The longest sampled main-thread task fell from 105 ms to 59 ms, with zero long tasks in two of the candidate runs. [Raw samples and method](../benchmarks/clipboard-copy.json)

@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.37
+
+### Patch Changes
+
+- Read spreadsheet clipboard selections in bounded windows and begin the browser write within the user's copy action. Superseded copies stop reading, and failed or short windows leave the clipboard untouched.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.37
+
 ## 0.1.36
 
 ### Patch Changes

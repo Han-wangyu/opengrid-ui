@@ -5,7 +5,7 @@ import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
 import type { SheetRowOrder } from '../engine/sheet-rows';
-import { coerceCell, formatTSV } from '../engine/tsv';
+import { coerceCell } from '../engine/tsv';
 import type { CellValue, RangeStats } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
 import type { GridProps, GridRow } from './types';
@@ -14,6 +14,7 @@ import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
 import { containingGrid, samePoint, useSheetFocus } from './sheet-focus';
 import type { SheetFocusViewport } from './sheet-focus';
+import { useSheetClipboard } from './sheet-clipboard';
 
 const empty: readonly CellRange[] = [];
 const nativeControlSelector = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
@@ -81,6 +82,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
   const report = (error: unknown) => options?.onError?.(error);
+  const writeClipboard = useSheetClipboard(report);
 
   function set(next: readonly CellRange[], point?: CellPoint) {
     preserveFocus(next[next.length - 1], point);
@@ -204,15 +206,14 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (!targetMerge || targetMerge !== currentMerge) viewport.ensure(next);
   }
 
-  async function copy() {
-    const matrices = await Promise.all(ranges.map(range => data.values(range)));
-    await navigator.clipboard.writeText(matrices.map(formatTSV).join('\r\n\r\n'));
+  function copy() {
+    writeClipboard(signal => data.clipboardText(ranges, signal));
   }
 
   function copyCells(event: ClipboardEvent<HTMLDivElement>) {
     if (!options || editing || ranges.length === 0 || !acceptsSheetEvent(event)) return;
     event.preventDefault();
-    void copy().catch(report);
+    copy();
   }
 
   function pasteCells(event: ClipboardEvent<HTMLDivElement>) {
@@ -318,7 +319,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     menu: menu && <div ref={menuElement} className="og-grid og-sheet-menu" role="menu" onKeyDown={menuKeydown}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined); }}
       style={{ left: menu.x, top: menu.y }}>
-      {item(labels.copy, () => { void copy().catch(report); })}
+      {item(labels.copy, copy)}
       {item(labels.undo, () => { void data.undo().catch(report); })}
       {item(labels.redo, () => { void data.redo().catch(report); })}
       {options?.contextMenu?.map(action => item(action.label, () => runMenuAction(action, menu.point), action.id))}
