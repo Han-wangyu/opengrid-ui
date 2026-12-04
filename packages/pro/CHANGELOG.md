@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.25
+
+### Patch Changes
+
+- Reuse the layout's indexed header row count for viewport calculations. Warm scrolling no longer calls TanStack's full header-group accessor.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.25
+
 ## 0.1.24
 
 ### Patch Changes

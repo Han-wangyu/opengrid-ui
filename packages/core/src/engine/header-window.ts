@@ -8,7 +8,7 @@ interface HeaderPath<T> {
   parent: HeaderPath<T> | undefined;
 }
 
-interface HeaderIndex<T> {
+export interface HeaderIndex<T> {
   paths: ReadonlyMap<string, HeaderPath<T>>;
   rowCount: number;
 }
@@ -32,10 +32,12 @@ export function indexHeaders<T>(table: Table<T>): HeaderIndex<T> {
       columnIndex++;
     }
   }
-  for (const groups of [table.getLeftHeaderGroups(), table.getCenterHeaderGroups(), table.getRightHeaderGroups()]) {
+  const center = table.getCenterHeaderGroups();
+  const panes = [table.getLeftHeaderGroups(), center, table.getRightHeaderGroups()];
+  for (const groups of panes) {
     for (const header of groups[0]?.headers ?? []) add(header, 0);
   }
-  return { paths, rowCount: table.getHeaderGroups().length };
+  return { paths, rowCount: center.length };
 }
 
 export function windowHeaders<T>(index: HeaderIndex<T>, boxes: readonly ColumnBox[]) {

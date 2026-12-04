@@ -3,6 +3,19 @@ import { expect, test } from 'vitest';
 import { columnWindow, layoutColumns } from './geometry';
 import { indexHeaders, windowHeaders } from './header-window';
 
+test('preserves header depth with an empty center pane', () => {
+  const table = createTable({
+    data: [], columns: [{ id: 'group', columns: [{ id: 'pinned' }] }],
+    state: { columnPinning: { left: ['pinned'], right: [] } },
+    getCoreRowModel: getCoreRowModel(), onStateChange() {}, renderFallbackValue: null,
+  });
+  const index = indexHeaders(table);
+  const layout = layoutColumns([{ id: 'pinned', width: 100, pin: 'left' }]);
+  expect(index.rowCount).toBe(2);
+  expect(windowHeaders(index, layout.boxes).map(row => row.map(({ header }) => header.column.id)))
+    .toEqual([['group'], ['pinned']]);
+});
+
 test('clips nested headers to visible leaves and retains each pane’s logical column positions', () => {
   const table = createTable({
     data: [],

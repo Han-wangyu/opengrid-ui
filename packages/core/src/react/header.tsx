@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
-import type { Table } from '@tanstack/table-core';
 import type { PointerEvent } from 'react';
 import type { ColumnBox } from '../engine/geometry';
-import { indexHeaders, windowHeaders } from '../engine/header-window';
+import { windowHeaders } from '../engine/header-window';
+import type { HeaderIndex } from '../engine/header-window';
 import type { SortColumn } from '../engine/protocol';
 import { useHeaderReordering } from './header-reordering';
 import type { HeaderReordering } from './header-reordering';
@@ -11,7 +11,7 @@ import type { GridColumn } from './types';
 export const HEADER_HEIGHT = 36;
 
 interface HeaderProps<T> {
-  table: Table<T>;
+  headers: HeaderIndex<T>;
   boxes: readonly ColumnBox[];
   columns: ReadonlyMap<string, GridColumn<T>>;
   onWidth(id: string, width: number): void;
@@ -49,9 +49,8 @@ function SizeHandle({ id, label, width, min, max, change }: {
   />;
 }
 
-function GridHeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth, reorder }: HeaderProps<T>) {
-  const index = useMemo(() => indexHeaders(table), [table]);
-  const rows = useMemo(() => windowHeaders(index, boxes), [index, boxes]);
+function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, reorder }: HeaderProps<T>) {
+  const rows = useMemo(() => windowHeaders(headers, boxes), [headers, boxes]);
   const headerName = useCallback((id: string) => {
     const label = columns.get(id)?.header;
     return typeof label === 'string' ? label : id;
@@ -64,9 +63,9 @@ function GridHeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth, re
       onPointerCancel: (event: PointerEvent<HTMLDivElement>) => move.end(event, false),
     })}
   >
-    {rows.map((headers, row) => (
+    {rows.map((window, row) => (
       <div className="og-header-row" role="row" aria-rowindex={row + 1} key={row} style={{ height: HEADER_HEIGHT }}>
-        {headers.map(({ header, columnIndex, first, last }) => {
+        {window.map(({ header, columnIndex, first, last }) => {
           const definition = columns.get(header.column.id);
           if (!definition) return null;
           const leaf = !header.isPlaceholder && !header.subHeaders.length;

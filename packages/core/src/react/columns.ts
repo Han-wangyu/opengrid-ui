@@ -3,6 +3,7 @@ import type { ColumnDef, Table } from '@tanstack/table-core';
 import { useMemo } from 'react';
 import { createColumnOrder } from '../engine/column-order';
 import { layoutColumns } from '../engine/geometry';
+import { indexHeaders } from '../engine/header-window';
 import type { GridColumn } from './types';
 
 interface Compiled<T> {
@@ -56,10 +57,11 @@ export function useColumns<T>(columns: readonly GridColumn<T>[], widths: Readonl
   const moves = useMemo(() => order && createColumnOrder(columns, order), [columns, order]);
   const compiled = useMemo(() => definitionsFor(columns, moves), [columns, moves]);
   const table = useMemo(() => buildTable(compiled, widths), [compiled, widths]);
+  const headers = useMemo(() => indexHeaders(table), [table]);
   const layout = useMemo(() => layoutColumns([
     ...table.getLeftLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'left' as const })),
     ...table.getCenterLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: null })),
     ...table.getRightLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'right' as const })),
   ]), [table]);
-  return { table, layout, columnsById: compiled.lookup, moves };
+  return { table, headers, layout, columnsById: compiled.lookup, moves };
 }

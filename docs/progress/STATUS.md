@@ -245,6 +245,12 @@ On Apple M5 Pro with Chromium 159, a separate React 17 production fixture with 2
 
 The release candidate passed `pnpm verify:m4` with 98 unit tests, 57 Chromium tests, the React 17–19 packed matrix and native parity. The 500,000-row JS view measured 6.0 ms viewport paint p95. The JS and WASM scroll passes both reached 60 fps with zero blank frames and zero long tasks.
 
+## v0.1.25
+
+Core computes the viewport's header row count with the column layout, so scroll updates can reuse it without calling TanStack's full header-group accessor. A test covers a grouped grid with every column pinned and an empty center pane.
+
+Three alternating React 17 production runs on the same 24,002-column fixture measured 9.2 ms p95 for v0.1.24 and 1.0 ms for v0.1.25. The target header and cell were present after all 150 measured jumps in each version. `pnpm verify:m4` also passed with 99 unit tests, 57 Chromium tests, the packed compatibility matrix and native parity. [Raw samples and method](../benchmarks/wide-columns-v0.1.25.json)
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

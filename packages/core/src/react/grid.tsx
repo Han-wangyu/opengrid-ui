@@ -26,7 +26,7 @@ export function Grid<T>(props: GridProps<T>) {
   const orderControlled = reorder?.order !== undefined;
   const changeOrder = reorder?.onOrderChange;
   const [localOrder, setLocalOrder] = useState(reorder?.defaultOrder ?? EMPTY);
-  const { table, layout, columnsById, moves } = useColumns(columns, widths,
+  const { table, headers, layout, columnsById, moves } = useColumns(columns, widths,
     props.columnReordering ? reorder?.order ?? localOrder : undefined);
   const changeWidth = useCallback((id: string, width: number) => {
     const next = { ...widths, [id]: width };
@@ -43,7 +43,7 @@ export function Grid<T>(props: GridProps<T>) {
     },
   }, [moves, layout, element, reorder?.labels, orderControlled, changeOrder]);
   const viewColumnIds = useMemo(() => layout.boxes.map(box => box.id), [layout]);
-  const headerCount = table.getHeaderGroups().length;
+  const headerCount = headers.rowCount;
   const pinnedCount = pinnedTop.length + pinnedBottom.length;
   const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
   const dataIndex = headerCount + pinnedTop.length + 1;
@@ -98,7 +98,7 @@ export function Grid<T>(props: GridProps<T>) {
       <div className="og-scroll" data-og-scroll="" ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
         <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>
           <div className="og-sticky-top">
-            <HeaderRows table={table} boxes={boxes} columns={columnsById}
+            <HeaderRows headers={headers} boxes={boxes} columns={columnsById}
               sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth}
               reorder={headerReorder} />
             <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight}
