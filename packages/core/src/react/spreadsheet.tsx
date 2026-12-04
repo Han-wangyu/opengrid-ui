@@ -12,9 +12,11 @@ import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
 import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
-import { containingGrid, samePoint, useSheetFocus } from './sheet-focus';
+import { containingGrid, useSheetFocus } from './sheet-focus';
 import type { SheetFocusViewport } from './sheet-focus';
 import { useSheetClipboard } from './sheet-clipboard';
+import { useSheetGesture } from './sheet-gesture';
+import type { SheetDragViewport } from './sheet-gesture';
 
 const empty: readonly CellRange[] = [];
 const nativeControlSelector = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
@@ -25,6 +27,7 @@ interface SelectionViewport<T> extends SheetFocusViewport {
   columns: readonly string[];
   page: number;
   sheetRows: SheetRowOrder | undefined;
+  drag: SheetDragViewport;
   rowAt(point: CellPoint): GridRow<T> | undefined;
   ensure(point: CellPoint): void;
 }
@@ -36,31 +39,11 @@ interface Edit<T> {
   initialText: string | undefined;
 }
 
-interface Gesture {
-  base: readonly CellRange[];
-  range?: RangeBounds;
-  point: CellPoint;
-}
-
 function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
   const { currentTarget } = event;
   const target = event.target as Element;
   return !event.defaultPrevented && currentTarget.contains(target) && containingGrid(target) === containingGrid(currentTarget)
     && (allowControl || !target.closest(nativeControlSelector));
-}
-
-function atPointer(event: PointerEvent<HTMLDivElement>): CellPoint | undefined {
-  const grid = event.currentTarget;
-  const hit = grid.ownerDocument.elementFromPoint(event.clientX, event.clientY);
-  if (!hit || containingGrid(hit) !== grid) return undefined;
-  const target = hit.closest('[role=gridcell]');
-  const mount = target?.closest<HTMLElement>('[data-og-row-index]');
-  if (!target || !mount) return undefined;
-  const column = target.getAttribute('aria-colindex');
-  if (column === null) return undefined;
-  const anchor = target.getAttribute('aria-rowindex');
-  const shift = anchor === null ? 0 : Number(anchor) - Number(mount.getAttribute('aria-rowindex'));
-  return { row: Number(mount.dataset.ogRowIndex) + shift, column: Number(column) - 1 };
 }
 
 export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewport<T>) {
@@ -78,7 +61,6 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const [stats, setStats] = useState<RangeStats>();
   const [menu, setMenu] = useState<{ point: CellPoint; x: number; y: number }>();
   const menuElement = useRef<HTMLDivElement>(null);
-  const drag = useRef<Gesture>();
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
   const report = (error: unknown) => options?.onError?.(error);
@@ -90,6 +72,11 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     options?.onSelectionChange?.(next);
   }
 
+  const drag = useSheetGesture(viewport.drag, gesture => {
+    if (gesture.range) setFillPreview(fillBounds(gesture.range, gesture.point));
+    else set(selectRange(gesture.base, gesture.point, 'extend'));
+  });
+
   function begin(event: PointerEvent<HTMLElement>, point: CellPoint, fill = false) {
     if (!options || event.button !== 0 || !acceptsSheetEvent(event, fill)) return;
     event.preventDefault();
@@ -99,26 +86,18 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     const base = fill ? selections : selectRange(
       selections, point, event.shiftKey ? 'extend' : event.ctrlKey || event.metaKey ? 'add' : 'replace',
     );
-    drag.current = { base, point, ...(fill && primary && { range: bounds(primary) }) };
-    event.currentTarget.setPointerCapture(event.pointerId);
-    if (!fill) set(base);
+    if (drag.begin(event, point, base, fill && primary ? bounds(primary) : undefined) && !fill) set(base);
   }
 
-  function move(event: PointerEvent<HTMLDivElement>) {
-    const gesture = drag.current;
+  function cancelGesture(event: PointerEvent<HTMLDivElement>) {
+    if (drag.finish(event)) setFillPreview(undefined);
+  }
+
+  function end(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.finish(event);
     if (!gesture) return;
-    const point = atPointer(event);
-    if (!point || samePoint(point, gesture.point)) return;
-    gesture.point = point;
-    if (gesture.range) setFillPreview(fillBounds(gesture.range, point));
-    else set(selectRange(gesture.base, point, 'extend'));
-  }
-
-  function end(apply = true) {
-    const gesture = drag.current;
-    drag.current = undefined;
     setFillPreview(undefined);
-    if (apply && gesture?.range) {
+    if (gesture.range) {
       const original = gesture.range;
       const destination = fillBounds(original, gesture.point);
       void data.fill(original, destination).then(() => {
@@ -165,7 +144,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     const currentMerge = activeMerge ?? viewport.merges.at(point);
     const modifier = event.ctrlKey || event.metaKey;
     const key = event.key;
-    if (key === 'Escape') { setMenu(undefined); set([]); return; }
+    if (key === 'Escape') { drag.take(); setFillPreview(undefined); setMenu(undefined); set([]); return; }
     if (key === 'ContextMenu' || (event.shiftKey && key === 'F10')) {
       event.preventDefault();
       const cell = document.getElementById(cellId(point))?.getBoundingClientRect();
@@ -308,7 +287,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
 
   return {
     enabled: !!options, active, activeMerge, focus, cellId, labels, editing,
-    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), doubleClick, keydown, copyCells, pasteCells, context, renderEditor,
+    selected, filled, canFill, begin, move: drag.move, end, cancelGesture, doubleClick, keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>
       {stats.average !== null && <>

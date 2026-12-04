@@ -1,8 +1,8 @@
 import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
-import { indexCellSpans } from '../engine/cell-spans';
+import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
 import { columnAt, columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
-import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
+import { variableRowAt, variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { useColumns } from './columns';
@@ -49,8 +49,8 @@ export function Grid<T>(props: GridProps<T>) {
   const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
   const dataIndex = headerCount + pinnedTop.length + 1;
   const length = source?.length ?? rows.length;
-  const bodyWindow = (overscan: number) => offsets ? variableRowWindow(offsets, availableHeight, viewport.top, overscan)
-    : rowWindow(length, rowHeight, availableHeight, viewport.top, overscan);
+  const bodyWindow = (overscan: number, scrollTop = viewport.top) => offsets ? variableRowWindow(offsets, availableHeight, scrollTop, overscan)
+    : rowWindow(length, rowHeight, availableHeight, scrollTop, overscan);
   const range = bodyWindow(3);
   const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
   const scrollAt = (index: number) => offsets ? variableRowOffset(index, offsets, availableHeight)
@@ -91,6 +91,21 @@ export function Grid<T>(props: GridProps<T>) {
 
   const sheet = useSpreadsheet(gridData, {
     rows: length, columns: viewColumnIds, merges, sheetRows,
+    drag: {
+      scroller: element, top: headerCount * HEADER_HEIGHT + pinnedTop.length * rowHeight,
+      bottom: pinnedBottom.length * rowHeight, left: layout.leftWidth, right: layout.rightWidth,
+      pointAt(x, y) {
+        if (!element) return;
+        const column = columnAt(layout, element.scrollLeft, element.clientWidth, x);
+        if (!column) return;
+        const window = bodyWindow(0, element.scrollTop);
+        const position = offsetAt(window.start) + element.scrollTop - window.top + y;
+        const row = offsets ? variableRowAt(offsets, position) : Math.floor(position / rowHeight);
+        if (row < 0 || row >= length || nodes?.[row]?.detail) return;
+        const point = { row, column: column.index };
+        return mergeAnchor(point, merges.at(point));
+      },
+    },
     page: Math.max(1, Math.floor(availableHeight / rowHeight)),
     entry: entryCell,
     canFocus({ row, column }) { return row >= 0 && row < length && !!layout.boxes[column] && !nodes?.[row]?.detail; },
@@ -133,6 +148,7 @@ export function Grid<T>(props: GridProps<T>) {
         tabIndex: 0, 'aria-activedescendant': activeId, 'aria-multiselectable': true,
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
         onPointerMove: sheet.move, onPointerUp: sheet.end, onPointerCancel: sheet.cancelGesture,
+        onLostPointerCapture: sheet.cancelGesture,
       })}
     >
       <div className="og-scroll" data-og-scroll="" tabIndex={sheet.enabled ? -1 : undefined}

@@ -85,9 +85,9 @@ it('hits the virtual center and fixed panes at their displayed coordinates', () 
     { id: 'b', width: 140, pin: null },
     { id: 'right', width: 90, pin: 'right' },
   ]);
-  expect(columnAt(layout, 120, 290, 10)).toEqual({ id: 'left', offset: 10 });
-  expect(columnAt(layout, 120, 290, 80)).toEqual({ id: 'b', offset: 200 });
-  expect(columnAt(layout, 120, 290, 200)).toEqual({ id: 'right', offset: 340 });
+  expect(columnAt(layout, 120, 290, 10)).toEqual({ id: 'left', offset: 10, index: 0 });
+  expect(columnAt(layout, 120, 290, 80)).toEqual({ id: 'b', offset: 200, index: 2 });
+  expect(columnAt(layout, 120, 290, 200)).toEqual({ id: 'right', offset: 340, index: 3 });
   expect(columnAt(layout, 0, 500, 365)).toBeUndefined();
   expect(columnAt(layout, 0, 500, 501)).toBeUndefined();
   expect(columnAt(layout, 0, 500, -1)).toBeUndefined();

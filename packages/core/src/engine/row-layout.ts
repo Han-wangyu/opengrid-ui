@@ -22,6 +22,11 @@ function lowerBound(offsets: Float64Array, target: number) {
   return low;
 }
 
+export function variableRowAt(offsets: Float64Array, position: number) {
+  const edge = lowerBound(offsets, position);
+  return offsets[edge] === position ? edge : edge - 1;
+}
+
 export function variableRowWindow(offsets: Float64Array, viewport: number, scrollTop: number, overscan: number): RowWindow {
   const length = offsets.length - 1;
   const logicalHeight = offsets[length]!;
@@ -30,8 +35,7 @@ export function variableRowWindow(offsets: Float64Array, viewport: number, scrol
   const logicalTravel = Math.max(0, logicalHeight - viewport);
   const physical = Math.max(0, Math.min(travel, scrollTop));
   const scroll = travel > 0 ? physical * (logicalTravel / travel) : 0;
-  const firstEdge = lowerBound(offsets, scroll);
-  const first = offsets[firstEdge] === scroll ? firstEdge : firstEdge - 1;
+  const first = variableRowAt(offsets, scroll);
   const start = Math.max(0, first - overscan);
   const end = Math.min(length, lowerBound(offsets, scroll + viewport) + overscan);
   return { start, end, height, top: physical - scroll + offsets[start]! };
