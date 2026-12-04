@@ -303,3 +303,7 @@ On Apple M5 Pro with Chromium 159, skipping constant radix bytes lowered WASM p9
 Signed data bars now share a zero position and extend in opposite directions. Empty and zero-valued cells show no bar. Line and area sparklines retain isolated observations alongside gaps, and zero-height columns stay blank.
 
 The packed React 17 tests sample rendered pixels for both regressions. The live formula example shows a signed data bar when quarter amounts change. The cases passed in Chromium, Firefox, WebKit, and through Bun. [Chart contract](../specs/charts.spec.md)
+
+## v0.1.28
+
+The release combines the inline chart corrections with faster native numeric sorting and the five-million-row Worker verification. [Release procedure](../releasing.md)

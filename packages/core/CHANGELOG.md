@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.28
+
+### Patch Changes
+
+- Draw signed data bars from a common zero position and show isolated line and area sparkline values. Skip constant bytes in WASM radix sorting and verify sorting and filtering over five million rows in both Workers.
+
 ## 0.1.27
 
 ### Patch Changes
