@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.38
+
+### Patch Changes
+
+- Scroll spreadsheet selections and fill handles across virtual windows. Keep the pointer on the owning grid and commit a completed fill as one undoable edit.
+
 ## 0.1.37
 
 ### Patch Changes
