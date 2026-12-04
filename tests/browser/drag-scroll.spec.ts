@@ -15,6 +15,10 @@ for (const engine of ['js', 'wasm']) {
     const revenue = (row: number) => grid.locator(`[data-og-row-index="${row}"] [data-og-col-id="revenue"]`);
     await expect(revenue(0)).toBeVisible();
     const first = await revenue(0).textContent();
+    await scroll.evaluate(node => { node.scrollTop = 350; });
+    await expect(revenue(24)).toBeVisible();
+    const original = await revenue(24).textContent();
+    await scroll.evaluate(node => { node.scrollTop = 0; });
     await revenue(0).click();
     const handle = await center(revenue(0).getByRole('button', { name: 'Fill selection' }));
     const cell = await center(revenue(0));
@@ -30,12 +34,13 @@ for (const engine of ['js', 'wasm']) {
     const row = await preview.evaluate(node => Number(node.closest('[data-og-row-index]')!.getAttribute('data-og-row-index')));
     expect(row).toBeGreaterThan(24);
     await page.mouse.up();
-    await expect(revenue(row)).toHaveText(first!);
     await expect(grid).toBeFocused();
+    await scroll.evaluate(node => { node.scrollTop = 350; });
+    await expect(revenue(24)).toHaveText(first!);
     await page.keyboard.press('Control+z');
-    await expect(revenue(row)).not.toHaveText(first!);
+    await expect(revenue(24)).toHaveText(original!);
     await page.keyboard.press('Control+Shift+z');
-    await expect(revenue(row)).toHaveText(first!);
+    await expect(revenue(24)).toHaveText(first!);
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }
