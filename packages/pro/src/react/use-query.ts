@@ -75,7 +75,7 @@ export function useQuery<T>(props: ProGridProps<T>) {
     if (host.pageData) return host.pageData.refresh?.();
     if (host.request || host.source) return controller.dispatch({}, 'refresh');
     local.invalidate();
-    controller.reload();
+    controller.reload('refresh');
   }
   return { controller, state, refresh };
 }

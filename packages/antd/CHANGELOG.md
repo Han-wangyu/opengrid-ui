@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.20
+
+### Patch Changes
+
+- Combine saved query fields, live URL values and controlled props in the first ProGrid request. Preserve drafts and split controlled confirmations during startup.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.20
+
 ## 0.1.19
 
 ### Patch Changes

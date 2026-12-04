@@ -69,7 +69,7 @@ function queryKey(query: GridQuery): string {
 
 export interface QueryController<T> extends ExternalStore<QuerySnapshot<T>> {
   activate(): () => void;
-  reload(): void;
+  reload(reason?: 'provider' | 'refresh'): void;
   control(controlled: QueryPatch): void;
   dispatch(patch: QueryPatch, reason: QueryReason): void;
   filterColumn(id: string, values: FilterValues): void;
@@ -92,7 +92,8 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   const countRequest = requestSlot();
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let subscribers = 0;
-  let restoring = false;
+  let initialized = false;
+  let restoration: { timer: ReturnType<typeof setTimeout> } | undefined;
   let pending: QueryIntent | undefined;
 
   function clearDebounce() {
@@ -126,6 +127,38 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     if (started) store.update(snapshot => ({ ...snapshot, counts: { ...snapshot.counts, status: 'loading', error: undefined } }));
   }
 
+  function initialQuery(saved?: QueryPatch | null): GridQuery {
+    // Partially acknowledged fields still belong to the pending intent.
+    const accepted = pending && pick(store.getSnapshot().query, pending.fields);
+    return { ...base, ...saved, ...history?.read(), ...controlled, ...accepted };
+  }
+
+  function initialDraft(next: GridQuery): GridQuery['filters'] {
+    const { draft, query: current } = store.getSnapshot();
+    return filterKey(draft) === filterKey(current.filters) ? next.filters : draft;
+  }
+
+  function cancelRestoration() {
+    clearTimeout(restoration?.timer);
+    restoration = undefined;
+  }
+
+  function start(next: GridQuery, draft = initialDraft(next)) {
+    initialized = true;
+    cancelRestoration();
+    history?.write(next, 'replace');
+    store.update(snapshot => ({ ...snapshot, query: next, draft }));
+    load(next);
+    loadCounts(next);
+  }
+
+  function previewInitial() {
+    const next = initialQuery();
+    if (queryKey(next) === queryKey(store.getSnapshot().query)) return;
+    const draft = initialDraft(next);
+    store.update(snapshot => ({ ...snapshot, query: next, draft }));
+  }
+
   function commit(next: GridQuery, reason: QueryReason, column?: string) {
     const state = store.getSnapshot();
     const changed = queryKey(next) !== queryKey(state.query);
@@ -133,6 +166,10 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     const filtersChanged = filterKey(next.filters) !== filterKey(state.query.filters);
     const draft = column !== undefined ? replaceFilter(state.draft, column, filterValues(next.filters, column))
       : filtersChanged ? next.filters : state.draft;
+    if (!initialized) {
+      start(next, draft);
+      return;
+    }
     store.update(snapshot => ({ ...snapshot, query: next, draft }));
     if (changed && reason !== 'history') history?.write(next, 'push');
     load(next);
@@ -161,6 +198,10 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   }
 
   function commitControlled(patch: QueryPatch) {
+    if (!initialized) {
+      previewInitial();
+      return;
+    }
     const current = store.getSnapshot().query;
     const next = { ...current, ...patch };
     if (controlled.pagination === undefined && !same(queryView(next), queryView(current))) {
@@ -198,25 +239,17 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   }
 
   function initialize() {
-    const start = (initial: GridQuery) => {
-      history?.write(initial, 'replace');
-      store.update(snapshot => ({ ...snapshot, query: initial, draft: initial.filters }));
-      load(initial);
-      loadCounts(initial);
-    };
-    if (!options.restoreQuery) {
-      start(store.getSnapshot().query);
+    const { restoreQuery, restoreTimeoutMs = 180 } = options;
+    if (!restoreQuery) {
+      start(initialQuery());
       return;
     }
-    restoring = true;
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<null>(resolve => { timeout = setTimeout(() => resolve(null), options.restoreTimeoutMs ?? 180); });
-    const read = Promise.resolve().then(options.restoreQuery).catch(() => null);
-    void Promise.race([deadline, read]).then(result => {
-      clearTimeout(timeout);
-      restoring = false;
-      if (subscribers && store.getSnapshot().status === 'idle') start({ ...base, ...result, ...history?.read(), ...controlled });
-    });
+    const attempt = { timer: setTimeout(() => finish(null), restoreTimeoutMs) };
+    restoration = attempt;
+    function finish(saved: QueryPatch | null) {
+      if (restoration === attempt && subscribers) start(initialQuery(saved));
+    }
+    void Promise.resolve().then(restoreQuery).then(finish, () => finish(null));
   }
 
   function submit() {
@@ -227,13 +260,23 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
     ...store,
     activate() {
       subscribers++;
-      if (subscribers === 1 && !restoring && store.getSnapshot().status === 'idle') initialize();
-      const unlisten = history?.listen(() => dispatch({ ...base, ...history.read() }, 'history'));
+      const { status, query: current } = store.getSnapshot();
+      if (subscribers === 1 && status === 'idle') {
+        if (initialized) {
+          load(current);
+          loadCounts(current);
+        } else if (!restoration) initialize();
+      }
+      const unlisten = history?.listen(() => {
+        if (initialized) dispatch({ ...base, ...history.read() }, 'history');
+        else previewInitial();
+      });
       return () => {
         unlisten?.();
         subscribers--;
         queueMicrotask(() => {
           if (subscribers !== 0) return;
+          cancelRestoration();
           clearDebounce();
           queryRequest.cancel();
           countRequest.cancel();
@@ -242,7 +285,8 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
         });
       };
     },
-    reload() {
+    reload(reason = 'provider') {
+      if (!initialized && reason === 'provider') return;
       queryRequest.cancel();
       dispatch({}, 'refresh');
     },
@@ -262,6 +306,6 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
       store.update(snapshot => ({ ...snapshot, draft: base.filters }));
       dispatch({ filters: base.filters }, 'submit');
     },
-    retryCounts() { loadCounts(store.getSnapshot().query); },
+    retryCounts() { if (initialized) loadCounts(store.getSnapshot().query); },
   };
 }

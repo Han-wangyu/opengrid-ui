@@ -192,6 +192,14 @@ The Ant Design adapter applies the theme and popup container through one ConfigP
 
 The packed React 17 development test reproduces the warning on v0.1.18 and verifies all three theme modes on the candidate. The candidate passed `pnpm verify:m4` with 81 unit tests and 52 Chromium tests. The three CSS variable scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.20
+
+The first ProGrid commit merges saved filters, the current URL and the latest controlled values before loading rows and counts. The startup controller preserves linked pagination, unapplied form edits and pending controlled confirmations. The restore deadline and an explicit query can each end the wait, and the first commit replaces the URL.
+
+The packed React 17 / Arco and React 19 / Ant Design scenarios switch data providers while a saved search is pending. Both keep page two and commit one request, one count and one URL replacement. A separate React 19 development run observes two StrictMode effect setups and one saved query read.
+
+The release candidate passed `pnpm verify:m4` with 87 unit tests, 54 Chromium tests, the React 17–19 packed matrix, native parity and both scroll gates. The two startup scenarios also passed in Firefox, WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

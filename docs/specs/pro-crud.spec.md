@@ -1,6 +1,10 @@
 # Pro CRUD contract
 
-Initialize query state atomically from controlled props, valid URL fields and defaults in that order. Column preferences restore asynchronously without delaying the first request. User edits to the form are drafts until submit or debounced auto-search. Changing a tab or filters resets the page in the same commit.
+Initialize each query field from controlled props first, followed by valid URL fields, the saved query, and defaults. The initial query replaces the current browser history entry. Column preferences restore asynchronously alongside the first request.
+
+Providing `persistence.restoreQuery` lets Pro wait for a saved query. Set `persistence.queryRestoreTimeoutMs` to change the default 180 ms deadline. While it waits, Pro collects the latest controlled props and URL values and uses the current rows provider at the first commit. A rejected or late restoration falls back to the other sources. A user action that commits a query can start loading earlier. The first committed query also starts the independent category count request.
+
+User edits to the form are drafts until submit or debounced auto-search. Pending edits survive the initial restore. Changing a tab or filters resets the page in the same commit.
 
 Controlled fields emit change requests. A query intent that changes several controlled fields waits for all of them to be confirmed. Each confirmation may arrive in a separate render. A value the host has already supplied counts as confirmed. The query and URL then update together. An unrelated host update can commit while confirmation is pending. A host value outside the proposal and its previous values supersedes the pending intent. Deduplicate identical in-flight keys. Abort superseded requests and accept responses only from the current generation. Counts have their own request state and retry. React StrictMode's repeated effects share the same initial request.
 
@@ -10,7 +14,7 @@ Support column widths, visibility, pinning, order and density preferences, query
 
 Each visible category level has one stop in the normal tab order. Use the horizontal arrow keys to move focus and request the adjacent category, wrapping at the ends. Home and End move to the first or last category. Tab enters a visible child level at its selected category or its first item. The grid panel is labelled by the most specific selected category.
 
-Focus can move before the host accepts a category. A controlled value determines selection and which results are requested. A host-driven change to the category, filters, or sort order returns to page one when Pro owns pagination. A host-controlled page remains authoritative.
+Focus can move before the host accepts a category. A controlled value determines selection and which results are requested. After initialization, a host-driven change to the category, filters, or sort order returns to page one when Pro owns pagination. A host-controlled page remains authoritative.
 
 ## Column filters
 

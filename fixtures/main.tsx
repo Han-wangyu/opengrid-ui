@@ -5,6 +5,7 @@ import { ThemeFixtures } from './theme';
 import { AntdCssVariablesFixture } from './antd-cssvars';
 import { CrudFixtures } from './crud';
 import { ControlledQueryFixture } from './controlled-query';
+import { QueryStartupFixture } from './query-startup';
 import { SheetFixture } from './sheet';
 import { SchemaSheetFixture } from './schema-sheet';
 import { EnterpriseFixture } from './enterprise';
@@ -44,6 +45,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
   : flags.has('controlled-query') ? <React.StrictMode><ControlledQueryFixture antd={flags.get('controlled-query') === 'antd'} /></React.StrictMode>
+  : flags.has('query-startup') ? <React.StrictMode><QueryStartupFixture antd={flags.get('query-startup') === 'antd'} /></React.StrictMode>
   : flags.has('antd-cssvars') ? <AntdCssVariablesFixture reversed={flags.has('reverse')} variables={flags.get('antd-cssvars') !== 'off'} />
   : flags.has('crud') ? <React.StrictMode><CrudFixtures scenario={flags.get('crud')} /></React.StrictMode>
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
