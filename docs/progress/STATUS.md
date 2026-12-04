@@ -178,6 +178,14 @@ Controller tests verify an acknowledged page reused by a newer intent, accepted 
 
 The release candidate passed `pnpm verify:m4` with 81 unit tests, 49 Chromium tests, the packed React 17–19 matrix, native parity, and both scroll gates. Both new browser scenarios passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.18
+
+React 17 Ant Design hosts with CSS variables enabled can mount explicit light and dark grid themes together. Each override gets a stable instance key, retains the host's variable prefix, and passes its key to native controls and tooltips. Host mode inherits the host key.
+
+The packed React 17 / Ant Design 5.29.3 fixture verifies the native backgrounds and grid tokens in both mount orders, the tooltip scope, and a theme change that keeps the same instance key. The React 19 CSS-variable path and Ant Design 5.0 theme path are also verified.
+
+The release candidate passed `pnpm verify:m4` with 81 unit tests, 51 Chromium tests, the packed React 17–19 matrix, native parity, and both scroll gates. Both new browser scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

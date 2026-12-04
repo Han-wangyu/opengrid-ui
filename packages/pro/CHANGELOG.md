@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.18
+
+### Patch Changes
+
+- Isolate Ant Design CSS variable theme overrides in React 17 hosts.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.18
+
 ## 0.1.17
 
 ### Patch Changes

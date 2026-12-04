@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.18
+
+### Patch Changes
+
+- Isolate Ant Design CSS variable theme overrides in React 17 hosts.
+
 ## 0.1.17
 
 ### Patch Changes

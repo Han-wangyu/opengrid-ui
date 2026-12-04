@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, Message, Modal, Tooltip } from '@arco-design/web-react';
 import { AntHost } from './antd-host';
 import { ThemeFixtures } from './theme';
+import { AntdCssVariablesFixture } from './antd-cssvars';
 import { CrudFixtures } from './crud';
 import { ControlledQueryFixture } from './controlled-query';
 import { SheetFixture } from './sheet';
@@ -43,6 +44,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
   : flags.has('controlled-query') ? <React.StrictMode><ControlledQueryFixture antd={flags.get('controlled-query') === 'antd'} /></React.StrictMode>
+  : flags.has('antd-cssvars') ? <AntdCssVariablesFixture reversed={flags.has('reverse')} variables={flags.get('antd-cssvars') !== 'off'} />
   : flags.has('crud') ? <React.StrictMode><CrudFixtures scenario={flags.get('crud')} /></React.StrictMode>
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />

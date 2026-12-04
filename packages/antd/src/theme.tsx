@@ -1,8 +1,10 @@
-import React, { useContext, useRef } from 'react';
+import React, { useContext, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfigProvider, theme, Tooltip } from 'antd';
 import { GridEnvironmentProvider, localeFromHost, ProGrid as BaseGrid } from '@opengrid-ui/pro';
 import type { GridLocale, GridTokens, ProGridProps, ThemeMode } from '@opengrid-ui/pro';
+
+let nextThemeKey = 0;
 
 interface ThemeProps {
   children: ReactNode;
@@ -41,8 +43,13 @@ function Scope({ children, locale, tokens }: Pick<ThemeProps, 'children'> & {
 
 export function AntdGridTheme({ children, mode = 'host', locale, tokens }: ThemeProps) {
   const host = useContext(ConfigProvider.ConfigContext);
+  const [themeKey] = useState(() => 'css-var-og-antd-' + ++nextThemeKey);
+  const legacyCssVariables = React.version.startsWith('17.') && host.theme && 'cssVar' in host.theme && !!host.theme.cssVar;
   const config = mode === 'host' ? {} : {
-    theme: { algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm },
+    theme: {
+      algorithm: mode === 'dark' ? theme.darkAlgorithm : theme.defaultAlgorithm,
+      ...(legacyCssVariables && { cssVar: { key: themeKey } }),
+    },
   };
   return <ConfigProvider {...config}>
     <Scope locale={locale ?? localeFromHost(host.locale?.locale)} tokens={tokens}>{children}</Scope>
