@@ -61,6 +61,7 @@ export async function matrix() {
       cp('fixtures/column-order.tsx', resolve(cwd, 'column-order.tsx')),
       cp('fixtures/pro-column-order.tsx', resolve(cwd, 'pro-column-order.tsx')),
       cp('fixtures/workbook-export.tsx', resolve(cwd, 'workbook-export.tsx')),
+      cp('fixtures/worker-checkpoint.tsx', resolve(cwd, 'worker-checkpoint.tsx')),
       cp('fixtures/server-tree.tsx', resolve(cwd, 'server-tree.tsx')),
       cp('fixtures/host-page.tsx', resolve(cwd, 'host-page.tsx')),
       cp('fixtures/crud.tsx', resolve(cwd, 'crud.tsx')),

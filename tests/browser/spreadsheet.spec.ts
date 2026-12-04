@@ -19,6 +19,12 @@ for (const engine of ['js', 'wasm']) {
   });
 }
 
+test('@m3 restores the submitted dataset, sort and edit when a packed host reuses their inputs', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?worker-checkpoint');
+  await page.getByRole('button', { name: 'Reuse host inputs and restart Worker' }).click();
+  await expect(page.getByLabel('Recovery result')).toHaveText('[[5,10,20],[5,10,20]]');
+});
+
 async function sortedPaste(page: Page, engine: string) {
   await page.goto(`/benchmark/?sheet&engine=${engine}`);
   const grid = page.getByRole('grid', { name: 'Benchmark grid' });

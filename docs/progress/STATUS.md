@@ -223,6 +223,14 @@ The XLSX writer preserves carriage returns, XML control characters and literal e
 
 An XlsxWriter-generated fixture verifies the documentation import workflow with line endings, literal escape tokens and multilingual rich text. The release candidate passed `pnpm verify:m4` with 89 unit tests, 55 Chromium tests, the React 17–19 packed matrix, and native parity. The new browser case also passed in Firefox, WebKit and through Bun 1.4.4. [Workbook text contract](../specs/excel.spec.md)
 
+## v0.1.22
+
+Recovering Workers capture the submitted dataset, view definitions, edit values and read ranges. Reusing host buffers and parameters preserves the accepted rows and sort after a restart. A lost acknowledgement retries the same edit values with the same transaction ID.
+
+The packed React 17 browser fixture reuses the host buffers before restarting its Worker. The release candidate passed `pnpm verify:m4` with 92 unit tests, 56 Chromium tests, the React 17–19 packed matrix and native parity. The new fixture also passed in Firefox, WebKit and through Bun 1.4.4.
+
+On Apple M5 Pro with Node 22.23.5 and Chromium 159.0.8154.6, the 500,000-row editable benchmark ingested the dataset and opened its first view in 42.8 ms p95 with JS and 43.9 ms p95 with WASM. The v0.1.21 runs measured 42.1 ms and 43.8 ms. Each engine and release used five measured loads after one warm-up. [Recovery contract](../specs/wasm-protocol.spec.md)
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

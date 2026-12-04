@@ -12,6 +12,8 @@ Rust, WebAssembly and JavaScript share acceptance cases. The Rust path uses owne
 
 If the Worker transport fails after an edit was applied but before its ACK reaches the caller, the recovering client replays the confirmed log and resubmits the interrupted transaction with the same ID. The spreadsheet receives one ACK and can undo the whole batch.
 
+`createRecoveringWorkerEngine` captures command inputs when the caller submits them. It keeps an owned copy of the last accepted dataset and the accepted view definitions and edit batches. Applications can reuse their typed arrays, row IDs and command parameters after calling the engine. The one dataset copy on reset supplies the restart checkpoint. A window read uses the range and columns supplied at submission even if earlier commands are still queued.
+
 The v1 expression subset and typed errors are recorded in [ADR 0005](../adr/0005-optional-enterprise-engines.md). JavaScript and Rust/WASM run the same contract cases with stable ordering, filtered windows, transaction replay, resets and revision conflicts. Numeric columns stay in WASM memory across repeated sorts. Column edits update the native numeric data before sorting or filtering, while mixed data uses the JavaScript comparator.
 
 The numeric aggregation kernel accepts one column and one group index per row. It returns finite-value counts, sums and extrema for each group. [Pivot sessions](analytics.spec.md#native-numeric-aggregation) reuse that group table to construct the report while preserving record counts and sparse intersections.

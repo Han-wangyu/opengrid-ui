@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.22
+
+### Patch Changes
+
+- Capture recovering Worker inputs at submission so restarts and transport retries preserve accepted data, view definitions, and edit values even when the host reuses its arrays.
+
 ## 0.1.21
 
 ### Patch Changes

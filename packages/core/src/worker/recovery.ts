@@ -1,6 +1,6 @@
 import { createWorkerEngine, WorkerTransportError } from './client';
 import type { WorkerEngineOptions } from './client';
-import type { ComputeEngine, ComputeView, Dataset, EditBatch } from '../engine/protocol';
+import type { ComputeEngine, ComputeView, Dataset, EditBatch, ViewportRange } from '../engine/protocol';
 
 export interface RecoveringWorkerOptions extends Omit<WorkerEngineOptions, 'transferDataset' | 'initialEpoch'> {
   onRestart?(): void;
@@ -8,6 +8,10 @@ export interface RecoveringWorkerOptions extends Omit<WorkerEngineOptions, 'tran
 
 export interface RecoveringEngine extends ComputeEngine {
   restart(): Promise<void>;
+}
+
+function copyRange({ rowRange: [start, end], columnIds }: ViewportRange): ViewportRange {
+  return { rowRange: [start, end], columnIds: columnIds.slice() };
 }
 
 export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = {}): RecoveringEngine {
@@ -19,6 +23,13 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
   let tail: Promise<unknown> = Promise.resolve();
   let disposed = false;
   let epoch = 0;
+
+  function clearCheckpoint() {
+    checkpoint = undefined;
+    confirmed.length = 0;
+    confirmedIds.clear();
+    views.clear();
+  }
 
   async function restore() {
     worker.dispose();
@@ -46,26 +57,43 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
   }
 
   return {
-    reset(dataset) {
+    async reset(input) {
+      const dataset: Dataset = {
+        ...input,
+        columns: Object.fromEntries(Object.entries(input.columns).map(([id, cells]) => [id, cells.slice()])),
+        ...(input.rowIds && { rowIds: input.rowIds.slice() }),
+      };
       return enqueue(async engine => {
         await engine.reset(dataset);
         epoch++;
+        clearCheckpoint();
         checkpoint = dataset;
-        views.clear();
-        confirmed.length = 0;
-        confirmedIds.clear();
       });
     },
-    view(id, view) {
+    view(id, { sort, filters }) {
+      const view: ComputeView = {
+        ...(sort && { sort: sort.map(column => ({ ...column })) }),
+        ...(filters && { filters: filters.map(({ id, values }) => ({ id, values: values.slice() })) }),
+      };
       return enqueue(async engine => {
         const result = await engine.view(id, view);
         views.set(id, view);
         return result;
       });
     },
-    window(query) { return enqueue(engine => engine.window(query)); },
-    summarize(query) { return enqueue(engine => engine.summarize(query)); },
-    edit(batch) {
+    window(query) {
+      const request = { ...query, ...copyRange(query) };
+      return enqueue(engine => engine.window(request));
+    },
+    summarize(query) {
+      const selection = { ...query, ranges: query.ranges.map(copyRange) };
+      return enqueue(engine => engine.summarize(selection));
+    },
+    edit(input) {
+      const batch: EditBatch = input.mode === 'cells'
+        ? { ...input, changes: input.changes.map(patch => ({ ...patch })) }
+        : { ...input, changes: input.changes.map(({ columnId, rowIds, values }) =>
+          ({ columnId, rowIds: rowIds.slice(), values: values.slice() })) };
       return enqueue(async engine => {
         const ack = await engine.edit(batch);
         if (!confirmedIds.has(batch.txId)) {
@@ -76,6 +104,10 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
       });
     },
     restart() { return enqueue(restore, false); },
-    dispose() { disposed = true; worker.dispose(); },
+    dispose() {
+      disposed = true;
+      worker.dispose();
+      void tail.then(clearCheckpoint);
+    },
   };
 }

@@ -16,6 +16,7 @@ import { ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
 import { WorkbookExportFixture } from './workbook-export';
+import { WorkerCheckpointFixture } from './worker-checkpoint';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
 import '@opengrid-ui/core/styles.css';
@@ -42,6 +43,7 @@ const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrderFixture controlled={flags.get('column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
+  : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
   : flags.has('controlled-query') ? <React.StrictMode><ControlledQueryFixture antd={flags.get('controlled-query') === 'antd'} /></React.StrictMode>
