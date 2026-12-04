@@ -5,6 +5,7 @@
 ### Patch Changes
 
 - Keep the active spreadsheet row visible below sticky headers and above pinned summaries. Keyboard navigation uses the nearest scroll offset for fixed and variable heights, including compressed scroll tracks.
+- Update the bundled workbook compression dependency to `fflate` 0.8.3. [Upstream advisory](https://github.com/advisories/GHSA-px8p-9vwx-vf98)
 
 ## 0.1.32
 
