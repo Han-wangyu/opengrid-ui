@@ -39,8 +39,13 @@ test('@m2 reads a deep link and suppresses stale A to B to A results', async ({ 
     { tab: 'all', page: 2, aborted: true }, { tab: 'open', page: 1, aborted: true }, { tab: 'all', page: 1, aborted: false },
   ]);
   await expect(panel.getByRole('tab', { name: 'Open records3' })).toBeVisible();
-  await page.waitForTimeout(500);
-  await expect(panel.getByRole('gridcell', { name: /Lumen \/ request 3/ })).toBeVisible();
+  for (const sequence of [2, 1]) {
+    await page.evaluate(async value => {
+      window.__releaseCrudReply!(value);
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }, sequence);
+    await expect(panel.getByRole('gridcell', { name: /Lumen \/ request 3/ })).toBeVisible();
+  }
 });
 
 test('@m2 navigates nested categories with the keyboard and resets paging and scroll', async ({ page }) => {

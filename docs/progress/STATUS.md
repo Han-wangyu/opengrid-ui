@@ -251,6 +251,8 @@ Core computes the viewport's header row count with the column layout, so scroll 
 
 Three alternating React 17 production runs on the same 24,002-column fixture measured 9.2 ms p95 for v0.1.24 and 1.0 ms for v0.1.25. The target header and cell were present after all 150 measured jumps in each version. `pnpm verify:m4` also passed with 99 unit tests, 57 Chromium tests, the packed compatibility matrix and native parity. [Raw samples and method](../benchmarks/wide-columns-v0.1.25.json)
 
+The out-of-order query fixture now holds and releases stale replies explicitly. `pnpm verify:m5` passed with the public v0.1.25 tarballs and the deployed documentation. The isolated React 17 / Arco 2.62.1 legacy host passed with the same published packages.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

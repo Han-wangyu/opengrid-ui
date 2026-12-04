@@ -50,15 +50,29 @@ const nestedCounts = async () => ({ all: 4, open: 3, priority: 2, standard: 1, c
 
 const calls: { query: GridQuery; signal: AbortSignal }[] = [];
 const controlledCalls: GridQuery[] = [];
-declare global { interface Window { __opengridCrud?: typeof calls; categoryControl?: typeof controlledCalls } }
+const raceReplies = new Map<number, () => void>();
+function releaseRaceReply(sequence: number) {
+  const reply = raceReplies.get(sequence);
+  raceReplies.delete(sequence);
+  reply?.();
+}
+declare global {
+  interface Window {
+    __opengridCrud?: typeof calls;
+    __releaseCrudReply?: typeof releaseRaceReply;
+    categoryControl?: typeof controlledCalls;
+  }
+}
 window.__opengridCrud = calls;
+window.__releaseCrudReply = releaseRaceReply;
 window.categoryControl = controlledCalls;
 
 const request: GridRequest<RecordRow> = async (query, { signal }) => {
   calls.push({ query, signal });
   const sequence = calls.length;
   const race = new URLSearchParams(location.search).has('race');
-  await new Promise(resolve => setTimeout(resolve, race ? sequence === 1 ? 450 : sequence === 2 ? 180 : 5 : 5));
+  if (race && sequence <= 2) await new Promise<void>(resolve => raceReplies.set(sequence, resolve));
+  else await new Promise(resolve => setTimeout(resolve, 5));
   return queryRows(query, race ? sequence : undefined);
 };
 
