@@ -35,3 +35,21 @@ export function MergedWindowFixture({ scaled }: { scaled: boolean }) {
     <output aria-label="Committed edit">{edit}</output>
   </>;
 }
+
+const keyboardColumns: GridColumn<number>[] = [
+  columns[0]!,
+  { id: 'group', header: 'Fields', columns: columns.slice(1, 3) },
+  columns[columns.length - 1]!,
+];
+const initialFocus = { row: 1, column: 1 };
+
+export function KeyboardWindowFixture({ mode }: { mode: string | null }) {
+  const values = useMemo(() => mode === 'scaled' ? Array.from({ length: 500_000 }, (_, row) => row) : rows, [mode]);
+  const [selection, setSelection] = useState<readonly CellRange[]>([{ anchor: initialFocus, focus: initialFocus }]);
+  return <Grid columns={keyboardColumns} rows={values} height={238} style={{ width: 440 }}
+    label="Keyboard window" getRowId={row => row} pinnedTopRows={[-1]} pinnedBottomRows={[-2]}
+    {...(mode === 'variable' && { getRowHeight: rowHeight })}
+    spreadsheet={{ selections: selection, onSelectionChange: setSelection, statusBar: false,
+      value: (row, id) => `${row}:${id}`, commit: async () => ({ txId: 'keyboard', revision: 0, inverse: [] }),
+    }} />;
+}

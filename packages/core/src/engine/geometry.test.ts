@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { columnWindow, layoutColumns, MAX_SCROLL_HEIGHT, physicalRowOffset, rowWindow } from './geometry';
+import { columnWindow, layoutColumns, MAX_SCROLL_HEIGHT, physicalRowOffset, revealRowOffset, rowWindow } from './geometry';
 
 it('clips small viewports and preserves logical positions without scaling', () => {
   expect(rowWindow(30, 30, 100, 83, 1)).toEqual({ start: 1, end: 8, height: 900, top: 30 });
@@ -21,6 +21,35 @@ it('maps both physical extremes and an intermediate position on a 500k grid', ()
   const window = rowWindow(length, rowHeight, viewport, offset, 2);
   expect(window.start).toBeCloseTo(middle - 2, -1);
   expect(window.end - window.start).toBeLessThan(20);
+});
+
+it('reveals the nearest edge of a keyboard row and preserves fully visible rows', () => {
+  expect(revealRowOffset(72, 108, 720, 94, 0)).toBe(14);
+  expect(revealRowOffset(36, 72, 720, 94, 51)).toBe(36);
+  expect(revealRowOffset(72, 108, 720, 94, 26)).toBe(26);
+  expect(revealRowOffset(36, 72, 72, 94, 0)).toBe(0);
+});
+
+it('keeps the viewport inside an oversized keyboard row with the nearest move', () => {
+  expect(revealRowOffset(72, 252, 720, 94, 0)).toBe(72);
+  expect(revealRowOffset(72, 252, 720, 94, 110)).toBe(110);
+  expect(revealRowOffset(72, 252, 720, 94, 222)).toBe(158);
+});
+
+it('rounds toward the visible edge on a compressed scroll track', () => {
+  const height = 18_000_000;
+  const viewport = 94;
+  const travel = MAX_SCROLL_HEIGHT - viewport;
+  const scale = (height - viewport) / travel;
+  const start = 17_999_892;
+  const end = start + 36;
+  const down = revealRowOffset(start, end, height, viewport, travel - 50);
+  const up = revealRowOffset(start, end, height, viewport, travel);
+  expect(down * scale + viewport).toBeGreaterThanOrEqual(end);
+  expect((down - 1) * scale + viewport).toBeLessThan(end);
+  expect(up * scale).toBeLessThanOrEqual(start);
+  expect((up + 1) * scale).toBeGreaterThan(start);
+  expect(revealRowOffset(height - 36, height, height, viewport, 0)).toBe(travel);
 });
 
 it('keeps pinned columns present and culls offscreen center columns', () => {

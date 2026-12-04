@@ -1,7 +1,7 @@
 import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
 import { indexCellSpans } from '../engine/cell-spans';
-import { columnWindow, physicalRowOffset, rowWindow } from '../engine/geometry';
+import { columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { useColumns } from './columns';
@@ -48,12 +48,11 @@ export function Grid<T>(props: GridProps<T>) {
   const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
   const dataIndex = headerCount + pinnedTop.length + 1;
   const length = source?.length ?? rows.length;
-  const windowAt = (overscan: number) => offsets ? variableRowWindow(offsets, availableHeight, viewport.top, overscan)
-    : rowWindow(length, rowHeight, availableHeight, viewport.top, overscan);
+  const range = offsets ? variableRowWindow(offsets, availableHeight, viewport.top, 3)
+    : rowWindow(length, rowHeight, availableHeight, viewport.top, 3);
   const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
   const scrollAt = (index: number) => offsets ? variableRowOffset(index, offsets, availableHeight)
     : physicalRowOffset(index, length, rowHeight, availableHeight);
-  const range = windowAt(3);
   const boxes = useMemo(
     () => columnWindow(layout, viewport.left, viewport.width, 40),
     [layout, viewport.left, viewport.width],
@@ -76,12 +75,14 @@ export function Grid<T>(props: GridProps<T>) {
       return undefined;
     },
     ensure(point) {
-      const vertical = windowAt(0);
-      if (point.row < vertical.start || point.row >= vertical.end) element?.scrollTo({ top: scrollAt(point.row) });
+      if (!element) return;
+      const scrollTop = element.scrollTop;
+      const top = revealRowOffset(offsetAt(point.row), offsetAt(point.row + 1), offsetAt(length), availableHeight, scrollTop);
+      if (top !== scrollTop) element.scrollTop = top;
       const box = layout.boxes[point.column];
-      if (!element || !box || box.pin) return;
-      const left = viewport.left + layout.leftWidth;
-      const right = viewport.left + viewport.width - layout.rightWidth;
+      if (!box || box.pin) return;
+      const left = element.scrollLeft + layout.leftWidth;
+      const right = element.scrollLeft + viewport.width - layout.rightWidth;
       if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
       else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
     },
