@@ -9,7 +9,7 @@ export interface DragViewport {
   horizontal?: { left: number; right: number };
 }
 
-interface BodyPoint {
+export interface BodyPoint {
   x: number;
   y: number;
   hit: Element;

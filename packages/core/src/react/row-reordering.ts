@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Key, KeyboardEvent, PointerEvent } from 'react';
 import { dragBodyPoint, useGridDrag } from './grid-drag';
-import type { DragViewport } from './grid-drag';
+import type { BodyPoint, DragViewport } from './grid-drag';
 import { containingGrid } from './sheet-focus';
 import type { GridProps } from './types';
 
@@ -57,10 +57,15 @@ export function useRowReordering(config: RowReordering) {
     )?.focus({ preventScroll: true });
   });
 
-  const drag = useGridDrag<Origin>(config, (from, point) => {
+  function pointerIndex(point: BodyPoint, scrolled: boolean) {
+    const mounted = !scrolled && point.hit.closest<HTMLElement>('[data-og-row-index]');
+    return mounted ? Number(mounted.dataset.ogRowIndex) : config.indexAt(point.y);
+  }
+
+  const drag = useGridDrag<Origin>(config, (from, point, scrolled) => {
     if (picked) setPicked(undefined);
     if (from.view !== config.view) { setDrop(undefined); return; }
-    const index = point && config.indexAt(point.y);
+    const index = point && pointerIndex(point, scrolled);
     setDrop(index === from.index ? undefined : index);
   });
 
@@ -122,7 +127,7 @@ export function useRowReordering(config: RowReordering) {
     if (!active?.started) return;
     setDrop(undefined);
     const point = dragBodyPoint(config, active.grid, event.clientX, event.clientY);
-    const index = point && config.indexAt(point.y);
+    const index = point && pointerIndex(point, false);
     if (index !== undefined) commit(active.data, config.rowAt(index));
   }
 

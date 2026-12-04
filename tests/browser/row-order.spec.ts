@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const route = '/react17-arco262-ts4/dist/?row-order=';
 const grip = (grid: Locator, row: number) => grid.getByRole('gridcell', { name: new RegExp(`Row ${row}$`) })
@@ -10,6 +10,19 @@ async function center(handle: Locator) {
   const box = await handle.boundingBox();
   if (!box) throw new Error('Row grip is outside the viewport');
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+async function releaseOnRow(page: Page, grid: Locator) {
+  await grid.evaluate(node => {
+    const grid = node as HTMLElement & { dropRow?: number };
+    const doc = grid.ownerDocument;
+    doc.addEventListener('pointerup', event => {
+      grid.dropRow = Number(doc.elementFromPoint(event.clientX, event.clientY)
+        ?.closest<HTMLElement>('[data-og-row-index]')?.dataset.ogRowIndex);
+    }, { once: true, capture: true });
+  });
+  await page.mouse.up();
+  return grid.evaluate(node => Number((node as HTMLElement & { dropRow?: number }).dropRow));
 }
 
 test('@m4 moves rows with the keyboard or two grip activations and cancels a pick', async ({ page }) => {
@@ -55,10 +68,8 @@ for (const mode of ['scaled', 'source']) {
     await expect.poll(() => scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(500);
     await expect(first).toHaveCount(0);
     await page.mouse.move(start.x, bottom - 100);
-    const destination = await grid.evaluate((node, y) => Number(node.ownerDocument.elementFromPoint(
-      node.getBoundingClientRect().left + 35, y)?.closest<HTMLElement>('[data-og-row-index]')?.dataset.ogRowIndex), bottom - 100);
+    const destination = await releaseOnRow(page, grid);
     expect(destination).toBeGreaterThan(24);
-    await page.mouse.up();
     await expect.poll(() => readMoves(page.getByLabel('Row moves')))
       .toEqual([[{ id: 0, index: 0 }, { id: destination, index: destination }]]);
     await expect(grid.locator(`[data-og-row-index="${destination}"]`)).toContainText('Row 0');
@@ -82,10 +93,8 @@ test('@m4 drag scrolls upward after picking the last row on the scaled track', a
   await expect.poll(async () => before - await scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(500);
   await expect(handle).toHaveCount(0);
   await page.mouse.move(start.x, edge + 95);
-  const destination = await grid.evaluate((node, y) => Number(node.ownerDocument.elementFromPoint(
-    node.getBoundingClientRect().left + 35, y)?.closest<HTMLElement>('[data-og-row-index]')?.dataset.ogRowIndex), edge + 95);
+  const destination = await releaseOnRow(page, grid);
   expect(destination).toBeLessThan(499_975);
-  await page.mouse.up();
   await expect.poll(() => readMoves(page.getByLabel('Row moves')))
     .toEqual([[{ id: 499_999, index: 499_999 }, { id: destination, index: destination }]]);
   await expect(grid.locator(`[data-og-row-index="${destination}"]`)).toContainText('Row 499999');
