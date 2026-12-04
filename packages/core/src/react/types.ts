@@ -83,7 +83,15 @@ export interface GridProps<T> {
   defaultExpanded?: readonly Key[];
   onExpandedChange?(ids: readonly Key[]): void;
   cellSpans?: readonly CellSpan[];
-  rowLabels?: { expand?: string; collapse?: string; retry?: string; drag?: string };
+  rowLabels?: {
+    expand?: string;
+    collapse?: string;
+    retry?: string;
+    drag?: string;
+    picked?(position: number): string;
+    moved?(from: number, to: number): string;
+    cancelMove?: string;
+  };
   onRowMove?(from: { id: Key; index: number }, to: { id: Key; index: number }): void;
   columnWidths?: Readonly<Record<string, number>>;
   onColumnWidthsChange?(widths: Record<string, number>): void;

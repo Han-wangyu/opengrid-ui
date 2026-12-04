@@ -31,6 +31,8 @@ For master/detail layouts, the virtualizer retains visual row positions. The spr
 
 Core's opt-in column reordering applies sibling preferences to the definitions passed to TanStack. A pointer drag resolves the destination against logical column boxes and holds capture on the header while center columns virtualize. The same sibling rules serve keyboard moves and successive grip activation.
 
+Row reorder shares pointer capture and body-edge scrolling with spreadsheet gestures. Its destination follows logical row geometry, including scaled tracks and variable heights. The host receives a move between row IDs and visual positions through `onRowMove`.
+
 The horizontal virtualizer stores column offsets and pin boundaries with the layout. A binary search locates the first visible center column. The mounted leaves identify the grouped headers using a per-pane ancestry index, so horizontal scroll work follows the visible columns, pinned columns and header depth.
 
 Local [merged cells](specs/core-engine.spec.md#merged-cells) use a rectangle index over logical rows and columns. The viewport mounts each intersecting merge once, preserves the anchor used for accessibility and edits, and clips its paint to the scaled track beneath pinned columns.

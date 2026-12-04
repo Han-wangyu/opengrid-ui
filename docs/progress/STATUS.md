@@ -370,3 +370,7 @@ npm accepted all nine v0.1.37 packages with GitHub Actions provenance. The workf
 In v0.1.37, holding the fill handle at the lower edge of a 500,000-row grid left both Workers at the initial scroll offset. The center pane also stayed in place during a horizontal selection drag. The grid now owns the pointer across mounted windows and maps the moving viewport to logical selection coordinates. [Drag gesture decision](../adr/0041-drag-spreadsheet-ranges-across-virtual-windows.md)
 
 The packed browser cases exercise scrolling past the original cell, undo and redo in both Workers, vertical reversal between sticky panes with variable row heights, and Escape cancellation after scrolling. The 57 related checks passed across Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 19 cases with its Playwright runner.
+
+## Virtual row reordering
+
+The published v0.1.38 Core package left the viewport at scroll offset zero during a hold at the lower edge of a 500,000-row grid. An arrow key on a row grip left the row in place. Row reordering now shares the spreadsheet's pointer capture and body-edge scrolling. The host still receives row IDs and visual indices through `onRowMove`. Arrow keys move one data position. Two successive grip activations move to a selected destination without a drag. [Row reordering decision](../adr/0042-reorder-rows-across-virtual-windows.md)

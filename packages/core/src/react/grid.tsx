@@ -1,13 +1,14 @@
-import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { Key } from 'react';
+import React, { useCallback, useImperativeHandle, useMemo, useState } from 'react';
 import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
 import { columnAt, columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowAt, variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
+import { stepPastDetail } from '../engine/sheet-rows';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { useColumns } from './columns';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
+import { useRowReordering } from './row-reordering';
 import { useSpreadsheet } from './spreadsheet';
 import { useViewport } from './viewport';
 import type { GridProps } from './types';
@@ -17,7 +18,6 @@ const EMPTY = [] as const;
 export function Grid<T>(props: GridProps<T>) {
   const { columns, label, height = 400, rowHeight = 36, sorting, onSortChange, source } = props;
   const { rows, nodes, offsets, sheetRows, active: expanded, toggle } = useRowModel(props, rowHeight);
-  const dragRow = useRef<{ id: Key; index: number }>();
   const pinnedTop = props.pinnedTopRows ?? EMPTY;
   const pinnedBottom = props.pinnedBottomRows ?? EMPTY;
   const gridData = nodes ? { ...props, rows, getRowId: (row: T, index: number) => nodes[index]?.id ?? props.getRowId(row, index) } : props;
@@ -45,8 +45,10 @@ export function Grid<T>(props: GridProps<T>) {
   }, [moves, layout, element, reorder?.labels, orderControlled, changeOrder]);
   const viewColumnIds = useMemo(() => layout.boxes.map(box => box.id), [layout]);
   const headerCount = headers.rowCount;
+  const dragViewport = { scroller: element, top: headerCount * HEADER_HEIGHT + pinnedTop.length * rowHeight,
+    bottom: pinnedBottom.length * rowHeight };
   const pinnedCount = pinnedTop.length + pinnedBottom.length;
-  const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
+  const availableHeight = Math.max(1, viewport.height - dragViewport.top - dragViewport.bottom);
   const dataIndex = headerCount + pinnedTop.length + 1;
   const length = source?.length ?? rows.length;
   const bodyWindow = (overscan: number, scrollTop = viewport.top) => offsets ? variableRowWindow(offsets, availableHeight, scrollTop, overscan)
@@ -76,11 +78,16 @@ export function Grid<T>(props: GridProps<T>) {
     }
   }
 
-  function ensure(point: CellPoint) {
+  function ensureRow(row: number) {
     if (!element) return;
     const scrollTop = element.scrollTop;
-    const top = revealRowOffset(offsetAt(point.row), offsetAt(point.row + 1), offsetAt(length), availableHeight, scrollTop);
+    const top = revealRowOffset(offsetAt(row), offsetAt(row + 1), offsetAt(length), availableHeight, scrollTop);
     if (top !== scrollTop) element.scrollTop = top;
+  }
+
+  function ensure(point: CellPoint) {
+    if (!element) return;
+    ensureRow(point.row);
     const box = layout.boxes[point.column];
     if (!box || box.pin) return;
     const left = element.scrollLeft + layout.leftWidth;
@@ -89,19 +96,44 @@ export function Grid<T>(props: GridProps<T>) {
     else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
   }
 
+  function indexAt(y: number) {
+    if (!element) return;
+    const window = bodyWindow(0, element.scrollTop);
+    const position = offsetAt(window.start) + element.scrollTop - window.top + y;
+    const row = offsets ? variableRowAt(offsets, position) : Math.floor(position / rowHeight);
+    if (row >= 0 && row < length && !nodes?.[row]?.detail) return row;
+  }
+
+  function rowPosition(index: number) {
+    if (index < 0 || index >= length || nodes?.[index]?.detail) return;
+    if (!source) return { id: gridData.getRowId(rows[index]!, index), index };
+    const row = visible.rows[index - visible.start];
+    if (row) return { id: row.id, index };
+  }
+
+  const rowMove = useRowReordering({
+    ...dragViewport, view: source, rowAt: rowPosition, indexAt, reveal: ensureRow,
+    change: props.onRowMove, labels: props.rowLabels,
+    neighbor(index, direction) {
+      const target = { row: index + direction, column: 0 };
+      const next = sheetRows && target.row >= 0 && target.row < length
+        ? stepPastDetail({ row: index, column: 0 }, target, sheetRows, false) : target;
+      if (next) return rowPosition(next.row);
+    },
+  });
+  const leadingMoveColumn = props.onRowMove && (layout.leftCount ? 0
+    : boxes.find(box => box.start >= viewport.left && box.start < viewport.left + viewport.width - layout.rightWidth)?.index
+      ?? columnAt(layout, viewport.left, viewport.width, 0)?.index);
+
   const sheet = useSpreadsheet(gridData, {
     rows: length, columns: viewColumnIds, merges, sheetRows,
     drag: {
-      scroller: element, top: headerCount * HEADER_HEIGHT + pinnedTop.length * rowHeight,
-      bottom: pinnedBottom.length * rowHeight, left: layout.leftWidth, right: layout.rightWidth,
+      ...dragViewport, horizontal: { left: layout.leftWidth, right: layout.rightWidth },
       pointAt(x, y) {
         if (!element) return;
         const column = columnAt(layout, element.scrollLeft, element.clientWidth, x);
-        if (!column) return;
-        const window = bodyWindow(0, element.scrollTop);
-        const position = offsetAt(window.start) + element.scrollTop - window.top + y;
-        const row = offsets ? variableRowAt(offsets, position) : Math.floor(position / rowHeight);
-        if (row < 0 || row >= length || nodes?.[row]?.detail) return;
+        const row = indexAt(y);
+        if (!column || row === undefined) return;
         const point = { row, column: column.index };
         return mergeAnchor(point, merges.at(point));
       },
@@ -147,8 +179,12 @@ export function Grid<T>(props: GridProps<T>) {
       {...(sheet.enabled && {
         tabIndex: 0, 'aria-activedescendant': activeId, 'aria-multiselectable': true,
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
-        onPointerMove: sheet.move, onPointerUp: sheet.end, onPointerCancel: sheet.cancelGesture,
-        onLostPointerCapture: sheet.cancelGesture,
+      })}
+      {...((sheet.enabled || props.onRowMove) && {
+        onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.move(event); sheet.move(event); },
+        onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.end(event); sheet.end(event); },
+        onPointerCancel: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.cancel(event); sheet.cancelGesture(event); },
+        onLostPointerCapture: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.cancel(event); sheet.cancelGesture(event); },
       })}
     >
       <div className="og-scroll" data-og-scroll="" tabIndex={sheet.enabled ? -1 : undefined}
@@ -179,19 +215,16 @@ export function Grid<T>(props: GridProps<T>) {
                   {props.renderDetail?.(row.value)}
                 </div>
               </div>;
+              const gripColumn = leadingMoveColumn !== undefined && boxes.find(box => {
+                const overlay = overlays.cells.get(rowIndex)?.get(box.index);
+                return box.index >= leadingMoveColumn && (!overlay || overlay.active && overlay.merge.row === rowIndex);
+              })?.id;
               return <div
-                key={row.id} className="og-row" role="row" aria-rowindex={rowIndex + dataIndex}
+                key={row.id} className={rowMove.drop === rowIndex ? 'og-row og-row-drop' : 'og-row'} role="row" aria-rowindex={rowIndex + dataIndex}
                 aria-level={tree && (props.getChildren || source?.tree) ? tree.depth + 1 : undefined}
                 aria-expanded={tree?.branch?.expanded}
                 aria-busy={row.tree?.branch?.pending || undefined}
                 data-og-row-index={rowIndex} style={{ top, height }}
-                onDragOver={props.onRowMove ? event => event.preventDefault() : undefined}
-                onDrop={props.onRowMove ? event => {
-                  event.preventDefault();
-                  const from = dragRow.current;
-                  if (from && from.id !== row.id) props.onRowMove?.(from, { id: row.id, index: rowIndex });
-                  dragRow.current = undefined;
-                } : undefined}
               >
                 {boxes.map(box => {
                   const overlay = overlays.cells.get(rowIndex)?.get(box.index);
@@ -239,12 +272,8 @@ export function Grid<T>(props: GridProps<T>) {
                     {editing ? editor
                       : <>
                         {rendered.index === 0 && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
-                        {rendered.index === 0 && props.onRowMove && <button type="button" className="og-row-trigger" draggable
-                          aria-label={props.rowLabels?.drag ?? 'Drag row'} onDragStart={event => {
-                            dragRow.current = { id: row.id, index: rowIndex };
-                            event.dataTransfer.effectAllowed = 'move';
-                            event.dataTransfer.setData('text/plain', String(rowIndex));
-                          }} onDragEnd={() => { dragRow.current = undefined; }}>⋮⋮</button>}
+                        {gripColumn === box.id && <button type="button" className="og-row-trigger og-row-grip"
+                          {...rowMove.grip({ id: row.id, index: rowIndex })}>⋮⋮</button>}
                         {column?.value?.(cellRow.value, index)}
                       </>}
                     {sheet.enabled && !editing && sheet.canFill(point) && <button type="button" className="og-fill-handle"
@@ -258,6 +287,7 @@ export function Grid<T>(props: GridProps<T>) {
             boxes={boxes} columns={columnsById} getId={props.getRowId} />
         </div>
       </div>
+      {props.onRowMove && <span role="status" className="og-row-announcement">{rowMove.announcement}</span>}
     </div>
     {sheet.status}{sheet.menu}
   </>);

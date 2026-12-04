@@ -11,6 +11,11 @@ const en = {
   selected: 'selected', clear: 'Clear selection', selectPage: 'Select page', selectRow: 'Select row',
   moveUp: 'Move up', moveDown: 'Move down', pin: 'Pin column', none: 'None', left: 'Left', right: 'Right',
   tabList: 'Categories', filter: 'Filter', clearFilter: 'Clear filter', exportError: 'Export failed',
+  rowReordering: {
+    picked: (position: number) => `Row ${position} selected. Choose a destination grip or press Escape.`,
+    moved: (from: number, to: number) => `Move requested from row ${from} to row ${to}.`,
+    cancelMove: 'Row move cancelled.',
+  },
   columnReordering: {
     move: (column: string) => `Move ${column}`,
     picked: (column: string) => `${column} selected. Choose a destination or press Escape.`,
@@ -23,8 +28,8 @@ const en = {
 };
 
 export type ResolvedProMessages = typeof en;
-type WorkbookMessage = 'exportingXlsx' | 'cancelExport';
-export type ProMessages = Omit<ResolvedProMessages, WorkbookMessage> & Partial<Pick<ResolvedProMessages, WorkbookMessage>>;
+type OptionalMessage = 'exportingXlsx' | 'cancelExport' | 'rowReordering';
+export type ProMessages = Omit<ResolvedProMessages, OptionalMessage> & Partial<Pick<ResolvedProMessages, OptionalMessage>>;
 
 const zh: ResolvedProMessages = {
   expandRow: '展开行', collapseRow: '收起行', dragRow: '拖动行', startDate: '开始日期', endDate: '结束日期', label: '数据表格', search: '查询', reset: '重置', showFilters: '展开筛选', hideFilters: '收起筛选',
@@ -37,6 +42,11 @@ const zh: ResolvedProMessages = {
   selected: '项已选', clear: '清除选择', selectPage: '选择当前页', selectRow: '选择行',
   moveUp: '上移', moveDown: '下移', pin: '固定列', none: '不固定', left: '左侧', right: '右侧',
   tabList: '分类', filter: '筛选', clearFilter: '清除筛选', exportError: '导出失败',
+  rowReordering: {
+    picked: position => `已选中第 ${position} 行。请选择目标行，或按 Escape 取消。`,
+    moved: (from, to) => `已请求将第 ${from} 行移到第 ${to} 行。`,
+    cancelMove: '已取消行移动。',
+  },
   columnReordering: {
     move: column => `移动${column}`,
     picked: column => `已选中${column}。请选择目标列，或按 Escape 取消。`,
