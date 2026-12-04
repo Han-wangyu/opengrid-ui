@@ -72,6 +72,9 @@
 .og-cell[data-og-align=center] { justify-content: center; }
 .og-cell[data-og-align=right] { justify-content: flex-end; }
 .og-grid:focus-visible { outline: 2px solid var(--og-primary, #305fd2); outline-offset: 2px; }
+.og-grid:focus-visible > .og-scroll > .og-canvas > .og-body > .og-row > .og-cell[data-og-active] {
+  outline: 2px solid var(--og-primary, #305fd2); outline-offset: -2px;
+}
 .og-row .og-cell[data-og-selected] {
   box-shadow: inset 0 0 0 1px var(--og-primary, #305fd2);
   background: color-mix(in srgb, var(--og-primary, #305fd2) 16%, var(--og-bg, white));

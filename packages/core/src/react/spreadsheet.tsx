@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent, SyntheticEvent } from 'react';
 import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
-import type { CellSpanIndex, Merge } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
@@ -13,16 +12,17 @@ import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
 import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
+import { containingGrid, useSheetFocus } from './sheet-focus';
+import type { SheetFocusViewport } from './sheet-focus';
 
 const empty: readonly CellRange[] = [];
 const nativeControlSelector = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
 let nextGridId = 0;
 
-interface SelectionViewport<T> {
+interface SelectionViewport<T> extends SheetFocusViewport {
   rows: number;
   columns: readonly string[];
   page: number;
-  merges: CellSpanIndex;
   sheetRows: SheetRowOrder | undefined;
   rowAt(point: CellPoint): GridRow<T> | undefined;
   ensure(point: CellPoint): void;
@@ -43,10 +43,6 @@ interface Gesture {
 
 function samePoint(a: CellPoint | undefined, b: CellPoint) {
   return a?.row === b.row && a.column === b.column;
-}
-
-function containingGrid(element: Element) {
-  return element.closest<HTMLDivElement>('[role=grid], [role=treegrid]');
 }
 
 function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
@@ -79,15 +75,13 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const selections = options?.selections ?? local;
   const ranges = selections.map(bounds);
   const primary = selections[selections.length - 1];
-  const activeMerge: Merge | undefined = primary && viewport.merges.at(primary.focus);
-  const active = primary && mergeAnchor(primary.focus, activeMerge);
+  const { active, activeMerge, focus, markRoot, root } = useSheetFocus(viewport, primary?.focus);
   const [editing, setEditing] = useState<Edit<T>>();
   const [fillPreview, setFillPreview] = useState<RangeBounds>();
   const [stats, setStats] = useState<RangeStats>();
   const [menu, setMenu] = useState<{ point: CellPoint; x: number; y: number }>();
   const menuElement = useRef<HTMLDivElement>(null);
   const drag = useRef<Gesture>();
-  const root = useRef<HTMLDivElement>();
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
   const report = (error: unknown) => options?.onError?.(error);
@@ -95,14 +89,6 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   function set(next: readonly CellRange[]) {
     if (!options?.selections) setLocal(next);
     options?.onSelectionChange?.(next);
-  }
-
-  function markRoot(element: HTMLElement) {
-    const grid = containingGrid(element);
-    if (grid) {
-      root.current = grid;
-      grid.focus({ preventScroll: true });
-    }
   }
 
   function begin(event: PointerEvent<HTMLElement>, point: CellPoint, fill = false) {
@@ -176,8 +162,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (!options || editing || event.nativeEvent.isComposing || !viewport.rows || !viewport.columns.length
       || !acceptsSheetEvent(event)) return;
     root.current = event.currentTarget;
-    const currentMerge = active ? activeMerge : viewport.merges.at({ row: 0, column: 0 });
-    const point = active ?? mergeAnchor({ row: 0, column: 0 }, currentMerge);
+    const point = active ?? { row: 0, column: 0 };
+    const currentMerge = activeMerge ?? viewport.merges.at(point);
     const modifier = event.ctrlKey || event.metaKey;
     const key = event.key;
     if (key === 'Escape') { setMenu(undefined); set([]); return; }
@@ -315,7 +301,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   }
 
   return {
-    enabled: !!options, active, activeMerge, cellId, labels, editing,
+    enabled: !!options, active, activeMerge, focus, cellId, labels, editing,
     selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), doubleClick, keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>

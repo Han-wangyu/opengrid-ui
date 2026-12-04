@@ -8,6 +8,8 @@ Scaled scrolling maps the physical scroll bounds to the full logical row range. 
 
 Keyboard movement reveals the active spreadsheet row within the body between the sticky headers and pinned rows. The viewport moves to the nearest offset that shows the complete row. If the row is taller than the body, the grid moves only as far as needed to fill the available space with that row. The grid retains DOM focus and references the mounted active cell through `aria-activedescendant`.
 
+On first focus, a spreadsheet starts at the leading data cell in the loaded viewport. Its focus indicator and active descendant are available independently of the selection. If a requested data window is still loading, the active descendant becomes available as soon as the visible cells mount. On return to the grid, the viewport reveals the active cell from the last selection, including after the selection is cleared. A visible portion of an active merged cell is enough to restore focus there. [WAI-ARIA active descendant guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant)
+
 ## Merged cells
 
 `cellSpans` uses local row positions and visible leaf column IDs. A span stops at the end of the data or its column's pin pane. Core indexes these rectangles with the column layout and only projects the spans intersecting the mounted row and column windows. The grid paints a clipped span once and uses its original row and column for its value, ID, ARIA coordinates and edits.

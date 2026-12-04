@@ -343,3 +343,9 @@ Three browser cases verify the mounted ARIA active cell, retained grid focus, an
 In the packed React 17 host, v0.1.33 lost its active descendant on the first downward move across a detail. Copy repeated the master value, and the third pasted line reached the second data row. The spreadsheet now uses the next data cell for navigation and consecutive data rows for clipboard, fill, summaries and chart snapshots. Public coordinates describe the visual row layout.
 
 The browser regressions verify Arrow and Tab moves, exact copied TSV, selection totals, consecutive paste, fill, undo and redo. Along with the existing nested-grid, chart and keyboard-window cases, 33 checks passed across Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 11 cases with its Playwright runner. [Detail row decision](../adr/0037-skip-detail-panels-in-spreadsheet-operations.md)
+
+## Spreadsheet keyboard entry
+
+The packed v0.1.34 grid had no active descendant when entered with an empty selection, after a virtualized cell was unmounted before focus return, or when the initial async rows appeared. The spreadsheet now exposes the visible entry cell and its focus ring immediately when rows arrive. Keyboard entry reveals the last selected cell, including across both virtual axes. Pointer activation and keyboard access to header controls passed the same regression suite.
+
+The 54 cross-browser checks covered focus entry, return, delayed rows, merges and nested grids. Bun 1.4.4 passed the same 18 cases with its Playwright runner. Chromium's accessibility tree resolved the active cell during initial focus, a virtualized return and a delayed load. [Focus decision](../adr/0038-restore-spreadsheet-focus-across-virtual-windows.md)

@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Grid } from '@opengrid-ui/core';
-import type { CellRange, CellSpan, GridColumn } from '@opengrid-ui/core';
+import type { CellRange, CellSpan, GridColumn, GridRowSource } from '@opengrid-ui/core';
 
 const columns: GridColumn<number>[] = [
   { id: 'left', pin: 'left', header: 'Left', width: 100, value: row => `Left ${row}` },
@@ -52,4 +52,34 @@ export function KeyboardWindowFixture({ mode }: { mode: string | null }) {
     spreadsheet={{ selections: selection, onSelectionChange: setSelection, statusBar: false,
       value: (row, id) => `${row}:${id}`, commit: async () => ({ txId: 'keyboard', revision: 0, inverse: [] }),
     }} />;
+}
+
+const focusColumns = columns.slice(1, -1);
+
+export function KeyboardFocusFixture({ delayed }: { delayed: boolean }) {
+  const [selection, setSelection] = useState<readonly CellRange[]>([]);
+  const [gate] = useState(() => {
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    return { ready, release };
+  });
+  const source = useMemo<GridRowSource<number>>(() => ({
+    length: rows.length,
+    async read(start, end) {
+      await gate.ready;
+      return rows.slice(start, end).map(row => ({ id: row, value: row }));
+    },
+  }), [gate]);
+
+  return <>
+    <button type="button">Before sheet</button>
+    {delayed && <button type="button" onClick={gate.release}>Load rows</button>}
+    <Grid columns={focusColumns} {...(delayed ? { source } : { rows })} height={150} style={{ width: 360 }}
+      label="Keyboard focus" getRowId={row => row} spreadsheet={{
+        selections: selection, onSelectionChange: setSelection, statusBar: false,
+        value: (row, id) => `${row}:${id}`, commit: async () => ({ txId: 'focus', revision: 0, inverse: [] }),
+      }} />
+    <button type="button">After sheet</button>
+    <output aria-label="Recorded selection">{JSON.stringify(selection)}</output>
+  </>;
 }
