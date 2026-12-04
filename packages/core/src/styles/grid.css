@@ -84,6 +84,7 @@
   position: absolute; border: 0; background: var(--og-primary, #305fd2); padding: 0;
   width: 7px; height: 7px; cursor: crosshair; right: 1px; bottom: 1px; touch-action: none; z-index: 2;
 }
+.og-grid .og-cell[data-og-pinned=right]:last-child > .og-fill-handle { right: min(16px, 50%); }
 .og-grid .og-cell[data-og-editing] { padding: 0; }
 .og-cell-editor { width: 100%; height: 100%; border: 1px solid var(--og-primary, #305fd2); background: var(--og-bg, white); color: inherit; padding: 0 8px; font: inherit; }
 .og-sheet-status { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; padding: 6px 8px; font: var(--og-font, 12px/1.5 system-ui); color: var(--og-text, #172534); }

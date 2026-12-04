@@ -116,7 +116,7 @@ export function columnAt(layout: ReturnType<typeof layoutColumns>, scrollLeft: n
     const box = layout.boxes[index]!;
     if (offset < box.start) end = index;
     else if (offset >= box.start + box.width) start = index + 1;
-    else return box.pin === pin ? { id: box.id, offset } : undefined;
+    else return box.pin === pin ? { id: box.id, offset, index: box.index } : undefined;
   }
   return undefined;
 }

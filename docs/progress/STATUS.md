@@ -364,3 +364,9 @@ On the Apple M5 Pro reference machine, copying 50,000 rows across 28 columns use
 ## Trusted publishing and public downloads
 
 npm accepted all nine v0.1.37 packages with GitHub Actions provenance. The workflow's original verification window expired while the registry was processing the uploads. Verification now waits for each version manifest and tarball, checks the downloaded bytes, and can run independently after an accepted upload. A targeted check reproduced the manifest arriving before its tarball, then verified the retry and rejection of changed tarball bytes. [Publishing procedure](../releasing.md)
+
+## Spreadsheet edge scrolling
+
+In v0.1.37, holding the fill handle at the lower edge of a 500,000-row grid left both Workers at the initial scroll offset. The center pane also stayed in place during a horizontal selection drag. The grid now owns the pointer across mounted windows and maps the moving viewport to logical selection coordinates. [Drag gesture decision](../adr/0041-drag-spreadsheet-ranges-across-virtual-windows.md)
+
+The packed browser cases exercise scrolling past the original cell, undo and redo in both Workers, vertical reversal between sticky panes with variable row heights, and Escape cancellation after scrolling. The 57 related checks passed across Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 19 cases with its Playwright runner.

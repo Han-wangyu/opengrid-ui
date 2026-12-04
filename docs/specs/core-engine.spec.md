@@ -28,6 +28,8 @@ Inline edits, paste, fill, undo and redo enter the command queue in input order.
 
 When `renderDetail` contains another grid, keyboard shortcuts, clipboard events and cell editing apply to the closest grid. Selection and fill gestures use points within the grid where the drag began. Interactive descendants such as text inputs retain their own editing, clipboard and context menu behavior.
 
+Hold a selection drag or fill handle near a body edge to scroll across virtual rows. The center pane edges scroll across virtual columns. The gesture continues when the origin scrolls out of view, using the data coordinates for the new endpoint. Release the handle to apply the fill as one edit. Escape or loss of capture clears the preview and cancels the fill.
+
 An expanded detail occupies a visual row in its parent. Parent spreadsheet navigation skips the detail. Copy, paste, fill and the status bar use the data rows covered by the range in their display order. Each pasted line advances one data row. Public cell coordinates and `aria-rowindex` retain their visual positions.
 
 Copy reads and encodes selected ranges in order, with one data window in flight per copy. Window sizes use up to 4,096 rows and target 32,768 cells. The browser receives one plain-text clipboard item after all windows arrive. The same row source and column IDs serve the entire copy. A short window or a failed read rejects the write. Starting another copy supersedes earlier work.
