@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
-import { commandHistory } from '../engine/history';
+import { useMemo } from 'react';
+import { createHistory } from '../engine/history';
+import type { PatchCommit } from '../engine/history';
 import type { CellPatch, CellValue, ViewportRange } from '../engine/protocol';
 import { createRangeStats } from '../engine/range-stats';
 import { bounds, pointIn, repeatIndex } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
-import { coerceCell } from '../engine/tsv';
+import { coerceCell, parseTSV } from '../engine/tsv';
 import type { CellSelectionSnapshot } from './sheet-types';
 import type { GridProps, GridRow } from './types';
 
@@ -12,9 +13,7 @@ const SUMMARY_BLOCK_CELLS = 32_768;
 const SUMMARY_MAIN_THREAD_MS = 8;
 
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], length: number) {
-  const config = useRef(props.spreadsheet);
-  config.current = props.spreadsheet;
-  const history = useMemo(() => commandHistory(patches => config.current!.commit(patches)), [!!props.spreadsheet]);
+  const history = useMemo(() => createHistory(), [!!props.spreadsheet]);
 
   function selectionRange(range: RangeBounds): ViewportRange {
     return { rowRange: [range.top, range.bottom + 1], columnIds: columns.slice(range.left, range.right + 1) };
@@ -63,33 +62,49 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     return stats.result();
   }
 
-  async function patchesFor(
-    range: RangeBounds,
-    update: (point: CellPoint, prior: CellValue) => CellValue | undefined,
-  ): Promise<CellPatch[]> {
-    const patch: CellPatch[] = [];
-    const query = selectionRange(range);
-    const rows = await read(query);
-    const options = props.spreadsheet!;
-    for (const [index, row] of rows.entries()) {
-      for (const [offset, id] of query.columnIds.entries()) {
-        const previous = options.value(row.value, id);
-        const now = update({ row: range.top + index, column: range.left + offset }, previous);
-        if (now === undefined || Object.is(now, previous)) continue;
-        if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
-        const change = { rowId: String(row.id), columnId: id, value: now };
-        if (options.validate) {
-          const error = await options.validate(change);
-          if (typeof error === 'string' || error === false) throw new Error(typeof error === 'string' ? error : 'Cell validation failed');
-        }
-        patch.push(change);
-      }
-    }
-    return patch;
+  const options = props.spreadsheet!;
+  const submit: PatchCommit = patches => options.commit(patches);
+  async function validate(change: CellPatch) {
+    const error = await options.validate?.(change);
+    if (typeof error === 'string' || error === false) throw new Error(typeof error === 'string' ? error : 'Cell validation failed');
   }
 
-  async function paste(selections: readonly CellRange[], input: readonly (readonly string[])[]) {
+  function applyRange(
+    range: RangeBounds,
+    update: (point: CellPoint, prior: CellValue, at: (row: number, column: number) => CellValue | undefined) => CellValue | undefined,
+  ) {
+    const query = selectionRange(range);
+    // Capture row identities before a preceding edit can reorder the view.
+    const captured = read(query);
+    void captured.catch(() => {}); // The queue reports read failures when the command runs.
+    return history.apply(async readCell => {
+      const rows = await captured;
+      const patch: CellPatch[] = [];
+      function at(row: number, column: number) {
+        const entry = rows[row - range.top];
+        const id = query.columnIds[column - range.left];
+        return entry && id !== undefined ? readCell(String(entry.id), id, options.value(entry.value, id)) : undefined;
+      }
+      for (const [index, row] of rows.entries()) {
+        const rowId = String(row.id);
+        for (const [offset, id] of query.columnIds.entries()) {
+          const point = { row: range.top + index, column: range.left + offset };
+          const previous = readCell(rowId, id, options.value(row.value, id));
+          const value = update(point, previous, at);
+          if (value === undefined || Object.is(value, previous)) continue;
+          if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
+          const change = { rowId, columnId: id, value };
+          if (options.validate) await validate(change);
+          patch.push(change);
+        }
+      }
+      return patch;
+    }, submit);
+  }
+
+  async function paste(selections: readonly CellRange[], text: string) {
     const primary = selections[selections.length - 1];
+    const input = parseTSV(text);
     if (!primary || !input.length) return;
     const start = bounds(primary);
     const width = input.reduce((max, row) => Math.max(max, row.length), 0);
@@ -98,29 +113,29 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
       bottom: Math.min(length - 1, Math.max(start.bottom, start.top + input.length - 1)),
       right: Math.min(columns.length - 1, Math.max(start.right, start.left + width - 1)),
     };
-    return history.apply(await patchesFor(range, ({ row, column }, previous) => {
+    return applyRange(range, ({ row, column }, previous) => {
       const text = input[repeatIndex(row, range.top, input.length)]?.[repeatIndex(column, range.left, width)];
       return text === undefined ? undefined : coerceCell(text, previous);
-    }));
+    });
   }
 
   async function fill(source: RangeBounds, destination: RangeBounds) {
-    const data = await values(source);
     const width = source.right - source.left + 1;
-    return history.apply(await patchesFor(destination, ({ row, column }) => pointIn(source, row, column) ? undefined
-      : data[repeatIndex(row, source.top, data.length)]?.[repeatIndex(column, source.left, width)]));
+    const height = source.bottom - source.top + 1;
+    return applyRange(destination, ({ row, column }, _, at) => pointIn(source, row, column) ? undefined
+      : at(source.top + repeatIndex(row, source.top, height), source.left + repeatIndex(column, source.left, width)));
   }
 
   async function edit(row: GridRow<T>, id: string, value: CellValue) {
-    const options = props.spreadsheet!;
     if (options.canEdit?.(row.value, id) === false) return;
-    const previous = options.value(row.value, id);
-    if (Object.is(previous, value)) return;
-    const change = { rowId: String(row.id), columnId: id, value };
-    const error = await options.validate?.(change);
-    if (typeof error === 'string' || error === false) throw new Error(typeof error === 'string' ? error : 'Cell validation failed');
-    return history.apply([change]);
+    const rowId = String(row.id);
+    return history.apply(async readCell => {
+      if (Object.is(readCell(rowId, id, options.value(row.value, id)), value)) return [];
+      const change = { rowId, columnId: id, value };
+      await validate(change);
+      return [change];
+    }, submit);
   }
 
-  return { snapshot, values, summarize, paste, fill, edit, undo: history.undo, redo: history.redo };
+  return { snapshot, values, summarize, paste, fill, edit, undo: () => history.undo(submit), redo: () => history.redo(submit) };
 }

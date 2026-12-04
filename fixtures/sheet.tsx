@@ -18,6 +18,14 @@ export function SheetFixture() {
   const [rows, setRows] = useState(starting);
   const state = useRef({ rows, revision: 0 });
   const [error, setError] = useState('');
+  const [finishValidation, setFinishValidation] = useState<() => void>();
+  const ordered = new URLSearchParams(window.location.search).get('sheet') === 'ordered';
+  function validate(change: CellPatch) {
+    if (change.columnId !== 'score') return true;
+    if (Number(change.value) < 0) return 'Score cannot be negative';
+    if (ordered && change.value === 21) return new Promise<boolean>(resolve => setFinishValidation(() => () => resolve(true)));
+    return true;
+  }
   async function commit(patches: readonly CellPatch[]): Promise<EditAck> {
     const previous = state.current;
     const inverse: CellPatch[] = [];
@@ -42,10 +50,15 @@ export function SheetFixture() {
       spreadsheet={{
         commit,
         value: (row, id) => id === 'name' ? row.name : row.score,
-        validate: change => change.columnId === 'score' && Number(change.value) < 0 ? 'Score cannot be negative' : true,
+        validate,
         onError: error => setError(String(error)),
       }}
     />
+    {ordered && <output aria-label="Edit revision">{state.current.revision}</output>}
+    {finishValidation && <button type="button" onClick={() => {
+      setFinishValidation(undefined);
+      finishValidation();
+    }}>Finish validation</button>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }

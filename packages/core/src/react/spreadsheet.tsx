@@ -4,7 +4,7 @@ import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
 import type { CellSpanIndex, Merge } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
-import { coerceCell, formatTSV, parseTSV } from '../engine/tsv';
+import { coerceCell, formatTSV } from '../engine/tsv';
 import type { CellValue, RangeStats } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
 import type { GridProps, GridRow } from './types';
@@ -204,7 +204,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (!options || editing || ranges.length === 0) return;
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
-    void Promise.resolve().then(() => data.paste(selections, parseTSV(text))).catch(report);
+    void data.paste(selections, text).catch(report);
   }
 
   function context(event: MouseEvent, point: CellPoint) {
