@@ -337,3 +337,9 @@ The packed React 17 case cancels a 50,000-row export while it is writing. All fi
 In the packed React 17 host, v0.1.32 left the active cell 14 px behind a pinned footer with fixed row heights and 20 px behind it with variable heights. In the 500,000-row fixture, an upward move left 14 px behind the sticky headers. Core now scrolls only as far as needed to reveal the target row, using the scaled track when necessary.
 
 Three browser cases verify the mounted ARIA active cell, retained grid focus, and bounds against the sticky panes. Both nearby moves and keyboard jumps to the first and last rows are covered. The new cases and two existing merged-cell regressions passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. [Keyboard row visibility decision](../adr/0036-reveal-keyboard-rows-inside-the-viewport.md)
+
+## Spreadsheet operations across expanded details
+
+In the packed React 17 host, v0.1.33 lost its active descendant on the first downward move across a detail. Copy repeated the master value, and the third pasted line reached the second data row. The spreadsheet now uses the next data cell for navigation and consecutive data rows for clipboard, fill, summaries and chart snapshots. Public coordinates describe the visual row layout.
+
+The browser regressions verify Arrow and Tab moves, exact copied TSV, selection totals, consecutive paste, fill, undo and redo. Along with the existing nested-grid, chart and keyboard-window cases, 33 checks passed across Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 11 cases with its Playwright runner. [Detail row decision](../adr/0037-skip-detail-panels-in-spreadsheet-operations.md)

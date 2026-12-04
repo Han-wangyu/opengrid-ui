@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { attachChart, chartRange } from './bridge';
+import { attachChart, chartMenuItem, chartRange } from './bridge';
 import { conditionalStyle } from './conditional';
 import { numericExtent, sparklineGeometry } from './series';
 
@@ -56,4 +56,18 @@ it('scales colors and data bars and invokes a custom chart bridge', async () => 
   attachChart(target, { mount }, data)();
   expect(mount).toHaveBeenCalledWith(target, data);
   expect(release).toHaveBeenCalled();
+});
+
+it('labels a chart with the selected data rows around an expanded detail', async () => {
+  const onChart = vi.fn();
+  const item = chartMenuItem({ label: 'Chart selection', onChart });
+  await item.action({ row: 0, column: 0 }, [], {
+    readSelection: async () => ({
+      range: { top: 0, bottom: 2, left: 0, right: 0 }, columnIds: ['score'],
+      rowIndices: [0, 2], values: [[14], [28]],
+    }),
+  });
+  expect(onChart).toHaveBeenCalledWith({ label: 'Chart selection', categories: ['1', '3'],
+    series: [{ name: 'score', values: [14, 28] }],
+  });
 });

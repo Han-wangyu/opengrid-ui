@@ -26,10 +26,12 @@ export async function chartRange(options: {
   columns: readonly string[];
   read(range: RangeBounds): Promise<readonly (readonly CellValue[])[]>;
   categoryColumn?: number;
+  rowIndices?: readonly number[];
 }): Promise<ChartRange> {
   const rows = await options.read(options.range);
   const categories = rows.map((row, index) => {
-    const value = options.categoryColumn === undefined ? options.range.top + index + 1 : row[options.categoryColumn];
+    const value = options.categoryColumn === undefined ? (options.rowIndices?.[index] ?? options.range.top + index) + 1
+      : row[options.categoryColumn];
     return String(value ?? '');
   });
   const series = options.columns.flatMap((name, index) => index === options.categoryColumn ? [] : [{
@@ -56,6 +58,7 @@ export function chartMenuItem(options: ChartMenuOptions): SheetMenuItem {
         range: selected.range,
         columns: selected.columnIds.map(id => options.columns?.[id] ?? id),
         read: async () => selected.values,
+        ...(selected.rowIndices && { rowIndices: selected.rowIndices }),
         ...(category >= 0 && { categoryColumn: category }),
       });
       await options.onChart({ ...data, series: data.series.filter(series => series.values.some(value => value !== null)) });

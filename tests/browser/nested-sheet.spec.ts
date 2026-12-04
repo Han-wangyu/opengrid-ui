@@ -18,6 +18,10 @@ async function openSheets(page: Page) {
   return { master, detail, anchor: master.getByRole('gridcell', { name: /^14\b/ }) };
 }
 
+function masterCell(master: Locator, rowIndex: number, column: 'name' | 'score' = 'score') {
+  return master.locator(`:scope > .og-scroll > .og-canvas > .og-body > [data-og-row-index="${rowIndex}"] [data-og-col-id=${column}]`);
+}
+
 test('@m3 keeps keyboard edits and undo within the focused detail sheet', async ({ page }) => {
   const { master, detail, anchor } = await openSheets(page);
   await anchor.click();
@@ -75,4 +79,59 @@ test('@m3 ignores cells in a detail sheet during a drag in the master sheet', as
   await page.mouse.up();
   await expect(anchor).toHaveAttribute('aria-selected', 'true');
   await expect(master.getByRole('gridcell', { name: /^28\b/ })).toHaveAttribute('aria-selected', 'false');
+});
+
+test('@m3 moves the master active cell across an expanded detail with arrows and Tab', async ({ page }) => {
+  const { master, anchor, detail } = await openSheets(page);
+  const grace = masterCell(master, 2);
+  await anchor.click();
+  await page.keyboard.press('ArrowDown');
+  await expect(master).toHaveAttribute('aria-activedescendant', (await grace.getAttribute('id'))!);
+  await page.keyboard.press('ArrowUp');
+  await expect(master).toHaveAttribute('aria-activedescendant', (await anchor.getAttribute('id'))!);
+
+  await page.keyboard.press('Tab');
+  const graceName = masterCell(master, 2, 'name');
+  await expect(graceName).toContainText('Grace');
+  await expect(master).toHaveAttribute('aria-activedescendant', (await graceName.getAttribute('id'))!);
+  await page.keyboard.press('Shift+Tab');
+  await expect(master).toHaveAttribute('aria-activedescendant', (await anchor.getAttribute('id'))!);
+  await expect(master).toBeFocused();
+  await expect(detail.locator('[aria-selected=true]')).toHaveCount(0);
+});
+
+test('@m3 copies and summarizes only the master data rows in a range across an expanded detail', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      async writeText(value: string) { Reflect.set(window, 'masterSheetCopy', value); },
+    } });
+  });
+  const { master, anchor } = await openSheets(page);
+  await anchor.click();
+  await masterCell(master, 2).click({ modifiers: ['Shift'] });
+  await clipboard(master, 'copy');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'masterSheetCopy'))).toBe('14\r\n28');
+  const summary = page.getByRole('status').filter({ hasText: 'Sum 42' });
+  await expect(summary).toContainText('Count 2');
+});
+
+test('@m3 pastes and fills consecutive master rows across a detail with undo and redo', async ({ page }) => {
+  const { master, anchor, detail } = await openSheets(page);
+  const grace = masterCell(master, 2);
+  const katherine = masterCell(master, 3);
+  const barbara = masterCell(master, 4);
+  await anchor.click();
+  await clipboard(master, 'paste', '17\n42\n59');
+  await expect(grace).toHaveText('42');
+  await expect(katherine).toHaveText('59');
+  await page.keyboard.press('Control+z');
+  await expect(grace).toHaveText('28');
+  await page.keyboard.press('Control+y');
+  await expect(grace).toHaveText('42');
+
+  await grace.click({ modifiers: ['Shift'] });
+  await grace.getByRole('button', { name: 'Fill selection' }).dragTo(barbara);
+  await expect(katherine).toHaveText('17');
+  await expect(barbara).toHaveText('42');
+  await expect(detail.getByRole('gridcell', { name: '101', exact: true })).toBeVisible();
 });

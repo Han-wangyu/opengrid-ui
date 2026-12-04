@@ -2,6 +2,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
 import type { ColumnBox } from '../engine/geometry';
 import { offsetsFor } from '../engine/row-layout';
+import { sheetRowOrder } from '../engine/sheet-rows';
+import type { SheetRowOrder } from '../engine/sheet-rows';
 import type { GridColumn, GridProps, GridRowTree } from './types';
 
 interface GridNode<T> {
@@ -16,6 +18,7 @@ interface RowModel<T> {
   rows: readonly T[];
   nodes: GridNode<T>[] | undefined;
   offsets: Float64Array | undefined;
+  sheetRows: SheetRowOrder | undefined;
   active: ReadonlySet<Key>;
   toggle(id: Key): void;
 }
@@ -27,21 +30,26 @@ export function useRowModel<T>(props: GridProps<T>, fallback: number): RowModel<
   const [defaultExpanded, setExpanded] = useState<readonly Key[]>(props.defaultExpanded ?? empty);
   const expanded = props.expanded ?? defaultExpanded;
   const active = useMemo(() => new Set(expanded), [expanded]);
-  const nodes = useMemo(() => {
+  const flattened = useMemo(() => {
     if (props.source || (!props.getChildren && !props.renderDetail)) return undefined;
-    const result: GridNode<T>[] = [];
+    const nodes: GridNode<T>[] = [];
+    const details: number[] = [];
     function visit(row: T, index: number, depth: number) {
       const id = props.getRowId(row, index);
       const children = props.getChildren?.(row) ?? [];
-      result.push({ id, value: row, depth, branch: !!children.length || !!props.renderDetail, detail: false });
+      nodes.push({ id, value: row, depth, branch: !!children.length || !!props.renderDetail, detail: false });
       if (!active.has(id)) return;
-      if (props.renderDetail) result.push({ id: '_detail-' + String(id), value: row, depth, branch: false, detail: true });
+      if (props.renderDetail) {
+        details.push(nodes.length);
+        nodes.push({ id: '_detail-' + String(id), value: row, depth, branch: false, detail: true });
+      }
       children.forEach((child, offset) => visit(child, offset, depth + 1));
     }
     local.forEach((row, index) => visit(row, index, 0));
-    return result;
+    return { nodes, sheetRows: sheetRowOrder(nodes.length, details) };
   }, [local, props.source, props.getChildren, props.renderDetail, props.getRowId, active]);
 
+  const nodes = flattened?.nodes;
   const rows = useMemo(() => nodes?.map(node => node.value) ?? local, [nodes, local]);
   const offsets = useMemo(() => {
     if (props.source || !props.getRowHeight && !props.renderDetail) return undefined;
@@ -54,7 +62,7 @@ export function useRowModel<T>(props: GridProps<T>, fallback: number): RowModel<
     if (props.expanded === undefined) setExpanded(next);
     props.onExpandedChange?.(next);
   }
-  return { rows, nodes, offsets, active, toggle };
+  return { rows, nodes, offsets, sheetRows: flattened?.sheetRows, active, toggle };
 }
 
 export function TreeControls({ tree: { depth, branch }, labels }: {

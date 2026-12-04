@@ -30,6 +30,7 @@ export interface CellSelectionSnapshot {
   range: RangeBounds;
   columnIds: readonly string[];
   values: readonly (readonly CellValue[])[];
+  rowIndices?: readonly number[];
 }
 
 export interface CellEditorContext<T> {

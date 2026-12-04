@@ -5,6 +5,8 @@ import type { CellPatch, CellValue, ViewportRange } from '../engine/protocol';
 import { createRangeStats } from '../engine/range-stats';
 import { bounds, pointIn, repeatIndex } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
+import { dataBounds } from '../engine/sheet-rows';
+import type { SheetRowOrder } from '../engine/sheet-rows';
 import { coerceCell, parseTSV } from '../engine/tsv';
 import type { CellSelectionSnapshot } from './sheet-types';
 import type { GridProps, GridRow } from './types';
@@ -12,8 +14,9 @@ import type { GridProps, GridRow } from './types';
 const SUMMARY_BLOCK_CELLS = 32_768;
 const SUMMARY_MAIN_THREAD_MS = 8;
 
-export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], length: number) {
+export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], visualLength: number, order: SheetRowOrder | undefined) {
   const history = useMemo(() => createHistory(), [!!props.spreadsheet]);
+  const length = order?.length ?? visualLength;
 
   function selectionRange(range: RangeBounds): ViewportRange {
     return { rowRange: [range.top, range.bottom + 1], columnIds: columns.slice(range.left, range.right + 1) };
@@ -21,17 +24,27 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
 
   async function read({ rowRange: [start, end], columnIds }: ViewportRange) {
     if (props.source) return props.source.read(start, end, columnIds);
-    return (props.rows ?? []).slice(start, end).map((value, index) => ({
+    const rows = props.rows ?? [];
+    if (order) {
+      return Array.from({ length: end - start }, (_, offset) => {
+        const index = order.at(start + offset);
+        const value = rows[index]!;
+        return { id: props.getRowId(value, index), value };
+      });
+    }
+    return rows.slice(start, end).map((value, index) => ({
       id: props.getRowId(value, start + index), value,
     }));
   }
 
   async function snapshot(range: RangeBounds): Promise<CellSelectionSnapshot> {
-    const query = selectionRange(range);
+    const projected = dataBounds(range, order);
+    const query = selectionRange(projected);
     const rows = await read(query);
     return {
       range, columnIds: query.columnIds,
       values: rows.map(row => query.columnIds.map(id => props.spreadsheet!.value(row.value, id))),
+      ...(order && { rowIndices: rows.map((_, index) => order.at(projected.top + index)) }),
     };
   }
 
@@ -39,7 +52,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
 
   async function summarize(ranges: readonly RangeBounds[], signal: AbortSignal) {
     const options = props.spreadsheet!;
-    const queries = ranges.map(selectionRange);
+    const queries = ranges.map(range => selectionRange(dataBounds(range, order)));
     if (options.statusBar === 'source' && props.source?.summarize) return props.source.summarize(queries);
 
     const stats = createRangeStats();
@@ -106,7 +119,8 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     const primary = selections[selections.length - 1];
     const input = parseTSV(text);
     if (!primary || !input.length) return;
-    const start = bounds(primary);
+    const start = dataBounds(bounds(primary), order);
+    if (start.top > start.bottom) return;
     const width = input.reduce((max, row) => Math.max(max, row.length), 0);
     const range = {
       ...start,
@@ -119,7 +133,10 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     });
   }
 
-  async function fill(source: RangeBounds, destination: RangeBounds) {
+  async function fill(visualSource: RangeBounds, visualDestination: RangeBounds) {
+    const source = dataBounds(visualSource, order);
+    const destination = dataBounds(visualDestination, order);
+    if (source.top > source.bottom) return;
     const width = source.right - source.left + 1;
     const height = source.bottom - source.top + 1;
     return applyRange(destination, ({ row, column }, _, at) => pointIn(source, row, column) ? undefined
