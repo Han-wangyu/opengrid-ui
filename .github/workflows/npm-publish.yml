@@ -1,0 +1,39 @@
+name: npm release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published GitHub release tag
+        required: true
+      publish:
+        description: Publish to npm with the configured trusted publisher
+        type: boolean
+        default: false
+concurrency:
+  group: npm-publish
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install --global npm@11.21.3
+      - name: Download GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download --dir npm-assets --pattern '*.tgz' --pattern 'SHA256SUMS' -- "$TAG"
+      - name: Check or publish release
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          args=("$TAG" npm-assets)
+          if [[ "$PUBLISH" == true ]]; then args+=(--publish); fi
+          node scripts/publish-npm.mjs "${args[@]}"
