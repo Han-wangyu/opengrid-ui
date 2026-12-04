@@ -53,3 +53,7 @@ try {
 ```
 
 The session initializes its dependency graph on the first command and processes edits in call order. If the Worker transport fails, the session restores its initial values and acknowledged edits, then completes the interrupted command in process. The synchronous `createFormulaSheet` and `pivot` APIs also remain available for in-process calls.
+
+The sheet supports single-sheet A1 references, rectangular ranges, arithmetic, comparisons, concatenation and the functions `SUM`, `AVG` / `AVERAGE`, `MIN`, `MAX`, `COUNT`, `IF`, `ROUND`, `CONCAT` and exact-match `VLOOKUP`. References are case-insensitive. `IF` evaluates its selected branch, and reading a cell that is already being evaluated returns `#CYCLE!`.
+
+Each batch invalidates the changed cells and their dependents. Formula evaluation resolves cell reads in dependency order without using the JavaScript call stack for links between cells. The packed React 17 Worker tests a reverse-ordered 20,000-cell chain, an input edit, and recovery when a conditional circular reference is removed. [Excel recalculation](https://learn.microsoft.com/en-us/office/client-developer/excel/excel-recalculation)

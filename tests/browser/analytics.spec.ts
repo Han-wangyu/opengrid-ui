@@ -12,6 +12,23 @@ declare global {
   }
 }
 
+test('@m4 evaluates a 20,000-cell chain in a packed React 17 formula Worker', async ({ page }) => {
+  const worker = page.waitForEvent('worker');
+  await page.goto('/react17-arco262-ts4/dist/?formula-chain');
+  const result = page.getByLabel('Last formula');
+  await expect(result).toHaveText('20000');
+  expect((await worker).url()).toMatch(/worker-.*\.js$/);
+  await page.getByRole('spinbutton', { name: 'Chain start' }).fill('5');
+  await expect(result).toHaveText('20004');
+  await expect(page.getByLabel('Recalculated cells')).toHaveText('20000');
+  const branch = page.getByRole('checkbox', { name: 'Enable circular branch' });
+  await branch.check();
+  await expect(result).toHaveText('#CYCLE!');
+  await branch.uncheck();
+  await expect(result).toHaveText('20004');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 async function observeAnalytics(page: Page) {
   await page.addInitScript(() => {
     window.analyticsWorkers = [];

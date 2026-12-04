@@ -133,3 +133,38 @@ export function EnterpriseFixture({ volume = 0 }: { volume?: number }) {
     </section>
   </main>;
 }
+
+const chainEnd = 'A20000';
+
+export function FormulaChainFixture() {
+  const session = useRef<ReturnType<typeof createFormulaSession> | undefined>(undefined);
+  const [result, setResult] = useState<FormulaValue>();
+  const [changes, setChanges] = useState(0);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const seed: Record<string, CellValue> = {};
+    for (let row = 20_000; row > 2; row--) seed[`A${row}`] = `=A${row - 1}+1`;
+    Object.assign(seed, { A2: `=IF(B1,${chainEnd},A1+1)`, A1: 1, B1: false, C1: 8 });
+    const active = createFormulaSession(seed);
+    session.current = active;
+    void active.get(chainEnd).then(value => {
+      if (session.current === active) setResult(value);
+    }, reason => { if (session.current === active) setError(String(reason)); });
+    return () => { session.current = undefined; active.dispose(); };
+  }, []);
+  function apply(values: Record<string, CellValue>) {
+    const active = session.current;
+    void active?.apply(values).then(changed => {
+      if (session.current !== active) return;
+      setResult(changed.get(chainEnd));
+      setChanges(changed.size);
+    }, reason => { if (session.current === active) setError(String(reason)); });
+  }
+  return <main>
+    <label>Chain start <input type="number" defaultValue={1} onChange={event => apply({ A1: event.currentTarget.valueAsNumber })} /></label>
+    <label>Enable circular branch <input type="checkbox" onChange={event => apply({ B1: event.currentTarget.checked })} /></label>
+    <output aria-label="Last formula">{result instanceof FormulaError ? result.code : result}</output>
+    <output aria-label="Recalculated cells">{changes}</output>
+    {error && <p role="alert">{error}</p>}
+  </main>;
+}
