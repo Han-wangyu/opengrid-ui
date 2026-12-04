@@ -15,6 +15,7 @@ import { ChartCellsFixture } from './chart-cells';
 import { NativePivotFixture } from './native-pivot';
 import { ColumnOrderFixture } from './column-order';
 import { RowOrderFixture } from './row-order';
+import { RowSelectionFixture } from './row-selection';
 import { WideColumnsFixture } from './wide-columns';
 import { KeyboardFocusFixture, KeyboardWindowFixture, MergedWindowFixture } from './merged-window';
 import { ServerTreeFixture } from './server-tree';
@@ -47,6 +48,7 @@ const basic = (
 const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrderFixture controlled={flags.get('column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('row-order') ? <React.StrictMode><RowOrderFixture mode={flags.get('row-order')} /></React.StrictMode>
+  : flags.has('row-selection') ? <React.StrictMode><RowSelectionFixture mode={flags.get('row-selection')} /></React.StrictMode>
   : flags.has('wide-columns') ? <React.StrictMode><WideColumnsFixture /></React.StrictMode>
   : flags.has('merged-window') ? <React.StrictMode><MergedWindowFixture scaled={flags.get('merged-window') === 'scaled'} /></React.StrictMode>
   : flags.has('keyboard-window') ? <KeyboardWindowFixture mode={flags.get('keyboard-window')} />

@@ -1,5 +1,7 @@
 # Core engine contract
 
+`Grid.onVisibleRowIdsChange` reports loaded body row IDs in visual order when the visible set changes or the source is replaced. The visible set is measured inside the sticky panes and includes partially visible rows. Overscan, unloaded positions and detail panels stay outside the set. Grid supplies its canonical row ID as the optional third argument to `GridColumn.value`, including for pinned rows.
+
 The viewport uses half-open row ranges and explicit column IDs. The DOM cell budget follows the current viewport, visible pinned columns, and overscan. TanStack owns column compilation, grouped headers, widths, pinning, and ordering. The row hot path reads direct row arrays for small datasets and compute windows for large datasets.
 
 On horizontal scroll, Core binary-searches the first intersecting center column and walks the visible range plus pinned columns. Header ancestry is indexed with the TanStack column layout. Each scroll visits the ancestor paths of mounted leaves, with the visual bounds clipped to the mounted columns. A group's ARIA index and span describe its full logical range within its pin pane.

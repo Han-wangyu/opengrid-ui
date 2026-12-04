@@ -12,6 +12,14 @@ Controlled fields emit change requests. A query intent that changes several cont
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.
 
+## Row selection
+
+Enable `selectable` and supply stable row IDs across the result set. Start with `defaultRowSelection` or control the keys with `rowSelection` and apply proposals from `onRowSelectionChange`. Provide `batchAlertRender({ ids, clear })` for actions on the full selection across pages. The batch clear action clears all keys.
+
+In paged grids, the header checkbox selects the current result page. It shows a mixed state when only some of the page is selected. Toggling a fully selected page removes its keys and preserves the keys selected elsewhere. Row and page controls are disabled while the displayed result belongs to an earlier query. For a host-managed page, supplying `pageData.query` also distinguishes a refresh of the current page from a retained earlier page. Without that metadata, loading or error status disables the controls.
+
+For an unpaged `source`, the header is labelled **Select visible rows**. It acts on the loaded body rows that intersect the viewport. Prefetched rows, pinned rows and unloaded positions are outside its scope. Pinned rows can be selected individually. Source row selection uses `GridRow.id`. Source projection requests carry schema column IDs.
+
 ## Category navigation
 
 Each visible category level has one stop in the normal tab order. Use the horizontal arrow keys to move focus and request the adjacent category, wrapping at the ends. Home and End move to the first or last category. Tab enters a visible child level at its selected category or its first item. The grid panel is labelled by the most specific selected category.

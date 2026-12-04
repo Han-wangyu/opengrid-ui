@@ -1,5 +1,13 @@
 # @opengrid-ui/arco
 
+## 0.1.40
+
+### Patch Changes
+
+- Keep cross-page selections by stable key and show partial selection in the header. Disable controls for stale pages and select only loaded visible rows in virtual sources.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.40
+
 ## 0.1.39
 
 ### Patch Changes

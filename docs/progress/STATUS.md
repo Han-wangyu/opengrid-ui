@@ -374,3 +374,7 @@ The packed browser cases exercise scrolling past the original cell, undo and red
 ## Virtual row reordering
 
 The published v0.1.38 Core package left the viewport at scroll offset zero during a hold at the lower edge of a 500,000-row grid. An arrow key on a row grip left the row in place. Row reordering now shares the spreadsheet's pointer capture and body-edge scrolling. The host still receives row IDs and visual indices through `onRowMove`. Arrow keys move one data position. Two successive grip activations move to a selected destination without a drag. [Row reordering decision](../adr/0042-reorder-rows-across-virtual-windows.md)
+
+## ProGrid row selection
+
+The packed v0.1.39 host exposed no partial selection state and left its page control active on stale results. The virtual source had no way to select the loaded viewport from the header. ProGrid now keeps selected keys across pages, disables stale row actions and uses the source's canonical IDs for the visible window. Four packed React 17 and Arco regression cases pass in Chromium, Firefox and WebKit. [Row selection decision](../adr/0043-scope-batch-selection-to-the-displayed-result.md)

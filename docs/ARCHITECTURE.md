@@ -5,11 +5,13 @@ OpenGrid is a client-side React toolkit for CRUD pages, large datasets, and spre
 | Layer | Ownership |
 | --- | --- |
 | Arco and AntD adapters | Host tokens, scoped overlays and locale, migration converters |
-| Pro | Column schema, form and tabs, query store, column preferences, toolbar, and paged selection |
+| Pro | Column schema, form and tabs, query store, column preferences, toolbar, and row selection |
 | Core | TanStack column model, React external-store bridge, DOM viewport, and spreadsheet interactions |
 | Compute and optional plugins | JavaScript worker, Rust WebAssembly, pivot, Excel, and charts |
 
 The data plane accepts a columnar dataset, materializes sorted or filtered views, returns only the requested viewport, and applies versioned edit transactions. A dataset epoch and query generation help callers discard late responses. Paged CRUD renders supplied rows directly. Its query state has one commit point with cancellation, stale response rejection, URL synchronization and separate tab counts.
+
+Pro applies row selection by stable keys across pages. A paged selection action checks the query associated with the displayed rows. A virtual selection action uses Core's report of loaded viewport row IDs and updates just the header when scrolling changes that scope. [Row selection contract](specs/pro-crud.spec.md#row-selection)
 
 React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. The [compatibility matrix](specs/compat-matrix.spec.md) checks published declarations with legacy Node, Node16, NodeNext, and Bundler resolution as supported by each compiler. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance. When a React 17 Ant Design host enables CSS variables, an explicit light or dark grid theme gets a stable key for that mounted instance.
 

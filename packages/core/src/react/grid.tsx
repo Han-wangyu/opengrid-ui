@@ -11,6 +11,7 @@ import { useRows } from './row-data';
 import { useRowReordering } from './row-reordering';
 import { useSpreadsheet } from './spreadsheet';
 import { useViewport } from './viewport';
+import { useVisibleRowIds } from './visible-row-ids';
 import type { GridProps } from './types';
 
 const EMPTY = [] as const;
@@ -62,6 +63,7 @@ export function Grid<T>(props: GridProps<T>) {
     [layout, viewport.left, viewport.width],
   );
   const visible = useRows(gridData, range, boxes.map(box => box.id));
+  useVisibleRowIds(props.onVisibleRowIdsChange, source, props.onVisibleRowIdsChange && bodyWindow(0), visible, nodes);
   const spans = source ? EMPTY : props.cellSpans ?? EMPTY;
   const merges = useMemo(() => indexCellSpans(spans, length, layout), [spans, length, layout]);
   const end = visible.start + visible.rows.length;
@@ -274,7 +276,7 @@ export function Grid<T>(props: GridProps<T>) {
                         {rendered.index === 0 && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
                         {gripColumn === box.id && <button type="button" className="og-row-trigger og-row-grip"
                           {...rowMove.grip({ id: row.id, index: rowIndex })}>⋮⋮</button>}
-                        {column?.value?.(cellRow.value, index)}
+                        {column?.value?.(cellRow.value, index, cellRow.id)}
                       </>}
                     {sheet.enabled && !editing && sheet.canFill(point) && <button type="button" className="og-fill-handle"
                       aria-label={sheet.labels.fill} tabIndex={-1} onPointerDown={event => sheet.begin(event, point, true)} />}
