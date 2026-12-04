@@ -6,7 +6,7 @@ import { AntdCssVariablesFixture } from './antd-cssvars';
 import { CrudFixtures } from './crud';
 import { ControlledQueryFixture } from './controlled-query';
 import { QueryStartupFixture } from './query-startup';
-import { SheetFixture } from './sheet';
+import { NestedSheetFixture, SheetFixture } from './sheet';
 import { SchemaSheetFixture } from './schema-sheet';
 import { EnterpriseFixture } from './enterprise';
 import { LocalWorkerFixture } from './local-worker';
@@ -60,5 +60,6 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('engine-scale') ? <EngineScaleFixture volume={Number(flags.get('engine-scale'))} wasm={flags.get('backend') === 'wasm'} />
   : flags.has('chart-cells') ? <ChartCellsFixture />
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />
+  : flags.has('nested-sheet') ? <NestedSheetFixture />
     : flags.has('schema-sheet') ? <SchemaSheetFixture ant={flags.get('schema-sheet') === 'ant'} />
       : flags.has('sheet') ? <SheetFixture /> : flags.has('enterprise') ? <EnterpriseFixture volume={Number(flags.get('volume'))} /> : basic;

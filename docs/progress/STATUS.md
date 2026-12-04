@@ -307,3 +307,9 @@ The packed React 17 tests sample rendered pixels for both regressions. The live 
 ## v0.1.28
 
 The release combines the inline chart corrections with faster native numeric sorting and the five-million-row Worker verification. [Release procedure](../releasing.md)
+
+## Nested spreadsheet input
+
+In a packed React 17 master-detail grid, pasting in the detail sheet previously changed the selected cell in both grids. Keyboard navigation also changed the parent selection, and a drag could treat a detail row as a master row. Core now scopes input and drag coordinates to their grid. Native inputs retain their own clipboard and context menu behavior.
+
+The three regressions passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. `pnpm verify:m4` passed with 115 unit tests, 70 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Input ownership decision](../adr/0032-scope-spreadsheet-input-to-its-grid.md)

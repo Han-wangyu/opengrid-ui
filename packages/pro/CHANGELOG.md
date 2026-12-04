@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.29
+
+### Patch Changes
+
+- Keep keyboard actions, clipboard writes, edits, and drag selection scoped to the active grid in master-detail layouts. Preserve native input interactions inside cells.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.29
+
 ## 0.1.28
 
 ### Patch Changes

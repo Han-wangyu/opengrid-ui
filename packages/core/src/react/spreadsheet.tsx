@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
+import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent, SyntheticEvent } from 'react';
 import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
 import type { CellSpanIndex, Merge } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
@@ -13,6 +13,7 @@ import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
 
 const empty: readonly CellRange[] = [];
+const nativeControlSelector = 'button, input, textarea, select, a, [contenteditable]:not([contenteditable=false])';
 let nextGridId = 0;
 
 interface SelectionViewport<T> {
@@ -41,8 +42,22 @@ function samePoint(a: CellPoint | undefined, b: CellPoint) {
   return a?.row === b.row && a.column === b.column;
 }
 
-function atPointer(event: PointerEvent): CellPoint | undefined {
-  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role=gridcell]');
+function containingGrid(element: Element) {
+  return element.closest<HTMLDivElement>('[role=grid], [role=treegrid]');
+}
+
+function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
+  const { currentTarget } = event;
+  const target = event.target as Element;
+  return !event.defaultPrevented && currentTarget.contains(target) && containingGrid(target) === containingGrid(currentTarget)
+    && (allowControl || !target.closest(nativeControlSelector));
+}
+
+function atPointer(event: PointerEvent<HTMLDivElement>): CellPoint | undefined {
+  const grid = event.currentTarget;
+  const hit = grid.ownerDocument.elementFromPoint(event.clientX, event.clientY);
+  if (!hit || containingGrid(hit) !== grid) return undefined;
+  const target = hit.closest('[role=gridcell]');
   const mount = target?.closest<HTMLElement>('[data-og-row-index]');
   if (!target || !mount) return undefined;
   const column = target.getAttribute('aria-colindex');
@@ -79,20 +94,19 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   }
 
   function markRoot(element: HTMLElement) {
-    const grid = element.closest<HTMLDivElement>('[role=grid], [role=treegrid]');
+    const grid = containingGrid(element);
     if (grid) {
       root.current = grid;
       grid.focus({ preventScroll: true });
     }
   }
 
-  function begin(event: PointerEvent, point: CellPoint, fill = false) {
-    if (!options || event.button !== 0) return;
-    if (!fill && (event.target as Element).closest('input, button, select, a, textarea, [contenteditable=true]')) return;
+  function begin(event: PointerEvent<HTMLElement>, point: CellPoint, fill = false) {
+    if (!options || event.button !== 0 || !acceptsSheetEvent(event, fill)) return;
     event.preventDefault();
     event.stopPropagation();
     setMenu(undefined);
-    markRoot(event.currentTarget as HTMLElement);
+    markRoot(event.currentTarget);
     const base = fill ? selections : selectRange(
       selections, point, event.shiftKey ? 'extend' : event.ctrlKey || event.metaKey ? 'add' : 'replace',
     );
@@ -101,7 +115,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (!fill) set(base);
   }
 
-  function move(event: PointerEvent) {
+  function move(event: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current;
     if (!gesture) return;
     const point = atPointer(event);
@@ -131,6 +145,10 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     setEditing({ row, columnId: id, value, initialText: input });
   }
 
+  function doubleClick(event: MouseEvent<HTMLDivElement>, point: CellPoint, row: GridRow<T>) {
+    if (acceptsSheetEvent(event)) openEditor(point, row);
+  }
+
   function cancelEdit() {
     setEditing(undefined);
     root.current?.focus({ preventScroll: true });
@@ -151,8 +169,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   }
 
   function keydown(event: KeyboardEvent<HTMLDivElement>) {
-    if (!options || editing || event.nativeEvent.isComposing || !viewport.rows || !viewport.columns.length) return;
-    if (event.target !== event.currentTarget && (event.target as Element).closest('button, input, textarea, select, a')) return;
+    if (!options || editing || event.nativeEvent.isComposing || !viewport.rows || !viewport.columns.length
+      || !acceptsSheetEvent(event)) return;
     root.current = event.currentTarget;
     const currentMerge = active ? activeMerge : viewport.merges.at({ row: 0, column: 0 });
     const point = active ?? mergeAnchor({ row: 0, column: 0 }, currentMerge);
@@ -194,23 +212,23 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     await navigator.clipboard.writeText(matrices.map(formatTSV).join('\r\n\r\n'));
   }
 
-  function copyCells(event: ClipboardEvent) {
-    if (!options || editing || ranges.length === 0) return;
+  function copyCells(event: ClipboardEvent<HTMLDivElement>) {
+    if (!options || editing || ranges.length === 0 || !acceptsSheetEvent(event)) return;
     event.preventDefault();
     void copy().catch(report);
   }
 
-  function pasteCells(event: ClipboardEvent) {
-    if (!options || editing || ranges.length === 0) return;
+  function pasteCells(event: ClipboardEvent<HTMLDivElement>) {
+    if (!options || editing || ranges.length === 0 || !acceptsSheetEvent(event)) return;
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain');
     void data.paste(selections, text).catch(report);
   }
 
-  function context(event: MouseEvent, point: CellPoint) {
-    if (!options) return;
+  function context(event: MouseEvent<HTMLDivElement>, point: CellPoint) {
+    if (!options || !acceptsSheetEvent(event)) return;
     event.preventDefault();
-    markRoot(event.currentTarget as HTMLElement);
+    markRoot(event.currentTarget);
     openMenu(point, event.clientX, event.clientY);
   }
 
@@ -292,7 +310,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
 
   return {
     enabled: !!options, active, activeMerge, cellId, labels, editing,
-    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), openEditor, keydown, copyCells, pasteCells, context, renderEditor,
+    selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), doubleClick, keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>
       {stats.average !== null && <>
