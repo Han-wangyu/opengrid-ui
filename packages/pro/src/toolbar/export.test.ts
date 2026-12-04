@@ -43,3 +43,20 @@ it('rejects a short export block and releases the source', async () => {
   expect(source.read).toHaveBeenCalledExactlyOnceWith([0, 2], 'read-1', signal);
   expect(source.close).toHaveBeenCalledOnce();
 });
+
+it('stops yielding buffered export rows after cancellation', async () => {
+  const abort = new AbortController();
+  const source: ExportRowSource<string> = {
+    total: 2, revision: 1, close: vi.fn(),
+    read: vi.fn(async () => ({ revision: 1, rows: ['first', 'second'] })),
+  };
+  const received: string[] = [];
+  await expect(runWorkbookExport(page, () => source, async ({ source }) => {
+    for await (const row of source!.rows) {
+      received.push(row);
+      abort.abort(new Error('cancelled'));
+    }
+  }, abort.signal)).rejects.toThrow('cancelled');
+  expect(received).toEqual(['first']);
+  expect(source.close).toHaveBeenCalledOnce();
+});

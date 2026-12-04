@@ -27,9 +27,17 @@ export function useWorkbookExport<T>({ exportXlsx, openExportSnapshot }: Pick<Pr
     }
   }
 
+  function cancel() {
+    const job = current.current;
+    if (!job) return;
+    current.current = undefined;
+    setStatus('idle');
+    job.abort();
+  }
+
   return {
     start: exportXlsx ? start : undefined,
-    cancel: openExportSnapshot ? () => current.current?.abort() : undefined,
+    cancel: openExportSnapshot ? cancel : undefined,
     status,
   };
 }

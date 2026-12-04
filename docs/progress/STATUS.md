@@ -148,6 +148,10 @@ The packed React 17 / Arco browser fixture opens and reads a native XLSX with 1,
 
 The release candidate passed `pnpm verify:m4` with 69 unit tests, 43 Chromium tests, the packed React 17–19 matrix, and native parity. Both export scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+### Delayed export providers
+
+The toolbar now accepts a new Excel export as soon as the user cancels. The packed React 17 tests hold either the snapshot opener or the first block reader after abort, export the new revision, then release the old reply. They check that each snapshot closes once and that only the new workbook downloads. [Cancellation contract](../specs/pro-crud.spec.md#full-query-excel-export)
+
 ## v0.1.15
 
 ProGrid's category tabs move focus with the arrow keys, Home and End. Each visible category level has a single stop in the tab order, and the grid panel is labelled by the deepest selected category.

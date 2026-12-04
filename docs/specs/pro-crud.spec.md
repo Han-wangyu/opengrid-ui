@@ -38,7 +38,7 @@ Return an `ExportRowSource<T>` with a fixed `revision` and `total`. Implement `r
 
 `exportXlsx` receives `source.rows` as a single-pass async iterable, plus `source.total`, `source.revision`, and `signal`. Read the iterable in the handler and await the workbook writer before returning. For example, feed an async cell-row generator into `writeWorkbook` from `@opengrid-ui/plugin-excel` and save the resulting bytes after checking the signal. The handler's `rows` still contains the loaded page. CSV uses the loaded page.
 
-Each block must contain the requested number of rows and the opened revision. A mismatch fails the export. While the export runs, the toolbar offers cancellation. Unmounting the grid also aborts the operation. Implement optional `close()` to release the host resource after the handler succeeds, fails, or observes cancellation.
+Each block must contain the requested number of rows and the opened revision. A mismatch fails the export. Cancelling returns the toolbar to its ready state and aborts the current signal. Pro stops yielding buffered rows and releases an active source even when a pending read ignores its signal. If a source opens after cancellation, Pro closes it without passing it to the workbook handler. Unmounting the grid also aborts its active export. Implement optional `close()` to release the host resource, and pass the signal through the provider and writer to stop work they own.
 
 ## Local datasets
 

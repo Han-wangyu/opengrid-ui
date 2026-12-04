@@ -24,6 +24,15 @@ export function downloadCSV<T>(snapshot: ExportSnapshot<T>) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+function waitForBlock<T>(read: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    void read.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
 function exportRows<T>(source: ExportRowSource<T>, signal: AbortSignal): ExportRowSnapshot<T> {
   const { total, revision, blockSize = 512 } = source;
   if (!Number.isSafeInteger(total) || total < 0) throw new Error('Invalid export snapshot total');
@@ -33,11 +42,14 @@ function exportRows<T>(source: ExportRowSource<T>, signal: AbortSignal): ExportR
     for (let start = 0; start < total; start += blockSize) {
       signal.throwIfAborted();
       const end = Math.min(start + blockSize, total);
-      const block = await source.read([start, end], revision, signal);
+      const block = await waitForBlock(source.read([start, end], revision, signal), signal);
       signal.throwIfAborted();
       if (block.revision !== revision) throw new Error('Export snapshot revision changed');
       if (block.rows.length !== end - start) throw new Error('Export snapshot size changed');
-      yield* block.rows;
+      for (const row of block.rows) {
+        signal.throwIfAborted();
+        yield row;
+      }
     }
   }
   return { total, revision, rows: rows() };
@@ -54,6 +66,7 @@ export async function runWorkbookExport<T>(
     return;
   }
   const { pagination, ...query } = snapshot.query;
+  signal.throwIfAborted();
   const source = await open(query, signal);
   try {
     signal.throwIfAborted();

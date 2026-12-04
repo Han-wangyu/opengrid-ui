@@ -43,23 +43,32 @@ const request: GridRequest<RecordRow> = async query => {
   return { rows: rows.slice(start, start + query.pagination.pageSize), total: rows.length };
 };
 
-const open: OpenExportSnapshot<RecordRow> = query => {
+const ignoreAbort = new URLSearchParams(window.location.search).get('ignore-export-abort');
+
+function holdReply(signal: AbortSignal, ignore: boolean) {
+  const current = trace();
+  current.hold = false;
+  return new Promise<void>((resolve, reject) => {
+    function abort() {
+      current.aborted++;
+      if (!ignore) reject(signal.reason);
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    current.resume = () => { signal.removeEventListener('abort', abort); resolve(); };
+  });
+}
+
+const open: OpenExportSnapshot<RecordRow> = async (query, signal) => {
   const current = trace();
   const { revision } = current;
   current.opens.push({ query, revision });
+  if (current.hold && ignoreAbort === 'open') await holdReply(signal, true);
   const rows = matching(query, revision);
   return {
     total: rows.length, revision,
     async read([start, end], expected, signal) {
       current.reads.push({ start, end, revision: expected });
-      if (current.hold) {
-        current.hold = false;
-        await new Promise<void>((resolve, reject) => {
-          function abort() { current.aborted++; reject(signal.reason); }
-          signal.addEventListener('abort', abort, { once: true });
-          current.resume = () => { signal.removeEventListener('abort', abort); resolve(); };
-        });
-      }
+      if (current.hold) await holdReply(signal, ignoreAbort === 'read');
       return { revision: current.mismatch && start > 0 ? revision + 1 : revision, rows: rows.slice(start, end) };
     },
     close() { current.closed.push(revision); },
