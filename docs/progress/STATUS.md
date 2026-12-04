@@ -200,6 +200,23 @@ The packed React 17 / Arco and React 19 / Ant Design scenarios switch data provi
 
 The release candidate passed `pnpm verify:m4` with 87 unit tests, 54 Chromium tests, the React 17–19 packed matrix, native parity and both scroll gates. The two startup scenarios also passed in Firefox, WebKit and through Bun 1.4.4.
 
+`pnpm verify:m5` verified the [public release](https://github.com/Han-wangyu/opengrid-ui/releases/tag/v0.1.20), its nine package checksums and the deployed site. The [release commit's CI](https://github.com/Han-wangyu/opengrid-ui/actions/runs/47235154081) passed.
+
+## Benchmark payload
+
+`pnpm verify:bench` records packaged entry sizes and the first-use page payload in `artifacts/benchmark/payload.json`. The WASM benchmark and M5 gate record the WASM path alongside the default JS path.
+
+| v0.1.20 payload | Gzip |
+| --- | ---: |
+| Core ESM entry | 17.53 kB |
+| Default Core Worker | 2.88 kB |
+| Arco adapter ESM entry | 0.95 kB |
+| Ant Design adapter ESM entry | 1.35 kB |
+| Cold 500,000-row benchmark with JS | 256.27 kB |
+| Cold 500,000-row benchmark with WASM | 267.39 kB |
+
+Entry sizes are measured on the individual distributed files with external imports. The cold browser scenarios include the app shell, bundled host dependencies, styles and the selected Worker through the first populated viewport and font readiness. Gzip totals sum each response compressed separately at level 9. [Reference asset breakdown](../benchmarks/payload-v0.1.20.json)
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

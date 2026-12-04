@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpus, platform, release } from 'node:os';
 import { chromium } from '@playwright/test';
+import { benchmarkPayload } from './payload.mjs';
 import { scrollMarks, summarizeScrollHeap } from './scroll-heap.mjs';
 
 const port = '4175';
@@ -169,9 +170,11 @@ export async function benchmark({ includeWasm = false } = {}) {
     const runtime = process.versions.bun
       ? { name: 'Bun', version: process.versions.bun }
       : { name: 'Node.js', version: process.versions.node };
+    const payload = await benchmarkPayload(browser, load, includeWasm);
+    await writeFile(`${resultsDir}/payload.json`, JSON.stringify(payload, null, 2) + '\n');
     const report = {
       machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, runtime },
-      runs, budgets, samples,
+      runs, budgets, samples, payload,
       paint50kMs: p95(samples.paint50k), paint500kMs: p95(samples.paint500k),
       sort500kMs: p95(samples.sort500k), scroll,
       ...(wasmScroll && { wasmSort500kMs: p95(wasmSort), wasmSortSamples: wasmSort, wasmScroll }),

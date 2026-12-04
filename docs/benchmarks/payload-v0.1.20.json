@@ -1,0 +1,99 @@
+{
+  "distribution": {
+    "core": {
+      "path": "packages/core/dist/index.js",
+      "rawBytes": 45626,
+      "gzipBytes": 17529
+    },
+    "defaultWorker": {
+      "path": "packages/core/dist/worker.js",
+      "rawBytes": 6840,
+      "gzipBytes": 2875
+    },
+    "arcoAdapter": {
+      "path": "packages/arco/dist/index.js",
+      "rawBytes": 1871,
+      "gzipBytes": 948
+    },
+    "antdAdapter": {
+      "path": "packages/antd/dist/index.js",
+      "rawBytes": 2740,
+      "gzipBytes": 1351
+    }
+  },
+  "firstUse": {
+    "rows": 500000,
+    "chromium": "159.0.8154.6",
+    "js": {
+      "total": {
+        "rawBytes": 1174846,
+        "gzipBytes": 256272
+      },
+      "assets": [
+        {
+          "path": "/benchmark/",
+          "rawBytes": 566,
+          "gzipBytes": 351
+        },
+        {
+          "path": "/benchmark/assets/index-DkSOby2X.js",
+          "rawBytes": 577988,
+          "gzipBytes": 183650
+        },
+        {
+          "path": "/benchmark/assets/index-DPgM_PI3.css",
+          "rawBytes": 577672,
+          "gzipBytes": 65232
+        },
+        {
+          "path": "/benchmark/assets/react-runtime-BzrpNAyj.js",
+          "rawBytes": 11916,
+          "gzipBytes": 4245
+        },
+        {
+          "path": "/benchmark/assets/worker-DFxpg1qp.js",
+          "rawBytes": 6704,
+          "gzipBytes": 2794
+        }
+      ]
+    },
+    "wasm": {
+      "total": {
+        "rawBytes": 1201104,
+        "gzipBytes": 267386
+      },
+      "assets": [
+        {
+          "path": "/benchmark/",
+          "rawBytes": 566,
+          "gzipBytes": 351
+        },
+        {
+          "path": "/benchmark/assets/index-DkSOby2X.js",
+          "rawBytes": 577988,
+          "gzipBytes": 183650
+        },
+        {
+          "path": "/benchmark/assets/index-DPgM_PI3.css",
+          "rawBytes": 577672,
+          "gzipBytes": 65232
+        },
+        {
+          "path": "/benchmark/assets/opengrid-D1_TwAY0.wasm",
+          "rawBytes": 23595,
+          "gzipBytes": 10172
+        },
+        {
+          "path": "/benchmark/assets/react-runtime-BzrpNAyj.js",
+          "rawBytes": 11916,
+          "gzipBytes": 4245
+        },
+        {
+          "path": "/benchmark/assets/wasm-worker-BwYGy31s.js",
+          "rawBytes": 9367,
+          "gzipBytes": 3736
+        }
+      ]
+    }
+  }
+}
