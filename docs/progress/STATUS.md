@@ -259,6 +259,12 @@ All nine `@opengrid-ui` packages at v0.1.25 are public on npm. The registry tarb
 
 GitHub Actions passed the release preflight against the same tagged assets. [Publishing workflow](../releasing.md)
 
+## v0.1.26
+
+Core indexes merged cells and keeps the logical anchor for paint, ARIA, keyboard navigation, selection and edits. The viewport keeps both pinned panes interactive and clips large merges to the physical scroll track. In a React 17 fixture covering 499,998 rows, the initial scroll area fell from 18,000,036 px on v0.1.25 to 8,000,036 px in Chromium, and the final row remains reachable.
+
+`pnpm verify:m4` passed 111 unit tests, 59 browser tests, the packed React 17–19 and TypeScript matrix, and the native engine checks. Both merged-cell scenarios also passed in Firefox and WebKit and through Bun. [Merged-cell contract](../specs/core-engine.spec.md#merged-cells)
+
 ## Follow-up
 
 - Activate GitHub trusted publishing against a new package version.

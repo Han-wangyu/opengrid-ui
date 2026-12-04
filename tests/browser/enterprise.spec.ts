@@ -23,6 +23,72 @@ test('@m4 expands trees and details, pins summary rows, and merges or drags cell
   await expect(merge.locator('[data-og-row-index="0"]')).toContainText('Platform accounts');
 });
 
+test('@m4 preserves the pinned hit targets, focus, and edit anchor of a virtualized merge', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?merged-window');
+  const grid = page.getByRole('grid', { name: 'Merged window' });
+  const scroll = grid.locator('[data-og-scroll]');
+  const merge = grid.locator('[role=gridcell][aria-rowspan="25"]');
+  await expect(merge).toHaveText('Row 2, field 1');
+  const originalId = await merge.getAttribute('id');
+  expect(originalId).toBeTruthy();
+  await expect(grid).toHaveAttribute('aria-activedescendant', originalId!);
+
+  await scroll.evaluate(element => { element.scrollTop = 390; element.scrollLeft = 700; });
+  await expect(grid.locator('[role=row][data-og-row-index="2"]')).toHaveCount(0);
+  await expect(grid.locator('[role=columnheader][data-og-col-id="field-1"]')).toHaveCount(0);
+  const targets = await grid.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return [45, 250, rect.width - 48].map(x => document.elementFromPoint(rect.left + x, rect.top + 90)
+      ?.closest('[role=gridcell]')?.getAttribute('data-og-col-id'));
+  });
+  expect(targets).toEqual(['left', 'field-1', 'right']);
+  await expect(merge).toHaveAttribute('id', originalId!);
+  await expect(merge).toHaveAttribute('aria-rowindex', '4');
+  await expect(merge).toHaveAttribute('aria-colindex', '3');
+  await expect(merge).toHaveAttribute('aria-colspan', '10');
+  await expect(grid).toHaveAttribute('aria-activedescendant', originalId!);
+
+  const bounds = (await grid.boundingBox())!;
+  await page.mouse.move(bounds.x + 45, bounds.y + 90);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 250, bounds.y + 90, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByLabel('Selection')).toContainText('"focus":{"row":2,"column":2}');
+  await page.mouse.click(bounds.x + 250, bounds.y + 90);
+
+  await grid.focus();
+  await grid.press('F2');
+  const editor = grid.getByRole('textbox', { name: 'Edit cell' });
+  await expect(editor).toHaveValue('2:field-1');
+  await editor.fill('edited');
+  await editor.press('Enter');
+  await expect(page.getByLabel('Committed edit')).toHaveText('2:field-1=edited');
+
+  await grid.press('ArrowRight');
+  const focused = async () => grid.evaluate(element => document.getElementById(element.getAttribute('aria-activedescendant') ?? '')?.textContent);
+  await expect.poll(focused).toBe('Row 2, field 11');
+  await grid.press('ArrowLeft');
+  await expect.poll(focused).toBe('Row 2, field 1');
+  await grid.press('ArrowDown');
+  await expect.poll(focused).toBe('Row 27, field 1');
+  expect(await grid.getByRole('gridcell').count()).toBeLessThan(300);
+});
+
+test('@m4 keeps a half-million-row merge inside the scaled scroll track', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?merged-window=scaled');
+  const grid = page.getByRole('grid', { name: 'Merged window' });
+  const scroll = grid.locator('[data-og-scroll]');
+  const merge = grid.locator('[role=gridcell][aria-rowspan="499998"]');
+  await expect(merge).toHaveCount(1);
+  const trackHeightError = () => scroll.evaluate(element => Math.abs(element.scrollHeight - 8_000_036));
+  await expect.poll(trackHeightError).toBeLessThanOrEqual(1);
+  await scroll.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  await expect(grid.getByRole('gridcell', { name: 'Left 499999', exact: true })).toBeInViewport();
+  await expect(merge).toHaveAttribute('aria-rowindex', '4');
+  await expect.poll(trackHeightError).toBeLessThanOrEqual(1);
+  expect(await grid.getByRole('gridcell').count()).toBeLessThan(200);
+});
+
 test('@m4 pivots filters, calculates formulas, renders charts, and roundtrips a native workbook', async ({ page }) => {
   await page.goto('/react19-arco266-antd529/dist/?enterprise');
   const pivot = page.getByRole('region', { name: 'Pivot report' });

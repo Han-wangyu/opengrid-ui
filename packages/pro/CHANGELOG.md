@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.26
+
+### Patch Changes
+
+- Index merged cells and preserve their original coordinates, focus, editing, and keyboard movement across virtual windows. Keep pinned cells interactive and constrain large spans to the scaled scroll track.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.26
+
 ## 0.1.25
 
 ### Patch Changes

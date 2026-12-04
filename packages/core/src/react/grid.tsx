@@ -1,9 +1,9 @@
 import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
+import { indexCellSpans } from '../engine/cell-spans';
 import { columnWindow, physicalRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
-import { cellOverlays } from './cell-spans';
 import { useColumns } from './columns';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
@@ -59,11 +59,22 @@ export function Grid<T>(props: GridProps<T>) {
     [layout, viewport.left, viewport.width],
   );
   const visible = useRows(gridData, range, boxes.map(box => box.id));
-  const overlays = cellOverlays(source ? EMPTY : props.cellSpans ?? EMPTY, visible.start, visible.start + visible.rows.length, length, layout.boxes, boxes);
+  const spans = source ? EMPTY : props.cellSpans ?? EMPTY;
+  const merges = useMemo(() => indexCellSpans(spans, length, layout), [spans, length, layout]);
+  const end = visible.start + visible.rows.length;
+  const overlays = useMemo(() => merges.window(visible.start, end, boxes), [merges, visible.start, end, boxes]);
   const sheet = useSpreadsheet(gridData, {
-    rows: length, columns: viewColumnIds,
+    rows: length, columns: viewColumnIds, merges,
     page: Math.max(1, Math.floor(availableHeight / rowHeight)),
-    rowAt: index => nodes?.[index]?.detail ? undefined : visible.rows[index - visible.start],
+    rowAt(point) {
+      const index = point.row;
+      if (nodes?.[index]?.detail) return undefined;
+      const row = visible.rows[index - visible.start];
+      if (row) return row;
+      const merge = merges.at(point);
+      if (merge && overlays.mounted.has(merge)) return { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
+      return undefined;
+    },
     ensure(point) {
       const vertical = windowAt(0);
       if (point.row < vertical.start || point.row >= vertical.end) element?.scrollTo({ top: scrollAt(point.row) });
@@ -75,9 +86,10 @@ export function Grid<T>(props: GridProps<T>) {
       else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
     },
   });
-  const active = sheet.active;
-  const activeId = active && visible.rows[active.row - visible.start]
-    && boxes.some(box => box.index === active.column) ? sheet.cellId(active) : undefined;
+  const { active, activeMerge } = sheet;
+  const activeMounted = active && (activeMerge ? overlays.mounted.has(activeMerge)
+    : visible.rows[active.row - visible.start] && !nodes?.[active.row]?.detail && boxes.some(box => box.index === active.column));
+  const activeId = active && activeMounted ? sheet.cellId(active) : undefined;
 
   useImperativeHandle(props.handle, () => ({
     table,
@@ -137,21 +149,22 @@ export function Grid<T>(props: GridProps<T>) {
                 } : undefined}
               >
                 {boxes.map(box => {
-                  const overlay = overlays.get(rowIndex)?.get(box.index);
+                  const overlay = overlays.cells.get(rowIndex)?.get(box.index);
                   if (overlay && !overlay.active) return null;
-                  const index = overlay?.row ?? rowIndex;
-                  const rendered = overlay?.column ?? box;
+                  const merge = overlay?.merge;
+                  const index = merge?.row ?? rowIndex;
+                  const rendered = merge?.column ?? box;
                   const point = { row: index, column: rendered.index };
                   const column = columnsById.get(rendered.id);
-                  const cellRow = overlay ? { id: gridData.getRowId(rows[index]!, index), value: rows[index]! } : row;
+                  const cellRow = index === rowIndex ? row : { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
                   const selected = sheet.enabled && sheet.selected(point);
                   const editing = sheet.editing?.row.id === cellRow.id && sheet.editing.columnId === rendered.id;
                   return <div
-                    key={box.id} className="og-cell" role="gridcell" aria-colindex={rendered.index + 1}
-                    aria-rowspan={overlay?.rows} aria-colspan={overlay?.columns}
+                    key={box.id} className={merge ? 'og-cell og-cell-merged' : 'og-cell'} role="gridcell" aria-colindex={rendered.index + 1}
+                    aria-rowindex={merge && index + dataIndex} aria-rowspan={merge?.rows} aria-colspan={merge?.columns}
                     data-og-col-id={rendered.id} data-og-pinned={rendered.pin ?? undefined} data-og-align={column?.align}
-                    style={overlay ? { left: overlay.left, width: overlay.width, top: offsetAt(index) - offset,
-                      height: offsetAt(index + overlay.rows) - offsetAt(index), zIndex: 2 } : { left: box.start, width: box.width }}
+                    style={overlay ? { left: overlay.left, width: overlay.merge.width, top: offsetAt(index) - offset,
+                      height: offsetAt(index + overlay.merge.rows) - offsetAt(index) } : { left: box.start, width: box.width }}
                     {...(sheet.enabled && {
                       id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
                       'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,

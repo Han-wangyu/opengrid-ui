@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent } from 'react';
-import { bounds, fillBounds, navigate, pointIn, selectRange } from '../engine/selection';
+import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
+import type { CellSpanIndex, Merge } from '../engine/cell-spans';
+import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
 import { coerceCell, formatTSV, parseTSV } from '../engine/tsv';
 import type { CellValue, RangeStats } from '../engine/protocol';
@@ -13,11 +15,12 @@ import { useSheetData } from './sheet-data';
 const empty: readonly CellRange[] = [];
 let nextGridId = 0;
 
-interface SelectionViewport {
+interface SelectionViewport<T> {
   rows: number;
   columns: readonly string[];
   page: number;
-  rowAt(index: number): GridRow<unknown> | undefined;
+  merges: CellSpanIndex;
+  rowAt(point: CellPoint): GridRow<T> | undefined;
   ensure(point: CellPoint): void;
 }
 
@@ -40,15 +43,16 @@ function samePoint(a: CellPoint | undefined, b: CellPoint) {
 
 function atPointer(event: PointerEvent): CellPoint | undefined {
   const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role=gridcell]');
-  const row = target?.closest('[data-og-row-index]')?.getAttribute('data-og-row-index');
-  const column = target?.getAttribute('aria-colindex');
-  if (row != null && column != null) return { row: Number(row), column: Number(column) - 1 };
-  return undefined;
+  const mount = target?.closest<HTMLElement>('[data-og-row-index]');
+  if (!target || !mount) return undefined;
+  const column = target.getAttribute('aria-colindex');
+  if (column === null) return undefined;
+  const anchor = target.getAttribute('aria-rowindex');
+  const shift = anchor === null ? 0 : Number(anchor) - Number(mount.getAttribute('aria-rowindex'));
+  return { row: Number(mount.dataset.ogRowIndex) + shift, column: Number(column) - 1 };
 }
 
-export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionViewport, 'rowAt'> & {
-  rowAt(index: number): GridRow<T> | undefined;
-}) {
+export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewport<T>) {
   const options = props.spreadsheet;
   const labels = { ...sheetLabels, ...options?.labels };
   const data = useSheetData(props, viewport.columns, viewport.rows);
@@ -56,6 +60,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   const selections = options?.selections ?? local;
   const ranges = selections.map(bounds);
   const primary = selections[selections.length - 1];
+  const activeMerge: Merge | undefined = primary && viewport.merges.at(primary.focus);
+  const active = primary && mergeAnchor(primary.focus, activeMerge);
   const [editing, setEditing] = useState<Edit<T>>();
   const [fillPreview, setFillPreview] = useState<RangeBounds>();
   const [stats, setStats] = useState<RangeStats>();
@@ -148,7 +154,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
     if (!options || editing || event.nativeEvent.isComposing || !viewport.rows || !viewport.columns.length) return;
     if (event.target !== event.currentTarget && (event.target as Element).closest('button, input, textarea, select, a')) return;
     root.current = event.currentTarget;
-    const point = primary?.focus ?? { row: 0, column: 0 };
+    const currentMerge = active ? activeMerge : viewport.merges.at({ row: 0, column: 0 });
+    const point = active ?? mergeAnchor({ row: 0, column: 0 }, currentMerge);
     const modifier = event.ctrlKey || event.metaKey;
     const key = event.key;
     if (key === 'Escape') { setMenu(undefined); set([]); return; }
@@ -171,14 +178,15 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
     const typed = !modifier && !event.altKey && key.length === 1;
     if (key === 'F2' || typed) {
       event.preventDefault();
-      openEditor(point, viewport.rowAt(point.row), typed ? key : undefined);
+      openEditor(point, viewport.rowAt(point), typed ? key : undefined);
       return;
     }
-    const next = navigate(point, key, viewport.rows, viewport.columns.length, viewport.page, modifier, event.shiftKey);
+    const next = navigateMerged(point, key, viewport.rows, viewport.columns.length, viewport.page, modifier, event.shiftKey, currentMerge);
     if (!next) return;
     event.preventDefault();
-    set(selectRange(selections, next, event.shiftKey && key !== 'Tab' ? 'extend' : 'replace'));
-    viewport.ensure(next);
+    const targetMerge = viewport.merges.at(next);
+    set(selectRange(selections, mergeAnchor(next, targetMerge), event.shiftKey && key !== 'Tab' ? 'extend' : 'replace'));
+    if (!targetMerge || targetMerge !== currentMerge) viewport.ensure(next);
   }
 
   async function copy() {
@@ -283,7 +291,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: Omit<SelectionV
   }
 
   return {
-    enabled: !!options, active: primary?.focus, cellId, labels, editing,
+    enabled: !!options, active, activeMerge, cellId, labels, editing,
     selected, filled, canFill, begin, move, end: () => end(), cancelGesture: () => end(false), openEditor, keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>

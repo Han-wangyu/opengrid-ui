@@ -13,6 +13,7 @@ import { LocalWorkerFixture } from './local-worker';
 import { NativePivotFixture } from './native-pivot';
 import { ColumnOrderFixture } from './column-order';
 import { WideColumnsFixture } from './wide-columns';
+import { MergedWindowFixture } from './merged-window';
 import { ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
@@ -43,6 +44,7 @@ const basic = (
 const flags = new URLSearchParams(location.search);
 export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrderFixture controlled={flags.get('column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('wide-columns') ? <React.StrictMode><WideColumnsFixture /></React.StrictMode>
+  : flags.has('merged-window') ? <React.StrictMode><MergedWindowFixture scaled={flags.get('merged-window') === 'scaled'} /></React.StrictMode>
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
   : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>

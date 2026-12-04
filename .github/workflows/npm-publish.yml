@@ -28,7 +28,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release download --dir npm-assets --pattern '*.tgz' --pattern 'SHA256SUMS' -- "$TAG"
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH" == true ]]; then
+            release_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+            if [[ "$release_sha" != "$GITHUB_SHA" ]]; then
+              echo 'The release tag must resolve to the workflow commit so npm provenance identifies the released source.' >&2
+              exit 1
+            fi
+          fi
+          gh release download --dir npm-assets --pattern '*.tgz' --pattern 'SHA256SUMS' -- "$TAG"
       - name: Check or publish release
         env:
           TAG: ${{ inputs.tag }}

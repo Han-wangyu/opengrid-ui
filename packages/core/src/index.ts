@@ -12,4 +12,4 @@ export { createRecoveringWorkerEngine } from './worker/recovery';
 export type { RecoveringEngine, RecoveringWorkerOptions } from './worker/recovery';
 export type { CellEditorContext, CellSelectionSnapshot, SheetLabels, SheetMenuContext, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';
 export { startComputeWorker } from './worker/host';
-export type { CellSpan } from './react/cell-spans';
+export type { CellSpan } from './engine/cell-spans';

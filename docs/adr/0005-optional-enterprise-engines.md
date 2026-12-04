@@ -9,3 +9,5 @@ The pivot plugin accepts a server callback with a group path, half-open block ra
 The workbook plugin emits Open XML worksheets in a ZIP stream with styled headers, cell styles, widths, merges and multiple sheets. Its reader streams the archive twice to resolve shared strings and sheet names before yielding records. A revision-aware export helper freezes the read snapshot across blocks.
 
 SpreadsheetML escaping runs before XML encoding on export and at each text node on import. This preserves spreadsheet text across XML normalization and keeps literal escape tokens when rich runs are combined. [Workbook text contract](../specs/excel.spec.md)
+
+Merged cells use an index of logical rectangles with subtree bounds in both axes. The viewport queries only the mounted window and keeps placement and paint order apart from the anchor identity. Pinned cells stack above center merges. Keyboard movement uses the rectangle edges, and editing and accessibility use the original anchor. [Merged-cell contract](../specs/core-engine.spec.md#merged-cells)

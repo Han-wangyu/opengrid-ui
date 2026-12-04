@@ -1,7 +1,7 @@
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import type { CSSProperties, Key, ReactNode, Ref } from 'react';
 import type { RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
-import type { CellSpan } from './cell-spans';
+import type { CellSpan } from '../engine/cell-spans';
 import type { SpreadsheetOptions } from './sheet-types';
 
 export interface GridColumn<T> {

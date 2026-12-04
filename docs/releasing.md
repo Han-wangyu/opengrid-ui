@@ -18,4 +18,6 @@ For later releases, authorize the workflow on each package. With npm 11.15 or ne
 npm trust github @opengrid-ui/core --repo Han-wangyu/opengrid-ui --file npm-publish.yml --allow-publish
 ```
 
+Run the publishing job while the release commit is the tip of `main`, so provenance identifies the exact source used for the release.
+
 After publishing, install the scoped packages into a clean consumer and verify that they resolve from the public npm registry. The versioned GitHub assets remain available for offline or mirrored installation.

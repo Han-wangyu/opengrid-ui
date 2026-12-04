@@ -6,6 +6,14 @@ On horizontal scroll, Core binary-searches the first intersecting center column 
 
 Scaled scrolling maps the physical scroll bounds to the full logical row range. It preserves the first and last reachable rows. All index probes use zero-based coordinates. ARIA indices are one-based and include header rows.
 
+## Merged cells
+
+`cellSpans` uses local row positions and visible leaf column IDs. A span stops at the end of the data or its column's pin pane. Core indexes these rectangles with the column layout and only projects the spans intersecting the mounted row and column windows. The grid paints a clipped span once and uses its original row and column for its value, ID, ARIA coordinates and edits.
+
+Pinned columns stay above center spans. Painting stays inside the physical scroll track, including when a span covers a larger logical height. With spreadsheet mode enabled, clicking or dragging onto a span selects its anchor. Arrow keys, Enter and Tab can leave the span from its corresponding edge, and F2 opens the anchor editor even when the anchor row has scrolled away while part of the span is still mounted.
+
+## Edit and selection contracts
+
 An edit transaction checks its base revision and schema version before it writes any cell. An ACK includes inverse cell patches. Undo and redo submit new transactions against the current revision.
 
 The `patchCommit` bridge submits one transaction per spreadsheet action. It sends edits of at least 128 cells as columnar patches. On a single typed numeric column, the JavaScript sort can reuse a dense projection of edited values. The projection holds one column per dataset and preserves the original input buffers.
