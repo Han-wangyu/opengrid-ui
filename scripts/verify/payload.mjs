@@ -9,9 +9,10 @@ const distributions = {
   antdAdapter: 'packages/antd/dist/index.js',
 };
 const rows = 500_000;
+const gzipLevel = 9;
 
 function sizes(buffer) {
-  return { rawBytes: buffer.length, gzipBytes: gzipSync(buffer, { level: 9 }).length };
+  return { rawBytes: buffer.length, gzipBytes: gzipSync(buffer, { level: gzipLevel }).length };
 }
 
 async function firstUse(browser, load, engine) {
@@ -41,10 +42,14 @@ async function firstUse(browser, load, engine) {
   }
 }
 
-export async function benchmarkPayload(browser, load, includeWasm) {
+export async function benchmarkPayload(browser, load, { includeWasm, runtime }) {
   const distribution = Object.fromEntries(await Promise.all(Object.entries(distributions).map(async ([name, path]) =>
     [name, { path, ...sizes(await readFile(path)) }])));
   const js = await firstUse(browser, load, 'js');
   const wasm = includeWasm ? await firstUse(browser, load, 'wasm') : undefined;
-  return { distribution, firstUse: { rows, chromium: browser.version(), js, ...(wasm && { wasm }) } };
+  return {
+    compression: { algorithm: 'gzip', level: gzipLevel, runtime, zlib: process.versions.zlib },
+    distribution,
+    firstUse: { rows, chromium: browser.version(), js, ...(wasm && { wasm }) },
+  };
 }

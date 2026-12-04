@@ -170,7 +170,7 @@ export async function benchmark({ includeWasm = false } = {}) {
     const runtime = process.versions.bun
       ? { name: 'Bun', version: process.versions.bun }
       : { name: 'Node.js', version: process.versions.node };
-    const payload = await benchmarkPayload(browser, load, includeWasm);
+    const payload = await benchmarkPayload(browser, load, { includeWasm, runtime });
     await writeFile(`${resultsDir}/payload.json`, JSON.stringify(payload, null, 2) + '\n');
     const report = {
       machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, runtime },

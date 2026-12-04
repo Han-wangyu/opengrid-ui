@@ -215,7 +215,7 @@ The release candidate passed `pnpm verify:m4` with 87 unit tests, 54 Chromium te
 | Cold 500,000-row benchmark with JS | 256.27 kB |
 | Cold 500,000-row benchmark with WASM | 267.39 kB |
 
-Entry sizes are measured on the individual distributed files with external imports. The cold browser scenarios include the app shell, bundled host dependencies, styles and the selected Worker through the first populated viewport and font readiness. Gzip totals sum each response compressed separately at level 9. [Reference asset breakdown](../benchmarks/payload-v0.1.20.json)
+Entry sizes are measured on the individual distributed files with external imports. The cold browser scenarios include the app shell, bundled host dependencies, styles and the selected Worker through the first populated viewport and font readiness. Gzip totals sum each response compressed separately at level 9 using the reported runtime and zlib version. [Reference asset breakdown](../benchmarks/payload-v0.1.20.json)
 
 ## Follow-up
 
