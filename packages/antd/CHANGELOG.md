@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.32
+
+### Patch Changes
+
+- Observe cancellation and sink errors while streaming XLSX output. Flush each compressed batch against sink backpressure, and keep cancellation responsive during large local exports.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.32
+
 ## 0.1.31
 
 ### Patch Changes

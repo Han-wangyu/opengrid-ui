@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.32
+
+### Patch Changes
+
+- Observe cancellation and sink errors while streaming XLSX output. Flush each compressed batch against sink backpressure, and keep cancellation responsive during large local exports.
+
 ## 0.1.31
 
 ### Patch Changes
