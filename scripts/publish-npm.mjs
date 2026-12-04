@@ -38,14 +38,31 @@ while (order.length < packages.length) {
   order.push(...next);
 }
 
-async function alreadyPublished(pkg) {
-  const response = await fetch(`${registry}/${encodeURIComponent(pkg.id)}/${version}`, {
+async function fromRegistry(path) {
+  const response = await fetch(`${registry}/${path}`, {
     cache: 'no-store', signal: AbortSignal.timeout(15_000),
   });
-  if (response.status === 404) return false;
-  assert(response.ok, `npm registry returned ${response.status} for ${pkg.id}@${version}`);
+  if (response.status === 404) return undefined;
+  assert(response.ok, `npm registry returned ${response.status} for ${path}`);
+  return response;
+}
+
+async function alreadyPublished(pkg) {
+  const response = await fromRegistry(`${encodeURIComponent(pkg.id)}/${version}`);
+  if (!response) return false;
   const metadata = await response.json();
   assert.equal(metadata.dist?.integrity, pkg.integrity, `${pkg.id}@${version} contains different bytes on npm`);
+  return true;
+}
+
+async function publiclyInstallable(pkg) {
+  if (!await alreadyPublished(pkg)) return false;
+  const name = pkg.id.slice('@opengrid-ui/'.length);
+  const response = await fromRegistry(`${pkg.id}/-/${name}-${version}.tgz`);
+  if (!response) return false;
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+  assert.equal(integrity, pkg.integrity, `${pkg.id}@${version} downloads different bytes from npm`);
   return true;
 }
 
@@ -67,9 +84,9 @@ if (mode !== '--verify') {
 
 if (mode) {
   let pending = order;
-  for (let attempt = 0; attempt < 19 && pending.length; attempt++) {
+  for (let attempt = 0; attempt < 61 && pending.length; attempt++) {
     if (attempt) await wait(10_000);
-    const results = await Promise.allSettled(pending.map(alreadyPublished));
+    const results = await Promise.allSettled(pending.map(publiclyInstallable));
     pending = pending.filter((pkg, index) => {
       const result = results[index];
       if (result.status === 'fulfilled') return !result.value;
@@ -77,6 +94,6 @@ if (mode) {
       throw result.reason;
     });
   }
-  assert.equal(pending.length, 0, `Still waiting for npm to expose ${pending.map(pkg => pkg.id).join(', ')}`);
+  assert.equal(pending.length, 0, `Still waiting for public npm downloads for ${pending.map(pkg => pkg.id).join(', ')}. Resume with --verify.`);
   console.log(`Verified all ${order.length} npm packages at ${version}`);
 }
