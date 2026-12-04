@@ -30,6 +30,8 @@ When `renderDetail` contains another grid, keyboard shortcuts, clipboard events 
 
 An expanded detail occupies a visual row in its parent. Parent spreadsheet navigation skips the detail. Copy, paste, fill and the status bar use the data rows covered by the range in their display order. Each pasted line advances one data row. Public cell coordinates and `aria-rowindex` retain their visual positions.
 
+Copy reads and encodes selected ranges in order, with one data window in flight per copy. Window sizes use up to 4,096 rows and target 32,768 cells. The browser receives one plain-text clipboard item after all windows arrive. The same row source and column IDs serve the entire copy. A short window or a failed read rejects the write. Starting another copy supersedes earlier work.
+
 The `patchCommit` bridge submits one transaction per spreadsheet action. It sends edits of at least 128 cells as columnar patches. On a single typed numeric column, the JavaScript sort can reuse a dense projection of edited values. The projection holds one column per dataset and preserves the original input buffers.
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. When the grid has expanded details, `rowIndices` provides each returned data row's zero-based visual index. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.

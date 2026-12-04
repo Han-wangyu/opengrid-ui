@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-04",
+  "environment": {
+    "cpu": "Apple M5 Pro",
+    "os": "Darwin 25.5.0",
+    "chromium": "159.0.8154.6",
+    "node": "22.23.5"
+  },
+  "workload": {
+    "entry": "/benchmark/?sheet&engine=js&rows=50000",
+    "rows": 50000,
+    "columns": 28,
+    "action": "Select all, wait for the summary, then copy from the cell menu.",
+    "bytes": 5690167
+  },
+  "method": {
+    "runsPerVersion": 3,
+    "timing": "From immediately before opening the cell menu to the browser clipboard adapter receiving the completed payload.",
+    "heap": "Additional renderer JS heap above the value after garbage collection. Chromium's precise memory metric was sampled at 12 ms intervals and when the clipboard adapter received the payload.",
+    "longTasks": "PerformanceObserver longtask entries that began within the copy measurement.",
+    "clipboard": "The adapter recorded the completed payload in the page. System clipboard write latency is outside this measurement."
+  },
+  "v0.1.36": [
+    { "durationMs": 185.9, "sampledAdditionalHeapMiB": 48, "maxRows": 50000, "windowCount": 1, "longTasksMs": [105] },
+    { "durationMs": 156.7, "sampledAdditionalHeapMiB": 48, "maxRows": 50000, "windowCount": 1, "longTasksMs": [100] },
+    { "durationMs": 160.1, "sampledAdditionalHeapMiB": 48, "maxRows": 50000, "windowCount": 1, "longTasksMs": [102] }
+  ],
+  "boundedCopyCandidate": [
+    { "durationMs": 231.1, "sampledAdditionalHeapMiB": 24.7, "maxRows": 1170, "windowCount": 43, "longTasksMs": [59] },
+    { "durationMs": 184.4, "sampledAdditionalHeapMiB": 23, "maxRows": 1170, "windowCount": 43, "longTasksMs": [] },
+    { "durationMs": 182.5, "sampledAdditionalHeapMiB": 25, "maxRows": 1170, "windowCount": 43, "longTasksMs": [] }
+  ]
+}
