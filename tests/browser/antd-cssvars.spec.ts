@@ -11,11 +11,6 @@ const key = (page: Page, name: string) => control(page, name)
   .evaluate(element => [...element.classList].find(token => token.startsWith('css-var-')));
 
 test('@m1 keeps React 17 Ant Design CSS variables scoped across mounts and a theme change', async ({ page }) => {
-  const warnings: string[] = [];
-  page.on('console', message => {
-    if (message.text().includes('Missing key') && message.text().includes('cssVar')) warnings.push(message.text());
-  });
-
   for (const suffix of ['', '&reverse']) {
     await page.goto(legacy + suffix);
     await expect(control(page, 'light')).toHaveCSS('background-color', light);
@@ -53,6 +48,18 @@ test('@m1 keeps React 17 Ant Design CSS variables scoped across mounts and a the
     await expect(control(page, 'light')).toHaveCSS('background-color', light);
     await expect(control(page, 'dark')).toHaveCSS('background-color', dark);
   }
+});
+
+test('@m1 keeps React 17 Ant Design CSS variable keys valid in development mode', async ({ page }) => {
+  const warnings: string[] = [];
+  page.on('console', message => {
+    if (message.text().includes('Missing key') && message.text().includes('cssVar')) warnings.push(message.text());
+  });
+  await page.goto(legacy.replace('/dist/', '/dist-development/'));
+  await expect(control(page, 'light')).toHaveCSS('background-color', light);
+  await expect(control(page, 'dark')).toHaveCSS('background-color', dark);
+  await expect(control(page, 'host')).toHaveCSS('background-color', light);
+  expect(await key(page, 'host')).toBe('css-var-fixture-host');
   expect(warnings).toEqual([]);
 });
 

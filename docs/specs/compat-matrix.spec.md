@@ -17,3 +17,5 @@ Published declarations use explicit ESM relative specifiers and are checked with
 ## Ant Design CSS variable themes
 
 Ant Design 5.12 and later can enable CSS variable mode through the host ConfigProvider. On React 17, supply a root `theme.cssVar.key` in the host. Each `AntdGridTheme` using explicit light or dark mode creates a stable key for its own theme and inherits the host's other CSS variable settings, including the prefix. Use `mode="host"` to inherit the host's theme and key. React 18 and 19 use Ant Design's generated keys. [Ant Design v5 theme requirements](https://5x.ant.design/docs/react/css-variables/)
+
+The React 17 fixture checks both production colors and development diagnostics. The adapter assigns theme and popup scope on one ConfigProvider and carries the inherited key into host mode.

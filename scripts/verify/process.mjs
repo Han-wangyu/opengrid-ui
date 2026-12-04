@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 
-export function run(command, args, { cwd, silent = false } = {}) {
+export function run(command, args, { cwd, env, silent = false } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';
     let errors = '';
     child.stdout.on('data', data => {

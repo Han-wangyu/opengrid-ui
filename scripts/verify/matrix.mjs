@@ -111,6 +111,11 @@ export async function matrix() {
       typeChecks.push({ version, resolvers: ['Node10', ...resolvers] });
     }
     await run('node', ['node_modules/vite/bin/vite.js', 'build'], { cwd, silent: true });
+    if (spec.types === '17') {
+      await run('node', ['node_modules/vite/bin/vite.js', 'build', '--mode', 'development', '--outDir', 'dist-development'], {
+        cwd, env: { ...process.env, NODE_ENV: 'development' }, silent: true,
+      });
+    }
     return { host, react: spec.react, typescript: spec.compilers, typeChecks, licenses: Object.keys(licenses).length };
   }));
   const failures = results.filter(result => result.status === 'rejected');

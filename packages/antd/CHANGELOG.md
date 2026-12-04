@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.19
+
+### Patch Changes
+
+- Keep React 17 Ant Design theme keys valid in development when mounting scoped tooltips.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.19
+
 ## 0.1.18
 
 ### Patch Changes

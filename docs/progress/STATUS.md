@@ -186,6 +186,12 @@ The packed React 17 / Ant Design 5.29.3 fixture verifies the native backgrounds 
 
 The release candidate passed `pnpm verify:m4` with 81 unit tests, 51 Chromium tests, the packed React 17–19 matrix, native parity, and both scroll gates. Both new browser scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
 
+## v0.1.19
+
+The Ant Design adapter applies the theme and popup container through one ConfigProvider. React 17 host mode carries its inherited key into that provider. This keeps distinct native colors and scoped popups while clearing the Ant Design missing-key development warning.
+
+The packed React 17 development test reproduces the warning on v0.1.18 and verifies all three theme modes on the candidate. The candidate passed `pnpm verify:m4` with 81 unit tests and 52 Chromium tests. The three CSS variable scenarios also passed in Firefox and WebKit and through Bun 1.4.4.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
