@@ -4,6 +4,8 @@ import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
 import type { CellSpanIndex, Merge } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
 import type { CellPoint, CellRange, RangeBounds } from '../engine/selection';
+import { stepPastDetail } from '../engine/sheet-rows';
+import type { SheetRowOrder } from '../engine/sheet-rows';
 import { coerceCell, formatTSV } from '../engine/tsv';
 import type { CellValue, RangeStats } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
@@ -21,6 +23,7 @@ interface SelectionViewport<T> {
   columns: readonly string[];
   page: number;
   merges: CellSpanIndex;
+  sheetRows: SheetRowOrder | undefined;
   rowAt(point: CellPoint): GridRow<T> | undefined;
   ensure(point: CellPoint): void;
 }
@@ -70,7 +73,8 @@ function atPointer(event: PointerEvent<HTMLDivElement>): CellPoint | undefined {
 export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewport<T>) {
   const options = props.spreadsheet;
   const labels = { ...sheetLabels, ...options?.labels };
-  const data = useSheetData(props, viewport.columns, viewport.rows);
+  const { sheetRows } = viewport;
+  const data = useSheetData(props, viewport.columns, viewport.rows, sheetRows);
   const [local, setLocal] = useState(options?.defaultSelections ?? empty);
   const selections = options?.selections ?? local;
   const ranges = selections.map(bounds);
@@ -190,7 +194,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     }
     if (modifier && key.toLowerCase() === 'a') {
       event.preventDefault();
-      set([{ anchor: { row: 0, column: 0 }, focus: { row: viewport.rows - 1, column: viewport.columns.length - 1 } }]);
+      const last = sheetRows ? sheetRows.at(sheetRows.length - 1) : viewport.rows - 1;
+      set([{ anchor: { row: 0, column: 0 }, focus: { row: last, column: viewport.columns.length - 1 } }]);
       return;
     }
     const typed = !modifier && !event.altKey && key.length === 1;
@@ -199,7 +204,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
       openEditor(point, viewport.rowAt(point), typed ? key : undefined);
       return;
     }
-    const next = navigateMerged(point, key, viewport.rows, viewport.columns.length, viewport.page, modifier, event.shiftKey, currentMerge);
+    const target = navigateMerged(point, key, viewport.rows, viewport.columns.length, viewport.page, modifier, event.shiftKey, currentMerge);
+    const next = target && sheetRows ? stepPastDetail(point, target, sheetRows, key === 'Tab') : target;
     if (!next) return;
     event.preventDefault();
     const targetMerge = viewport.merges.at(next);
@@ -275,7 +281,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
       if (!selection.signal.aborted) report(error);
     });
     return () => selection.abort();
-  }, [selections, props.source, props.rows, options?.value, options?.statusBar, viewport.columns, viewport.rows]);
+  }, [selections, props.source, props.rows, options?.value, options?.statusBar, viewport.columns, viewport.rows, sheetRows]);
 
   useEffect(() => {
     if (!menu) return;

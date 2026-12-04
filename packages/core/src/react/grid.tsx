@@ -15,7 +15,7 @@ const EMPTY = [] as const;
 
 export function Grid<T>(props: GridProps<T>) {
   const { columns, label, height = 400, rowHeight = 36, sorting, onSortChange, source } = props;
-  const { rows, nodes, offsets, active: expanded, toggle } = useRowModel(props, rowHeight);
+  const { rows, nodes, offsets, sheetRows, active: expanded, toggle } = useRowModel(props, rowHeight);
   const dragRow = useRef<{ id: Key; index: number }>();
   const pinnedTop = props.pinnedTopRows ?? EMPTY;
   const pinnedBottom = props.pinnedBottomRows ?? EMPTY;
@@ -63,7 +63,7 @@ export function Grid<T>(props: GridProps<T>) {
   const end = visible.start + visible.rows.length;
   const overlays = useMemo(() => merges.window(visible.start, end, boxes), [merges, visible.start, end, boxes]);
   const sheet = useSpreadsheet(gridData, {
-    rows: length, columns: viewColumnIds, merges,
+    rows: length, columns: viewColumnIds, merges, sheetRows,
     page: Math.max(1, Math.floor(availableHeight / rowHeight)),
     rowAt(point) {
       const index = point.row;

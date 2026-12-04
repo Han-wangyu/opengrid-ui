@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-pivot
 
+## 0.1.34
+
+### Patch Changes
+
+- Skip expanded detail panels during spreadsheet navigation, copy, paste, fill, summaries, and chart snapshots. Preserve visual row coordinates and chart categories in master/detail layouts.
+
 ## 0.1.33
 
 ### Patch Changes
