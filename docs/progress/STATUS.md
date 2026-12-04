@@ -269,3 +269,9 @@ Core indexes merged cells and keeps the logical anchor for paint, ARIA, keyboard
 
 - Activate GitHub trusted publishing against a new package version.
 - The isolated legacy-host pilot passed. An internal rollout and its production regression result remain pending.
+
+## Workbook tab order
+
+An XlsxWriter workbook with its second worksheet stored first in the ZIP reproduced incorrect first-tab imports in the packed React 17 host. The workbook reader now follows tab order and part relationships. Additional tests cover cancellation between rows and confirm that ending iteration leaves a later worksheet unopened. [Workbook import contract](../specs/excel.spec.md)
+
+On Apple M5 Pro with Node 22.23.5, an 8.82 MB workbook stored a 500,000-row worksheet before its one-row first tab. Reading that first tab took 1,499.40 ms median and visited 500,001 rows with v0.1.26. The indexed reader took 3.66 ms median and visited one row. `pnpm verify:m4` passed 113 unit tests, 60 Chromium tests, the packed compatibility matrix, and native engine checks. [Samples and method](../benchmarks/workbook-tab-order.json)

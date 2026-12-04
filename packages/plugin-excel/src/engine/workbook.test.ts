@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { readCSV } from './read-csv';
 import { readWorkbook } from '../workbook/read';
@@ -39,6 +40,52 @@ it('streams a styled multisheet Excel workbook with frozen source revision', asy
   expect(output).toBeGreaterThan(100);
   await expect(writeWorkbook([{ name: 'bad/name', columns, rows: [] }])).rejects.toThrow('Invalid');
   await expect(collect(rowsFromSnapshot({ total: 1, revision: 3, read: async () => [] }))).rejects.toThrow('size changed');
+});
+
+it('streams workbook tabs in order and checks cancellation between buffered rows', async () => {
+  const fixture = new URL('../../../../tests/browser/fixtures/workbook-tab-order.xlsx', import.meta.url);
+  const workbook = new Blob([new Uint8Array(await readFile(fixture))]);
+  expect(await collect(readWorkbook(workbook))).toEqual([
+    { sheet: 'Overview', row: 1, cells: ['Description', 'Amount'] },
+    { sheet: 'Overview', row: 2, cells: ['Opening balance', 800] },
+    { sheet: 'Transactions', row: 1, cells: ['Description', 'Amount'] },
+    { sheet: 'Transactions', row: 2, cells: ['Card purchase', 14.5] },
+  ]);
+
+  const abort = new AbortController();
+  const rows = readWorkbook(workbook, abort.signal);
+  await expect(rows.next()).resolves.toMatchObject({ value: { sheet: 'Overview', row: 1 } });
+  abort.abort(new Error('stop importing'));
+  await expect(rows.next()).rejects.toThrow('stop importing');
+});
+
+it('seeks to related parts and leaves later worksheets unopened when iteration stops', async () => {
+  const relations = 'http://purl.oclc.org/ooxml/officeDocument/relationships';
+  const archive = zipSync({
+    'data/later.xml': strToU8(' '.repeat(150_000) + '<worksheet'),
+    '_rels/.rels': strToU8(`<Relationships><Relationship Id="main" Type="${relations}/officeDocument" Target="/records/book.xml"/></Relationships>`),
+    'records/book.xml': strToU8(`<workbook xmlns:link="${relations}"><sheets><sheet name="Chart" link:id="chart"/><sheet name="Overview" link:id="first"/><sheet name="Later" link:id="later"/></sheets></workbook>`),
+    'records/_rels/book.xml.rels': strToU8(`<Relationships><Relationship Id="chart" Type="${relations}/chartsheet" Target="chart.xml"/>`
+      + `<Relationship Id="first" Type="${relations}/worksheet" Target="../data/first.xml"/>`
+      + `<Relationship Id="later" Type="${relations}/worksheet" Target="../data/later.xml"/>`
+      + `<Relationship Id="text" Type="${relations}/sharedStrings" Target="/data/text.xml"/></Relationships>`),
+    'records/chart.xml': strToU8('<chartsheet'),
+    'data/first.xml': strToU8('<worksheet><sheetData><row><c t="s"><v>0</v></c></row></sheetData></worksheet>'),
+    'data/text.xml': strToU8('<sst><si><t>First row</t></si></sst>'),
+  }, { level: 0 });
+  const offsets: number[] = [];
+  class TracedWorkbook extends Blob {
+    override slice(start = 0, end?: number, type?: string) {
+      offsets.push(start);
+      return super.slice(start, end, type);
+    }
+  }
+  const workbook = new TracedWorkbook([new Uint8Array(archive)]);
+  const rows = readWorkbook(workbook);
+  await expect(rows.next()).resolves.toEqual({ done: false, value: { sheet: 'Overview', row: 1, cells: ['First row'] } });
+  await rows.return(undefined);
+  expect(offsets.length).toBeGreaterThan(0);
+  expect(offsets).not.toContain(0);
 });
 
 it('parses CSV by chunks across UTF-8, quotes and CRLF boundaries', async () => {
