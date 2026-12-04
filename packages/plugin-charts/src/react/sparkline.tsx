@@ -16,7 +16,7 @@ export function Sparkline({ values, kind = 'line', label, width = 104, height = 
     {kind === 'bar' ? geometry.bars.map((bar, index) => <rect key={index} x={bar.x} y={bar.y} width={bar.width} height={bar.height}
       fill={bar.negative ? negativeColor : color} />) : <>
       {kind === 'area' && <path d={geometry.area} fill={color} opacity={0.16} />}
-      <path d={geometry.line} fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round" />
+      <path d={geometry.line} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </>}
   </svg>;
 }
