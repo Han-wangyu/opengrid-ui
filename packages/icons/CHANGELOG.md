@@ -1,5 +1,11 @@
 # @opengrid-ui/icons
 
+## 0.1.23
+
+### Patch Changes
+
+- Release abandoned server tree requests when the viewport changes. Share active blocks across overlapping windows and capture server queries and projections at submission.
+
 ## 0.1.22
 
 ### Patch Changes

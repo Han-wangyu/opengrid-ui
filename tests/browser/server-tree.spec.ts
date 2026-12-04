@@ -33,12 +33,26 @@ function gate() {
 
 test('@m4 opens and closes server groups in their original positions and scrolls a large nested branch by block', async ({ page }) => {
   const east = gate();
+  const middle = gate();
   const sent: Request[] = [];
+  const midrange = (request: Request) => request.groupPath[1] === 'coast'
+    && request.range[0] > 249_000 && request.range[0] < 251_000;
   await page.route(endpoint, async route => {
     const request = route.request().postDataJSON() as Request;
     sent.push(request);
-    if (request.groupPath.length === 1 && request.groupPath[0] === 'east') await east.ready;
+    if (request.groupPath.length === 1 && request.groupPath[0] === 'east'
+      && sent.filter(read => read.groupPath[0] === 'east').length === 1) {
+      await east.ready;
+      return;
+    }
+    if (midrange(request)) {
+      await middle.ready;
+      return;
+    }
     await route.fulfill({ json: response(request) });
+  });
+  const failedBlock = (match: (request: Request) => boolean) => page.waitForEvent('requestfailed', {
+    predicate: request => request.url().endsWith('/__opengrid/server-tree') && match(request.postDataJSON() as Request),
   });
   await page.goto('/react17-arco262-ts4/dist/?server-tree');
   const grid = page.getByRole('treegrid', { name: 'Server accounts' });
@@ -56,28 +70,35 @@ test('@m4 opens and closes server groups in their original positions and scrolls
   await expect(collapse).toBeFocused();
   await expect(westRow).toBeVisible();
   await expect.poll(() => sent.filter(request => request.groupPath[0] === 'east').length).toBe(1);
+  const folded = failedBlock(request => request.groupPath[0] === 'east');
   await collapse.click();
+  await folded;
+  east.release();
   await expect(westRow).toHaveAttribute('aria-rowindex', '3');
   await expand.click();
-  await expect(eastRow).toHaveAttribute('aria-busy', 'true');
-  east.release();
 
   const coast = row(grid, 'Coast');
   await expect(coast).toHaveAttribute('aria-level', '2');
   await expect(westRow).toHaveAttribute('aria-rowindex', '5');
-  expect(sent.filter(request => request.groupPath.length === 1 && request.groupPath[0] === 'east')).toHaveLength(1);
+  expect(sent.filter(request => request.groupPath.length === 1 && request.groupPath[0] === 'east')).toHaveLength(2);
   await coast.getByRole('button', { name: 'Expand row' }).click();
   await expect(grid).toHaveAttribute('aria-rowcount', '500006');
   await expect(row(grid, 'Coast account 1')).toHaveAttribute('aria-level', '3');
+  await page.getByRole('button', { name: 'Middle row' }).click();
+  await expect.poll(() => sent.some(midrange)).toBe(true);
+  const superseded = failedBlock(midrange);
   await page.getByRole('button', { name: 'Last row' }).click();
+  await superseded;
+  middle.release();
   const last = row(grid, 'Coast account 500000');
   await expect(last).toHaveAttribute('aria-rowindex', '500003');
   await expect(last.getByRole('gridcell', { name: '1000000' })).toBeVisible();
   await expect(westRow).toBeVisible();
   await expect(row(grid, 'South')).toBeVisible();
-  expect(sent.filter(request => request.groupPath[1] === 'coast').map(request => request.range[0])).toEqual([0, 499984]);
+  expect(sent.filter(request => request.groupPath[1] === 'coast' && !midrange(request)).map(request => request.range[0])).toEqual([0, 499984]);
   expect(sent.every(request => request.range[1] - request.range[0] === 16 && request.columns.join() === 'name,amount')).toBe(true);
   expect(await grid.getByRole('row').count()).toBeLessThan(20);
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('@m4 retries a failed branch and drops a late response from an earlier server query', async ({ page }) => {
@@ -100,7 +121,7 @@ test('@m4 retries a failed branch and drops a late response from an earlier serv
     }
     await route.fulfill({ json: response(request) });
   });
-  await page.goto('/react19-arco266-antd529/dist/?server-tree');
+  await page.goto('/react19-arco266-antd529/dist/?server-tree&ignore-abort');
   const grid = page.getByRole('treegrid', { name: 'Server accounts' });
   const westRow = row(grid, 'West');
   await westRow.getByRole('button', { name: 'Expand row' }).click();

@@ -20,6 +20,84 @@ const control = (item: GridRow<Row> | undefined) => item!.tree!.branch!;
 const read = (source: GridRowSource<Row>, start = 0, end = source.length) => source.tree!.read(start, end, fields);
 const emptyResult = { rows: [], total: 0 };
 
+it('cancels abandoned viewport blocks and shares in-flight reads with the replacement viewport', async () => {
+  const deferred = new Map<number, { signal: AbortSignal; resolve(result: BlockResult<Row>): void }>();
+  const fetch = vi.fn(async (request: BlockRequest): Promise<BlockResult<Row>> => {
+    const start = request.range[0];
+    if (start === 0) return { rows: [row('Row 0')], total: 20 };
+    return new Promise(resolve => deferred.set(start, { signal: request.signal, resolve }));
+  });
+  const tree = createServerTree({ fetch, id, group, blockSize: 1 });
+  await read(tree.getSnapshot().source);
+  const source = tree.getSnapshot().source;
+  const first = new AbortController();
+  const abandoned = source.tree!.read(8, 10, fields, first.signal);
+  await vi.waitFor(() => expect([...deferred.keys()]).toEqual([8, 9]));
+  const obsolete = deferred.get(8)!;
+  const shared = deferred.get(9)!;
+
+  first.abort();
+  const next = new AbortController();
+  const current = source.tree!.read(9, 11, fields, next.signal);
+  await vi.waitFor(() => expect(obsolete.signal.aborted).toBe(true));
+  expect(shared.signal.aborted).toBe(false);
+  expect(names(await abandoned)).toEqual([undefined, undefined]);
+  expect(fetch.mock.calls.map(([request]) => request.range[0])).toEqual([0, 8, 9, 10]);
+
+  obsolete.resolve({ rows: [row('Obsolete row')], total: 11 });
+  shared.resolve({ rows: [row('Row 9')], total: 20 });
+  deferred.get(10)!.resolve({ rows: [row('Row 10')], total: 20 });
+  expect(names(await current)).toEqual(['Row 9', 'Row 10']);
+  expect(tree.getSnapshot().source.length).toBe(20);
+  expect(tree.getSnapshot().error).toBeUndefined();
+  expect(names(source.tree!.peek(8, 10, fields))).toEqual([undefined, 'Row 9']);
+});
+
+it('captures submitted queries and projections and refreshes the same query after host mutations', async () => {
+  const query = {
+    groups: ['region'],
+    sorting: [{ id: 'name', desc: false }],
+    filter: { kind: 'condition' as const, field: 'sales', operator: 'greater' as const, values: [25] },
+  };
+  const expected = structuredClone(query);
+  const fetch = vi.fn(async (request: BlockRequest) => data(request));
+  const tree = createServerTree({ fetch, id, group, blockSize: 1 }, query);
+  const projection = ['name'];
+  const pending = tree.getSnapshot().source.tree!.read(0, 1, projection);
+  projection[0] = 'amount';
+  query.groups[0] = 'segment';
+  query.sorting[0]!.desc = true;
+  query.filter.values[0] = 99;
+  await pending;
+  expect(fetch.mock.calls[0]![0]).toMatchObject({ query: expected, columns: ['name'] });
+
+  tree.refresh();
+  await read(tree.getSnapshot().source);
+  expect(fetch.mock.calls[1]![0].query).toEqual(expected);
+  tree.setQuery(query);
+  query.filter.values[0] = 47;
+  await read(tree.getSnapshot().source);
+  expect(fetch.mock.calls[2]![0].query).toMatchObject({ groups: ['segment'], filter: { values: [99] } });
+});
+
+it('finishes a direct read that shares an abandoned viewport block', async () => {
+  let resolve!: (result: BlockResult<Row>) => void;
+  const fetch = vi.fn(async (_request: BlockRequest) =>
+    new Promise<BlockResult<Row>>(complete => { resolve = complete; }));
+  const tree = createServerTree({ fetch, id, group });
+  const source = tree.getSnapshot().source;
+  const controller = new AbortController();
+  const visible = source.tree!.read(0, 1, fields, controller.signal);
+  const direct = source.read(0, 1, fields);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+
+  controller.abort();
+  expect(await visible).toEqual([undefined]);
+  expect(fetch.mock.calls[0]![0].signal.aborted).toBe(false);
+  resolve({ rows: [row('Saved')], total: 1 });
+  expect(names(await direct)).toEqual(['Saved']);
+});
+
 function data({ groupPath, range: [start, end] }: BlockRequest): BlockResult<Row> {
   let rows: Row[];
   if (groupPath.length === 0) rows = [row('East', 'east'), row('West', 'west'), row('Empty', null)];
@@ -126,7 +204,7 @@ it('recovers the root from an invalid block and starts with the supplied server 
   expect(tree.getSnapshot().source.length).toBe(0);
   expect(tree.getSnapshot().pending).toBe(false);
   expect(tree.getSnapshot().error).toEqual(expect.objectContaining({ message: expect.stringContaining('all available rows') }));
-  expect(fetch.mock.calls[0]![0].query).toBe(query);
+  expect(fetch.mock.calls[0]![0].query).toEqual(query);
   tree.retry();
   expect(tree.getSnapshot().pending).toBe(true);
   bad = false;

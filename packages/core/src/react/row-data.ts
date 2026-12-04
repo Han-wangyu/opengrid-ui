@@ -26,13 +26,14 @@ export function useRows<T>(props: GridProps<T>, window: RowWindow, ids: readonly
   useEffect(() => {
     if (!source || end <= start) return;
     let current = true;
-    const read = source.tree ?? source;
-    void read.read(start, end, columns).then(next => {
+    const controller = source.tree ? new AbortController() : undefined;
+    const request = source.tree?.read(start, end, columns, controller?.signal) ?? source.read(start, end, columns);
+    void request.then(next => {
       if (current) setChunk({ source, key: columnKey, start, rows: next });
     }, error => {
       if (current) onViewportError?.(error);
     });
-    return () => { current = false; };
+    return () => { current = false; controller?.abort(); };
   }, [source, start, end, columns, columnKey, onViewportError]);
 
   if (source) {

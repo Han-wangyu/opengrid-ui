@@ -48,13 +48,15 @@ export function Accounts() {
 | `range` | Zero-based half-open block bounds in that group. |
 | `columns` | IDs of projected grid columns. Include the metadata needed by `id` and `group` for every projection. |
 | `query` | The host's `groups`, `sorting` and `filter`. The provider applies them before slicing the result. |
-| `signal` | Aborts a request when its query is replaced or the view is released. |
+| `signal` | Aborts a request when its query is replaced, its view is released, or every reader leaves the block. |
 | `rows`, `total` | Return all rows in the requested range up to the path's total, plus the total row count for that path. |
 
 The `group` accessor returns a stable JSON scalar for a group and `undefined` for a leaf. It receives the parent path as a second argument. Keys are unique among sibling groups, and leaf IDs are unique within their path. Keep row order consistent across blocks and projections for each query.
 
-Keep the provider and accessors stable while the result set is current. When the query's JSON changes, the hook starts a fresh view and discards late replies. Call `refresh()` to reload the same query. The model coalesces requests by path, range and projection. `blockSize` defaults to 100 and `maxBlocks` defaults to 32 settled cache entries. The current viewport keeps its own block references so loaded siblings can stay visible during layout changes even with a small cache.
+Keep the provider and accessors stable while the result set is current. When the query's JSON changes, the hook starts a fresh view and discards late replies. Each view captures its query and each block request captures its projection. Call `refresh()` to reload the captured query. The model coalesces requests by path, range and projection. `blockSize` defaults to 100 and `maxBlocks` defaults to 32 settled cache entries. The current viewport keeps its own block references so loaded siblings can stay visible during layout changes even with a small cache.
 
 Expanding a group with an unknown total reserves one position until its first block arrives. Empty results remove that position. Collapsing a group hides its descendants, and reopening restores remembered nested expansion. Group controls announce expansion and loading, and offer a retry on the affected row. A failed block waits for a retry while successful siblings stay visible.
+
+Core supplies an abort signal for each tree viewport read. A scroll or fold releases blocks that leave the viewport and cancels pending requests once their last reader leaves. Overlapping viewports and direct readers share in-flight blocks. Cancelled reads can return empty slots promptly, even when the provider ignores cancellation and responds later. Completed blocks remain available for normal cache reuse.
 
 For imperative integration, `createServerTree(options, query)` exposes `getSnapshot`, `subscribe`, `setQuery`, `retry`, `refresh` and `dispose`. Applying a query again refreshes its blocks. The flat `createServerRows` API serves callers that manage group navigation themselves.

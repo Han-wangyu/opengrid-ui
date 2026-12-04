@@ -1,5 +1,6 @@
 import type { CellValue, SortColumn } from '@opengrid-ui/core/engine';
 import type { GridRowSource } from '@opengrid-ui/core';
+import { snapshotFilter } from './filters';
 import type { FilterExpression } from './filters';
 
 export interface ServerQuery {
@@ -33,6 +34,24 @@ type CacheOptions<T> = Pick<ServerOptions<T>, 'fetch' | 'blockSize' | 'maxBlocks
   validate?(result: BlockResult<T>, request: BlockRequest): void;
 };
 
+function snapshotQuery(query: ServerQuery): ServerQuery {
+  return {
+    ...query,
+    ...(query.groups && { groups: query.groups.slice() }),
+    ...(query.sorting && { sorting: query.sorting.map(sort => ({ ...sort })) }),
+    ...(query.filter && { filter: snapshotFilter(query.filter) }),
+  };
+}
+
+function untilAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
 export function createBlockCache<T>({
   fetch, blockSize = 100, maxBlocks = 32, onTotal, validate,
 }: CacheOptions<T>, initialQuery: ServerQuery = {}) {
@@ -42,15 +61,17 @@ export function createBlockCache<T>({
   interface Block {
     promise: Promise<BlockResult<T>>;
     controller: AbortController;
+    readers: number;
     result?: BlockResult<T>;
   }
   const cache = new Map<string, Block>();
-  let query = initialQuery;
+  let query = snapshotQuery(initialQuery);
   let settled = 0;
 
-  function invalidate(next = query) {
-    query = next;
-    for (const block of cache.values()) block.controller.abort();
+  function invalidate(next?: ServerQuery) {
+    if (next) query = snapshotQuery(next);
+    const reason = new DOMException('Server row query was superseded', 'AbortError');
+    for (const block of cache.values()) block.controller.abort(reason);
     cache.clear();
     settled = 0;
   }
@@ -67,32 +88,50 @@ export function createBlockCache<T>({
 
   const blockKey = (path: readonly CellValue[], start: number, columns: readonly string[]) => JSON.stringify([path, start, columns]);
 
-  function read(path: readonly CellValue[], start: number, columns: readonly string[], previous?: BlockResult<T>) {
+  function consume(key: string, block: Block, signal?: AbortSignal) {
+    if (block.result) return block.promise;
+    block.readers++;
+    return (signal ? untilAbort(block.promise, signal) : block.promise).finally(() => {
+      if (--block.readers || block.result) return;
+      // A replacement viewport can attach to an overlapping block before cleanup.
+      queueMicrotask(() => {
+        if (block.readers || block.result || cache.get(key) !== block) return;
+        cache.delete(key);
+        block.controller.abort();
+      });
+    });
+  }
+
+  function read(path: readonly CellValue[], start: number, columns: readonly string[], previous?: BlockResult<T>, signal?: AbortSignal) {
+    if (signal?.aborted) return Promise.reject(signal.reason);
     const key = blockKey(path, start, columns);
     const cached = cache.get(key);
     if (cached) {
       cache.delete(key);
       cache.set(key, cached);
-      return cached.promise;
+      return consume(key, cached, signal);
     }
     if (previous) return Promise.resolve(previous);
     const controller = new AbortController();
-    const request: BlockRequest = { groupPath: path, range: [start, start + blockSize], columns, query, signal: controller.signal };
+    const request: BlockRequest = {
+      groupPath: path.slice(), range: [start, start + blockSize], columns: columns.slice(), query, signal: controller.signal,
+    };
     function check() {
-      if (controller.signal.aborted) throw new Error('Server row query was superseded');
+      if (controller.signal.aborted) throw controller.signal.reason;
     }
     const block: Block = {
       controller,
+      readers: 0,
       promise: Promise.resolve().then(() => {
         check();
-        return fetch(request);
+        return untilAbort(fetch(request), controller.signal);
       }).then(result => {
         check();
         validate?.(result, request);
         block.result = result;
         settled++;
         trim();
-        onTotal?.(path, result.total);
+        onTotal?.(request.groupPath, result.total);
         return result;
       }).catch(error => {
         if (cache.get(key) === block) {
@@ -103,7 +142,7 @@ export function createBlockCache<T>({
       }),
     };
     cache.set(key, block);
-    return block.promise;
+    return consume(key, block, signal);
   }
 
   return {
@@ -123,6 +162,7 @@ export function createServerRows<T>({ id, ...options }: ServerOptions<T>) {
 
   function source(length: number, groupPath: readonly CellValue[] = []): GridRowSource<T> {
     const epoch = version;
+    const path = groupPath.slice();
     return {
       length,
       async read(start, end, columns) {
@@ -130,7 +170,7 @@ export function createServerRows<T>({ id, ...options }: ServerOptions<T>) {
         const blockStart = Math.floor(start / blockSize) * blockSize;
         const pending: Promise<BlockResult<T>>[] = [];
         for (let index = blockStart; index < Math.min(end, length); index += blockSize) {
-          pending.push(cache.read(groupPath, index, columns));
+          pending.push(cache.read(path, index, columns));
         }
         const data = await Promise.all(pending);
         return data.flatMap(({ rows }, index) => {

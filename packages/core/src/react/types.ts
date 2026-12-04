@@ -38,7 +38,7 @@ export interface GridRowTree {
 
 export interface GridTreeViewport<T> {
   peek(start: number, end: number, columnIds: readonly string[]): readonly (GridRow<T> | undefined)[];
-  read(start: number, end: number, columnIds: readonly string[]): Promise<readonly (GridRow<T> | undefined)[]>;
+  read(start: number, end: number, columnIds: readonly string[], signal?: AbortSignal): Promise<readonly (GridRow<T> | undefined)[]>;
 }
 
 export interface GridRowSource<T> {

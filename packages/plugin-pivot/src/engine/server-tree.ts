@@ -25,7 +25,6 @@ const pieceKey = ({ branch, block }: Piece) => JSON.stringify([branch.key, block
 export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions<T>, initialQuery: ServerQuery = {}) {
   let root = branchFor([], 0);
   let epoch = 0;
-  let query = initialQuery;
   let nextWindow = 0;
   const paths = new Map([[root.key, root]]);
   const subscribers = new Set<() => void>();
@@ -44,7 +43,7 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
         publish();
       }
     },
-  }, query);
+  }, initialQuery);
 
   let snapshot = makeSnapshot();
 
@@ -112,10 +111,11 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
       });
     }
 
-    async function load(start: number, end: number, columns: readonly string[], keepViewport: boolean) {
+    async function load(start: number, end: number, columns: readonly string[], keepViewport: boolean, signal?: AbortSignal) {
       end = Math.min(end, length);
       const output = new Array<GridRow<T> | undefined>(Math.max(0, end - start)).fill(undefined);
-      if (epoch !== currentEpoch) return output;
+      const cancelled = () => epoch !== currentEpoch || signal?.aborted;
+      if (cancelled()) return output;
       const ticket = keepViewport ? ++nextWindow : nextWindow;
       const projection = JSON.stringify(columns);
       const blocks = new Map<string, BlockResult<T>>();
@@ -124,19 +124,19 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
         try {
           const previous = retained(piece, projection);
           if (!previous && piece.branch.failure?.blocks.has(failureKey)) return;
-          const data = await cache.read(piece.branch.path, piece.block, columns, previous);
-          if (epoch !== currentEpoch) return;
+          const data = await cache.read(piece.branch.path, piece.block, columns, previous, signal);
+          if (cancelled()) return;
           if (keepViewport) blocks.set(pieceKey(piece), data);
           append(output, data, piece, start);
         } catch (error) {
-          if (epoch !== currentEpoch) return;
+          if (cancelled()) return;
           const first = !piece.branch.failure;
           const failure = piece.branch.failure ??= { error: error ?? new Error('Unable to load server rows'), blocks: new Set() };
           failure.blocks.add(failureKey);
           if (first) publish();
         }
       }));
-      if (epoch !== currentEpoch) return output.fill(undefined);
+      if (cancelled()) return output.fill(undefined);
       if (keepViewport && ticket === nextWindow) viewport = { projection, blocks };
       return output;
     }
@@ -152,7 +152,7 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
         }
         return output;
       },
-      read(start, end, columns) { return load(start, end, columns, true); },
+      read(start, end, columns, signal) { return load(start, end, columns, true, signal); },
     };
     return {
       source: {
@@ -170,9 +170,8 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
     };
   }
 
-  function setQuery(next: ServerQuery) {
+  function reset(next?: ServerQuery) {
     epoch++;
-    query = next;
     cache.invalidate(next);
     viewport = { projection: '', blocks: new Map() };
     root = branchFor([], 0);
@@ -181,7 +180,7 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
     publish();
   }
 
-  const refresh = () => setQuery(query);
+  const refresh = () => reset();
 
   return {
     getSnapshot: () => snapshot,
@@ -190,7 +189,7 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
       return () => { subscribers.delete(listener); };
     },
     retry: () => retry(),
-    setQuery,
+    setQuery: (next: ServerQuery) => reset(next),
     refresh,
     dispose: refresh,
   };

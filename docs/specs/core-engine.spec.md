@@ -28,6 +28,8 @@ Set `spreadsheet.statusBar` to `'source'` when the source's raw cells agree with
 
 A `GridRowSource` can provide an optional `tree` viewport. Its `peek` method synchronously returns cached rows, and its `read` method fills the requested window. Both arrays align with the zero-based start index and use an `undefined` slot for an unavailable row. Keep the dense base `read` method for consumers that need every row in a range.
 
+Core passes an optional `AbortSignal` as the fourth argument to `tree.read`. The signal ends when the viewport changes or the grid unmounts. Sources can use it to release pending work while keeping blocks shared by other active readers.
+
 For each available row, `GridRow.tree` supplies the depth and the group's expansion state and actions. Core uses treegrid semantics for those rows. Provide a new source when the flattened layout or branch states change so Core can request the updated view.
 
 ## Column reordering

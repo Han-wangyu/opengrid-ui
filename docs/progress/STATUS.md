@@ -231,6 +231,12 @@ The packed React 17 browser fixture reuses the host buffers before restarting it
 
 On Apple M5 Pro with Node 22.23.5 and Chromium 159.0.8154.6, the 500,000-row editable benchmark ingested the dataset and opened its first view in 42.8 ms p95 with JS and 43.9 ms p95 with WASM. The v0.1.21 runs measured 42.1 ms and 43.8 ms. Each engine and release used five measured loads after one warm-up. [Recovery contract](../specs/wasm-protocol.spec.md)
 
+## v0.1.23
+
+Server tree blocks keep running while a viewport or a direct read needs them. Folding a branch or jumping away from a pending window cancels abandoned requests. The tree retains completed blocks and ignores late results from cancelled reads. Queries and projections are captured at submission, and a changed query starts a new view even when the host reuses its object.
+
+The packed React 17 browser fixture verifies a cancelled fold, a jump over a delayed middle window, and the last leaf of a 500,000-row branch. React 19 verifies retry and a late response after changing the filter on the same query object. Both scenarios passed in Chromium, Firefox, WebKit and through Bun 1.4.4. The release candidate passed `pnpm verify:m4` with 95 unit tests, 56 Chromium tests, the React 17–19 packed matrix and native parity. [Server row contract](../specs/ssrm.spec.md)
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

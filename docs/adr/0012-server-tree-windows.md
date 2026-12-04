@@ -10,6 +10,8 @@ Represent the flattened tree as ordered spans of server positions. Expanded grou
 
 Share the existing server block cache between the flat and tree APIs. The tree adds query-scoped expansion state, a retry record for failed blocks, and references to the most recent viewport. Core receives the latest sparse tree window through the optional source capability. Row keys combine group paths and leaf identity, so loaded rows keep their controls when the layout changes. The dense `GridRowSource.read` method remains available to existing consumers and rejects if a tree window is incomplete.
 
+Core releases a viewport when its bounds, source or mounted lifetime changes. A block request runs while any reader needs it. A microtask gives the replacement window time to retain shared blocks before the cache cancels abandoned ones. Query and projection snapshots keep issued blocks associated with the submitted values.
+
 ## Verification
 
 Engine tests cover large ranges, duplicate leaf IDs in separate paths, empty groups, retries, and a server that completes after query cancellation. Packed browser tests hold requests while expanding and folding a group, reach the final leaf of a 500,000-row branch, and change a query during a retry.
