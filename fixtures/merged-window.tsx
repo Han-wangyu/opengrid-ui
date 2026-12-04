@@ -56,8 +56,9 @@ export function KeyboardWindowFixture({ mode }: { mode: string | null }) {
 
 const focusColumns = columns.slice(1, -1);
 
-export function KeyboardFocusFixture({ delayed }: { delayed: boolean }) {
+export function KeyboardFocusFixture({ delayed, holdBulk }: { delayed: boolean; holdBulk: boolean }) {
   const [selection, setSelection] = useState<readonly CellRange[]>([]);
+  const [pending, setPending] = useState<readonly CellRange[]>();
   const [gate] = useState(() => {
     let release!: () => void;
     const ready = new Promise<void>(resolve => { release = resolve; });
@@ -76,10 +77,18 @@ export function KeyboardFocusFixture({ delayed }: { delayed: boolean }) {
     {delayed && <button type="button" onClick={gate.release}>Load rows</button>}
     <Grid columns={focusColumns} {...(delayed ? { source } : { rows })} height={150} style={{ width: 360 }}
       label="Keyboard focus" getRowId={row => row} spreadsheet={{
-        selections: selection, onSelectionChange: setSelection, statusBar: false,
+        selections: selection, statusBar: false,
+        onSelectionChange(next) {
+          if (holdBulk && next[0]?.focus.row === rows.length - 1) setPending(next);
+          else setSelection(next);
+        },
         value: (row, id) => `${row}:${id}`, commit: async () => ({ txId: 'focus', revision: 0, inverse: [] }),
       }} />
     <button type="button">After sheet</button>
+    {pending && <button type="button" onClick={() => {
+      setSelection(pending.map(({ anchor, focus }) => ({ anchor: { ...anchor }, focus: { ...focus } })));
+      setPending(undefined);
+    }}>Apply selection</button>}
     <output aria-label="Recorded selection">{JSON.stringify(selection)}</output>
   </>;
 }

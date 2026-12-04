@@ -48,7 +48,8 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('wide-columns') ? <React.StrictMode><WideColumnsFixture /></React.StrictMode>
   : flags.has('merged-window') ? <React.StrictMode><MergedWindowFixture scaled={flags.get('merged-window') === 'scaled'} /></React.StrictMode>
   : flags.has('keyboard-window') ? <KeyboardWindowFixture mode={flags.get('keyboard-window')} />
-  : flags.has('keyboard-focus') ? <KeyboardFocusFixture delayed={flags.get('keyboard-focus') === 'delayed'} />
+  : flags.has('keyboard-focus') ? <KeyboardFocusFixture delayed={flags.get('keyboard-focus') === 'delayed'}
+    holdBulk={flags.get('keyboard-focus') === 'held'} />
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
   : flags.has('workbook-writer') ? <WorkbookWriterFixture />

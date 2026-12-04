@@ -12,7 +12,7 @@ import type { GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
 import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
-import { containingGrid, useSheetFocus } from './sheet-focus';
+import { containingGrid, samePoint, useSheetFocus } from './sheet-focus';
 import type { SheetFocusViewport } from './sheet-focus';
 
 const empty: readonly CellRange[] = [];
@@ -39,10 +39,6 @@ interface Gesture {
   base: readonly CellRange[];
   range?: RangeBounds;
   point: CellPoint;
-}
-
-function samePoint(a: CellPoint | undefined, b: CellPoint) {
-  return a?.row === b.row && a.column === b.column;
 }
 
 function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
@@ -75,7 +71,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const selections = options?.selections ?? local;
   const ranges = selections.map(bounds);
   const primary = selections[selections.length - 1];
-  const { active, activeMerge, focus, markRoot, root } = useSheetFocus(viewport, primary?.focus);
+  const { active, activeMerge, focus, markRoot, preserveFocus, root } = useSheetFocus(viewport, primary);
   const [editing, setEditing] = useState<Edit<T>>();
   const [fillPreview, setFillPreview] = useState<RangeBounds>();
   const [stats, setStats] = useState<RangeStats>();
@@ -86,7 +82,8 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
   const report = (error: unknown) => options?.onError?.(error);
 
-  function set(next: readonly CellRange[]) {
+  function set(next: readonly CellRange[], point?: CellPoint) {
+    preserveFocus(next[next.length - 1], point);
     if (!options?.selections) setLocal(next);
     options?.onSelectionChange?.(next);
   }
@@ -178,10 +175,18 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
       void (key.toLowerCase() === 'y' || event.shiftKey ? data.redo() : data.undo()).catch(report);
       return;
     }
-    if (modifier && key.toLowerCase() === 'a') {
+    const selectAll = modifier && key.toLowerCase() === 'a';
+    const selectRow = event.shiftKey && key === ' ';
+    const selectColumn = modifier && key === ' ';
+    if (!event.altKey && (selectAll || selectRow || selectColumn)) {
       event.preventDefault();
-      const last = sheetRows ? sheetRows.at(sheetRows.length - 1) : viewport.rows - 1;
-      set([{ anchor: { row: 0, column: 0 }, focus: { row: last, column: viewport.columns.length - 1 } }]);
+      const allRows = selectAll || selectColumn;
+      const allColumns = selectAll || selectRow;
+      const lastRow = sheetRows ? sheetRows.at(sheetRows.length - 1) : viewport.rows - 1;
+      set([{
+        anchor: { row: allRows ? 0 : point.row, column: allColumns ? 0 : point.column },
+        focus: { row: allRows ? lastRow : point.row, column: allColumns ? viewport.columns.length - 1 : point.column },
+      }], point);
       return;
     }
     const typed = !modifier && !event.altKey && key.length === 1;
