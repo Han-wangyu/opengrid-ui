@@ -285,3 +285,7 @@ Core queues inline edits, paste, fill, undo and redo before asynchronous validat
 An XlsxWriter workbook with its second worksheet stored first in the ZIP reproduced incorrect first-tab imports in the packed React 17 host. The workbook reader now follows tab order and part relationships. Additional tests cover cancellation between rows and confirm that ending iteration leaves a later worksheet unopened. [Workbook import contract](../specs/excel.spec.md)
 
 On Apple M5 Pro with Node 22.23.5, an 8.82 MB workbook stored a 500,000-row worksheet before its one-row first tab. Reading that first tab took 1,499.40 ms median and visited 500,001 rows with v0.1.26. The indexed reader took 3.66 ms median and visited one row. `pnpm verify:m4` passed 113 unit tests, 60 Chromium tests, the packed compatibility matrix, and native engine checks. [Samples and method](../benchmarks/workbook-tab-order.json)
+
+## v0.1.27
+
+The release combines ordered spreadsheet writes, stable merged-cell editor focus, tab-ordered XLSX import, and cancellation of delayed workbook exports. `pnpm verify:m4` passed 114 unit tests and 63 Chromium tests. npm release preflight can run directly from the tagged revision. [Release procedure](../releasing.md)

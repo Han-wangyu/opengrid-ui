@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-pivot
 
+## 0.1.27
+
+### Patch Changes
+
+- Preserve spreadsheet command order during asynchronous validation, retain focus when editing visible portions of merged cells, and stream XLSX worksheets in workbook tab order. Let users restart a cancelled workbook export while the earlier provider reply is still pending.
+
 ## 0.1.26
 
 ### Patch Changes

@@ -13,7 +13,7 @@ concurrency:
   group: npm-publish
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == format('refs/tags/{0}', inputs.tag)
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -30,7 +30,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           PUBLISH: ${{ inputs.publish }}
         run: |
-          if [[ "$PUBLISH" == true ]]; then
+          if [[ "$PUBLISH" == true || "$GITHUB_REF_TYPE" == tag ]]; then
             release_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
             if [[ "$release_sha" != "$GITHUB_SHA" ]]; then
               echo 'The release tag must resolve to the workflow commit so npm provenance identifies the released source.' >&2
