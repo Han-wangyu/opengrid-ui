@@ -6,6 +6,8 @@ Providing `persistence.restoreQuery` lets Pro wait for a saved query. Set `persi
 
 User edits to the form are drafts until submit or debounced auto-search. Pending edits survive the initial restore. Changing a tab or filters resets the page in the same commit.
 
+Use a distinct `urlSync.namespace` for each grid on a shared page. Back and Forward replay a grid's query when its decoded pagination, sort, filters or category change. Changes to another namespace, host parameters or the fragment preserve the grid's pending auto-search and controlled acknowledgements. An actual query replay keeps its historical page and URL entry and uses the normal request cancellation rules. [HTML session history traversal](https://html.spec.whatwg.org/multipage/browsing-the-web.html#update-document-for-history-step-application)
+
 Controlled fields emit change requests. A query intent that changes several controlled fields waits for all of them to be confirmed. Each confirmation may arrive in a separate render. A value the host has already supplied counts as confirmed. The query and URL then update together. An unrelated host update can commit while confirmation is pending. A host value outside the proposal and its previous values supersedes the pending intent. Deduplicate identical in-flight keys. Abort superseded requests and accept responses only from the current generation. Counts have their own request state and retry. React StrictMode's repeated effects share the same initial request.
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.

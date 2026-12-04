@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.30
-npm install "$release/opengrid-ui-core-0.1.30.tgz" "$release/opengrid-ui-pro-0.1.30.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.31
+npm install "$release/opengrid-ui-core-0.1.31.tgz" "$release/opengrid-ui-pro-0.1.31.tgz"
 ```
 
 ```tsx
@@ -111,6 +111,8 @@ Local [merged cells](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/sp
 Pro's committed query is distinct from form drafts and asynchronously restored column preferences. An opt-in saved query read waits up to its configured deadline. The first commit combines the resulting fields with the current URL and controlled props, replaces the history entry, and starts rows and category counts. A single query slot tracks active requests by normalized key, aborts superseded work and checks each generation. A separate slot handles category counts. A pending query intent can receive controlled acknowledgements across renders. The controller keeps its staged fields out of the accepted query until they are all confirmed. Export consumers receive the query corresponding to the last accepted batch of rows. For full-query Excel export, Pro opens a host-provided revision and passes ordered, validated blocks to the workbook handler. The Excel plugin owns file encoding. Migration converters preserve native field paths and emit diagnostics for callbacks with different semantics.
 
 Category tabs track keyboard focus within each visible list. The committed query supplies the selected path and labels the shared grid panel. Host changes to the query view and a Pro-owned page reset use a single query commit.
+
+Each URL-synchronized grid tracks its own decoded query in browser history. Only navigation that changes that query enters the controller's replay path, preserving pending input in other grids on the page.
 
 The query form and the header filter dialog share schema inputs. Header filter edits stay local until an explicit column change. The accepted column value is copied into the query form while its other drafts are preserved. The header dialog mounts in the owning theme container.
 

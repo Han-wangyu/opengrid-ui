@@ -118,6 +118,7 @@ export function CrudFixtures({ scenario }: { scenario: string | null }) {
   const [activeTab, setActiveTab] = React.useState('all');
   const categoryNavigation = scenario === 'categories';
   const columnFilters = scenario === 'filters';
+  const independentHistory = scenario === 'history';
   const categories = categoryNavigation ? nestedTabs : tabs;
   return <main style={{ maxWidth: 940, margin: '24px auto' }}>
     <section aria-label="Arco migration">
@@ -125,7 +126,7 @@ export function CrudFixtures({ scenario }: { scenario: string | null }) {
         columns={arcoColumns} request={request} requestCounts={categoryNavigation ? nestedCounts : counts} tabs={categories} getRowId={getId}
         defaultPagination={defaults} defaultActiveTab="all" urlSync={urlSync}
         {...(categoryNavigation ? { height: 88, rowHeight: 40 } : { persistence })}
-        form={columnFilters ? {} : form} selectable label="Invoices" gridLocale="en-US" mode="light"
+        form={columnFilters ? {} : independentHistory ? { autoSearch: 30_000 } : form} selectable label="Invoices" gridLocale="en-US" mode="light"
       />
     </section>
     <section aria-label="Ant migration">
@@ -133,6 +134,7 @@ export function CrudFixtures({ scenario }: { scenario: string | null }) {
       <AntGrid
         columns={antColumns} getRowId={getId} activeTab={activeTab} tabs={categories}
         label="Controlled invoices" defaultPagination={defaults} mode="dark" selectable
+        {...(independentHistory && { urlSync: { namespace: 'related' } })}
         {...(categoryNavigation || columnFilters
           ? { request: controlledRequest, gridLocale: columnFilters ? 'zh-CN' as const : 'en-US' as const }
           : { rows })}

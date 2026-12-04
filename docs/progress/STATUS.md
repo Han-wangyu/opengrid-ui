@@ -319,3 +319,9 @@ The three regressions passed in Chromium, Firefox, WebKit, and through Bun 1.4.4
 A reverse-ordered chain of 20,000 cells produced `#REF!` in both the in-process sheet and the packed formula Worker. Formula evaluation now resolves cell references with an explicit stack, and resumes dependent formulas with their inputs. The regression checks the initial result, incremental recalculation after changing the root, a conditional circular reference, and successful recalculation after removing the cycle.
 
 `pnpm verify:m4` passed with 116 unit tests, 71 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Formula dependency decision](../adr/0033-evaluate-formula-dependencies-iteratively.md)
+
+## Query history isolation
+
+A history traversal in a second grid cancelled the first grid's pending auto-search. A host drawer traversal also invalidated a partially acknowledged controlled query. The Pro controller now compares each decoded location with its last observed query key before replaying the entry.
+
+Packed React 17 and React 19 cases cover both regressions, and stale responses after a deep-link Back and Forward traversal. All three cases passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. `pnpm verify:m4` passed with 117 unit tests, 74 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Query history decision](../adr/0034-replay-only-grid-query-history-changes.md)

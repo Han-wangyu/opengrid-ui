@@ -142,6 +142,30 @@ describe('query controller', () => {
     await settle();
   });
 
+  it('only interrupts a debounced search when its own location changes', async () => {
+    vi.useFakeTimers();
+    let location: Partial<GridQuery> = { pagination: paging, sorting: [{ id: 'term' }] };
+    const { adapter, write, goBack } = history(() => location);
+    const request = vi.fn(async (_query: GridQuery) => data);
+    const controller = createQueryController({ request, history: adapter, autoSearch: 100 });
+    controller.activate();
+    await settle();
+    controller.draft(filters);
+    location = { ...location, sorting: [{ id: 'term', desc: false }] };
+    goBack();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request.mock.calls.map(([query]) => query.filters)).toEqual([[], filters]);
+
+    controller.draft([{ id: 'term', values: ['discarded draft'] }]);
+    location = { ...location, activeTab: 'open' };
+    goBack();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(request.mock.calls.map(([query]) => [query.activeTab, query.filters])).toEqual([
+      [null, []], [null, filters], ['open', []],
+    ]);
+    expect(write.mock.calls.map(([, mode]) => mode)).toEqual(['replace', 'push']);
+  });
+
   it('applies and clears only the column filter without submitting other drafts', async () => {
     vi.useFakeTimers();
     const request = vi.fn(async (_query: GridQuery) => data);
