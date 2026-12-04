@@ -1,0 +1,54 @@
+import type { Header, Table } from '@tanstack/table-core';
+import type { ColumnBox } from './geometry';
+
+interface HeaderPath<T> {
+  header: Header<T, unknown>;
+  row: number;
+  columnIndex: number;
+  parent: HeaderPath<T> | undefined;
+}
+
+interface HeaderIndex<T> {
+  paths: ReadonlyMap<string, HeaderPath<T>>;
+  rowCount: number;
+}
+
+interface WindowHeader<T> {
+  header: Header<T, unknown>;
+  columnIndex: number;
+  first: ColumnBox;
+  last: ColumnBox;
+}
+
+export function indexHeaders<T>(table: Table<T>): HeaderIndex<T> {
+  const paths = new Map<string, HeaderPath<T>>();
+  let columnIndex = 0;
+  function add(header: Header<T, unknown>, row: number, parent?: HeaderPath<T>) {
+    const path = { header, row, columnIndex, parent };
+    if (header.subHeaders.length) {
+      for (const child of header.subHeaders) add(child, row + 1, path);
+    } else {
+      paths.set(header.column.id, path);
+      columnIndex++;
+    }
+  }
+  for (const groups of [table.getLeftHeaderGroups(), table.getCenterHeaderGroups(), table.getRightHeaderGroups()]) {
+    for (const header of groups[0]?.headers ?? []) add(header, 0);
+  }
+  return { paths, rowCount: table.getHeaderGroups().length };
+}
+
+export function windowHeaders<T>(index: HeaderIndex<T>, boxes: readonly ColumnBox[]) {
+  const rows = Array.from({ length: index.rowCount }, (): WindowHeader<T>[] => []);
+  for (const box of boxes) {
+    let path = index.paths.get(box.id);
+    while (path) {
+      const row = rows[path.row]!;
+      const tail = row[row.length - 1];
+      if (tail?.header === path.header) tail.last = box;
+      else row.push({ header: path.header, columnIndex: path.columnIndex, first: box, last: box });
+      path = path.parent;
+    }
+  }
+  return rows;
+}

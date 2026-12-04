@@ -35,30 +35,59 @@ export interface ColumnBox {
   index: number;
 }
 
+// Columns arrive in pane order: pinned left, center, pinned right.
 export function layoutColumns(columns: readonly Pick<ColumnBox, 'id' | 'width' | 'pin'>[]) {
   let total = 0;
   let leftWidth = 0;
   let rightWidth = 0;
+  let leftCount = 0;
+  let rightCount = 0;
   const boxes = columns.map((column, index): ColumnBox => {
     const start = total;
     total += column.width;
-    if (column.pin === 'left') leftWidth += column.width;
-    if (column.pin === 'right') rightWidth += column.width;
+    if (column.pin === 'left') {
+      leftWidth += column.width;
+      leftCount++;
+    }
+    if (column.pin === 'right') {
+      rightWidth += column.width;
+      rightCount++;
+    }
     return { ...column, start, index };
   });
-  return { boxes, total, leftWidth, rightWidth };
+  return { boxes, total, leftWidth, rightWidth, leftCount, centerEnd: boxes.length - rightCount };
 }
 
 export function columnWindow(layout: ReturnType<typeof layoutColumns>, scrollLeft: number, viewport: number, overscan: number) {
+  const { boxes, leftCount, centerEnd } = layout;
   const from = scrollLeft + layout.leftWidth - overscan;
   const to = scrollLeft + viewport - layout.rightWidth + overscan;
+  let start = leftCount;
+  let end = centerEnd;
+  while (start < end) {
+    const index = (start + end) >>> 1;
+    const box = boxes[index]!;
+    if (box.start + box.width <= from) start = index + 1;
+    else end = index;
+  }
+
+  const visible: ColumnBox[] = [];
+  for (let index = 0; index < leftCount; index++) {
+    const box = boxes[index]!;
+    visible.push({ ...box, start: box.start + scrollLeft });
+  }
+  for (let index = start; index < centerEnd; index++) {
+    const box = boxes[index]!;
+    if (box.start >= to) break;
+    visible.push(box);
+  }
   const rightStart = layout.total - layout.rightWidth;
   const pinnedRight = scrollLeft + Math.max(layout.leftWidth, viewport - layout.rightWidth);
-  return layout.boxes.flatMap(box => {
-    if (box.pin === 'left') return [{ ...box, start: box.start + scrollLeft }];
-    if (box.pin === 'right') return [{ ...box, start: box.start - rightStart + pinnedRight }];
-    return box.start + box.width > from && box.start < to ? [box] : [];
-  });
+  for (let index = centerEnd; index < boxes.length; index++) {
+    const box = boxes[index]!;
+    visible.push({ ...box, start: box.start - rightStart + pinnedRight });
+  }
+  return visible;
 }
 
 export function columnAt(layout: ReturnType<typeof layoutColumns>, scrollLeft: number, viewport: number, x: number) {

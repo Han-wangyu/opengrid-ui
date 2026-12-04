@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.24
+
+### Patch Changes
+
+- Index column offsets and grouped headers so horizontal scrolling only renders the visible columns and their headers. Keep full logical group coordinates for assistive technology while clipping visual bounds to the mounted columns.
+
 ## 0.1.23
 
 ### Patch Changes

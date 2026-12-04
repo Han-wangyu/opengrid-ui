@@ -6,6 +6,29 @@ const header = (grid: Locator, id: string) => grid.locator(`[role="columnheader"
 const grip = (grid: Locator, id: string) => header(grid, id).getByRole('button', { name: /^Move / });
 const body = (grid: Locator) => grid.locator('[data-og-row-index="0"]').getByRole('gridcell');
 
+test('@m1 keeps grouped header indices and both pins across a wide horizontal window', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?wide-columns');
+  const grid = page.getByRole('grid', { name: 'Wide grid' });
+  const scroll = grid.locator('[data-og-scroll]');
+  await expect(grid).toHaveAttribute('aria-colcount', '2002');
+  await expect(header(grid, 'field-0')).toBeVisible();
+
+  await scroll.evaluate(element => { element.scrollLeft = 90_300; });
+  await expect(header(grid, 'field-903')).toBeVisible();
+  await expect(header(grid, 'field-900')).toHaveCount(0);
+  await expect(header(grid, 'group-45')).toHaveAttribute('aria-colindex', '902');
+  await expect(header(grid, 'group-45')).toHaveAttribute('aria-colspan', '20');
+  await expect(body(grid).filter({ hasText: /^903$/ })).toHaveAttribute('aria-colindex', '905');
+
+  await scroll.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect(header(grid, 'field-1999')).toBeVisible();
+  await expect(header(grid, 'field-903')).toHaveCount(0);
+  await expect(header(grid, 'first')).toBeInViewport();
+  await expect(header(grid, 'last')).toBeInViewport();
+  await expect(body(grid).filter({ hasText: /^1999$/ })).toHaveAttribute('aria-colindex', '2001');
+  expect(await body(grid).count()).toBeLessThan(12);
+});
+
 async function startDrag(page: Page, source: Locator, target: Locator, at: number) {
   const from = (await source.boundingBox())!;
   const to = (await target.boundingBox())!;

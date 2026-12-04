@@ -237,6 +237,14 @@ Server tree blocks keep running while a viewport or a direct read needs them. Fo
 
 The packed React 17 browser fixture verifies a cancelled fold, a jump over a delayed middle window, and the last leaf of a 500,000-row branch. React 19 verifies retry and a late response after changing the filter on the same query object. Both scenarios passed in Chromium, Firefox, WebKit and through Bun 1.4.4. The release candidate passed `pnpm verify:m4` with 95 unit tests, 56 Chromium tests, the React 17–19 packed matrix and native parity. [Server row contract](../specs/ssrm.spec.md)
 
+## v0.1.24
+
+Core binary-searches center columns and resolves grouped headers from the mounted leaves. A clipped group keeps its logical ARIA index and span for the entire group segment in its pane. The packed React 17 fixture scrolls through 2,002 columns and checks both pins, the clipped group and the final column in Chromium, Firefox and WebKit. The new case also passed through Bun 1.4.4.
+
+On Apple M5 Pro with Chromium 159, a separate React 17 production fixture with 24,002 columns measured a synchronous scroll update p95 of 7.9 ms, down from 25.0 ms with v0.1.23. Each version used 150 measured jumps and checked that the destination header and body cell mounted on every jump. The measurement covers the scroll event through DOM update. [Raw samples and method](../benchmarks/wide-columns-v0.1.24.json)
+
+The release candidate passed `pnpm verify:m4` with 98 unit tests, 57 Chromium tests, the React 17–19 packed matrix and native parity. The 500,000-row JS view measured 6.0 ms viewport paint p95. The JS and WASM scroll passes both reached 60 fps with zero blank frames and zero long tasks.
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

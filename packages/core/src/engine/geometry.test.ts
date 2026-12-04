@@ -36,3 +36,38 @@ it('keeps pinned columns present and culls offscreen center columns', () => {
   ]);
   expect(columnWindow(layout, 166, 192, 40).map(({ id }) => id)).toContain('c');
 });
+
+it('looks up a narrow horizontal window without visiting offscreen columns', () => {
+  const layout = layoutColumns([
+    { id: 'left', width: 40, pin: 'left' },
+    ...Array.from({ length: 50_000 }, (_, index) => ({ id: 'field-' + index, width: 100, pin: null })),
+    { id: 'right', width: 60, pin: 'right' },
+  ]);
+  let visited = 0;
+  const boxes = new Proxy(layout.boxes, {
+    get(target, key, receiver) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) visited++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const start = 3_000_000;
+  expect(columnWindow({ ...layout, boxes }, start, 300, 0).map(({ id, start: left }) => [id, left])).toEqual([
+    ['left', start],
+    ['field-30000', start + 40],
+    ['field-30001', start + 140],
+    ['right', start + 240],
+  ]);
+  expect(visited).toBeLessThan(25);
+});
+
+it('clips windows at exact edges and positions pins when their widths fill the viewport', () => {
+  const layout = layoutColumns([
+    { id: 'left', width: 100, pin: 'left' },
+    { id: 'a', width: 60, pin: null },
+    { id: 'b', width: 120, pin: null },
+    { id: 'right', width: 120, pin: 'right' },
+  ]);
+  expect(columnWindow(layout, 60, 280, 0).map(({ id }) => id)).toEqual(['left', 'b', 'right']);
+  expect(columnWindow(layout, 0, 200, 0).map(({ id, start }) => [id, start])).toEqual([['left', 0], ['right', 100]]);
+  expect(columnWindow(layoutColumns([]), 0, 300, 0)).toEqual([]);
+});

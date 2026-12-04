@@ -1,7 +1,8 @@
-import React, { useCallback } from 'react';
-import type { Header, Table } from '@tanstack/table-core';
+import React, { useCallback, useMemo } from 'react';
+import type { Table } from '@tanstack/table-core';
 import type { PointerEvent } from 'react';
 import type { ColumnBox } from '../engine/geometry';
+import { indexHeaders, windowHeaders } from '../engine/header-window';
 import type { SortColumn } from '../engine/protocol';
 import { useHeaderReordering } from './header-reordering';
 import type { HeaderReordering } from './header-reordering';
@@ -48,15 +49,9 @@ function SizeHandle({ id, label, width, min, max, change }: {
   />;
 }
 
-function leafBoxes<T>(header: Header<T, unknown>, boxes: ReadonlyMap<string, ColumnBox>): ColumnBox[] {
-  if (header.subHeaders.length) return header.subHeaders.flatMap(child => leafBoxes(child, boxes));
-  const box = boxes.get(header.column.id);
-  return box ? [box] : [];
-}
-
-export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth, reorder }: HeaderProps<T>) {
-  const groups = [table.getLeftHeaderGroups(), table.getCenterHeaderGroups(), table.getRightHeaderGroups()];
-  const visible = new Map(boxes.map(box => [box.id, box]));
+function GridHeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth, reorder }: HeaderProps<T>) {
+  const index = useMemo(() => indexHeaders(table), [table]);
+  const rows = useMemo(() => windowHeaders(index, boxes), [index, boxes]);
   const headerName = useCallback((id: string) => {
     const label = columns.get(id)?.header;
     return typeof label === 'string' ? label : id;
@@ -69,14 +64,11 @@ export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth,
       onPointerCancel: (event: PointerEvent<HTMLDivElement>) => move.end(event, false),
     })}
   >
-    {Array.from({ length: table.getHeaderGroups().length }, (_, row) => (
+    {rows.map((headers, row) => (
       <div className="og-header-row" role="row" aria-rowindex={row + 1} key={row} style={{ height: HEADER_HEIGHT }}>
-        {groups.flatMap(group => group[row]?.headers.map(header => {
-          const children = leafBoxes(header, visible);
-          const first = children[0];
-          const last = children[children.length - 1];
+        {headers.map(({ header, columnIndex, first, last }) => {
           const definition = columns.get(header.column.id);
-          if (!first || !last || !definition) return null;
+          if (!definition) return null;
           const leaf = !header.isPlaceholder && !header.subHeaders.length;
           const sort = sorting.find(item => item.id === definition.id);
           const sortable = leaf && definition.sortable && onSort;
@@ -86,7 +78,7 @@ export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth,
           const atEdge = scope && (target?.side === 'before' ? first.id === scope.first : last.id === scope.last);
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
-            aria-colindex={first.index + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
+            aria-colindex={columnIndex + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
             data-og-col-id={definition.id} data-og-pinned={first.pin ?? undefined} data-og-align={definition.align}
             data-og-movable={movable || undefined}
@@ -116,8 +108,10 @@ export function HeaderRows<T>({ table, boxes, columns, sorting, onSort, onWidth,
               change={onWidth}
             />}
           </div>;
-        }) ?? [])}
+        })}
       </div>
     ))}
   </div>{reorder && <span className="og-column-announcement" role="status">{move.announcement}</span>}</>;
 }
+
+export const HeaderRows = React.memo(GridHeaderRows) as typeof GridHeaderRows;
