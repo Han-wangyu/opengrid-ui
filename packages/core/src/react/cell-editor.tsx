@@ -1,5 +1,9 @@
 import React, { useRef } from 'react';
 
+function focusEditor(input: HTMLInputElement | null) {
+  input?.focus({ preventScroll: true });
+}
+
 export function CellEditor({ value, label, save, cancel }: {
   value: string; label: string; save(value: string): void; cancel(): void;
 }) {
@@ -11,7 +15,7 @@ export function CellEditor({ value, label, save, cancel }: {
     save(text);
   }
   return <input
-    className="og-cell-editor" aria-label={label} defaultValue={value} autoFocus
+    ref={focusEditor} className="og-cell-editor" aria-label={label} defaultValue={value}
     onCompositionStart={() => { composing.current = true; }}
     onCompositionEnd={() => { composing.current = false; }}
     onBlur={event => commit(event.currentTarget.value)}

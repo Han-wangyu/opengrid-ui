@@ -12,6 +12,8 @@ Scaled scrolling maps the physical scroll bounds to the full logical row range. 
 
 Pinned columns stay above center spans. Painting stays inside the physical scroll track, including when a span covers a larger logical height. With spreadsheet mode enabled, clicking or dragging onto a span selects its anchor. Arrow keys, Enter and Tab can leave the span from its corresponding edge, and F2 opens the anchor editor even when the anchor row has scrolled away while part of the span is still mounted.
 
+The editor occupies the visible part of the span within its pinned or center pane. Opening the default text editor focuses it without shifting the scroll position. Edits use the original anchor row and column.
+
 ## Edit and selection contracts
 
 An edit transaction checks its base revision and schema version before it writes any cell. An ACK includes inverse cell patches. Undo and redo submit new transactions against the current revision.

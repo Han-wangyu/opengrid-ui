@@ -159,12 +159,28 @@ export function Grid<T>(props: GridProps<T>) {
                   const cellRow = index === rowIndex ? row : { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
                   const selected = sheet.enabled && sheet.selected(point);
                   const editing = sheet.editing?.row.id === cellRow.id && sheet.editing.columnId === rendered.id;
+                  const mergedBounds = overlay && {
+                    left: overlay.left, width: overlay.merge.width, top: offsetAt(index) - offset,
+                    height: offsetAt(index + overlay.merge.rows) - offsetAt(index),
+                  };
+                  let editor = editing && sheet.renderEditor();
+                  if (editing && mergedBounds) {
+                    const cellTop = top + mergedBounds.top;
+                    const centerLeft = viewport.left + layout.leftWidth;
+                    const centerRight = viewport.left + viewport.width - layout.rightWidth;
+                    const paneLeft = rendered.pin === 'left' ? viewport.left : rendered.pin === 'right' ? centerRight : centerLeft;
+                    const paneRight = rendered.pin === 'left' ? centerLeft : rendered.pin === 'right' ? viewport.left + viewport.width : centerRight;
+                    const left = Math.max(0, Math.max(viewport.left, paneLeft) - mergedBounds.left);
+                    const insetTop = Math.max(0, viewport.top - cellTop);
+                    const width = Math.max(0, Math.min(mergedBounds.width, paneRight - mergedBounds.left) - left);
+                    const height = Math.max(0, Math.min(rowHeight, mergedBounds.height - insetTop, viewport.top + availableHeight - cellTop - insetTop));
+                    editor = <div style={{ position: 'absolute', left, top: insetTop, width, height }}>{editor}</div>;
+                  }
                   return <div
                     key={box.id} className={merge ? 'og-cell og-cell-merged' : 'og-cell'} role="gridcell" aria-colindex={rendered.index + 1}
                     aria-rowindex={merge && index + dataIndex} aria-rowspan={merge?.rows} aria-colspan={merge?.columns}
                     data-og-col-id={rendered.id} data-og-pinned={rendered.pin ?? undefined} data-og-align={column?.align}
-                    style={overlay ? { left: overlay.left, width: overlay.merge.width, top: offsetAt(index) - offset,
-                      height: offsetAt(index + overlay.merge.rows) - offsetAt(index) } : { left: box.start, width: box.width }}
+                    style={mergedBounds ?? { left: box.start, width: box.width }}
                     {...(sheet.enabled && {
                       id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
                       'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,
@@ -173,7 +189,7 @@ export function Grid<T>(props: GridProps<T>) {
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
                   >
-                    {editing ? sheet.renderEditor()
+                    {editing ? editor
                       : <>
                         {rendered.index === 0 && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
                         {rendered.index === 0 && props.onRowMove && <button type="button" className="og-row-trigger" draggable
