@@ -19,12 +19,32 @@ fn radix_order(values: &[f64], indices: &mut [u32], desc: bool) {
     if indices.len() < 2 {
         return;
     }
-    let keys: Vec<_> = values.iter().map(|&number| key(number, desc)).collect();
+    let first = key(values[indices[0] as usize], desc);
+    let mut varying = 0;
+    let keys: Vec<_> = values
+        .iter()
+        .map(|&number| {
+            let encoded = key(number, desc);
+            varying |= encoded ^ first;
+            encoded
+        })
+        .collect();
+    if varying == 0 {
+        return;
+    }
     let key_for = |index: u32| keys[index as usize];
     let mut spare = vec![0; indices.len()];
-    let mut input: &mut [u32] = indices;
-    let mut output: &mut [u32] = &mut spare;
+    let mut in_spare = false;
+    // A byte shared by every key cannot change the stable order.
     for shift in (0..64).step_by(8) {
+        if (varying >> shift) & 255 == 0 {
+            continue;
+        }
+        let (input, output) = if in_spare {
+            (&spare[..], &mut *indices)
+        } else {
+            (&*indices, &mut spare[..])
+        };
         let mut counts = [0; 256];
         let byte = |index| ((key_for(index) >> shift) & 255) as usize;
         for &index in input.iter() {
@@ -41,9 +61,11 @@ fn radix_order(values: &[f64], indices: &mut [u32], desc: bool) {
             output[counts[bucket]] = index;
             counts[bucket] += 1;
         }
-        std::mem::swap(&mut input, &mut output);
+        in_spare = !in_spare;
     }
-    // Eight passes place the final order in the caller's original slice.
+    if in_spare {
+        indices.copy_from_slice(&spare);
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -96,6 +118,18 @@ mod tests {
         radix_order(&cells, &mut rows, true);
         assert_eq!(rows, [0, 5, 3, 4, 2, 1, 6]);
         radix_order(&cells, &mut [], true);
+    }
+
+    #[test]
+    fn copies_the_result_of_one_varying_byte_and_preserves_ties() {
+        let values = [3, 1, 3, 2].map(|bits| f64::from_bits(1.0f64.to_bits() | bits));
+        let mut rows = [2, 0, 1, 3];
+        radix_order(&values, &mut rows, false);
+        assert_eq!(rows, [1, 3, 2, 0]);
+        radix_order(&values, &mut rows, true);
+        assert_eq!(rows, [2, 0, 3, 1]);
+        radix_order(&[1.0; 4], &mut rows, false);
+        assert_eq!(rows, [2, 0, 3, 1]);
     }
 
     #[test]

@@ -245,6 +245,43 @@ export async function localWorkerBenchmark() {
   });
 }
 
+export async function engineScaleBenchmark() {
+  const endpoint = '/react17-arco262-ts4/dist/?engine-scale=';
+  const firstScore = '[data-og-row-index="0"] [data-og-col-id="score"]';
+  return withBrowser(endpoint + 500_000, async (browser, page) => {
+    const results = [];
+    const runs = benchmarkRuns();
+    for (const rows of [500_000, 5_000_000]) {
+      for (const backend of ['js', 'wasm']) {
+        const samples = { ascending: [], filtered: [], descending: [] };
+        for (let sample = 0; sample <= runs; sample++) {
+          await page.goto(`${origin}${endpoint}${rows}&backend=${backend}`);
+          await page.locator(firstScore).waitFor();
+          assert.equal(page.workers().length, 1);
+          if (backend === 'wasm') assert.match(page.workers()[0].url(), /wasm-worker/);
+          for (const [action, expected, total] of [['ascending', '0', rows], ['filtered', '23', rows / 50], ['descending', String(rows - 1), rows]]) {
+            const { ms } = await clickAndRead(page, {
+              selector: `button[data-engine-action="${action}"]`, resultSelector: firstScore, expected, timeout: 30_000,
+            });
+            assert.equal(await page.getByRole('grid', { name: 'Numeric scores' }).getAttribute('aria-rowcount'), String(total + 1));
+            if (sample > 0) samples[action].push(ms);
+          }
+        }
+        results.push({ rows, backend, p95Ms: Object.fromEntries(Object.entries(samples).map(([name, times]) => [name, p95(times)])), samples });
+      }
+    }
+    const report = {
+      machine: { os: platform(), osRelease: release(), cpu: cpus()[0]?.model, node: process.version, chromium: browser.version() },
+      host: { react: '17.0.2', arco: '2.62.1' },
+      workload: 'Two transferred Int32 columns. Ascending sort on scrambled distinct scores, filter to two of 100 buckets and sort, then full descending sort.',
+      measurement: 'Button click to the first animation frame with the expected score. One warmup per backend and row count. The Worker stays mounted through a run.',
+      runs, results,
+    };
+    await writeFile(`${resultsDir}/engine-scale.json`, JSON.stringify(report, null, 2) + '\n');
+    return [report];
+  });
+}
+
 export async function pivotBenchmark() {
   const endpoint = '/react17-arco262-ts4/dist/?native-pivot=';
   return withBrowser(endpoint + 500_000, async (browser, page) => {

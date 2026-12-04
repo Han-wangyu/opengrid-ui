@@ -70,6 +70,8 @@ export async function matrix() {
       cp('fixtures/controlled-query.tsx', resolve(cwd, 'controlled-query.tsx')),
       cp('fixtures/query-startup.tsx', resolve(cwd, 'query-startup.tsx')),
       cp('fixtures/local-worker.tsx', resolve(cwd, 'local-worker.tsx')),
+      cp('fixtures/engine-scale.tsx', resolve(cwd, 'engine-scale.tsx')),
+      cp('apps/benchmark/src/wasm-worker.ts', resolve(cwd, 'wasm-worker.ts')),
       cp('fixtures/native-pivot.tsx', resolve(cwd, 'native-pivot.tsx')),
       cp('fixtures/sheet.tsx', resolve(cwd, 'sheet.tsx')),
       cp('fixtures/schema-sheet.tsx', resolve(cwd, 'schema-sheet.tsx')),

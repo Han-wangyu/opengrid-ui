@@ -1,0 +1,289 @@
+{
+  "machine": {
+    "os": "darwin",
+    "osRelease": "25.5.0",
+    "cpu": "Apple M5 Pro",
+    "node": "v22.23.5",
+    "chromium": "159.0.8154.6"
+  },
+  "host": {
+    "react": "17.0.2",
+    "arco": "2.62.1"
+  },
+  "workload": "Two transferred Int32 columns. Ascending sort on scrambled distinct scores, filter to two of 100 buckets and sort, then full descending sort.",
+  "measurement": "Button click to the first animation frame with the expected score. One warmup per backend and row count. The Worker stays mounted through a run.",
+  "runs": 5,
+  "baseline": {
+    "tag": "v0.1.27",
+    "wasm": {
+      "sha256": "c07d79f23e4b5006eabe185decf0728f9f3be1242ffac78b7738c0bd19719c0d",
+      "gzip9Bytes": 10172
+    },
+    "results": [
+      {
+        "rows": 500000,
+        "backend": "js",
+        "p95Ms": {
+          "ascending": 58.7,
+          "filtered": 14.5,
+          "descending": 66.3
+        },
+        "samples": {
+          "ascending": [
+            56.3,
+            58,
+            56.8,
+            58.2,
+            58.7
+          ],
+          "filtered": [
+            14.4,
+            13.5,
+            14.5,
+            13.5,
+            14.3
+          ],
+          "descending": [
+            65.4,
+            65.8,
+            65,
+            66.3,
+            65.2
+          ]
+        }
+      },
+      {
+        "rows": 500000,
+        "backend": "wasm",
+        "p95Ms": {
+          "ascending": 41.2,
+          "filtered": 16,
+          "descending": 32.1
+        },
+        "samples": {
+          "ascending": [
+            40.6,
+            41.2,
+            41.2,
+            38.9,
+            39.5
+          ],
+          "filtered": [
+            15.3,
+            14.6,
+            14.3,
+            15.1,
+            16
+          ],
+          "descending": [
+            31.5,
+            32.1,
+            31.5,
+            31.7,
+            31.9
+          ]
+        }
+      },
+      {
+        "rows": 5000000,
+        "backend": "js",
+        "p95Ms": {
+          "ascending": 563,
+          "filtered": 64.2,
+          "descending": 665.5
+        },
+        "samples": {
+          "ascending": [
+            563,
+            543.8,
+            529.7,
+            530,
+            560.8
+          ],
+          "filtered": [
+            62.8,
+            46.5,
+            48.6,
+            47.7,
+            64.2
+          ],
+          "descending": [
+            632.7,
+            650,
+            631.9,
+            649.4,
+            665.5
+          ]
+        }
+      },
+      {
+        "rows": 5000000,
+        "backend": "wasm",
+        "p95Ms": {
+          "ascending": 677.5,
+          "filtered": 48.6,
+          "descending": 248.6
+        },
+        "samples": {
+          "ascending": [
+            676.2,
+            661.4,
+            644.7,
+            677.5,
+            629.5
+          ],
+          "filtered": [
+            48.6,
+            47.7,
+            47.7,
+            48.1,
+            46.8
+          ],
+          "descending": [
+            246.6,
+            246.8,
+            247.4,
+            248.6,
+            233.2
+          ]
+        }
+      }
+    ]
+  },
+  "optimized": {
+    "wasm": {
+      "sha256": "b9194135ee2df380204c0bf500041c85f00fac006e4125775559135f2841c6e7",
+      "gzip9Bytes": 10316
+    },
+    "results": [
+      {
+        "rows": 500000,
+        "backend": "js",
+        "p95Ms": {
+          "ascending": 62.4,
+          "filtered": 14.6,
+          "descending": 66.2
+        },
+        "samples": {
+          "ascending": [
+            57.3,
+            57.9,
+            57.5,
+            62.4,
+            56.8
+          ],
+          "filtered": [
+            14.6,
+            13.4,
+            13.5,
+            9.1,
+            13.4
+          ],
+          "descending": [
+            64.1,
+            66.2,
+            63,
+            58.7,
+            63.7
+          ]
+        }
+      },
+      {
+        "rows": 500000,
+        "backend": "wasm",
+        "p95Ms": {
+          "ascending": 38.8,
+          "filtered": 14.4,
+          "descending": 16.2
+        },
+        "samples": {
+          "ascending": [
+            38.8,
+            22.9,
+            35.4,
+            21.9,
+            22.8
+          ],
+          "filtered": [
+            14,
+            12.9,
+            13,
+            14.4,
+            13.2
+          ],
+          "descending": [
+            14.8,
+            13.5,
+            16.2,
+            15.2,
+            15.6
+          ]
+        }
+      },
+      {
+        "rows": 5000000,
+        "backend": "js",
+        "p95Ms": {
+          "ascending": 595,
+          "filtered": 65.2,
+          "descending": 698.4
+        },
+        "samples": {
+          "ascending": [
+            594.2,
+            576.9,
+            595,
+            594.3,
+            528.5
+          ],
+          "filtered": [
+            64.2,
+            65.2,
+            64.4,
+            63.6,
+            48.1
+          ],
+          "descending": [
+            663.8,
+            665,
+            698.4,
+            632.9,
+            648.9
+          ]
+        }
+      },
+      {
+        "rows": 5000000,
+        "backend": "wasm",
+        "p95Ms": {
+          "ascending": 596.3,
+          "filtered": 48.7,
+          "descending": 182.5
+        },
+        "samples": {
+          "ascending": [
+            560.4,
+            529.2,
+            512.6,
+            596.3,
+            510.5
+          ],
+          "filtered": [
+            48.7,
+            48,
+            48,
+            47.9,
+            47.1
+          ],
+          "descending": [
+            181,
+            182,
+            182.1,
+            181.5,
+            182.5
+          ]
+        }
+      }
+    ]
+  }
+}
