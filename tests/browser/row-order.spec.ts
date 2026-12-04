@@ -66,6 +66,31 @@ for (const mode of ['scaled', 'source']) {
   });
 }
 
+test('@m4 drag scrolls upward after picking the last row on the scaled track', async ({ page }) => {
+  await page.goto(route + 'scaled');
+  const grid = page.getByRole('grid', { name: 'Reorder rows' });
+  const scroll = grid.locator('[data-og-scroll]');
+  await page.getByRole('button', { name: 'End of rows' }).click();
+  const handle = grip(grid, 499_999);
+  await expect(handle).toBeInViewport();
+  const start = await center(handle);
+  const edge = await grid.locator('.og-sticky-top').evaluate(node => node.getBoundingClientRect().bottom + 6);
+  const before = await scroll.evaluate(node => node.scrollTop);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, edge);
+  await expect.poll(async () => before - await scroll.evaluate(node => node.scrollTop)).toBeGreaterThan(500);
+  await expect(handle).toHaveCount(0);
+  await page.mouse.move(start.x, edge + 95);
+  const destination = await grid.evaluate((node, y) => Number(node.ownerDocument.elementFromPoint(
+    node.getBoundingClientRect().left + 35, y)?.closest<HTMLElement>('[data-og-row-index]')?.dataset.ogRowIndex), edge + 95);
+  expect(destination).toBeLessThan(499_975);
+  await page.mouse.up();
+  await expect.poll(() => readMoves(page.getByLabel('Row moves')))
+    .toEqual([[{ id: 499_999, index: 499_999 }, { id: destination, index: destination }]]);
+  await expect(grid.locator(`[data-og-row-index="${destination}"]`)).toContainText('Row 499999');
+});
+
 test('@m4 moves rows past expanded details while keeping nested reordering independent', async ({ page }) => {
   await page.goto(route + 'nested');
   const master = page.getByRole('grid', { name: 'Reorder rows' });
