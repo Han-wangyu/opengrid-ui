@@ -13,4 +13,4 @@ The two first-release scenarios are a production-style Pro migration and a 500,0
 
 ## First delivery
 
-The published GitHub release supplies the nine installable tarballs and public documentation. The registry publish and an internal rollout are follow-up activities. The [status board](progress/STATUS.md) records the evidence for the GitHub gate and the current rollout boundary.
+The nine packages are available from npm and as versioned GitHub release tarballs. The M5 gate checks the deployed documentation and both distribution channels. An internal rollout remains pending. See the [status board](progress/STATUS.md) and [publishing workflow](releasing.md).

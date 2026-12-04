@@ -77,6 +77,7 @@ function App() {
       </section>
       <section id="guide" className="section guide">
         <div><h2>{copy.quickHeading}</h2><p>{copy.install}</p>
+          <a href="https://www.npmjs.com/org/opengrid-ui">npm ↗</a>
           <a href={repo + '/releases'}>{copy.github} Releases ↗</a>
           <a href={repo + '/tree/main/docs/specs'}>{copy.source} ↗</a>
         </div>

@@ -27,7 +27,7 @@ milestones:
     tasks: [pivot, filters, sidebar, sidebar-report-controls, pivot-worker-filters, ssrm, ssrm-inline-group-expansion, ssrm-viewport-cancellation, ssrm-query-snapshots, advanced-rows, excel, spreadsheetml-text, charts, charts-from-selection, wasm, formulas, automatic-analytics-workers, wasm-pivot-integration]
   - id: M5
     depends_on: [M4]
-    status: github_verified
+    status: registry_verified
     gate: pnpm verify:m5
-    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, pages, pilot-assessment, pilot-local-validation]
-    follow_up: [npm-publishing, internal-pilot-rollout]
+    tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, npm-registry-release, pages, pilot-assessment, pilot-local-validation]
+    follow_up: [trusted-publisher-activation, internal-pilot-rollout]

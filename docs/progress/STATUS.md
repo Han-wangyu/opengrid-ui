@@ -253,7 +253,13 @@ Three alternating React 17 production runs on the same 24,002-column fixture mea
 
 The out-of-order query fixture now holds and releases stale replies explicitly. `pnpm verify:m5` passed with the public v0.1.25 tarballs and the deployed documentation. The isolated React 17 / Arco 2.62.1 legacy host passed with the same published packages.
 
+## First npm registry release
+
+All nine `@opengrid-ui` packages at v0.1.25 are public on npm. The registry tarballs match the GitHub release checksums. A clean npm install resolved all nine packages from the registry with strict peer dependencies on React 17 and passed the TypeScript 4.9 Node16 import check. `pnpm verify:m5` now checks the deployed documentation and both public distribution channels. [npm organization](https://www.npmjs.com/org/opengrid-ui)
+
+GitHub Actions passed the release preflight against the same tagged assets. [Publishing workflow](../releasing.md)
+
 ## Follow-up
 
-- npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.
+- Activate GitHub trusted publishing against a new package version.
 - The isolated legacy-host pilot passed. An internal rollout and its production regression result remain pending.

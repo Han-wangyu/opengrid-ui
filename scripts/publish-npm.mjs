@@ -3,12 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { run } from './verify/process.mjs';
 
 const registry = 'https://registry.npmjs.org';
 const [tag, directory, mode] = process.argv.slice(2);
-assert(/^v\d+\.\d+\.\d+$/.test(tag ?? '') && directory && (!mode || mode === '--publish'),
-  'Usage: node scripts/publish-npm.mjs <release-tag> <release-assets-directory> [--publish]');
+assert(/^v\d+\.\d+\.\d+$/.test(tag ?? '') && directory && (!mode || ['--publish', '--verify'].includes(mode)),
+  'Usage: node scripts/publish-npm.mjs <release-tag> <release-assets-directory> [--publish|--verify]');
 const version = tag.slice(1);
 const assets = resolve(directory);
 const sums = await readFile(resolve(assets, 'SHA256SUMS'), 'utf8');
@@ -48,23 +49,34 @@ async function alreadyPublished(pkg) {
   return true;
 }
 
-// Check all existing versions before writing any package. An identical upload can be resumed.
-const present = await Promise.all(order.map(alreadyPublished));
-for (const [index, pkg] of order.entries()) {
-  if (present[index]) {
-    console.log(`${pkg.id}@${version} is already verified on npm`);
-    continue;
+if (mode !== '--verify') {
+  // Check all existing versions before writing any package. An identical upload can be resumed.
+  const present = await Promise.all(order.map(alreadyPublished));
+  for (const [index, pkg] of order.entries()) {
+    if (present[index]) {
+      console.log(`${pkg.id}@${version} is already verified on npm`);
+      continue;
+    }
+    const args = ['publish', pkg.tarball, '--access', 'public', '--ignore-scripts', `--registry=${registry}`];
+    if (!mode) args.push('--dry-run');
+    const result = spawnSync('npm', args, { stdio: 'inherit' });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, `${pkg.id}@${version} npm ${mode ? 'publish' : 'dry-run'}`);
   }
-  const args = ['publish', pkg.tarball, '--access', 'public', '--ignore-scripts', `--registry=${registry}`];
-  if (!mode) args.push('--dry-run');
-  const result = spawnSync('npm', args, { stdio: 'inherit' });
-  if (result.error) throw result.error;
-  assert.equal(result.status, 0, `${pkg.id}@${version} npm ${mode ? 'publish' : 'dry-run'}`);
 }
 
 if (mode) {
-  await Promise.all(order.map(async pkg => {
-    assert(await alreadyPublished(pkg), `${pkg.id}@${version} is not yet visible on npm`);
-  }));
+  let pending = order;
+  for (let attempt = 0; attempt < 19 && pending.length; attempt++) {
+    if (attempt) await wait(10_000);
+    const results = await Promise.allSettled(pending.map(alreadyPublished));
+    pending = pending.filter((pkg, index) => {
+      const result = results[index];
+      if (result.status === 'fulfilled') return !result.value;
+      if (result.reason instanceof TypeError || result.reason?.name === 'TimeoutError') return true;
+      throw result.reason;
+    });
+  }
+  assert.equal(pending.length, 0, `Still waiting for npm to expose ${pending.map(pkg => pkg.id).join(', ')}`);
   console.log(`Verified all ${order.length} npm packages at ${version}`);
 }

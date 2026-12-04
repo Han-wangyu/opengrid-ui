@@ -58,7 +58,7 @@ else if (['matrix', 'e2e', 'pivot', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5'].includes
   if (report.ok && (gate === 'm2' || gate === 'm5')) {
     await check('pro-local-worker-performance', localWorkerBenchmark);
   }
-  if (report.ok && gate === 'm5') await check('published-github-delivery', published);
+  if (report.ok && gate === 'm5') await check('published-distribution', published);
 } else {
   await check('milestone-exit-criteria', () => {
     throw new Error(`The ${gate} acceptance suite has not been implemented yet.`);

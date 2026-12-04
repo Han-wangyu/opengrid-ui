@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 
 const site = 'https://han-wangyu.github.io/opengrid-ui/';
 const repo = 'https://github.com/Han-wangyu/opengrid-ui';
+const registry = 'https://registry.npmjs.org';
 
 async function get(url) {
   const response = await fetch(url, { signal: AbortSignal.timeout(25_000) });
@@ -33,8 +34,12 @@ export async function published() {
   const digests = new Map(sums.trim().split('\n').map(line => line.split(/\s+/, 2).reverse()));
   await Promise.all(names.map(async packageName => {
     const asset = `opengrid-ui-${packageName}-${version}.tgz`;
-    const bytes = await get(assets + asset).then(response => response.arrayBuffer());
-    assert.equal(createHash('sha256').update(new Uint8Array(bytes)).digest('hex'), digests.get(asset), asset);
+    const name = `@opengrid-ui/${packageName}`;
+    const paths = [assets + asset, `${registry}/${name}/-/${packageName}-${version}.tgz`];
+    await Promise.all(paths.map(async url => {
+      const bytes = await get(url).then(response => response.arrayBuffer());
+      assert.equal(createHash('sha256').update(new Uint8Array(bytes)).digest('hex'), digests.get(asset), url);
+    }));
   }));
-  return [{ version, site, packages: names.length, release }];
+  return [{ version, site, packages: names.length, release, registry }];
 }

@@ -6,7 +6,13 @@ OpenGrid is an MIT-licensed React data grid for CRUD, large local datasets, and 
 
 ## Install
 
-Releases are distributed as npm-compatible tarballs on GitHub. Install Core and Pro together so the package manager can resolve both packages from the same release.
+Install the Core and Pro packages from npm.
+
+```sh
+npm install @opengrid-ui/core @opengrid-ui/pro
+```
+
+GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
 release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.25
@@ -35,7 +41,7 @@ export function Invoices() {
 }
 ```
 
-For native tokens and scoped tooltips, add the Arco or Ant Design adapter tarball and import its `ProGrid`. Check the [packed React and TypeScript compatibility matrix](docs/specs/compat-matrix.spec.md) for peer versions and React 19 setup.
+For native tokens and scoped tooltips, install `@opengrid-ui/arco` or `@opengrid-ui/antd` and import its `ProGrid`. Check the peer versions and React 19 setup in the [packed React and TypeScript compatibility matrix](docs/specs/compat-matrix.spec.md).
 
 ProGrid automatically sorts and filters local datasets above 5,000 rows in a Worker. Plain pages slice the supplied data directly. The [local query contract](docs/specs/pro-crud.spec.md#local-datasets) describes refresh and data ownership.
 
