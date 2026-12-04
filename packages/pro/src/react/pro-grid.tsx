@@ -1,7 +1,6 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import type { Key } from 'react';
 import { Grid } from '@opengrid-ui/core';
-import type { GridColumn, GridHandle } from '@opengrid-ui/core';
+import type { GridHandle } from '@opengrid-ui/core';
 import { usePreferences } from '../persistence/use-preferences';
 import type { ColumnPreferences } from '../persistence/preferences';
 import { columnTreeIds, mergeHeaderOrder } from '../schema/column-order';
@@ -16,29 +15,26 @@ import { useGridEnvironment } from './environment';
 import { messagesFor } from './locale';
 import { Pager } from './pager';
 import { QueryForm } from './query-form';
+import { useRowSelection } from './row-selection';
 import { schemaSpreadsheet } from './schema-spreadsheet';
 import { Tabs, useTabPanel } from './tabs';
 import type { ProGridProps } from './types';
 import { useQuery } from './use-query';
 
 const heights = { compact: 30, normal: 38, comfortable: 48 };
-const EMPTY_IDS: readonly Key[] = [];
 const RENDERED_COLUMN_ORDER: readonly string[] = [];
 
 export function ProGrid<T>(props: ProGridProps<T>) {
   const { columns, tabs, form, persistence, pageData, label, handle, locale, selectable, getRowId } = props;
-  const source = pageData ? undefined : props.source;
   const env = useGridEnvironment();
   const language = typeof locale === 'string' ? locale : env.locale;
   const messages = messagesFor(env.locale, locale);
   const { state, controller, refresh } = useQuery(props);
-  const [selected, setSelected] = useState(props.defaultRowSelection ?? EMPTY_IDS);
   const [fullscreen, setFullscreen] = useState(false);
   const workbook = useWorkbookExport(props);
-  const selectedIds = props.rowSelection ?? selected;
-  const selection = new Set(selectedIds);
   const grid = useRef<GridHandle<T>>(null);
   const rows = pageData?.rows ?? state.data?.rows ?? [];
+  const { source, selectedIds, clear, report, column: selectionColumn } = useRowSelection(props, state, rows, messages);
   const total = pageData?.total ?? state.data?.total ?? 0;
   const refreshAction = pageData && !pageData.refresh ? undefined : refresh;
   const leaves = useMemo(() => leafColumns(columns), [columns]);
@@ -86,37 +82,13 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     return () => window.removeEventListener('keydown', escape);
   }, [fullscreen]);
 
-  const resetSelection = () => selectRows([]);
-  function selectRows(next: readonly Key[]) {
-    if (props.rowSelection === undefined) setSelected(next);
-    props.onRowSelectionChange?.(next);
-  }
-  const pageIds = selectable ? rows.map(getRowId) : [];
-  const allChecked = pageIds.length > 0 && pageIds.every(id => selection.has(id));
-  function togglePage() {
-    if (allChecked) selectRows(selectedIds.filter(id => !pageIds.includes(id)));
-    else selectRows([...new Set([...selectedIds, ...pageIds])]);
-  }
-
   const rendered = renderColumns(columns, {
     environment: env, messages, locale: language, prefs: preferences,
     filters: state.query.filters, filter: controller.filterColumn,
   });
   const settingsColumns = props.toolbar === false ? [] :
     mergeHeaderOrder(columns, preferences.columnOrder, columnTreeIds(rendered)).map(id => schemaById.get(id)!);
-  if (selectable) {
-    const selectionColumn: GridColumn<T> = {
-      id: '__og_selection', width: 52, pin: 'left', reorderable: false,
-      header: <input type="checkbox" aria-label={messages.selectPage} checked={allChecked} onChange={togglePage} />,
-      value: (row, index) => {
-        const id = getRowId(row, index);
-        const checked = selection.has(id);
-        return <input type="checkbox" aria-label={messages.selectRow} checked={checked}
-          onChange={() => selectRows(checked ? selectedIds.filter(value => value !== id) : [...selectedIds, id])} />;
-      },
-    };
-    rendered.unshift(selectionColumn);
-  }
+  if (selectionColumn) rendered.unshift(selectionColumn);
 
   const api: OpenGridApi<T> = {
     query: state.query, refresh,
@@ -164,8 +136,8 @@ export function ProGrid<T>(props: ProGridProps<T>) {
         exporting={workbook.status === 'running'} cancelExport={workbook.cancel}
       />}
       {selectable && selectedIds.length > 0 && <div className="og-pro-batch" role="status">
-        {props.batchAlertRender?.({ ids: selectedIds, clear: resetSelection }) ??
-          <><span>{selectedIds.length} {messages.selected}</span><button type="button" onClick={resetSelection}>{messages.clear}</button></>}
+        {props.batchAlertRender?.({ ids: selectedIds, clear }) ??
+          <><span>{selectedIds.length} {messages.selected}</span><button type="button" onClick={clear}>{messages.clear}</button></>}
       </div>}
       {workbook.status === 'failed' && <p role="alert">{messages.exportError}</p>}
       {failed && <div className="og-pro-state" role="alert">{messages.error}
@@ -177,6 +149,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
       })}>
         {initialLoading && <div className="og-pro-skeleton" role="status">{messages.loading}</div>}
         <Grid<T> columns={rendered} rows={rows} {...(source && { source })} getRowId={getRowId} handle={grid}
+          {...(report && { onVisibleRowIdsChange: report })}
           label={label ?? messages.label} {...(height !== undefined && { height })}
           {...(props.getRowHeight && { getRowHeight: props.getRowHeight })}
           {...(props.pinnedTopRows && { pinnedTopRows: props.pinnedTopRows })}

@@ -48,7 +48,7 @@ export function HostPageFixture({ switched }: { switched: boolean }) {
     <button type="button" onClick={() => setStatus('error')}>Fail host response</button>
     <button type="button" onClick={() => setStatus('empty')}>Empty host response</button>
     <button type="button" onClick={() => setPager(false)}>Use host pager</button>
-    <ProGrid label="Managed pages" columns={columns} getRowId={id} form={false} gridLocale="en-US"
+    <ProGrid label="Managed pages" columns={columns} getRowId={id} form={false} gridLocale="en-US" selectable
       request={request} {...(host && { pageData })} pagination={pagination} onPaginationChange={setPagination} pager={pager}
       exportXlsx={({ query, rows: visible }) => setExported(`${query.pagination.page}: ${visible[0]?.title}`)} />
   </>;

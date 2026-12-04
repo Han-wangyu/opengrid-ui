@@ -8,7 +8,7 @@ export interface GridColumn<T> {
   id: string;
   header: ReactNode;
   headerActions?: ReactNode;
-  value?(row: T, index: number): ReactNode;
+  value?(row: T, index: number, rowId?: Key): ReactNode;
   columns?: readonly GridColumn<T>[];
   width?: number;
   align?: 'left' | 'center' | 'right';
@@ -69,6 +69,7 @@ export interface GridProps<T> {
   source?: GridRowSource<T>;
   columns: readonly GridColumn<T>[];
   getRowId(row: T, index: number): Key;
+  onVisibleRowIdsChange?(ids: readonly Key[]): void;
   label?: string;
   spreadsheet?: SpreadsheetOptions<T>;
   height?: number;

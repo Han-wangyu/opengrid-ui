@@ -63,7 +63,7 @@ function sameField(field: QueryField, left: QueryPatch, right: QueryPatch) {
 function pick(query: QueryPatch, keys: readonly QueryField[]): QueryPatch {
   return Object.fromEntries(keys.flatMap(key => query[key] === undefined ? [] : [[key, query[key]]]));
 }
-function queryKey(query: GridQuery): string {
+export function queryKey(query: GridQuery): string {
   return JSON.stringify([query.pagination.page, query.pagination.pageSize, ...queryView(query)]);
 }
 

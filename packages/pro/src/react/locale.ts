@@ -8,7 +8,7 @@ const en = {
   more: 'More', copy: 'Copy', copied: 'Copied', loading: 'Loading rows',
   empty: 'No rows match', error: 'Could not load rows', retry: 'Retry', retryCounts: 'Retry tab counts',
   prev: 'Previous page', next: 'Next page', pageSize: 'Rows per page', page: 'Page', of: 'of', total: 'rows',
-  selected: 'selected', clear: 'Clear selection', selectPage: 'Select page', selectRow: 'Select row',
+  selected: 'selected', clear: 'Clear selection', selectPage: 'Select page', selectVisibleRows: 'Select visible rows', selectRow: 'Select row',
   moveUp: 'Move up', moveDown: 'Move down', pin: 'Pin column', none: 'None', left: 'Left', right: 'Right',
   tabList: 'Categories', filter: 'Filter', clearFilter: 'Clear filter', exportError: 'Export failed',
   rowReordering: {
@@ -39,7 +39,7 @@ const zh: ResolvedProMessages = {
   more: '更多', copy: '复制', copied: '已复制', loading: '正在加载数据',
   empty: '暂无匹配数据', error: '加载失败', retry: '重试', retryCounts: '重试分类计数',
   prev: '上一页', next: '下一页', pageSize: '每页行数', page: '第', of: '页，共', total: '行',
-  selected: '项已选', clear: '清除选择', selectPage: '选择当前页', selectRow: '选择行',
+  selected: '项已选', clear: '清除选择', selectPage: '选择当前页', selectVisibleRows: '选择可见行', selectRow: '选择行',
   moveUp: '上移', moveDown: '下移', pin: '固定列', none: '不固定', left: '左侧', right: '右侧',
   tabList: '分类', filter: '筛选', clearFilter: '清除筛选', exportError: '导出失败',
   rowReordering: {
