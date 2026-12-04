@@ -189,7 +189,8 @@ export function ProGrid<T>(props: ProGridProps<T>) {
           {...(props.defaultExpanded && { defaultExpanded: props.defaultExpanded })}
           {...(props.onExpandedChange && { onExpandedChange: props.onExpandedChange })}
           {...(props.onRowMove && { onRowMove: props.onRowMove })}
-          rowLabels={{ expand: messages.expandRow, collapse: messages.collapseRow, drag: messages.dragRow, ...props.rowLabels }}
+          rowLabels={{ expand: messages.expandRow, collapse: messages.collapseRow, drag: messages.dragRow,
+            ...messages.rowReordering, ...props.rowLabels }}
           {...(props.onViewportError && { onViewportError: props.onViewportError })}
           {...(spreadsheet && { spreadsheet })}
           {...(props.columnReordering && { columnReordering: {

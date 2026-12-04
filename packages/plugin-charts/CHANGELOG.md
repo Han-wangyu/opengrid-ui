@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.39
+
+### Patch Changes
+
+- Release alongside OpenGrid v0.1.39.
+
 ## 0.1.38
 
 ### Patch Changes

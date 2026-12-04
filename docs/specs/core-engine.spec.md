@@ -80,3 +80,19 @@ const [order, setOrder] = useState<readonly string[]>([]);
 ```
 
 Use `defaultOrder` to initialize an uncontrolled grid. The order is a list of definition IDs that prioritizes siblings independently. Unknown IDs are ignored. Omitted siblings follow specified siblings in definition order. Each completed move proposes the complete tree's IDs in preorder, including group IDs. A controlled grid renders new positions when the host applies an order. Override the grip label and status announcements through `labels.move`, `labels.picked`, and `labels.moved`.
+
+## Row reordering
+
+Pass `onRowMove` to make data rows movable. Drag a row grip toward the first or last visible data row to scroll the body. The drag can continue after the starting row leaves the virtual window. Drop on a data row to request a move to its position. A source-backed destination must be loaded, and replacing the source view cancels an outstanding move.
+
+Use Arrow Up or Arrow Down on a focused grip to move one data position. To move with clicks or taps, activate the source grip and then the destination grip. Press Escape to cancel. The callback receives both stable row IDs and zero-based visual positions, and the host applies its own reorder policy. Pinned summary rows and expanded detail panels do not accept moves. Override the grip and status text through `rowLabels`.
+
+For a flat local array, use `reorder` to apply the proposed positions.
+
+```tsx
+import { Grid, reorder } from '@opengrid-ui/core';
+
+<Grid rows={rows} columns={columns} getRowId={row => row.id}
+  onRowMove={(from, to) => setRows(current => reorder(current, from.index, to.index))}
+/>
+```

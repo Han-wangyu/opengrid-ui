@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.38
-npm install "$release/opengrid-ui-core-0.1.38.tgz" "$release/opengrid-ui-pro-0.1.38.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.39
+npm install "$release/opengrid-ui-core-0.1.39.tgz" "$release/opengrid-ui-pro-0.1.39.tgz"
 ```
 
 ```tsx
@@ -115,6 +115,8 @@ The starting cell owns pointer capture until a selection or fill drag begins. Th
 For master/detail layouts, the virtualizer retains visual row positions. The spreadsheet indexes the expanded detail positions to move between data rows and to apply clipboard and fill operations in data order.
 
 Core's opt-in column reordering applies sibling preferences to the definitions passed to TanStack. A pointer drag resolves the destination against logical column boxes and holds capture on the header while center columns virtualize. The same sibling rules serve keyboard moves and successive grip activation.
+
+Row reorder shares pointer capture and body-edge scrolling with spreadsheet gestures. Its destination follows logical row geometry, including scaled tracks and variable heights. The host receives a move between row IDs and visual positions through `onRowMove`.
 
 The horizontal virtualizer stores column offsets and pin boundaries with the layout. A binary search locates the first visible center column. The mounted leaves identify the grouped headers using a per-pane ancestry index, so horizontal scroll work follows the visible columns, pinned columns and header depth.
 
