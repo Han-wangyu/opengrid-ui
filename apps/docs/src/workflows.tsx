@@ -213,7 +213,7 @@ function Formulas({ language }: { language: Language }) {
       if (value !== undefined) setOutcome(value);
     }, () => { if (active.current === sheet) setError(true); });
   }
-  const metric = typeof outcome === 'number' ? outcome : 0;
+  const metric = typeof outcome === 'number' ? outcome : null;
   return <>
     <div className="form-row">
       {values.map((value, index) => <label key={index}>{index ? text.second : text.first}
@@ -228,7 +228,9 @@ function Formulas({ language }: { language: Language }) {
         setInput(event.currentTarget.value);
         apply({ B1: event.currentTarget.value });
       }} /></label>
-      <output className="formula-output" aria-label={text.result} style={conditionalStyle(metric, { kind: 'bar', color: '#dff1e6', min: 0, max: 1000 })}>
+      <output className="formula-output" aria-label={text.result} style={conditionalStyle(metric, {
+        kind: 'bar', min: -1000, max: 1000, color: '#dff1e6', negativeColor: '#f5dcdc',
+      })}>
         {outcome instanceof FormulaError ? outcome.code : outcome}
       </output>
       <Sparkline kind="area" label={text.activity} values={[150, values[0]!, 300, values[1]!]} />

@@ -10,8 +10,23 @@ it('produces stable sparkline geometry with gaps, negatives and empty input', ()
   expect(stats.line.match(/M/g)).toHaveLength(2);
   expect(stats.area.match(/Z/g)).toHaveLength(2);
   expect(stats.bars.map(bar => bar.negative)).toEqual([false, false, true]);
-  expect(sparklineGeometry([3], 60, 20, 'line').line).toBe('M30,10');
+  expect(sparklineGeometry([3], 60, 20, 'line').line).toBe('M30,10 L30,10');
+  expect(sparklineGeometry([0], 60, 20, 'bar').bars[0]?.height).toBe(0);
   expect(sparklineGeometry([], 60, 20, 'bar')).toEqual({ line: '', area: '', bars: [] });
+});
+
+it('uses a common zero position for signed data bars and leaves zero or missing values blank', () => {
+  const rule = { kind: 'bar' as const, min: -80, max: 120, color: 'green', negativeColor: 'red' };
+  const painted = (from: number, to: number, color: string) => ({
+    background: `linear-gradient(to right, transparent ${from}%, ${color} ${from}%, ${color} ${to}%, transparent ${to}%)`,
+  });
+  expect(conditionalStyle(-40, rule)).toEqual(painted(20, 40, 'red'));
+  expect(conditionalStyle(60, rule)).toEqual(painted(40, 70, 'green'));
+  expect(conditionalStyle(-900, rule)).toEqual(painted(0, 40, 'red'));
+  expect(conditionalStyle(900, rule)).toEqual(painted(40, 100, 'green'));
+  expect(conditionalStyle(-20, { kind: 'bar', min: -100, max: -20, color: 'green' })).toEqual(painted(80, 100, 'green'));
+  expect(conditionalStyle(30, { kind: 'bar', min: 10, max: 50, color: 'green' })).toEqual(painted(0, 50, 'green'));
+  for (const value of [0, -0, null, undefined, NaN, Infinity]) expect(conditionalStyle(value, rule)).toEqual({});
 });
 
 it('scales colors and data bars and invokes a custom chart bridge', async () => {

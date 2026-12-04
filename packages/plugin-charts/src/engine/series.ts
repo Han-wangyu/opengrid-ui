@@ -27,7 +27,7 @@ export function sparklineGeometry(values: readonly (number | null)[], width: num
     const last = segment[segment.length - 1];
     if (!first || !last) return;
     const points = segment.map(({ x, y }) => `${x},${y}`).join(' L');
-    line.push('M' + points);
+    line.push(first === last ? `M${points} L${points}` : `M${points}`);
     area.push(`M${points} L${last.x},${baseline} L${first.x},${baseline} Z`);
     segment = [];
   }
@@ -36,7 +36,8 @@ export function sparklineGeometry(values: readonly (number | null)[], width: num
     const x = 2 + (width - 4) * (values.length === 1 ? .5 : index / (values.length - 1));
     const y = scaleY(value);
     segment.push({ x, y });
-    return [{ x: step * index + step * .15, y: Math.min(y, baseline), width: step * .7, height: Math.max(1, Math.abs(y - baseline)), negative: value < 0 }];
+    const barHeight = value === 0 ? 0 : Math.max(1, Math.abs(y - baseline));
+    return [{ x: step * index + step * .15, y: Math.min(y, baseline), width: step * .7, height: barHeight, negative: value < 0 }];
   });
   finish();
   return { line: line.join(' '), area: area.join(' '), bars };

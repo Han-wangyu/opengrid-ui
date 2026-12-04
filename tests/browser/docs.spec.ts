@@ -16,6 +16,9 @@ test('@m5 documentation exposes the 500k sandbox and interactive workflows in bo
   await expect(page.getByLabel('Result')).toHaveText('680');
   await page.getByLabel('Q1 amount').fill('100');
   await expect(page.getByLabel('Result')).toHaveText('550');
+  await page.getByLabel('Q1 amount').fill('-650');
+  await expect(page.getByLabel('Result')).toHaveText('-200');
+  await expect(page.getByLabel('Result')).toHaveCSS('background-image', /rgb\(245, 220, 220\)/);
   await page.getByRole('tab', { name: 'CRUD' }).click();
   await expect(page.getByRole('grid', { name: 'Invoices' }).getByText('Lumen', { exact: true })).toBeVisible();
   await page.getByLabel('Language').selectOption('zh');

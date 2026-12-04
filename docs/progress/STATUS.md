@@ -297,3 +297,13 @@ The packed React 17 / Arco browser tests exercise both Workers with five million
 On Apple M5 Pro with Chromium 159, skipping constant radix bytes lowered WASM p95 from 677.5 ms to 596.3 ms for the first ascending sort and from 248.6 ms to 182.5 ms for descending on the resident dataset. The combined filter and sort measured 48.7 ms p95. Each case uses five timed runs after one warmup. The WASM artifact measures 10,316 bytes with gzip level 9. [Raw samples and method](../benchmarks/engine-scale.json)
 
 `pnpm verify:m4` passed 114 unit tests, 65 Chromium tests, the packed compatibility matrix, Rust tests, and engine parity.
+
+## Inline chart rendering
+
+Signed data bars now share a zero position and extend in opposite directions. Empty and zero-valued cells show no bar. Line and area sparklines retain isolated observations alongside gaps, and zero-height columns stay blank.
+
+The packed React 17 tests sample rendered pixels for both regressions. The live formula example shows a signed data bar when quarter amounts change. The cases passed in Chromium, Firefox, WebKit, and through Bun. [Chart contract](../specs/charts.spec.md)
+
+## v0.1.28
+
+The release combines the inline chart corrections with faster native numeric sorting and the five-million-row Worker verification. [Release procedure](../releasing.md)
