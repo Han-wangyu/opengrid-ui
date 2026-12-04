@@ -1,5 +1,13 @@
 # @opengrid-ui/pro
 
+## 0.1.39
+
+### Patch Changes
+
+- Drag rows across virtual windows or reorder from the grip with arrow keys, successive clicks, or taps. Preserve the host’s row-move callback and announce each requested move.
+- Updated dependencies
+  - @opengrid-ui/core@0.1.39
+
 ## 0.1.38
 
 ### Patch Changes
