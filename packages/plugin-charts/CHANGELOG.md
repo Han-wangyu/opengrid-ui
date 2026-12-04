@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.31
+
+### Patch Changes
+
+- Keep debounced searches and partial controlled query confirmations when browser history changes outside the grid's own URL namespace. Continue to replay actual grid history with its original page and request cancellation rules.
+
 ## 0.1.30
 
 ### Patch Changes
