@@ -16,4 +16,6 @@ If the Worker transport fails after an edit was applied but before its ACK reach
 
 The v1 expression subset and typed errors are recorded in [ADR 0005](../adr/0005-optional-enterprise-engines.md). JavaScript and Rust/WASM run the same contract cases with stable ordering, filtered windows, transaction replay, resets and revision conflicts. Numeric columns stay in WASM memory across repeated sorts. Column edits update the native numeric data before sorting or filtering, while mixed data uses the JavaScript comparator.
 
+The native numeric sort skips byte positions shared by every encoded key. Its remaining passes keep the input order of equal keys, including signed zeros and NaNs. `pnpm verify:scale` measures ascending sort, combined filtering and sorting, and descending sort over 500,000 and 5,000,000 rows. The packed browser tests check counts and viewport windows at both ends of the five-million-row dataset.
+
 The numeric aggregation kernel accepts one column and one group index per row. It returns finite-value counts, sums and extrema for each group. [Pivot sessions](analytics.spec.md#native-numeric-aggregation) reuse that group table to construct the report while preserving record counts and sparse intersections.

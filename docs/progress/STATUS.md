@@ -289,3 +289,11 @@ On Apple M5 Pro with Node 22.23.5, an 8.82 MB workbook stored a 500,000-row work
 ## v0.1.27
 
 The release combines ordered spreadsheet writes, stable merged-cell editor focus, tab-ordered XLSX import, and cancellation of delayed workbook exports. `pnpm verify:m4` passed 114 unit tests and 63 Chromium tests. npm release preflight can run directly from the tagged revision. [Release procedure](../releasing.md)
+
+## Five-million-row numeric views
+
+The packed React 17 / Arco browser tests exercise both Workers with five million rows. They check the first and last windows of the sorted view, the 100,000 matching rows after a two-bucket filter, the filtered first and last windows, and a full descending sort.
+
+On Apple M5 Pro with Chromium 159, skipping constant radix bytes lowered WASM p95 from 677.5 ms to 596.3 ms for the first ascending sort and from 248.6 ms to 182.5 ms for descending on the resident dataset. The combined filter and sort measured 48.7 ms p95. Each case uses five timed runs after one warmup. The WASM artifact measures 10,316 bytes with gzip level 9. [Raw samples and method](../benchmarks/engine-scale.json)
+
+`pnpm verify:m4` passed 114 unit tests, 65 Chromium tests, the packed compatibility matrix, Rust tests, and engine parity.

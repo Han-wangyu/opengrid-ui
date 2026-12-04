@@ -1,5 +1,5 @@
 import { writeFile, mkdir } from 'node:fs/promises';
-import { benchmark, localWorkerBenchmark, pivotBenchmark } from './benchmark.mjs';
+import { benchmark, engineScaleBenchmark, localWorkerBenchmark, pivotBenchmark } from './benchmark.mjs';
 import { matrix } from './matrix.mjs';
 import { published } from './published.mjs';
 import { run } from './process.mjs';
@@ -42,12 +42,13 @@ if (gate === 'bench' || gate === 'wasm') {
   await check('typescript-build', () => pnpm('build'));
   if (report.ok) await check('cdp-performance', () => benchmark({ includeWasm: gate === 'wasm' }));
 } else if (gate === 'quick') await quick();
-else if (['matrix', 'e2e', 'pivot', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5'].includes(gate)) {
+else if (['matrix', 'e2e', 'pivot', 'scale', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5'].includes(gate)) {
   if (/^m[012345]$/.test(gate)) await quick();
   else await check('typescript-build', () => pnpm('build'));
   if (report.ok) await packed();
   if (report.ok && gate === 'pivot') await check('pivot-performance', pivotBenchmark);
-  if (report.ok && !['matrix', 'pivot'].includes(gate)) await e2e(gate === 'm0' ? '@m0' : undefined);
+  if (report.ok && gate === 'scale') await check('engine-scale-performance', engineScaleBenchmark);
+  if (report.ok && !['matrix', 'pivot', 'scale'].includes(gate)) await e2e(gate === 'm0' ? '@m0' : undefined);
   if (report.ok && (gate === 'm4' || gate === 'm5')) {
     await check('rust-tests', () => run('rustup', ['run', 'stable', 'cargo', 'test', '--locked', '--manifest-path', 'packages/engine-wasm/rust/Cargo.toml']));
     await check('engine-parity', async () => (await import('./engine-contract.mjs')).engineContract());

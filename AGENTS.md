@@ -14,6 +14,6 @@ Read this file, [STATUS.md](docs/progress/STATUS.md), and the relevant [package 
 
 ## Verification and handoff
 
-Run `pnpm verify:quick` for local feedback, `pnpm verify:matrix` for packed-host compatibility, `pnpm verify:e2e` for browser behavior, and `pnpm verify:bench` for performance. Milestone checks are `pnpm verify:m0` through `pnpm verify:m5`. Each command writes a JSON report under `artifacts/verification/`.
+Run `pnpm verify:quick` for local feedback, `pnpm verify:matrix` for packed-host compatibility, `pnpm verify:e2e` for browser behavior, and `pnpm verify:bench` for performance. Use `pnpm verify:scale` to time sorting and filtering up to five million rows in packed Workers. Milestone checks are `pnpm verify:m0` through `pnpm verify:m5`. Each command writes a JSON report under `artifacts/verification/`.
 
 Update the status and task graph at the end of each iteration. Write an ADR for contract or architecture changes and synchronize the architecture and living spec when milestones close. Run `pnpm generate:llms` when the public API or usage guide changes.

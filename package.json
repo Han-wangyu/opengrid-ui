@@ -17,6 +17,7 @@
     "verify:e2e": "node scripts/verify/run.mjs e2e",
     "verify:bench": "node scripts/verify/run.mjs bench",
     "verify:pivot": "node scripts/verify/run.mjs pivot",
+    "verify:scale": "node scripts/verify/run.mjs scale",
     "verify:m0": "node scripts/verify/run.mjs m0",
     "verify:m1": "node scripts/verify/run.mjs m1",
     "verify:m2": "node scripts/verify/run.mjs m2",
