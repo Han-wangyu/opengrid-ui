@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.35
+
+### Patch Changes
+
+- Expose a visible active cell when keyboard focus enters a spreadsheet and restore the last focused selection after virtual scrolling. Keep the cell focus indicator separate from selection, including when rows arrive asynchronously.
+
 ## 0.1.34
 
 ### Patch Changes
