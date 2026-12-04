@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.36
+
+### Patch Changes
+
+- Retain the active spreadsheet cell when selecting the whole sheet, row or column by keyboard. Keep focus through delayed controlled selection updates and use the full range for clipboard and summary operations.
+
 ## 0.1.35
 
 ### Patch Changes
