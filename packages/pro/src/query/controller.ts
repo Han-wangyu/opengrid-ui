@@ -83,7 +83,10 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   const { request, requestCounts, history, autoSearch, onChange } = options;
   const base = { ...defaults, ...options.defaults };
   let controlled = options.controlled ?? {};
-  const query = { ...base, ...history?.read(), ...controlled };
+  const readLocation = () => ({ ...base, ...history?.read() });
+  const location = readLocation();
+  let locationKey = queryKey(location);
+  const query = { ...location, ...controlled };
   const store = createStore<QuerySnapshot<T>>({
     query, draft: query.filters, status: 'idle', data: undefined, dataQuery: undefined, error: undefined, updatedAt: undefined,
     counts: { status: 'idle', data: {}, error: undefined },
@@ -99,6 +102,21 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   function clearDebounce() {
     clearTimeout(debounce);
     debounce = undefined;
+  }
+
+  function writeLocation(next: GridQuery, mode: 'replace' | 'push') {
+    if (!history) return;
+    history.write(next, mode);
+    locationKey = queryKey(readLocation());
+  }
+
+  function replayLocation() {
+    const next = readLocation();
+    const key = queryKey(next);
+    if (key === locationKey) return;
+    locationKey = key;
+    if (initialized) dispatch(next, 'history');
+    else previewInitial();
   }
 
   function load(queryToLoad: GridQuery) {
@@ -146,7 +164,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
   function start(next: GridQuery, draft = initialDraft(next)) {
     initialized = true;
     cancelRestoration();
-    history?.write(next, 'replace');
+    writeLocation(next, 'replace');
     store.update(snapshot => ({ ...snapshot, query: next, draft }));
     load(next);
     loadCounts(next);
@@ -171,7 +189,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
       return;
     }
     store.update(snapshot => ({ ...snapshot, query: next, draft }));
-    if (changed && reason !== 'history') history?.write(next, 'push');
+    if (changed && reason !== 'history') writeLocation(next, 'push');
     load(next);
     if (filtersChanged) loadCounts(next);
   }
@@ -267,10 +285,7 @@ export function createQueryController<T>(options: QueryOptions<T>): QueryControl
           loadCounts(current);
         } else if (!restoration) initialize();
       }
-      const unlisten = history?.listen(() => {
-        if (initialized) dispatch({ ...base, ...history.read() }, 'history');
-        else previewInitial();
-      });
+      const unlisten = history?.listen(replayLocation);
       return () => {
         unlisten?.();
         subscribers--;

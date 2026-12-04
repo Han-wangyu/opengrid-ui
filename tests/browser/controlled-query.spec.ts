@@ -44,3 +44,27 @@ for (const { fixture, flavor, first, second } of [
     expect(await historyLength()).toBe(originalLength + 1);
   });
 }
+
+test('@m2 keeps a partial controlled confirmation during unrelated browser history replay', async ({ page }) => {
+  await page.goto('/react19-arco266-antd529/dist/?controlled-query=antd');
+  const grid = page.getByRole('grid', { name: 'Controlled query' });
+  const acceptTab = page.getByRole('button', { name: 'Accept category' });
+  const acceptPage = page.getByRole('button', { name: 'Accept page' });
+  await expect(grid.getByRole('gridcell', { name: 'Result all 3' })).toBeVisible();
+  await page.evaluate(() => {
+    const url = new URL(location.href);
+    url.searchParams.set('drawer', 'details');
+    history.pushState(history.state, '', url);
+  });
+  await page.getByRole('tab', { name: 'Open records' }).click();
+  await acceptTab.click();
+  await expect(acceptTab).toBeDisabled();
+  await expect(acceptPage).toBeEnabled();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/drawer=/);
+  await acceptPage.click();
+  await expect(grid.getByRole('gridcell', { name: 'Result open 1' })).toBeVisible();
+  expect(await page.evaluate(() => window.controlledQueryRequests?.map(query => [query.activeTab, query.pagination.page])))
+    .toEqual([['all', 3], ['open', 1]]);
+  await expect(acceptTab).toBeDisabled();
+});

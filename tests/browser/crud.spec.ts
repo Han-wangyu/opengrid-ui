@@ -48,6 +48,62 @@ test('@m2 reads a deep link and suppresses stale A to B to A results', async ({ 
   }
 });
 
+test('@m2 keeps auto-search when browser history changes the second grid', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/react17-arco262-ts4/dist/?crud=history');
+  const invoices = page.getByRole('region', { name: 'Arco migration' });
+  const related = page.getByRole('region', { name: 'Ant migration' });
+  const requestFilters = () => page.evaluate(() => window.__opengridCrud?.map(({ query }) => query.filters));
+  await expect(invoices.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await expect(related.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await related.getByRole('button', { name: 'Next page' }).click();
+  await expect(related.getByRole('gridcell', { name: 'Northwind' })).toBeVisible();
+  const account = invoices.getByRole('textbox', { name: 'Account' });
+  await account.fill('Pillar');
+
+  await page.goBack();
+  await expect(related.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await page.goForward();
+  await expect(related.getByRole('gridcell', { name: 'Northwind' })).toBeVisible();
+  expect(await requestFilters()).toEqual([[]]);
+  await page.clock.fastForward(30_000);
+  await expect(invoices.getByRole('gridcell', { name: 'Pillar' })).toBeVisible();
+  expect(await requestFilters()).toEqual([[], [{ id: 'account', values: ['Pillar'] }]]);
+  expect(JSON.parse(new URL(page.url()).searchParams.get('related.page')!)).toEqual({ page: 2, pageSize: 2 });
+  const entries = await page.evaluate(() => history.length);
+  await page.goBack();
+  await expect(invoices.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await expect(account).toHaveValue('');
+  await expect(related.getByRole('gridcell', { name: 'Northwind' })).toBeVisible();
+  expect(await requestFilters()).toEqual([[], [{ id: 'account', values: ['Pillar'] }], []]);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+});
+
+test('@m2 restores a deep link on Back and Forward while stale requests are pending', async ({ page }) => {
+  const params = new URLSearchParams({ 'records.page': '{"page":2,"pageSize":2}', 'records.tab': '"all"' });
+  await page.goto(host + '&race&' + params);
+  const panel = page.getByRole('region', { name: 'Arco migration' });
+  await expect.poll(async () => (await calls(page))?.length).toBe(1);
+  await panel.getByRole('tab', { name: /Open records/ }).click();
+  await expect.poll(async () => (await calls(page))?.length).toBe(2);
+  const entries = await page.evaluate(() => history.length);
+  await page.goBack();
+  await expect(panel.getByRole('gridcell', { name: /Northwind \/ request 3/ })).toBeVisible();
+  await page.goForward();
+  await expect(panel.getByRole('gridcell', { name: /Lumen \/ request 4/ })).toBeVisible();
+  expect(await calls(page)).toEqual([
+    { tab: 'all', page: 2, aborted: true }, { tab: 'open', page: 1, aborted: true },
+    { tab: 'all', page: 2, aborted: false }, { tab: 'open', page: 1, aborted: false },
+  ]);
+  await page.evaluate(async () => {
+    window.__releaseCrudReply!(2);
+    window.__releaseCrudReply!(1);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  await expect(panel.getByRole('gridcell', { name: /Lumen \/ request 4/ })).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+});
+
 test('@m2 navigates nested categories with the keyboard and resets paging and scroll', async ({ page }) => {
   await page.goto('/react17-arco262-ts4/dist/?crud=categories');
   const region = page.getByRole('region', { name: 'Arco migration' });
