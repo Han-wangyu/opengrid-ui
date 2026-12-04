@@ -14,6 +14,7 @@ export interface SheetDragViewport {
 
 interface Gesture {
   grid: HTMLElement;
+  capture: HTMLElement;
   pointer: number;
   point: CellPoint;
   base: readonly CellRange[];
@@ -81,7 +82,7 @@ export function useSheetGesture(viewport: SheetDragViewport, changed: (active: G
     if (!active) return;
     gesture.current = undefined;
     cancelAnimationFrame(active.frame);
-    if (active.grid.hasPointerCapture(active.pointer)) active.grid.releasePointerCapture(active.pointer);
+    if (active.capture.hasPointerCapture(active.pointer)) active.capture.releasePointerCapture(active.pointer);
     return active;
   }
 
@@ -90,14 +91,20 @@ export function useSheetGesture(viewport: SheetDragViewport, changed: (active: G
   function begin(event: PointerEvent<HTMLElement>, point: CellPoint, base: readonly CellRange[], range: RangeBounds | undefined) {
     const grid = containingGrid(event.currentTarget);
     if (!grid || gesture.current) return false;
-    grid.setPointerCapture(event.pointerId);
-    gesture.current = { grid, pointer: event.pointerId, point, base, range, x: event.clientX, y: event.clientY, frame: 0 };
+    const capture = event.currentTarget;
+    capture.setPointerCapture(event.pointerId);
+    gesture.current = { grid, capture, pointer: event.pointerId, point, base, range, x: event.clientX, y: event.clientY, frame: 0 };
     return true;
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
     const active = gesture.current;
     if (!active || event.pointerId !== active.pointer) return;
+    if (active.capture !== active.grid) {
+      if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < 4) return;
+      active.grid.setPointerCapture(active.pointer);
+      active.capture = active.grid;
+    }
     active.x = event.clientX;
     active.y = event.clientY;
     const hit = active.grid.ownerDocument.elementFromPoint(active.x, active.y);
@@ -107,7 +114,7 @@ export function useSheetGesture(viewport: SheetDragViewport, changed: (active: G
 
   function finish(event: PointerEvent<HTMLDivElement>) {
     const active = gesture.current;
-    if (active && event.pointerId === active.pointer && event.target === active.grid) return take();
+    if (active && event.pointerId === active.pointer && event.target === active.capture) return take();
   }
 
   return { begin, move, finish, take };
