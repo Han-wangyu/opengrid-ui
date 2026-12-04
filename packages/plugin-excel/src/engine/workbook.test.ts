@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { readCSV } from './read-csv';
 import { readWorkbook } from '../workbook/read';
 import { rowsFromSnapshot, writeWorkbook } from '../workbook/write';
@@ -53,4 +53,34 @@ it('parses CSV by chunks across UTF-8, quotes and CRLF boundaries', async () => 
   const abort = new AbortController();
   abort.abort(new Error('stop reading'));
   await expect(collect(readCSV(new Blob(['a,b']), { signal: abort.signal }))).rejects.toThrow('stop reading');
+});
+
+it('writes spreadsheet escapes without losing text or mistaking literal tokens for escapes', async () => {
+  const sheet = '账户\t_x0041_\n明细';
+  const values = ['A\r\nB\t终🙂', '\u0000\u000b\u001f\uffff', '_x000D_x0041_ _x005f_', '𠮷 & <x>'];
+  const bytes = await writeWorkbook([{ name: sheet, columns: [], headers: [], rows: [values] }]);
+  const parts = unzipSync(bytes);
+  const worksheet = strFromU8(parts['xl/worksheets/sheet1.xml']!);
+  expect(worksheet).toContain('A_x000D_\nB\t终🙂');
+  expect(worksheet).toContain('_x0000__x000B__x001F__xFFFF_');
+  expect(worksheet).toContain('_x005F_x000D_x005F_x0041_ _x005F_x005f_');
+  expect(worksheet).toContain('𠮷 &amp; &lt;x&gt;');
+  expect(strFromU8(parts['xl/workbook.xml']!)).toContain('账户_x0009__x005F_x0041__x000A_明细');
+  expect(await collect(readWorkbook(new Blob([new Uint8Array(bytes)])))).toEqual([{ sheet, row: 1, cells: values }]);
+});
+
+it('reads SpreadsheetML text escapes in shared strings, rich runs and cached formula strings', async () => {
+  const workbook = zipSync({
+    'xl/workbook.xml': strToU8('<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Names _x005f_x0041_" r:id="r1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'),
+    'xl/sharedStrings.xml': strToU8('<sst><si><r><t>分_x000d_</t></r><rPh sb="0" eb="1"><t>ignore</t></rPh><r><t>类</t></r></si>'
+      + '<si><r><t>_x00</t></r><r><t>41_</t></r></si><si><t>_x005F_x0042_</t></si></sst>'),
+    'xl/worksheets/sheet1.xml': strToU8('<worksheet><sheetData><row r="7">'
+      + '<c r="A7" t="s"><v>0</v></c><c r="B7" t="s"><v>1</v></c><c r="C7" t="s"><v>2</v></c>'
+      + '<c r="E7" t="inlineStr"><is><r><t><![CDATA[_x000D_]]></t></r><r><t>𠮷</t></r><rPh sb="1" eb="2"><t>ignore</t></rPh></is></c>'
+      + '<c r="F7" t="str"><f>CHAR(13)</f><v>_x000d_</v></c></row></sheetData></worksheet>'),
+  });
+  expect(await collect(readWorkbook(new Blob([new Uint8Array(workbook)])))).toEqual([
+    { sheet: 'Names _x0041_', row: 7, cells: ['分\r类', '_x0041_', '_x0042_', null, '\r𠮷', '\r'] },
+  ]);
 });

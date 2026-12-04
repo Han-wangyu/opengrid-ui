@@ -1,7 +1,7 @@
 import { strToU8, Zip, ZipDeflate } from 'fflate';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import type { WorkbookCell, WorkbookOptions, WorkbookSheet, WorkbookStyle } from './types';
-import { excelColumn, mainNS, officeNS, packageNS, styleXML, xml, xmlHeader } from './xml';
+import { excelColumn, mainNS, officeNS, packageNS, spreadsheetString, styleXML, xml, xmlHeader } from './xml';
 
 const contentNS = 'http://schemas.openxmlformats.org/package/2006/content-types';
 const maxRows = 1_048_576;
@@ -9,7 +9,7 @@ const maxColumns = 16_384;
 const headerStyle: WorkbookStyle = { bold: true, fillColor: 'EDF2FA', fontColor: '172534' };
 
 function xmlParts(sheets: readonly WorkbookSheet[], styles: readonly WorkbookStyle[]) {
-  const rows = sheets.map((sheet, index) => `<sheet name="${xml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('');
+  const rows = sheets.map((sheet, index) => `<sheet name="${spreadsheetString(sheet.name, true)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`).join('');
   const entries = sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="${officeNS}/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join('');
   const declarations = sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
   return {
@@ -27,7 +27,7 @@ function cellXML(cell: CellValue | WorkbookCell, reference: string, style: numbe
   if (value === null) return tag + '/>';
   if (typeof value === 'number' && Number.isFinite(value)) return tag + `><v>${value}</v></c>`;
   if (typeof value === 'boolean') return tag + ` t="b"><v>${Number(value)}</v></c>`;
-  return tag + ` t="inlineStr"><is><t xml:space="preserve">${xml(String(value))}</t></is></c>`;
+  return tag + ` t="inlineStr"><is><t xml:space="preserve">${spreadsheetString(String(value))}</t></is></c>`;
 }
 
 function styleAt(cell: CellValue | WorkbookCell, style: string | undefined, styles: ReadonlyMap<string, number>) {

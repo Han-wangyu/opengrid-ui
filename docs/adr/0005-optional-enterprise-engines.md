@@ -7,3 +7,5 @@ The expression subset covers arithmetic, comparisons, concatenation, SUM, AVG, A
 The pivot plugin accepts a server callback with a group path, half-open block range, field projections, sort and filter query, and AbortSignal. Responses supply contiguous rows and the total count. Query invalidation aborts cached work. The block model coalesces identical reads and evicts settled least-recently-used blocks.
 
 The workbook plugin emits Open XML worksheets in a ZIP stream with styled headers, cell styles, widths, merges and multiple sheets. Its reader streams the archive twice to resolve shared strings and sheet names before yielding records. A revision-aware export helper freezes the read snapshot across blocks.
+
+SpreadsheetML escaping runs before XML encoding on export and at each text node on import. This preserves spreadsheet text across XML normalization and keeps literal escape tokens when rich runs are combined. [Workbook text contract](../specs/excel.spec.md)

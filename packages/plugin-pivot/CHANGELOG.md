@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-pivot
 
+## 0.1.21
+
+### Patch Changes
+
+- Preserve SpreadsheetML cell text and sheet names during XLSX import and export, including carriage returns, literal escape tokens, shared strings and rich text runs.
+
 ## 0.1.20
 
 ### Patch Changes

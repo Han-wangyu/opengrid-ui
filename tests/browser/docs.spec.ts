@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 test('@m5 documentation exposes the 500k sandbox and interactive workflows in both languages', async ({ page }) => {
   const errors: string[] = [];
@@ -67,4 +68,17 @@ test('@m5 builds a chart from the current spreadsheet range and committed values
   await expect(chart.getByRole('img', { name: 'Costs' })).toHaveCount(0);
   await expect(chart.locator('dt')).toHaveText(['2026-01', '2026-02']);
   await expect(chart.locator('dd')).toHaveText(['140', '245']);
+});
+
+test('@m4 imports shared strings from an independently generated XLSX in the browser', async ({ page }) => {
+  await page.goto('/docs/?lang=en');
+  await page.getByRole('tab', { name: 'Excel', exact: true }).click();
+  // XlsxWriter 3.3.5 generated the fixture with write_string and write_rich_string.
+  const path = fileURLToPath(new URL('./fixtures/spreadsheet-text.xlsx', import.meta.url));
+  await page.getByLabel('Import CSV or XLSX').setInputFiles(path);
+  const grid = page.getByRole('grid', { name: 'Workbook' });
+  await expect(grid.getByRole('columnheader')).toHaveText(['Line endings', 'Literal token', 'Rich text']);
+  const cells = grid.getByRole('gridcell');
+  await expect(cells).toHaveCount(3);
+  expect(await cells.allTextContents()).toEqual(['First\r\nSecond\t终🙂', 'literal _x000D_ and _x005F_', '账单𠮷']);
 });

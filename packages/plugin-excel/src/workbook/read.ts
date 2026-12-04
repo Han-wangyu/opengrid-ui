@@ -2,12 +2,33 @@ import { Unzip, UnzipInflate } from 'fflate';
 import { SaxesParser } from 'saxes';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import type { WorkbookReadRow } from './types';
-import { columnOffset } from './xml';
+import { columnOffset, decodeSpreadsheetString } from './xml';
 
 const workbookPath = 'xl/workbook.xml';
 const relationshipsPath = 'xl/_rels/workbook.xml.rels';
 const stringsPath = 'xl/sharedStrings.xml';
-const leaf = (name: string) => name.split(':').pop();
+const leaf = (name: string) => name.slice(name.lastIndexOf(':') + 1);
+
+function valueText(parser: SaxesParser<{ xmlns: false }>) {
+  let current: string | undefined;
+  let phonetic = false;
+  const capture = (text: string) => { if (current !== undefined) current += text; };
+  parser.on('text', capture);
+  parser.on('cdata', capture);
+  return {
+    open(tag: string) {
+      if (tag === 'rPh') phonetic = true;
+      if (!phonetic && (tag === 'v' || tag === 't')) current = '';
+    },
+    close(tag: string) {
+      if (tag === 'rPh') phonetic = false;
+      if ((tag !== 'v' && tag !== 't') || current === undefined) return '';
+      const value = decodeSpreadsheetString(current);
+      current = undefined;
+      return value;
+    },
+  };
+}
 
 function streamXML(input: Blob, files: (name: string) => SaxesParser<{ xmlns: false }> | undefined) {
   let failure: unknown;
@@ -53,29 +74,24 @@ function scalar(kind: string, text: string, shared: readonly string[]): CellValu
 
 function sheetParser(sheet: string, strings: readonly string[], output: WorkbookReadRow[]) {
   const parser = new SaxesParser({ xmlns: false });
+  const text = valueText(parser);
   let row = 0;
   let cells: CellValue[] = [];
   let cell: { column: number; type: string; text: string } | undefined;
-  let capturing = false;
-  let phonetic = false;
 
   parser.on('opentag', tag => {
-    switch (leaf(tag.name)) {
+    const kind = leaf(tag.name);
+    text.open(kind);
+    switch (kind) {
       case 'row': row = Number(tag.attributes.r || row + 1); cells = []; break;
       case 'c': cell = { column: tag.attributes.r ? columnOffset(tag.attributes.r) : cells.length, type: tag.attributes.t ?? 'n', text: '' }; break;
-      case 'rPh': phonetic = true; break;
-      case 'v':
-      case 't': capturing = !phonetic; break;
     }
   });
-  const capture = (text: string) => { if (capturing && cell) cell.text += text; };
-  parser.on('text', capture);
-  parser.on('cdata', capture);
   parser.on('closetag', tag => {
-    switch (leaf(tag.name)) {
-      case 'rPh': phonetic = false; break;
-      case 'v':
-      case 't': capturing = false; break;
+    const kind = leaf(tag.name);
+    const value = text.close(kind);
+    if (cell && value) cell.text += value;
+    switch (kind) {
       case 'c': {
         if (!cell) break;
         while (cells.length < cell.column) cells.push(null);
@@ -89,22 +105,37 @@ function sheetParser(sheet: string, strings: readonly string[], output: Workbook
   return parser;
 }
 
+function sharedStringsParser(strings: string[]) {
+  const parser = new SaxesParser({ xmlns: false });
+  const text = valueText(parser);
+  let value = '';
+  parser.on('opentag', tag => {
+    const kind = leaf(tag.name);
+    if (kind === 'si') value = '';
+    text.open(kind);
+  });
+  parser.on('closetag', tag => {
+    const kind = leaf(tag.name);
+    value += text.close(kind);
+    if (kind === 'si') strings.push(value);
+  });
+  return parser;
+}
+
 export async function* readWorkbook(input: Blob, signal?: AbortSignal): AsyncGenerator<WorkbookReadRow> {
   const names = new Map<string, string>();
   const links = new Map<string, string>();
   const strings: string[] = [];
   const metadata = streamXML(input, name => {
-    if (![workbookPath, relationshipsPath, stringsPath].includes(name)) return undefined;
+    if (name === stringsPath) return sharedStringsParser(strings);
+    if (name !== workbookPath && name !== relationshipsPath) return undefined;
     const parser = new SaxesParser({ xmlns: false });
-    let candidate = '';
-    let collecting = false;
-    let phonetic = false;
     parser.on('opentag', tag => {
       const kind = leaf(tag.name);
       if (name === workbookPath && kind === 'sheet') {
         const id = tag.attributes['r:id'];
         const title = tag.attributes.name;
-        if (id && title) names.set(id, title);
+        if (id && title) names.set(id, decodeSpreadsheetString(title));
       }
       if (name === relationshipsPath && kind === 'Relationship') {
         const { Id, Target, TargetMode } = tag.attributes;
@@ -112,21 +143,6 @@ export async function* readWorkbook(input: Blob, signal?: AbortSignal): AsyncGen
           const part = new URL(Target, 'https://workbook.invalid/xl/').pathname.slice(1);
           links.set(Id, part);
         }
-      }
-      if (name === stringsPath) {
-        if (kind === 'si') candidate = '';
-        if (kind === 'rPh') phonetic = true;
-        if (kind === 't') collecting = !phonetic;
-      }
-    });
-    const capture = (text: string) => { if (collecting) candidate += text; };
-    parser.on('text', capture);
-    parser.on('cdata', capture);
-    parser.on('closetag', tag => {
-      switch (leaf(tag.name)) {
-        case 'si': strings.push(candidate); break;
-        case 't': collecting = false; break;
-        case 'rPh': phonetic = false; break;
       }
     });
     return parser;

@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.21
+
+### Patch Changes
+
+- Preserve SpreadsheetML cell text and sheet names during XLSX import and export, including carriage returns, literal escape tokens, shared strings and rich text runs.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.21
+
 ## 0.1.20
 
 ### Patch Changes

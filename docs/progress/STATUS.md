@@ -217,6 +217,12 @@ The release candidate passed `pnpm verify:m4` with 87 unit tests, 54 Chromium te
 
 Entry sizes are measured on the individual distributed files with external imports. The cold browser scenarios include the app shell, bundled host dependencies, styles and the selected Worker through the first populated viewport and font readiness. Gzip totals sum each response compressed separately at level 9 using the reported runtime and zlib version. [Reference asset breakdown](../benchmarks/payload-v0.1.20.json)
 
+## v0.1.21
+
+The XLSX writer preserves carriage returns, XML control characters and literal escape tokens. The reader decodes shared strings, inline rich text, cached string values and sheet names. The unit tests verify the exported XML, independent rich text runs, phonetic annotations and round-trip cell values.
+
+An XlsxWriter-generated fixture verifies the documentation import workflow with line endings, literal escape tokens and multilingual rich text. The release candidate passed `pnpm verify:m4` with 89 unit tests, 55 Chromium tests, the React 17–19 packed matrix, and native parity. The new browser case also passed in Firefox, WebKit and through Bun 1.4.4. [Workbook text contract](../specs/excel.spec.md)
+
 ## Follow-up
 
 - npm registry publishing is deferred. Versioned GitHub tarballs are the first distribution channel.

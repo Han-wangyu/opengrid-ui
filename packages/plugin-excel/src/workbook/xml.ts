@@ -11,6 +11,19 @@ export function xml(text: string): string {
     .replace(/[&<>"']/g, character => escaped[character]!);
 }
 
+function escapeCodeUnit(character: string) {
+  return '_x' + character.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0') + '_';
+}
+
+export function spreadsheetString(text: string, attribute = false): string {
+  const value = text.replace(/_(?=x[\da-fA-F]{4}_)|[\u0000-\u0008\u000b-\u001f\ud800-\udfff\ufffe\uffff]/gu, escapeCodeUnit);
+  return xml(attribute ? value.replace(/[\t\n]/g, escapeCodeUnit) : value);
+}
+
+export function decodeSpreadsheetString(text: string): string {
+  return text.replace(/_x([\da-fA-F]{4})_/g, (_, code: string) => String.fromCharCode(Number.parseInt(code, 16)));
+}
+
 export function excelColumn(index: number): string {
   let text = '';
   for (let value = index + 1; value > 0; value = Math.floor((value - 1) / 26)) {
