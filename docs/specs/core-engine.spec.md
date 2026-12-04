@@ -10,6 +10,8 @@ Keyboard movement reveals the active spreadsheet row within the body between the
 
 On first focus, a spreadsheet starts at the leading data cell in the loaded viewport. Its focus indicator and active descendant are available independently of the selection. If a requested data window is still loading, the active descendant becomes available as soon as the visible cells mount. On return to the grid, the viewport reveals the active cell from the last selection, including after the selection is cleared. A visible portion of an active merged cell is enough to restore focus there. [WAI-ARIA active descendant guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant)
 
+Use `Ctrl+A` or `Command+A` to select all data cells, `Shift+Space` to select the active row, and `Ctrl+Space` to select the active column. The active cell stays in place while these shortcuts change the range. Editing and directional navigation start at that cell, and clipboard and summary operations use the selected range. A controlled selection can acknowledge the new endpoints in a later render. [WAI-ARIA data grid keyboard interaction](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)
+
 ## Merged cells
 
 `cellSpans` uses local row positions and visible leaf column IDs. A span stops at the end of the data or its column's pin pane. Core indexes these rectangles with the column layout and only projects the spans intersecting the mounted row and column windows. The grid paints a clipped span once and uses its original row and column for its value, ID, ARIA coordinates and edits.

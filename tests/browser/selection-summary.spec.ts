@@ -54,7 +54,13 @@ for (const engine of ['js', 'wasm']) {
     }
 
     await grid.focus();
+    const activeId = await grid.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    const scroll = grid.locator('[data-og-scroll]');
+    const offset = await scroll.evaluate(element => [element.scrollTop, element.scrollLeft]);
     await page.keyboard.press('Control+a');
+    await expect(grid).toHaveAttribute('aria-activedescendant', activeId!);
+    await expect(grid).toBeFocused();
     const status = page.locator('.og-sheet-status');
     await expect(status.getByText('Count 14000000', { exact: true })).toBeVisible();
     await expect(status.getByText('Sum 379409275662', { exact: true })).toBeVisible();
@@ -71,6 +77,7 @@ for (const engine of ['js', 'wasm']) {
     expect(traffic.replies).toEqual([{ count: 14_000_000, sum: 379_409_275_662,
       average: 379_409_275_662 / 14_000_000, min: 0, max: 999_998 }]);
     expect(Math.max(...traffic.windows)).toBeLessThanOrEqual(384);
+    expect(await scroll.evaluate(element => [element.scrollTop, element.scrollLeft])).toEqual(offset);
 
     if (engine === 'js') {
       await page.evaluate(() => { window.holdSelectionSummary = true; });

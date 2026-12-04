@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.35
-npm install "$release/opengrid-ui-core-0.1.35.tgz" "$release/opengrid-ui-pro-0.1.35.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.36
+npm install "$release/opengrid-ui-core-0.1.36.tgz" "$release/opengrid-ui-pro-0.1.36.tgz"
 ```
 
 ```tsx
@@ -105,6 +105,8 @@ The first virtualizer uses an eight-million-pixel physical scroll track and arit
 Spreadsheet keyboard navigation reveals the target row within the visible body. Core computes the nearest logical offset from the row's bounds and projects it onto the physical track, accounting for sticky headers and pinned rows.
 
 Spreadsheet focus uses the current selection, the last selected position, or the first mounted cell in the visible window. Focus entry can remount a virtualized cell on both axes. Active descendant IDs refer to mounted cells, and pointer focus follows the cell being clicked.
+
+Keyboard shortcuts for selecting an entire sheet, row or column preserve the active cell independently of the range endpoints. The focus owner associates the retained cell with the accepted range by its coordinates, including for host-controlled selections.
 
 For master/detail layouts, the virtualizer retains visual row positions. The spreadsheet indexes the expanded detail positions to move between data rows and to apply clipboard and fill operations in data order.
 

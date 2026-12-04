@@ -349,3 +349,9 @@ The browser regressions verify Arrow and Tab moves, exact copied TSV, selection 
 The packed v0.1.34 grid had no active descendant when entered with an empty selection, after a virtualized cell was unmounted before focus return, or when the initial async rows appeared. The spreadsheet now exposes the visible entry cell and its focus ring immediately when rows arrive. Keyboard entry reveals the last selected cell, including across both virtual axes. Pointer activation and keyboard access to header controls passed the same regression suite.
 
 The 54 cross-browser checks covered focus entry, return, delayed rows, merges and nested grids. Bun 1.4.4 passed the same 18 cases with its Playwright runner. Chromium's accessibility tree resolved the active cell during initial focus, a virtualized return and a delayed load. [Focus decision](../adr/0038-restore-spreadsheet-focus-across-virtual-windows.md)
+
+## Keyboard bulk selection
+
+Select All on v0.1.35 sent the active cell to the far corner of a 500,000-row grid, where the virtualizer had no mounted cell to reference. The sheet retains the active cell when a whole sheet, row or column is selected. A controlled host can adopt the full range later using the same endpoint coordinates. Clipboard and status summaries use the full range, and editing and arrow navigation use the active cell.
+
+The Worker cases select 14 million cells with one summary request and keep the active descendant and viewport in place. React 17 cases exercise whole-row and whole-column shortcuts, a full-column clipboard copy and a delayed controlled selection followed by editing. The related 48 checks passed in Chromium, Firefox and WebKit. Bun 1.4.4 passed the same 16 cases with its Playwright runner. [Bulk selection decision](../adr/0039-retain-the-active-cell-during-bulk-selection.md)
