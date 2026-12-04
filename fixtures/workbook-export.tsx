@@ -102,3 +102,36 @@ export function WorkbookExportFixture() {
       openExportSnapshot={open} exportXlsx={exportWorkbook} />
   </>;
 }
+
+export function WorkbookWriterFixture() {
+  const current = React.useRef<AbortController | undefined>(undefined);
+  const [status, setStatus] = React.useState('Ready');
+  const [written, setWritten] = React.useState<number>();
+  async function write() {
+    const job = new AbortController();
+    current.current = job;
+    setStatus('Writing');
+    let emitted = 0;
+    function* rows() {
+      while (emitted < 50_000) {
+        emitted++;
+        yield [`Invoice ${emitted}`, emitted, 'pending', 'EUR', emitted % 2 === 0, null];
+      }
+    }
+    try {
+      await writeWorkbook([{ name: 'Invoices', columns: [], headers: [], rows: rows() }], { signal: job.signal });
+      setStatus('Written');
+    } catch {
+      setStatus(job.signal.aborted ? 'Cancelled' : 'Failed');
+    } finally {
+      current.current = undefined;
+      setWritten(emitted);
+    }
+  }
+  return <>
+    <button type="button" onClick={() => { void write(); }} disabled={status === 'Writing'}>Write local workbook</button>
+    <button type="button" id="cancel-workbook-writer" onClick={() => current.current?.abort()} disabled={status !== 'Writing'}>Cancel workbook</button>
+    <output aria-label="Workbook writer status">{status}</output>
+    <output aria-label="Workbook rows read">{written}</output>
+  </>;
+}

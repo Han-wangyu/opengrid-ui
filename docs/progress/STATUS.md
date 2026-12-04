@@ -325,3 +325,9 @@ A reverse-ordered chain of 20,000 cells produced `#REF!` in both the in-process 
 A history traversal in a second grid cancelled the first grid's pending auto-search. A host drawer traversal also invalidated a partially acknowledged controlled query. The Pro controller now compares each decoded location with its last observed query key before replaying the entry.
 
 Packed React 17 and React 19 cases cover both regressions, and stale responses after a deep-link Back and Forward traversal. All three cases passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. `pnpm verify:m4` passed with 117 unit tests, 74 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Query history decision](../adr/0034-replay-only-grid-query-history-changes.md)
+
+## Workbook export cancellation
+
+An already cancelled workbook could complete. Cancellation during a blocked row or sink could wait indefinitely. The writer now follows one export lifetime, flushes ZIP batches against sink backpressure, and yields between processing slices during long local exports. Only a complete archive reaches the sink's close step.
+
+The packed React 17 case cancels a 50,000-row export while it is writing. All five workbook export cases passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. Openpyxl 3.1.5 independently read the in-memory and streamed output and checked both sheets, merged headers, widths, styles, and scalar values. `pnpm verify:m4` passed with 121 unit tests, 75 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Workbook cancellation decision](../adr/0035-propagate-workbook-export-cancellation.md)

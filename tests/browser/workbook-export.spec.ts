@@ -4,6 +4,18 @@ import { readWorkbook } from '../../packages/plugin-excel/dist/index.js';
 
 const fixture = '/react17-arco262-ts4/dist/?workbook-export';
 
+test('@m4 keeps workbook cancellation responsive while writing local rows', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?workbook-writer');
+  await page.getByRole('button', { name: 'Write local workbook' }).evaluate(button => {
+    (button as HTMLButtonElement).click();
+    setTimeout(() => document.getElementById('cancel-workbook-writer')?.click(), 0);
+  });
+  await expect(page.getByLabel('Workbook writer status')).toHaveText('Cancelled');
+  const rows = Number(await page.getByLabel('Workbook rows read').textContent());
+  expect(rows).toBeGreaterThan(0);
+  expect(rows).toBeLessThan(50_000);
+});
+
 test('@m4 downloads every row from the opened export revision while the displayed query changes', async ({ page }) => {
   await page.goto(fixture);
   const grid = page.getByRole('grid', { name: 'Versioned export' });
