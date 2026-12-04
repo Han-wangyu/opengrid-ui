@@ -67,3 +67,37 @@ test('@m4 cancels a blocked export and rejects a changed revision without downlo
   expect(await page.evaluate(() => window.workbookTrace?.closed)).toEqual([1, 1]);
   expect(downloads).toBe(0);
 });
+
+for (const phase of ['open', 'read']) {
+  test(`@m4 restarts XLSX export when a pending ${phase} ignores cancellation`, async ({ page }) => {
+    const downloads: string[] = [];
+    page.on('download', file => downloads.push(file.suggestedFilename()));
+    await page.goto(`${fixture}&ignore-export-abort=${phase}`);
+    const button = page.getByRole('button', { name: 'Export Excel', exact: true });
+    await expect(page.getByRole('gridcell', { name: 'Record 1200' })).toBeVisible();
+    await button.click();
+    await expect.poll(() => page.evaluate(() => typeof window.workbookTrace?.resume)).toBe('function');
+    await page.getByRole('button', { name: 'Cancel export' }).click();
+    await expect(button).toBeEnabled();
+    await expect.poll(() => page.evaluate(() => window.workbookTrace?.closed)).toEqual(phase === 'read' ? [1] : []);
+
+    await page.getByRole('button', { name: 'Advance revision' }).click();
+    const downloaded = page.waitForEvent('download');
+    await button.click();
+    const file = await downloaded;
+    const bytes = await readFile((await file.path())!);
+    const rows = readWorkbook(new Blob([new Uint8Array(bytes)]));
+    await rows.next();
+    await expect(rows.next()).resolves.toMatchObject({ value: { cells: ['Record 1200', 1_200, 2] } });
+    await rows.return(undefined);
+    await expect(button).toBeEnabled();
+    await page.evaluate(() => window.workbookTrace!.resume!());
+
+    await expect.poll(() => page.evaluate(() => window.workbookTrace?.closed)).toEqual(phase === 'read' ? [1, 2] : [2, 1]);
+    expect(await page.evaluate(() => window.workbookTrace?.aborted)).toBe(1);
+    expect(await page.evaluate(() => window.workbookTrace?.reads.filter(read => read.revision === 1)))
+      .toEqual(phase === 'read' ? [{ start: 0, end: 512, revision: 1 }] : []);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(downloads).toEqual(['records.xlsx']);
+  });
+}

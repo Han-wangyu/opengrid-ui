@@ -61,6 +61,13 @@ test('@m4 preserves the pinned hit targets, focus, and edit anchor of a virtuali
   await grid.press('F2');
   const editor = grid.getByRole('textbox', { name: 'Edit cell' });
   await expect(editor).toHaveValue('2:field-1');
+  await expect(editor).toBeFocused();
+  expect(await scroll.evaluate(element => [element.scrollTop, element.scrollLeft])).toEqual([390, 700]);
+  const editorBox = (await editor.boundingBox())!;
+  expect(editorBox.x).toBeGreaterThanOrEqual(bounds.x + 100);
+  expect(editorBox.x + editorBox.width).toBeLessThanOrEqual(bounds.x + bounds.width - 100);
+  expect(editorBox.y).toBeGreaterThanOrEqual(bounds.y + 36);
+  expect(editorBox.y + editorBox.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   await editor.fill('edited');
   await editor.press('Enter');
   await expect(page.getByLabel('Committed edit')).toHaveText('2:field-1=edited');
