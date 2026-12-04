@@ -1,8 +1,9 @@
 import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react';
 import { indexCellSpans } from '../engine/cell-spans';
-import { columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
+import { columnAt, columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowOffset, variableRowWindow } from '../engine/row-layout';
+import type { CellPoint } from '../engine/selection';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { useColumns } from './columns';
 import { HeaderRows, HEADER_HEIGHT } from './header';
@@ -48,8 +49,9 @@ export function Grid<T>(props: GridProps<T>) {
   const availableHeight = Math.max(1, viewport.height - headerCount * HEADER_HEIGHT - pinnedCount * rowHeight);
   const dataIndex = headerCount + pinnedTop.length + 1;
   const length = source?.length ?? rows.length;
-  const range = offsets ? variableRowWindow(offsets, availableHeight, viewport.top, 3)
-    : rowWindow(length, rowHeight, availableHeight, viewport.top, 3);
+  const bodyWindow = (overscan: number) => offsets ? variableRowWindow(offsets, availableHeight, viewport.top, overscan)
+    : rowWindow(length, rowHeight, availableHeight, viewport.top, overscan);
+  const range = bodyWindow(3);
   const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
   const scrollAt = (index: number) => offsets ? variableRowOffset(index, offsets, availableHeight)
     : physicalRowOffset(index, length, rowHeight, availableHeight);
@@ -62,9 +64,36 @@ export function Grid<T>(props: GridProps<T>) {
   const merges = useMemo(() => indexCellSpans(spans, length, layout), [spans, length, layout]);
   const end = visible.start + visible.rows.length;
   const overlays = useMemo(() => merges.window(visible.start, end, boxes), [merges, visible.start, end, boxes]);
+
+  function entryCell(): CellPoint | undefined {
+    if (!props.spreadsheet) return;
+    const { start, end } = bodyWindow(0);
+    const column = columnAt(layout, viewport.left, viewport.width, 0);
+    const box = column && boxes.find(candidate => candidate.id === column.id);
+    if (!box) return;
+    for (let row = Math.max(start, visible.start); row < end; row++) {
+      if (visible.rows[row - visible.start] && !nodes?.[row]?.detail) return { row, column: box.index };
+    }
+  }
+
+  function ensure(point: CellPoint) {
+    if (!element) return;
+    const scrollTop = element.scrollTop;
+    const top = revealRowOffset(offsetAt(point.row), offsetAt(point.row + 1), offsetAt(length), availableHeight, scrollTop);
+    if (top !== scrollTop) element.scrollTop = top;
+    const box = layout.boxes[point.column];
+    if (!box || box.pin) return;
+    const left = element.scrollLeft + layout.leftWidth;
+    const right = element.scrollLeft + viewport.width - layout.rightWidth;
+    if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
+    else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+  }
+
   const sheet = useSpreadsheet(gridData, {
     rows: length, columns: viewColumnIds, merges, sheetRows,
     page: Math.max(1, Math.floor(availableHeight / rowHeight)),
+    entry: entryCell,
+    canFocus({ row, column }) { return row >= 0 && row < length && !!layout.boxes[column] && !nodes?.[row]?.detail; },
     rowAt(point) {
       const index = point.row;
       if (nodes?.[index]?.detail) return undefined;
@@ -74,17 +103,15 @@ export function Grid<T>(props: GridProps<T>) {
       if (merge && overlays.mounted.has(merge)) return { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
       return undefined;
     },
-    ensure(point) {
-      if (!element) return;
-      const scrollTop = element.scrollTop;
-      const top = revealRowOffset(offsetAt(point.row), offsetAt(point.row + 1), offsetAt(length), availableHeight, scrollTop);
-      if (top !== scrollTop) element.scrollTop = top;
-      const box = layout.boxes[point.column];
-      if (!box || box.pin) return;
-      const left = element.scrollLeft + layout.leftWidth;
-      const right = element.scrollLeft + viewport.width - layout.rightWidth;
-      if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
-      else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+    ensure,
+    restore(point, merge) {
+      if (merge) {
+        const { start, end } = bodyWindow(0);
+        if (merge.row < end && merge.row + merge.rows > start
+          && columnWindow(layout, viewport.left, viewport.width, 0).some(box =>
+            box.index >= merge.column.index && box.index < merge.column.index + merge.columns)) return;
+      }
+      ensure(point);
     },
   });
   const { active, activeMerge } = sheet;
@@ -104,11 +131,12 @@ export function Grid<T>(props: GridProps<T>) {
       aria-rowcount={length + headerCount + pinnedCount} aria-colcount={layout.boxes.length} style={props.style}
       {...(sheet.enabled && {
         tabIndex: 0, 'aria-activedescendant': activeId, 'aria-multiselectable': true,
-        onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
+        onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
         onPointerMove: sheet.move, onPointerUp: sheet.end, onPointerCancel: sheet.cancelGesture,
       })}
     >
-      <div className="og-scroll" data-og-scroll="" ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
+      <div className="og-scroll" data-og-scroll="" tabIndex={sheet.enabled ? -1 : undefined}
+        ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
         <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>
           <div className="og-sticky-top">
             <HeaderRows headers={headers} boxes={boxes} columns={columnsById}
@@ -160,6 +188,7 @@ export function Grid<T>(props: GridProps<T>) {
                   const cellRow = index === rowIndex ? row : { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
                   const selected = sheet.enabled && sheet.selected(point);
                   const editing = sheet.editing?.row.id === cellRow.id && sheet.editing.columnId === rendered.id;
+                  const cellId = sheet.enabled ? sheet.cellId(point) : undefined;
                   const mergedBounds = overlay && {
                     left: overlay.left, width: overlay.merge.width, top: offsetAt(index) - offset,
                     height: offsetAt(index + overlay.merge.rows) - offsetAt(index),
@@ -183,7 +212,8 @@ export function Grid<T>(props: GridProps<T>) {
                     data-og-col-id={rendered.id} data-og-pinned={rendered.pin ?? undefined} data-og-align={column?.align}
                     style={mergedBounds ?? { left: box.start, width: box.width }}
                     {...(sheet.enabled && {
-                      id: sheet.cellId(point), 'aria-selected': selected, 'data-og-selected': selected || undefined,
+                      id: cellId, 'aria-selected': selected, 'data-og-selected': selected || undefined,
+                      'data-og-active': cellId === activeId || undefined,
                       'data-og-editing': editing || undefined, 'data-og-fill': sheet.filled(point) || undefined,
                       onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => sheet.begin(event, point),
                       onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => sheet.doubleClick(event, point, cellRow),
