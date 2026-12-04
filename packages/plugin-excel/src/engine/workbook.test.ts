@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { readCSV } from './read-csv';
@@ -10,6 +10,114 @@ async function collect<T>(items: AsyncIterable<T>): Promise<T[]> {
   for await (const row of items) rows.push(row);
   return rows;
 }
+
+function deferred<T = void>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(complete => { resolve = complete; });
+  return { promise, resolve };
+}
+
+async function beforeRelease(task: Promise<unknown>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([task, new Promise(resolve => { timer = setTimeout(() => resolve('still pending'), 250); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+it('rejects an already aborted workbook without touching its source or sink', async () => {
+  const reason = new Error('Cancelled before export');
+  const rows = { [Symbol.iterator]: vi.fn(() => [][Symbol.iterator]()) };
+  const write = vi.fn();
+  const sink = new WritableStream<Uint8Array>({ write });
+  await expect(writeWorkbook([{ name: 'Sheet', columns: [], rows }], { signal: AbortSignal.abort(reason), sink }))
+    .rejects.toBe(reason);
+  expect(rows[Symbol.iterator]).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+  expect(sink.locked).toBe(false);
+  await expect(writeWorkbook([{ name: 'Retry', columns: [], rows: [] }], { sink })).resolves.toEqual(new Uint8Array());
+});
+
+it('cancels a workbook while an async iterator is waiting for its next row', async () => {
+  const reason = new Error('Cancelled during read');
+  const cancellation = new AbortController();
+  const started = deferred();
+  const pending = deferred<IteratorResult<readonly [number]>>();
+  const close = vi.fn(async () => ({ done: true as const, value: undefined }));
+  const rows = {
+    [Symbol.asyncIterator]() {
+      return { next() { started.resolve(); return pending.promise; }, return: close };
+    },
+  };
+  const outcome = writeWorkbook([{ name: 'Sheet', columns: [], rows }], { signal: cancellation.signal })
+    .catch(error => error);
+  await started.promise;
+  cancellation.abort(reason);
+  try {
+    expect(await beforeRelease(outcome)).toBe(reason);
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    pending.resolve({ done: true, value: undefined });
+    await outcome;
+  }
+});
+
+it('signals a blocked sink and cancels without pulling rows or committing the stream', async () => {
+  const reason = new Error('Cancelled during write');
+  const cancellation = new AbortController();
+  const started = deferred<AbortSignal>();
+  const pending = deferred();
+  const write = vi.fn((_chunk: Uint8Array, controller: WritableStreamDefaultController) => {
+    started.resolve(controller.signal);
+    return pending.promise;
+  });
+  const truncated = deferred<unknown>();
+  const close = vi.fn();
+  const sink = new WritableStream<Uint8Array>({ write, close, abort: truncated.resolve });
+  const rows = { [Symbol.iterator]: vi.fn(() => [[1] as const][Symbol.iterator]()) };
+  const outcome = writeWorkbook([{ name: 'Sheet', columns: [], rows }], { signal: cancellation.signal, sink })
+    .catch(error => error);
+  const signal = await started.promise;
+  cancellation.abort(reason);
+  try {
+    expect(await beforeRelease(outcome)).toBe(reason);
+    expect(signal.reason).toBe(reason);
+    expect(rows[Symbol.iterator]).not.toHaveBeenCalled();
+    expect(sink.locked).toBe(false);
+  } finally {
+    pending.resolve();
+    await outcome;
+  }
+  expect(await beforeRelease(truncated.promise)).toBe(reason);
+  expect(write).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+});
+
+it('stops a waiting row source when the workbook sink fails independently', async () => {
+  const failure = new Error('Storage unavailable');
+  let sinkController!: WritableStreamDefaultController;
+  const sink = new WritableStream<Uint8Array>({ start(controller) { sinkController = controller; } });
+  const readStarted = deferred();
+  const pending = deferred<IteratorResult<readonly [number]>>();
+  const close = vi.fn(async () => ({ done: true as const, value: undefined }));
+  const rows = {
+    [Symbol.asyncIterator]() {
+      return { next() { readStarted.resolve(); return pending.promise; }, return: close };
+    },
+  };
+  const outcome = writeWorkbook([{ name: 'Sheet', columns: [], rows }], { sink }).catch(error => error);
+  await readStarted.promise;
+  sinkController.error(failure);
+  try {
+    expect(await beforeRelease(outcome)).toBe(failure);
+    expect(close).toHaveBeenCalledOnce();
+    expect(sink.locked).toBe(false);
+  } finally {
+    pending.resolve({ done: true, value: undefined });
+    await outcome;
+  }
+});
 
 it('streams a styled multisheet Excel workbook with frozen source revision', async () => {
   const calls: unknown[] = [];

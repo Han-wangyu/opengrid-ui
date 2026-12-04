@@ -1,8 +1,14 @@
-# Workbook import and text
+# Workbook import and export
 
 `readWorkbook` yields worksheet rows in workbook tab order. It resolves parts through the package and workbook relationships, including shared string tables stored at custom paths. Chart sheets have no rows. Stopping the iterator closes the active worksheet before another worksheet is opened. Passing an `AbortSignal` cancels the active stream and stops delivery of buffered rows. [SpreadsheetML workbook structure](https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document)
 
 The reader indexes ZIP metadata, keeps the shared string table for lookup, and decodes worksheet XML in chunks of at most 64 KiB. Reading compressed worksheets uses the browser's `DecompressionStream` with `deflate-raw`, available starting with Chrome 103, Firefox 113 and Safari 16.4. [Browser compatibility data](https://github.com/mdn/browser-compat-data/blob/main/api/DecompressionStream.json)
+
+## Streaming export
+
+`writeWorkbook` returns XLSX bytes for an in-memory export. With `sink`, it writes the archive in batches and returns an empty byte array after the sink closes. Each batch respects sink backpressure before pulling more rows. Long exports from local data yield periodically so the browser can render and handle cancellation.
+
+Pass an `AbortSignal` to cancel before export starts, while waiting for an async row, or while writing to the sink. Cancellation requests iterator cleanup and signals the sink through its writable stream controller. The export rejects even if an external operation takes longer to finish cleanup. An independent sink failure also stops a waiting row source. Closing the sink is the commit point for a complete ZIP archive. Publish streamed bytes only after the export succeeds. [Writable stream abort semantics](https://streams.spec.whatwg.org/#writable-stream-abort)
 
 ## SpreadsheetML text
 

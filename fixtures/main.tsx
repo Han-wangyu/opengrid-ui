@@ -19,7 +19,7 @@ import { MergedWindowFixture } from './merged-window';
 import { ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
-import { WorkbookExportFixture } from './workbook-export';
+import { WorkbookExportFixture, WorkbookWriterFixture } from './workbook-export';
 import { WorkerCheckpointFixture } from './worker-checkpoint';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
@@ -49,6 +49,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('merged-window') ? <React.StrictMode><MergedWindowFixture scaled={flags.get('merged-window') === 'scaled'} /></React.StrictMode>
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
+  : flags.has('workbook-writer') ? <WorkbookWriterFixture />
   : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
