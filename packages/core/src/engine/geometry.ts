@@ -27,6 +27,20 @@ export function physicalRowOffset(index: number, length: number, rowHeight: numb
     Math.max(0, Math.min(height, MAX_SCROLL_HEIGHT) - viewport);
 }
 
+export function revealRowOffset(start: number, end: number, height: number, viewport: number, scrollTop: number): number {
+  const travel = Math.min(height, MAX_SCROLL_HEIGHT) - viewport;
+  if (travel <= 0) return scrollTop;
+  const scale = (height - viewport) / travel;
+  const logical = Math.min(travel, scrollTop) * scale;
+  // A tall row can fill the viewport at any offset between its two edges.
+  const leading = Math.min(start, end - viewport);
+  const trailing = Math.max(start, end - viewport);
+  // Round in the direction of travel so pixel rounding clears the edge.
+  if (logical < leading) return Math.min(travel, Math.ceil(leading / scale));
+  if (logical > trailing) return Math.max(0, Math.floor(trailing / scale));
+  return scrollTop;
+}
+
 export interface ColumnBox {
   id: string;
   width: number;

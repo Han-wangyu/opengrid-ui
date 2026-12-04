@@ -6,6 +6,8 @@ On horizontal scroll, Core binary-searches the first intersecting center column 
 
 Scaled scrolling maps the physical scroll bounds to the full logical row range. It preserves the first and last reachable rows. All index probes use zero-based coordinates. ARIA indices are one-based and include header rows.
 
+Keyboard movement reveals the active spreadsheet row within the body between the sticky headers and pinned rows. The viewport moves to the nearest offset that shows the complete row. If the row is taller than the body, the grid moves only as far as needed to fill the available space with that row. The grid retains DOM focus and references the mounted active cell through `aria-activedescendant`.
+
 ## Merged cells
 
 `cellSpans` uses local row positions and visible leaf column IDs. A span stops at the end of the data or its column's pin pane. Core indexes these rectangles with the column layout and only projects the spans intersecting the mounted row and column windows. The grid paints a clipped span once and uses its original row and column for its value, ID, ARIA coordinates and edits.

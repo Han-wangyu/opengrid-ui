@@ -331,3 +331,9 @@ Packed React 17 and React 19 cases cover both regressions, and stale responses a
 An already cancelled workbook could complete. Cancellation during a blocked row or sink could wait indefinitely. The writer now follows one export lifetime, flushes ZIP batches against sink backpressure, and yields between processing slices during long local exports. Only a complete archive reaches the sink's close step.
 
 The packed React 17 case cancels a 50,000-row export while it is writing. All five workbook export cases passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. Openpyxl 3.1.5 independently read the in-memory and streamed output and checked both sheets, merged headers, widths, styles, and scalar values. `pnpm verify:m4` passed with 121 unit tests, 75 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Workbook cancellation decision](../adr/0035-propagate-workbook-export-cancellation.md)
+
+## Keyboard row visibility
+
+In the packed React 17 host, v0.1.32 left the active cell 14 px behind a pinned footer with fixed row heights and 20 px behind it with variable heights. In the 500,000-row fixture, an upward move left 14 px behind the sticky headers. Core now scrolls only as far as needed to reveal the target row, using the scaled track when necessary.
+
+Three browser cases verify the mounted ARIA active cell, retained grid focus, and bounds against the sticky panes. Both nearby moves and keyboard jumps to the first and last rows are covered. The new cases and two existing merged-cell regressions passed in Chromium, Firefox, and WebKit. [Keyboard row visibility decision](../adr/0036-reveal-keyboard-rows-inside-the-viewport.md)
