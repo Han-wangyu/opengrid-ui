@@ -313,3 +313,9 @@ The release combines the inline chart corrections with faster native numeric sor
 In a packed React 17 master-detail grid, pasting in the detail sheet previously changed the selected cell in both grids. Keyboard navigation also changed the parent selection, and a drag could treat a detail row as a master row. Core now scopes input and drag coordinates to their grid. Native inputs retain their own clipboard and context menu behavior.
 
 The three regressions passed in Chromium, Firefox, WebKit, and through Bun 1.4.4. `pnpm verify:m4` passed with 115 unit tests, 70 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Input ownership decision](../adr/0032-scope-spreadsheet-input-to-its-grid.md)
+
+## Deep formula dependency chains
+
+A reverse-ordered chain of 20,000 cells produced `#REF!` in both the in-process sheet and the packed formula Worker. Formula evaluation now resolves cell references with an explicit stack, and resumes dependent formulas with their inputs. The regression checks the initial result, incremental recalculation after changing the root, a conditional circular reference, and successful recalculation after removing the cycle.
+
+`pnpm verify:m4` passed with 116 unit tests, 71 Chromium tests, the packed compatibility matrix, Rust parity, and the performance gates. [Formula dependency decision](../adr/0033-evaluate-formula-dependencies-iteratively.md)

@@ -1,5 +1,5 @@
 import type { CellValue } from '@opengrid-ui/core/engine';
-import { evaluateFormula, FormulaError } from './evaluate';
+import { formulaSteps, FormulaError } from './evaluate';
 import type { FormulaValue } from './evaluate';
 import { cellCoordinates, formulaDependencies, normalizeCell, parseFormula } from './parser';
 import type { Ast } from './parser';
@@ -23,23 +23,49 @@ export function createFormulaSheet(initial?: Readonly<Record<string, CellValue>>
     }
   }
 
-  function evaluate(id: string, visited: Set<string>): FormulaValue {
-    if (visited.has(id)) return new FormulaError('#CYCLE!');
+  function readAvailable(id: string): FormulaValue | undefined {
     const cached = results.get(id);
     if (cached !== undefined) return cached;
     const entry = entries.get(id);
-    if (!entry) return null;
-    visited.add(id);
-    const value = entry.error ?? (entry.formula ? evaluateFormula(entry.formula, dependency => evaluate(dependency, visited)) : entry.value);
-    visited.delete(id);
-    results.set(id, value);
+    return entry?.formula ? undefined : entry?.error ?? entry?.value ?? null;
+  }
+
+  function evaluate(id: string): FormulaValue {
+    const available = readAvailable(id);
+    if (available !== undefined) return available;
+
+    function pending(cell: string) {
+      return { id: cell, steps: formulaSteps(entries.get(cell)!.formula!, readAvailable) };
+    }
+    const stack = [pending(id)];
+    const active = new Set([id]);
+    let value: FormulaValue = null;
+    while (stack.length) {
+      const frame = stack[stack.length - 1]!;
+      const step = frame.steps.next(value);
+      if (step.done) {
+        value = step.value;
+        results.set(frame.id, value);
+        active.delete(frame.id);
+        stack.pop();
+        continue;
+      }
+
+      // A yielded reference is an uncached formula requested by the current frame.
+      const dependency = step.value;
+      if (active.has(dependency)) value = new FormulaError('#CYCLE!');
+      else {
+        active.add(dependency);
+        stack.push(pending(dependency));
+      }
+    }
     return value;
   }
 
   function get(id: string): FormulaValue {
     const value = normalizeCell(id);
     cellCoordinates(value);
-    return evaluate(value, new Set());
+    return evaluate(value);
   }
 
   function apply(changes: Readonly<Record<string, CellValue>>): ReadonlyMap<string, FormulaValue> {
@@ -66,7 +92,9 @@ export function createFormulaSheet(initial?: Readonly<Record<string, CellValue>>
       results.delete(id);
       reverse.get(id)?.forEach(dependent => dirty.add(dependent));
     }
-    return new Map([...dirty].map(id => [id, evaluate(id, new Set())]));
+    const changed = new Map<string, FormulaValue>();
+    for (const id of dirty) changed.set(id, evaluate(id));
+    return changed;
   }
 
   if (initial) apply(initial);

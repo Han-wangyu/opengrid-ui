@@ -10,6 +10,8 @@ export class FormulaError extends Error {
 export type FormulaValue = CellValue | FormulaError;
 type FormulaInput = FormulaValue | FormulaValue[][];
 type Read = (id: string) => FormulaValue;
+type ReadAvailable = (id: string) => FormulaValue | undefined;
+type Steps<T> = Generator<string, T, FormulaValue>;
 const fault = (code: FormulaErrorCode): never => { throw new FormulaError(code); };
 const scalar = (value: FormulaInput): CellValue => {
   if (value instanceof FormulaError) throw value;
@@ -81,24 +83,49 @@ function call(name: string, args: FormulaInput[]): FormulaValue {
   return values.length ? sum / values.length : fault('#DIV/0!');
 }
 
-export function evaluateFormula(ast: Ast, read: Read): FormulaValue {
-  function evaluate(node: Ast): FormulaInput {
-    switch (node.kind) {
-      case 'literal': return node.value;
-      case 'ref': return read(node.id);
-      case 'range': return rangeCells(node.start, node.end).map(row => row.map(read));
-      case 'unary': return (node.operator === '-' ? -1 : 1) * numeric(evaluate(node.node));
-      case 'binary': return calculation(node.operator, evaluate(node.left), evaluate(node.right));
-      case 'call': {
-        if (node.name === 'IF') {
-          const [condition, yes, no] = node.args;
-          if (!condition || !yes) return fault('#VALUE!');
-          return scalar(evaluate(condition)) ? evaluate(yes) : no ? evaluate(no) : false;
+function* evaluate(node: Ast, read: ReadAvailable): Steps<FormulaInput> {
+  switch (node.kind) {
+    case 'literal': return node.value;
+    case 'ref': {
+      const value = read(node.id);
+      return value === undefined ? yield node.id : value;
+    }
+    case 'range': {
+      const values: FormulaValue[][] = [];
+      for (const row of rangeCells(node.start, node.end)) {
+        const cells: FormulaValue[] = [];
+        for (const id of row) {
+          const value = read(id);
+          cells.push(value === undefined ? yield id : value);
         }
-        return call(node.name, node.args.map(evaluate));
+        values.push(cells);
       }
+      return values;
+    }
+    case 'unary': return (node.operator === '-' ? -1 : 1) * numeric(yield* evaluate(node.node, read));
+    case 'binary': return calculation(node.operator, yield* evaluate(node.left, read), yield* evaluate(node.right, read));
+    case 'call': {
+      if (node.name === 'IF') {
+        const [condition, yes, no] = node.args;
+        if (!condition || !yes) return fault('#VALUE!');
+        if (scalar(yield* evaluate(condition, read))) return yield* evaluate(yes, read);
+        return no ? yield* evaluate(no, read) : false;
+      }
+      const args: FormulaInput[] = [];
+      for (const arg of node.args) args.push(yield* evaluate(arg, read));
+      return call(node.name, args);
     }
   }
-  try { return scalar(evaluate(ast)); }
+}
+
+export function* formulaSteps(ast: Ast, read: ReadAvailable): Steps<FormulaValue> {
+  try { return scalar(yield* evaluate(ast, read)); }
   catch (error) { return error instanceof FormulaError ? error : new FormulaError('#REF!'); }
+}
+
+export function evaluateFormula(ast: Ast, read: Read): FormulaValue {
+  const steps = formulaSteps(ast, read);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
 }

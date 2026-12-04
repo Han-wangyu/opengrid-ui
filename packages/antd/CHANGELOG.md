@@ -1,5 +1,13 @@
 # @opengrid-ui/antd
 
+## 0.1.30
+
+### Patch Changes
+
+- Resolve deep formula dependencies with an explicit stack. Preserve incremental recalculation, lazy IF branches, and circular reference recovery in browser Workers and in-process sheets.
+- Updated dependencies
+  - @opengrid-ui/pro@0.1.30
+
 ## 0.1.29
 
 ### Patch Changes

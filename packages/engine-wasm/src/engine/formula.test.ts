@@ -11,6 +11,9 @@ it('parses spreadsheet references, numeric literals and precedence', () => {
   expect(evaluateFormula(parseFormula('=2^3^2'), () => null)).toBe(512);
   expect(evaluateFormula(parseFormula('=(1 + +.1) / 2'), () => null)).toBeCloseTo(0.55);
   expect(evaluateFormula(parseFormula('=CONCAT("a""b",FALSE)'), () => null)).toBe('a"bfalse');
+  const unavailable = new FormulaError('#N/A');
+  expect(evaluateFormula(parseFormula('=A1'), () => { throw unavailable; })).toBe(unavailable);
+  expect(evaluateFormula(parseFormula('=A1'), () => { throw new Error('Read failed'); })).toMatchObject({ code: '#REF!' });
   expect(cellCoordinates('$XFD$1048576')).toEqual({ column: 16384, row: 1048576 });
   expect(cellNameAt(27, 1)).toBe('AA1');
   expect(rangeCells('b2', 'a1')).toEqual([['A1', 'B1'], ['A2', 'B2']]);
@@ -53,4 +56,24 @@ it('provides typed errors and lazy conditions', () => {
     .toEqual([20,'#N/A','#REF!','#DIV/0!',true,false,'#CYCLE!','#PARSE!','#NAME?','#NUM!','#VALUE!','#DIV/0!',0,0,0,'#VALUE!','#VALUE!']);
   sheet.apply({ E2: 42 });
   expect(get('E1')).toBe(42);
+});
+
+it('recalculates an out-of-order 20,000-cell chain and recovers after a conditional cycle', () => {
+  const depth = 20_000;
+  const last = `A${depth}`;
+  const seed: Record<string, number | string | boolean> = {};
+  for (let row = depth; row > 2; row--) seed[`A${row}`] = `=A${row - 1}+1`;
+  Object.assign(seed, { A2: `=IF(B1,${last},A1+1)`, A1: 1, B1: false, D1: 9, E1: '=D1+3' });
+  const sheet = createFormulaSheet(seed);
+  expect(sheet.get(last)).toBe(depth);
+  const edited = sheet.apply({ A1: 7 });
+  expect(edited.size).toBe(depth);
+  expect(edited.get('A10000')).toBe(10_006);
+  expect(edited.get(last)).toBe(depth + 6);
+  expect(edited.has('E1')).toBe(false);
+  const cyclic = sheet.apply({ B1: true });
+  expect(cyclic.get(last)).toBeInstanceOf(FormulaError);
+  expect(cyclic.get(last)).toMatchObject({ code: '#CYCLE!' });
+  expect(sheet.apply({ B1: false }).get(last)).toBe(depth + 6);
+  expect(sheet.get('E1')).toBe(12);
 });
