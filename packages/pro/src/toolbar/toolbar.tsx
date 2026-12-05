@@ -10,8 +10,8 @@ export function Toolbar<T>({ messages, prefs, columns, change, loading, updatedA
   messages: ResolvedProMessages; columns: readonly ProColumn<T>[]; prefs: ColumnPreferences; loading: boolean;
   updatedAt: number | undefined; locale: string; fullscreen: boolean; slot: ReactNode;
   change<K extends keyof ColumnPreferences>(key: K, value: ColumnPreferences[K]): void;
-  refresh: (() => void) | undefined; toggle(): void; csv(): void; xlsx: (() => void) | undefined;
-  exporting: boolean; cancelExport: (() => void) | undefined;
+  refresh: (() => void) | undefined; toggle(): void; csv: (() => void) | undefined; xlsx: (() => void) | undefined;
+  exporting: 'csv' | 'xlsx' | undefined; cancelExport: (() => void) | undefined;
 }) {
   return <div className="og-pro-toolbar">
     <div>{slot}</div>
@@ -25,8 +25,8 @@ export function Toolbar<T>({ messages, prefs, columns, change, loading, updatedA
       </label>
       <button type="button" onClick={toggle} aria-pressed={fullscreen}>{fullscreen ? messages.exitFullscreen : messages.fullscreen}</button>
       <ColumnSettings columns={columns} prefs={prefs} change={change} messages={messages} />
-      <button type="button" onClick={csv}>{messages.exportCsv}</button>
-      {xlsx && <button type="button" onClick={xlsx} disabled={exporting}>{exporting ? messages.exportingXlsx : messages.exportXlsx}</button>}
+      <button type="button" onClick={csv} disabled={!csv}>{exporting === 'csv' ? messages.exportingCsv : messages.exportCsv}</button>
+      {xlsx && <button type="button" onClick={xlsx} disabled={!!exporting}>{exporting === 'xlsx' ? messages.exportingXlsx : messages.exportXlsx}</button>}
       {exporting && cancelExport && <button type="button" onClick={cancelExport}>{messages.cancelExport}</button>}
     </div>
   </div>;

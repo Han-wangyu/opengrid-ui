@@ -15,6 +15,8 @@ Server-side viewports release obsolete reads through a source signal. The shared
 
 Pro applies row selection by stable keys across pages. A paged selection action checks the query associated with the displayed rows. A virtual selection action uses Core's report of loaded viewport row IDs and updates just the header when scrolling changes that scope. [Row selection contract](specs/pro-crud.spec.md#row-selection)
 
+Pro captures an unpaged row source and its visible column projection before export. CSV and Excel consume the same validated row windows and share the cancellation lifecycle. A host can supply an independent versioned Excel reader for the full query. [Export contract](specs/pro-crud.spec.md#column-order-and-exports)
+
 React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All packages are tested from packed artifacts in isolated applications. The [compatibility matrix](specs/compat-matrix.spec.md) checks published declarations with legacy Node, Node16, NodeNext, and Bundler resolution as supported by each compiler. Core emits scoped styles. Adapters map host visual tokens into each instance and attach overlays within the instance. When a React 17 Ant Design host enables CSS variables, an explicit light or dark grid theme gets a stable key for that mounted instance.
 
 The [milestones](ROADMAP.md) define observable launch criteria. [Package contracts](specs/) and [decision records](adr/) define behavior and document changes.
