@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.46
+
+### Patch Changes
+
+- c44ed9b: Preserve trailing blank rows when copying and pasting single-column spreadsheet selections. Reject malformed TSV and incomplete source windows before applying a spreadsheet edit.
+
 ## 0.1.45
 
 ### Patch Changes

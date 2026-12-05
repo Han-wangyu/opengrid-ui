@@ -1,5 +1,11 @@
 # @opengrid-ui/arco
 
+## 0.1.46
+
+### Patch Changes
+
+- @opengrid-ui/pro@0.1.46
+
 ## 0.1.45
 
 ### Patch Changes
