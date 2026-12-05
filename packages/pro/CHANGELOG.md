@@ -1,5 +1,12 @@
 # @opengrid-ui/pro
 
+## 0.1.50
+
+### Patch Changes
+
+- 6406711: Export virtual row sources to CSV and Excel in cancellable, validated windows. Capture the row source and visible columns at the start of the export.
+  - @opengrid-ui/core@0.1.50
+
 ## 0.1.49
 
 ### Patch Changes
