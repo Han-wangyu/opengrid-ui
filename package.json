@@ -27,7 +27,8 @@
     "generate:llms": "node scripts/generate-llms.mjs",
     "dev": "vite apps/docs",
     "dev:benchmark": "vite apps/benchmark --port 4174",
-    "release:pack": "pnpm build && node scripts/release-pack.mjs"
+    "release:version": "pnpm generate:llms --check && changeset version && pnpm generate:llms",
+    "release:pack": "pnpm generate:llms --check && pnpm build && node scripts/release-pack.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.8",

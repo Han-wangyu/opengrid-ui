@@ -382,3 +382,7 @@ The packed v0.1.39 host exposed no partial selection state and left its page con
 ## Streaming import cancellation
 
 The v0.1.40 CSV reader waited for a stalled source after cancellation and still returned a buffered second row. It also interpreted a suffix after a closing quote as part of the field. The reader now stops pending and buffered input, returns its stream lock, and rejects the malformed field. Five targeted regressions pass. The documentation example cancels and releases a superseded or cancelled import while keeping the last complete preview. The related 18 checks passed across Chromium, Firefox and WebKit. [Import decision](../adr/0044-cancel-streaming-import-at-the-source.md)
+
+## Release versioning
+
+Applying a patch Changeset on the v0.1.41 source advanced one public package and left both guides pointing at v0.1.41. `pnpm release:version` now applies the same Changesets plan to the nine public packages and sets the installation URLs from their shared version. An isolated patch and minor rehearsal applied the minor version to all nine, wrote the affected changelogs and left both private apps unchanged. A second invocation kept the same files. CI and release packaging reject version or guide drift. [Release versioning decision](../adr/0045-use-one-changesets-release-version.md)

@@ -24,6 +24,20 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Check release dispatch
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+          VERIFY_ONLY: ${{ inputs.verify_only }}
+        run: |
+          if [[ "$PUBLISH" == true && "$VERIFY_ONLY" == true ]]; then
+            echo 'Choose one of publish and verify_only.' >&2
+            exit 1
+          fi
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != "refs/tags/$TAG" ]]; then
+            echo 'Run npm publication from the release tag.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
@@ -49,10 +63,6 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
           VERIFY_ONLY: ${{ inputs.verify_only }}
         run: |
-          if [[ "$PUBLISH" == true && "$VERIFY_ONLY" == true ]]; then
-            echo 'Choose one of publish and verify_only.' >&2
-            exit 1
-          fi
           args=("$TAG" npm-assets)
           if [[ "$PUBLISH" == true ]]; then
             args+=(--publish)
