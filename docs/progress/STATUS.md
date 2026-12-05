@@ -446,3 +446,9 @@ Six cases reproduce the short summary and missing cancellation signals against v
 The packed v0.1.51 host rejected an 8,200-row paste against a source that caps each read at 4,096 rows. Paste and fill now read one bounded window at a time and verify the full capture before preparing any patches. Each successful action commits once and can be undone in one step.
 
 The packed React 17 host verifies the large paste, a short middle window with no writes or validation calls, and a drag fill of 8,200 cells after the original row leaves the viewport. The React 17–19 matrix and 72 related Chromium, Firefox and WebKit checks passed. [Bulk edit decision](../adr/0054-capture-bulk-edits-in-bounded-windows.md)
+
+## Versioned compute views
+
+Replacing a sort during an 8,200-row paste on v0.1.52 redirected the final window to row IDs from the new order. Compute sources now pin the view definition as well as the data revision. A reordered view rejects the pending edit before any patches reach the engine. The recovering Worker preserves live view references through replay, and the viewport drops superseded reads during an edit refresh.
+
+Two unit cases cover view replacement, dataset reset and recovery. Packed regressions verify that a mid-read sort leaves both Worker datasets intact and that a stale viewport during undo stays quiet. The related suite passed 81 checks across Chromium, Firefox and WebKit. Bun 1.4.4 ran all nine browser combinations of the three new scenarios. [View version decision](../adr/0055-pin-computed-reads-to-their-view-definition.md)

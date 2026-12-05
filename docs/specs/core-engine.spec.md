@@ -4,6 +4,8 @@
 
 The viewport uses half-open row ranges and explicit column IDs. The DOM cell budget follows the current viewport, visible pinned columns, and overscan. TanStack owns column compilation, grouped headers, widths, pinning, and ordering. The row hot path reads direct row arrays for small datasets and compute windows for large datasets.
 
+Built-in compute views have a `viewVersion` that changes when their sort or filter definition is replaced or their dataset is reset. `computedSource` forwards that version and the data revision with every read. Callers of the lower-level engine methods can forward both values from `view()` to pin window and summary requests. The recovering Worker preserves the caller's view version through replay. The viewport discards superseded reads while the host publishes the refreshed source.
+
 `GridRowSource.read` accepts an optional `AbortSignal` after the column IDs. Core aborts an outstanding viewport read when its row window, column projection, source, or lifetime ends. An aborted viewport never replaces the rendered rows or raises a viewport error. Direct callers can supply their own signal when the source supports cancellation.
 
 On horizontal scroll, Core binary-searches the first intersecting center column and walks the visible range plus pinned columns. Header ancestry is indexed with the TanStack column layout. Each scroll visits the ancestor paths of mounted leaves, with the visual bounds clipped to the mounted columns. A group's ARIA index and span describe its full logical range within its pin pane.
@@ -30,7 +32,7 @@ An edit transaction checks its base revision and schema version before it writes
 
 Inline edits, paste, fill, undo and redo enter the command queue in input order. Paste and fill capture row and column identities from the visible ordering when requested. When commands overlap, validation and patch preparation account for earlier successful writes to those cells. A failed command leaves history intact and releases the next command.
 
-Paste and fill read one window at a time against the captured source and column projection. Window sizes use up to 4,096 rows and target 32,768 cells. All windows must arrive in full before patch preparation or validation starts. A short or failed read, including an expired Worker view, rejects the whole edit. Preparation can yield between windows. Each successful action submits one transaction and has one undo step.
+Paste and fill read one window at a time against the captured source and column projection. Window sizes use up to 4,096 rows and target 32,768 cells. All windows must arrive in full before patch preparation or validation starts. A short or failed read rejects the whole edit. Replacing the definition of a captured computed view also rejects the edit, even at the same data revision. Preparation can yield between windows. Each successful action submits one transaction and has one undo step.
 
 TSV accepts a terminal line break and preserves explicitly quoted empty cells, including a blank final single-cell row. Characters after a closing quote must start a new field or row.
 

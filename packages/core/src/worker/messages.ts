@@ -14,7 +14,7 @@ export type WorkerResult =
   | { kind: 'window'; value: ViewportWindow }
   | { kind: 'summarize'; value: RangeStats }
   | { kind: 'edit'; value: EditAck }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; supersededView?: true };
 
 export type WorkerRequest = EngineEnvelope<WorkerCommand>;
 export type WorkerReply = EngineEnvelope<WorkerResult>;

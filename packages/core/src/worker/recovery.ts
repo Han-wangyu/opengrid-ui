@@ -1,6 +1,8 @@
 import { createWorkerEngine, WorkerTransportError } from './client';
 import type { WorkerEngineOptions } from './client';
-import type { ComputeEngine, ComputeView, Dataset, EditBatch, ViewportRange } from '../engine/protocol';
+import type { ComputeEngine, ComputeView, Dataset, EditBatch, ViewReference, ViewportRange } from '../engine/protocol';
+import { SupersededViewError } from '../engine/view-error';
+import { sameView } from '../engine/view-index';
 
 export interface RecoveringWorkerOptions extends Omit<WorkerEngineOptions, 'transferDataset' | 'initialEpoch'> {
   onRestart?(): void;
@@ -14,12 +16,19 @@ function copyRange({ rowRange: [start, end], columnIds }: ViewportRange): Viewpo
   return { rowRange: [start, end], columnIds: columnIds.slice() };
 }
 
+interface RestorableView {
+  definition: ComputeView;
+  version: number;
+  workerVersion: number | undefined;
+}
+
 export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = {}): RecoveringEngine {
   let worker = createWorkerEngine(options);
   let checkpoint: Dataset | undefined;
   const confirmed: EditBatch[] = [];
   const confirmedIds = new Set<string>();
-  const views = new Map<string, ComputeView>();
+  const views = new Map<string, RestorableView>();
+  let viewVersion = 0;
   let tail: Promise<unknown> = Promise.resolve();
   let disposed = false;
   let epoch = 0;
@@ -37,7 +46,7 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
     if (checkpoint) {
       await worker.reset(checkpoint);
       for (const batch of confirmed) await worker.edit(batch);
-      for (const [id, view] of views) await worker.view(id, view);
+      for (const [id, view] of views) view.workerVersion = (await worker.view(id, view.definition)).viewVersion;
     }
     options.onRestart?.();
   }
@@ -54,6 +63,13 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
     });
     tail = pending.catch(() => {});
     return pending;
+  }
+
+  function workerView<T extends ViewReference>(query: T): T {
+    if (query.viewVersion === undefined) return query;
+    const view = views.get(query.viewId);
+    if (view?.version !== query.viewVersion) throw new SupersededViewError('The source view was replaced');
+    return { ...query, viewVersion: view.workerVersion ?? view.version };
   }
 
   return {
@@ -77,17 +93,19 @@ export function createRecoveringWorkerEngine(options: RecoveringWorkerOptions = 
       };
       return enqueue(async engine => {
         const result = await engine.view(id, view);
-        views.set(id, view);
-        return result;
+        const prior = views.get(id);
+        const version = prior && sameView(prior.definition, view) ? prior.version : ++viewVersion;
+        views.set(id, { definition: view, version, workerVersion: result.viewVersion });
+        return { ...result, viewVersion: version };
       });
     },
     window(query) {
       const request = { ...query, ...copyRange(query) };
-      return enqueue(engine => engine.window(request));
+      return enqueue(engine => engine.window(workerView(request)));
     },
     summarize(query) {
       const selection = { ...query, ranges: query.ranges.map(copyRange) };
-      return enqueue(engine => engine.summarize(selection));
+      return enqueue(engine => engine.summarize(workerView(selection)));
     },
     edit(input) {
       const batch: EditBatch = input.mode === 'cells'

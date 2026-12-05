@@ -1,6 +1,6 @@
 export type {
   CellValue, EngineEnvelope, CellPatch, ColumnarPatch, EditBatch, EditAck,
-  ViewportQuery, ViewportRange, SelectionSummaryQuery, RangeStats, Dataset, SortColumn, FilterColumn, ComputeView, ViewResult,
+  ViewReference, ViewportQuery, ViewportRange, SelectionSummaryQuery, RangeStats, Dataset, SortColumn, FilterColumn, ComputeView, ViewResult,
   ViewportWindow, ComputeEngine,
 } from './engine/protocol';
 export * from './engine/store';

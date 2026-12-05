@@ -1,10 +1,12 @@
 import { ColumnStore } from './column-store';
 import { createRangeStats } from './range-stats';
+import { SupersededViewError } from './view-error';
 import { indexView, sameView } from './view-index';
 import type { NumericFilter, NumericSort } from './view-index';
-import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewportRange } from './protocol';
+import type { ComputeEngine, ComputeView, Dataset, EditAck, EditBatch, ViewReference, ViewportRange } from './protocol';
 
 interface View {
+  version: number;
   options: ComputeView;
   index: Uint32Array | null;
   dependencies: ReadonlySet<string>;
@@ -19,6 +21,7 @@ function clampRows(length: number, [from, to]: ViewportRange['rowRange']) {
 export function createColumnEngine(numericSort?: NumericSort, numericFilter?: NumericFilter): ComputeEngine {
   let store: ColumnStore | undefined;
   let revision = 0;
+  let viewVersion = 0;
   const views = new Map<string, View>();
   const acknowledgements = new Map<string, EditAck>();
 
@@ -35,10 +38,14 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
     return view.index?.length ?? current.length;
   }
 
-  function resolveView(viewId: string, expected: number) {
+  function resolveView({ viewId, revision: expected, viewVersion: expectedView }: ViewReference) {
     const current = dataset();
-    if (expected !== revision) throw new Error(`Revision conflict. Expected ${expected}, current ${revision}`);
+    if (expected !== revision) {
+      const Conflict = expected < revision ? SupersededViewError : Error;
+      throw new Conflict(`Revision conflict. Expected ${expected}, current ${revision}`);
+    }
     const view = views.get(viewId);
+    if (expectedView !== undefined && expectedView !== view?.version) throw new SupersededViewError('The source view was replaced');
     if (!view) throw new Error(`Unknown view ${viewId}`);
     return { current, view, length: refresh(view, current) };
   }
@@ -54,20 +61,21 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
       const current = dataset();
       const prior = views.get(viewId);
       if (prior && sameView(prior.options, options)) {
-        return { viewId, revision, length: refresh(prior, current) };
+        return { viewId, revision, viewVersion: prior.version, length: refresh(prior, current) };
       }
       const definition: ComputeView = {
         sort: options.sort?.map(column => ({ ...column })) ?? [],
         filters: options.filters?.map(({ id, values }) => ({ id, values: [...values] })) ?? [],
       };
       const dependencies = new Set([...(options.sort ?? []), ...(options.filters ?? [])].map(column => column.id));
-      const view: View = { options: definition, index: null, dependencies, dirty: true };
+      const view: View = { version: ++viewVersion, options: definition, index: null, dependencies, dirty: true };
       const length = refresh(view, current);
       views.set(viewId, view);
-      return { viewId, revision, length };
+      return { viewId, revision, viewVersion: view.version, length };
     },
-    async window({ viewId, revision: expected, rowRange, columnIds }) {
-      const { current, view, length } = resolveView(viewId, expected);
+    async window(query) {
+      const { rowRange, columnIds } = query;
+      const { current, view, length } = resolveView(query);
       const [start, end] = clampRows(length, rowRange);
       const slotAt = (offset: number) => view.index?.[offset + start] ?? offset + start;
       const rowIds = Array.from({ length: end - start }, (_, offset) => current.id(slotAt(offset)));
@@ -77,11 +85,11 @@ export function createColumnEngine(numericSort?: NumericSort, numericFilter?: Nu
       }));
       return { revision, start, rowIds, columns };
     },
-    async summarize({ viewId, revision: expected, ranges }) {
-      const { current, view, length } = resolveView(viewId, expected);
+    async summarize(query) {
+      const { current, view, length } = resolveView(query);
       const stats = createRangeStats();
       const order = view.index;
-      for (const { rowRange, columnIds } of ranges) {
+      for (const { rowRange, columnIds } of query.ranges) {
         const [start, end] = clampRows(length, rowRange);
         const columns = columnIds.map(id => current.column(id));
         for (let offset = start; offset < end; offset++) {
