@@ -24,7 +24,7 @@ milestones:
     depends_on: [M3]
     status: verified
     gate: pnpm verify:m4
-    tasks: [pivot, filters, sidebar, sidebar-report-controls, pivot-worker-filters, ssrm, ssrm-inline-group-expansion, ssrm-viewport-cancellation, ssrm-query-snapshots, complete-flat-server-windows, advanced-rows, virtual-merged-cells, cross-window-row-reordering, excel, spreadsheetml-text, workbook-tab-order, cancellable-workbook-writes, cancellable-streaming-import, charts, charts-from-selection, bounded-chart-selection-reads, signed-data-bars-and-sparkline-gaps, wasm, five-million-row-engine, formulas, formula-dependency-stack, automatic-analytics-workers, wasm-pivot-integration]
+    tasks: [pivot, filters, sidebar, sidebar-report-controls, pivot-worker-filters, ssrm, ssrm-inline-group-expansion, ssrm-viewport-cancellation, ssrm-query-snapshots, complete-flat-server-windows, advanced-rows, virtual-merged-cells, cross-window-row-reordering, excel, spreadsheetml-text, workbook-tab-order, cancellable-workbook-writes, cancellable-streaming-import, charts, charts-from-selection, bounded-chart-selection-reads, signed-data-bars-and-sparkline-gaps, wasm, five-million-row-engine, dense-integer-sorting, formulas, formula-dependency-stack, automatic-analytics-workers, wasm-pivot-integration]
   - id: M5
     depends_on: [M4]
     status: registry_verified

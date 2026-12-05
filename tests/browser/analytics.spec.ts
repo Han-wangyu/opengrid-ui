@@ -144,11 +144,12 @@ test('@m4 pivots 500k packed React 17 rows and recovers an in-flight formula edi
   await formula.getByRole('spinbutton', { name: 'Second region' }).fill('200');
   await expect.poll(() => page.evaluate(() => window.formulaReplyHeld)).toBe(true);
   await expect(formula.getByLabel('Formula result')).toHaveText('146');
+  const formulaClosed = (await workerNamed(page, 'opengrid-formulas'))!.waitForEvent('close');
   await page.evaluate(() => {
     const active = window.analyticsWorkers.find(({ name }) => name === 'opengrid-formulas')!.worker;
-    active.terminate();
     active.dispatchEvent(new ErrorEvent('error', { message: 'Simulated worker exit' }));
   });
+  await formulaClosed;
   await expect(formula.getByLabel('Formula result')).toHaveText('300');
   expect((await startedWorkers(page)).filter(name => name === 'opengrid-formulas')).toHaveLength(1);
 });

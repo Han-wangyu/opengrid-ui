@@ -420,3 +420,9 @@ Three packed-host regressions verify numeric and option types, open date ranges 
 The packed v0.1.47 host displayed the second account in the first position after a short server block. A selectable ProGrid also kept fetching an abandoned viewport after a jump to the last row. The shared cache now rejects malformed blocks before publishing totals, and flat sources return complete windows. Viewport cancellation releases unused blocks while allowing overlapping readers to finish.
 
 Four focused unit cases cover malformed blocks, source bounds, changed totals, and shared cancellation. They passed with Node and Bun 1.4.4. The React 17–19 packaged matrix and 48 related Chromium, Firefox and WebKit checks passed, including retrying only the failed block and loading the final account after cancellation. [Flat server window decision](../adr/0050-keep-flat-server-windows-complete-and-cancellable.md)
+
+## Dense integer sorting in WASM
+
+The native engine uses stable counting sort for dense signed-integer ranges. The counting buffers are bounded by the number of requested rows. Sparse values and fractional edits use the radix path. Rust tests and the shared engine contract verify ties, both sort directions, filtered subsets and edits that change the numeric representation.
+
+On Apple M5 Pro with Chromium 159, the same packed React 17 fixture alternated the v0.1.48 and updated WASM binaries across ten measured runs after warm-up. At five million rows, first-sort p95 decreased from 799.9 to 140.3 ms and resident descending p95 from 248.2 to 82.0 ms. Filter and sort stayed near 48 ms. [Raw samples and method](../benchmarks/dense-integer-sort.json)
