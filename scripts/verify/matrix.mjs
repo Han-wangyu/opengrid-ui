@@ -76,6 +76,7 @@ export async function matrix() {
       cp('fixtures/engine-scale.tsx', resolve(cwd, 'engine-scale.tsx')),
       cp('fixtures/chart-cells.tsx', resolve(cwd, 'chart-cells.tsx')),
       cp('fixtures/selection-source.tsx', resolve(cwd, 'selection-source.tsx')),
+      cp('fixtures/bounded-edit.tsx', resolve(cwd, 'bounded-edit.tsx')),
       cp('apps/benchmark/src/wasm-worker.ts', resolve(cwd, 'wasm-worker.ts')),
       cp('fixtures/native-pivot.tsx', resolve(cwd, 'native-pivot.tsx')),
       cp('fixtures/sheet.tsx', resolve(cwd, 'sheet.tsx')),

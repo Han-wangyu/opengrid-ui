@@ -1,5 +1,7 @@
 # @opengrid-ui/plugin-pivot
 
+## 0.1.52
+
 ## 0.1.51
 
 ## 0.1.50

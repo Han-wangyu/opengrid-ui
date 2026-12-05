@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.52
+
+### Patch Changes
+
+- 8e266fd: Read spreadsheet paste and drag-fill destinations in bounded windows. Verify the entire capture before validating cells and keep each action as one undoable transaction.
+
 ## 0.1.51
 
 ### Patch Changes
