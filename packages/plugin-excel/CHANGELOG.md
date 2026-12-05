@@ -1,5 +1,11 @@
 # @opengrid-ui/plugin-excel
 
+## 0.1.41
+
+### Patch Changes
+
+- Cancel CSV reads while input or cleanup is pending. Stop buffered rows on abort and reject invalid characters after a quoted field. Yield to browser input during CSV and XLSX imports.
+
 ## 0.1.40
 
 ### Patch Changes

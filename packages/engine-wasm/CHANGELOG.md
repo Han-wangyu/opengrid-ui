@@ -1,5 +1,11 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.41
+
+### Patch Changes
+
+- Release alongside OpenGrid v0.1.41.
+
 ## 0.1.40
 
 ### Patch Changes
