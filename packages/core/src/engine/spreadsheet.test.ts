@@ -66,6 +66,17 @@ it('roundtrips TSV with quotes, tabs, multiline values and blank cells', () => {
   expect(rangeStats(['text', null])).toEqual({ count: 1, sum: 0, average: null, min: null, max: null });
 });
 
+it('roundtrips empty single-cell records at the end of a TSV selection', () => {
+  const rows = [['North'], [null], ['South'], [''], [null]];
+  expect(parseTSV(formatTSV(rows))).toEqual([['North'], [''], ['South'], [''], ['']]);
+  expect(parseTSV('North\r\n')).toEqual([['North']]);
+});
+
+it('rejects text following a closing TSV quote within a field', () => {
+  expect(() => parseTSV('"North"suffix\t2')).toThrow('Unexpected character after quoted TSV field');
+  expect(parseTSV('"North"\t2\r\n"South"\t3')).toEqual([['North', '2'], ['South', '3']]);
+});
+
 it('batches across columns and versions all history commands', async () => {
   const engine = createColumnEngine();
   await engine.reset({ length: 70, schemaVersion: 1, columns: { x: new Float64Array(70), y: new Float64Array(70) } });

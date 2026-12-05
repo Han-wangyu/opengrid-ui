@@ -1,17 +1,7 @@
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { EditBatch } from '../../packages/core/src/engine/protocol';
-
-function paste(grid: Locator, text: string) {
-  return grid.evaluate((element, value) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', value);
-    const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
-    // Firefox empties the DataTransfer supplied in a synthetic ClipboardEvent initializer.
-    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
-    element.dispatchEvent(event);
-  }, text);
-}
+import { paste } from './clipboard';
 
 for (const engine of ['js', 'wasm']) {
   test(`@m3 pastes across 180 rows, refreshes sorted windows, and undoes after ${engine} worker replay`, async ({ page }) => {

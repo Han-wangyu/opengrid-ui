@@ -402,3 +402,9 @@ The same React 17 / Arco production fixture alternated between v0.1.43 and the r
 The v0.1.44 chart menu requested the full selected range in one source call. Slow reads also replaced the chart after a newer action or a source change. The selection snapshot now uses the clipboard window reader, rejects short windows, and can finish cancellation while the source is still processing a request.
 
 The packed React 17 host charts 500,000 rows across 123 windows, validates both series endpoints, and checks short reads and held results. The four new cases and related chart and clipboard scenarios passed across Chromium, Firefox, and WebKit. [Selection read decision](../adr/0047-read-chart-selections-in-bounded-windows.md)
+
+## Complete spreadsheet pastes
+
+The v0.1.45 spreadsheet committed two rows when a Worker returned a short reply to a three-row paste. Copying a single-column selection also lost a final empty row. Paste and fill now reject incomplete reads before making patches. Clipboard TSV preserves empty records and rejects text after a closing quote.
+
+The browser scenarios reproduce the partial-commit regression with both Workers and confirm that the next paste and undo still work. They also copy an empty final row and verify the text-parse error through the grid. The related 39 checks passed across Chromium, Firefox, and WebKit. [Paste decision](../adr/0048-keep-spreadsheet-pastes-complete.md)

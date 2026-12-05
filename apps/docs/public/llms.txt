@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.45
-npm install "$release/opengrid-ui-core-0.1.45.tgz" "$release/opengrid-ui-pro-0.1.45.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.46
+npm install "$release/opengrid-ui-core-0.1.46.tgz" "$release/opengrid-ui-pro-0.1.46.tgz"
 ```
 
 ```tsx
@@ -117,6 +117,8 @@ Spreadsheet focus uses the current selection, the last selected position, or the
 Keyboard shortcuts for selecting an entire sheet, row or column preserve the active cell independently of the range endpoints. The focus owner associates the retained cell with the accepted range by its coordinates, including for host-controlled selections.
 
 Clipboard copy captures the selected ranges and reads them in bounded windows. Each completed window is encoded as TSV; the browser consumes the text as a single clipboard item. A promised payload lets the clipboard write start during the original user gesture.
+
+Spreadsheet paste and fill validate the captured row window before preparing any patches. The TSV encoder quotes empty single-cell records so a terminal empty row survives the clipboard round trip.
 
 Spreadsheet menu actions use the same window reader to assemble complete scalar snapshots for charts and other consumers. Each action captures a data view. Replacing the view or starting a newer action prevents a late read from publishing the earlier snapshot.
 

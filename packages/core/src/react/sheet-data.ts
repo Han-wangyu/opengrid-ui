@@ -25,6 +25,10 @@ function* selectionBlocks(query: ViewportRange, length: number): Iterable<Viewpo
   }
 }
 
+function assertWindowLength({ rowRange: [start, end] }: ViewportRange, rows: number, operation: 'Clipboard' | 'Selection' | 'Edit') {
+  if (rows !== end - start) throw new Error(`${operation} source returned ${rows} rows for [${start}, ${end})`);
+}
+
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], visualLength: number, order: SheetRowOrder | undefined) {
   const history = useMemo(() => createHistory(), [!!props.spreadsheet]);
   const length = order?.length ?? visualLength;
@@ -64,8 +68,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
         void read(block).then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
       });
       signal.throwIfAborted();
-      const [start, end] = block.rowRange;
-      if (rows.length !== end - start) throw new Error(`${operation} source returned ${rows.length} rows for [${start}, ${end})`);
+      assertWindowLength(block, rows.length, operation);
       return rows;
     };
   }
@@ -141,6 +144,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     void captured.catch(() => {}); // The queue reports read failures when the command runs.
     return history.apply(async readCell => {
       const rows = await captured;
+      assertWindowLength(query, rows.length, 'Edit');
       const patch: CellPatch[] = [];
       function at(row: number, column: number) {
         const entry = rows[row - range.top];

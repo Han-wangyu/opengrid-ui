@@ -33,6 +33,8 @@ Keyboard shortcuts for selecting an entire sheet, row or column preserve the act
 
 Clipboard copy captures the selected ranges and reads them in bounded windows. Each completed window is encoded as TSV; the browser consumes the text as a single clipboard item. A promised payload lets the clipboard write start during the original user gesture.
 
+Spreadsheet paste and fill validate the captured row window before preparing any patches. The TSV encoder quotes empty single-cell records so a terminal empty row survives the clipboard round trip.
+
 Spreadsheet menu actions use the same window reader to assemble complete scalar snapshots for charts and other consumers. Each action captures a data view. Replacing the view or starting a newer action prevents a late read from publishing the earlier snapshot.
 
 The starting cell owns pointer capture until a selection or fill drag begins. The grid then takes capture. Edge scrolling computes the logical endpoint from the same geometry that renders fixed and variable rows, scaled tracks, and pinned columns. A drag can cross windows without the original cell staying mounted.
