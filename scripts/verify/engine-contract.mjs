@@ -64,6 +64,41 @@ async function cases(create) {
   }
 }
 
+async function denseIntegerCases(create) {
+  const engine = await create();
+  try {
+    await engine.reset({
+      rowIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], length: 8, schemaVersion: 1,
+      columns: {
+        score: Int32Array.of(-1, 0, -2, 1, -1, 0, 2, 1),
+        bucket: Int32Array.of(1, 1, 0, 0, 1, 1, 0, 1),
+      },
+    });
+    const sort = [{ id: 'score' }];
+    async function check(options, expected) {
+      const { revision } = await engine.view('dense', options);
+      const values = await engine.window({ viewId: 'dense', revision, rowRange: [0, 8], columnIds: ['score'] });
+      assert.deepEqual(values.rowIds, expected);
+      return values;
+    }
+    const ascending = ['c', 'a', 'e', 'b', 'f', 'd', 'h', 'g'];
+    const results = [
+      await check({ sort }, ascending),
+      await check({ sort: [{ id: 'score', desc: true }] }, ['g', 'd', 'h', 'b', 'f', 'a', 'e', 'c']),
+      await check({ sort, filters: [{ id: 'bucket', values: [1] }] }, ['a', 'e', 'b', 'f', 'h']),
+    ];
+    const ack = await engine.edit({ txId: 'fractional', baseRevision: 0, schemaVersion: 1, mode: 'cells', changes: [
+      { rowId: 'b', columnId: 'score', value: -1.25 }, { rowId: 'f', columnId: 'score', value: Infinity },
+    ] });
+    results.push(await check({ sort }, ['c', 'b', 'a', 'e', 'd', 'h', 'g', 'f']));
+    await engine.edit({ txId: 'undo-fractional', baseRevision: 1, schemaVersion: 1, mode: 'cells', changes: ack.inverse });
+    results.push(await check({ sort }, ascending));
+    return results;
+  } finally {
+    engine.dispose();
+  }
+}
+
 export async function engineContract() {
   const artifact = await readFile(new URL('../../packages/engine-wasm/dist/opengrid.wasm', import.meta.url));
   const gzipBytes = gzipSync(artifact).length;
@@ -71,6 +106,8 @@ export async function engineContract() {
   const js = await cases(createColumnEngine);
   const bytes = new Uint8Array(artifact).buffer;
   const wasm = await cases(() => createWasmEngine(createColumnEngine, { bytes }));
+  const jsDense = await denseIntegerCases(createColumnEngine);
+  const wasmDense = await denseIntegerCases(() => createWasmEngine(createColumnEngine, { bytes }));
   const native = await createWasmSorter({ bytes });
   assert.deepEqual(native.aggregate(new Float64Array([1, 5, NaN, 2]), new Uint32Array([1, 0, 0, 1]), 3), [
     { count: 1, min: 5, max: 5, sum: 5 }, { count: 2, min: 1, max: 2, sum: 3 }, { count: 0, min: null, max: null, sum: 0 },
@@ -80,5 +117,6 @@ export async function engineContract() {
   ]);
   native.clear();
   assert.deepEqual(wasm, js);
-  return [{ cases: js.length, wasmGzipBytes: gzipBytes, wasmRawBytes: artifact.length }];
+  assert.deepEqual(wasmDense, jsDense);
+  return [{ cases: js.length + jsDense.length, wasmGzipBytes: gzipBytes, wasmRawBytes: artifact.length }];
 }

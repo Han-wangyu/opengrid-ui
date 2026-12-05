@@ -15,6 +15,52 @@ fn key(value: f64, desc: bool) -> u64 {
     if desc { !encoded } else { encoded }
 }
 
+fn try_counting_order(values: &[f64], indices: &mut [u32], desc: bool) -> bool {
+    let mut min = i32::MAX;
+    let mut max = i32::MIN;
+    for &index in indices.iter() {
+        let value = values[index as usize];
+        let integer = value as i32;
+        if f64::from(integer) != value {
+            return false;
+        }
+        min = min.min(integer);
+        max = max.max(integer);
+        // Bound the histogram by the requested row count, including for filtered views.
+        if (i64::from(max) - i64::from(min)) as usize >= indices.len() {
+            return false;
+        }
+    }
+    if min == max {
+        return true;
+    }
+
+    let mut counts = vec![0u32; (i64::from(max) - i64::from(min) + 1) as usize];
+    let bucket = |index: u32| (values[index as usize] as i64 - i64::from(min)) as usize;
+    for &index in indices.iter() {
+        counts[bucket(index)] += 1;
+    }
+    let mut position = 0;
+    let mut offsets = counts.iter_mut();
+    while let Some(count) = if desc {
+        offsets.next_back()
+    } else {
+        offsets.next()
+    } {
+        let size = *count;
+        *count = position;
+        position += size;
+    }
+    let mut output = vec![0; indices.len()];
+    for &index in indices.iter() {
+        let offset = &mut counts[bucket(index)];
+        output[*offset as usize] = index;
+        *offset += 1;
+    }
+    indices.copy_from_slice(&output);
+    true
+}
+
 fn radix_order(values: &[f64], indices: &mut [u32], desc: bool) {
     if indices.len() < 2 {
         return;
@@ -93,12 +139,47 @@ pub unsafe extern "C" fn og_sort_numeric(
 ) {
     let values = unsafe { slice::from_raw_parts(values, length) };
     let indices = unsafe { slice::from_raw_parts_mut(indices, count) };
-    radix_order(values, indices, descending != 0);
+    let desc = descending != 0;
+    if indices.len() >= 2 && !try_counting_order(values, indices, desc) {
+        radix_order(values, indices, desc);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_dense_signed_integers_and_keeps_ties_in_input_order() {
+        let values = [f64::NAN, -2.0, 0.0, -0.0, -1.0, 1.0, -2.0, 0.5];
+        let source = [6, 3, 5, 1, 4, 2];
+        let mut asc = source;
+        assert!(try_counting_order(&values, &mut asc, false));
+        assert_eq!(asc, [6, 1, 4, 3, 2, 5]);
+        let mut desc = source;
+        assert!(try_counting_order(&values, &mut desc, true));
+        assert_eq!(desc, [5, 3, 2, 4, 6, 1]);
+
+        let boundary = [f64::from(i32::MIN), f64::from(i32::MIN + 1)];
+        let mut rows = [0, 1];
+        assert!(try_counting_order(&boundary, &mut rows, true));
+        assert_eq!(rows, [1, 0]);
+    }
+
+    #[test]
+    fn leaves_non_integer_and_wide_range_inputs_for_radix_order() {
+        for cells in [
+            [0.0, 0.5],
+            [0.0, f64::NAN],
+            [f64::from(i32::MIN), f64::from(i32::MAX)],
+        ] {
+            let mut rows = [1, 0];
+            assert!(!try_counting_order(&cells, &mut rows, false));
+            assert_eq!(rows, [1, 0]);
+            radix_order(&cells, &mut rows, false);
+            assert_eq!(rows, [0, 1]);
+        }
+    }
 
     #[test]
     fn preserves_ties_for_filtered_indices_and_orders_non_finite_values() {
