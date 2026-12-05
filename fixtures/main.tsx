@@ -13,6 +13,7 @@ import { LocalWorkerFixture } from './local-worker';
 import { EngineScaleFixture } from './engine-scale';
 import { ChartCellsFixture, ChartSelectionFixture } from './chart-cells';
 import { SelectionSourceFixture } from './selection-source';
+import { BoundedEditFixture } from './bounded-edit';
 import { NativePivotFixture } from './native-pivot';
 import { ColumnOrderFixture } from './column-order';
 import { RowOrderFixture } from './row-order';
@@ -74,6 +75,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('chart-cells') ? <ChartCellsFixture />
   : flags.has('chart-selection') ? <ChartSelectionFixture mode={flags.get('chart-selection')} />
   : flags.has('selection-source') ? <SelectionSourceFixture mode={flags.get('selection-source')} />
+  : flags.has('bounded-edit') ? <BoundedEditFixture mode={flags.get('bounded-edit')} />
   : flags.has('formula-chain') ? <FormulaChainFixture />
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />
   : flags.has('nested-sheet') ? <NestedSheetFixture />

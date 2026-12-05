@@ -440,3 +440,9 @@ In a Chromium 159 load check, each format read 500,000 synthetic rows from a pac
 The packed v0.1.50 status bar displayed a count of 11,999 for a 12,000-row selection after the source returned a short block. Superseded summaries, clipboard copies, and chart actions also left the source's pending request active. The status bar now shares the validated selection reader, and each operation supplies its abort signal to the row source.
 
 Six cases reproduce the short summary and missing cancellation signals against v0.1.50. The candidate passed 60 related Chromium, Firefox and WebKit checks, including the existing 14-million-cell Worker summaries and bounded 500,000-row copies and charts. [Selection read decision](../adr/0053-validate-and-cancel-spreadsheet-selection-reads.md)
+
+## Bounded bulk spreadsheet edits
+
+The packed v0.1.51 host rejected an 8,200-row paste against a source that caps each read at 4,096 rows. Paste and fill now read one bounded window at a time and verify the full capture before preparing any patches. Each successful action commits once and can be undone in one step.
+
+The packed React 17 host verifies the large paste, a short middle window with no writes or validation calls, and a drag fill of 8,200 cells after the original row leaves the viewport. The React 17–19 matrix and 72 related Chromium, Firefox and WebKit checks passed. [Bulk edit decision](../adr/0054-capture-bulk-edits-in-bounded-windows.md)

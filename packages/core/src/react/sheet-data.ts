@@ -25,10 +25,18 @@ function* selectionBlocks(query: ViewportRange, length: number): Iterable<Viewpo
   }
 }
 
-type SelectionRead = 'Clipboard' | 'Selection' | 'Summary';
+type WindowRead = 'Clipboard' | 'Selection' | 'Summary' | 'Edit';
 
-function assertWindowLength({ rowRange: [start, end] }: ViewportRange, rows: number, operation: SelectionRead | 'Edit') {
+function assertWindowLength({ rowRange: [start, end] }: ViewportRange, rows: number, operation: WindowRead) {
   if (rows !== end - start) throw new Error(`${operation} source returned ${rows} rows for [${start}, ${end})`);
+}
+
+function frameBudget() {
+  let started = performance.now();
+  return () => {
+    if (performance.now() - started < SELECTION_MAIN_THREAD_MS) return;
+    return new Promise<void>(resolve => setTimeout(resolve, 0)).then(() => { started = performance.now(); });
+  };
 }
 
 function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -64,17 +72,18 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     }));
   }
 
-  function selectionReader(signal: AbortSignal, operation: SelectionRead) {
-    let started = performance.now();
+  function windowReader(operation: WindowRead, signal?: AbortSignal) {
+    const yieldFrame = frameBudget();
     return async (block: ViewportRange) => {
-      signal.throwIfAborted();
-      if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
-        await new Promise<void>(resolve => setTimeout(resolve, 0));
-        signal.throwIfAborted();
-        started = performance.now();
+      signal?.throwIfAborted();
+      const pendingFrame = yieldFrame();
+      if (pendingFrame) {
+        await pendingFrame;
+        signal?.throwIfAborted();
       }
-      const rows = await untilAborted(read(block, signal), signal);
-      signal.throwIfAborted();
+      const pendingRead = read(block, signal);
+      const rows = await (signal ? untilAborted(pendingRead, signal) : pendingRead);
+      signal?.throwIfAborted();
       assertWindowLength(block, rows.length, operation);
       return rows;
     };
@@ -83,7 +92,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
   async function snapshot(range: RangeBounds, signal: AbortSignal): Promise<CellSelectionSnapshot> {
     const projected = dataBounds(range, order);
     const query = selectionRange(projected);
-    const readBlock = selectionReader(signal, 'Selection');
+    const readBlock = windowReader('Selection', signal);
     const values: CellValue[][] = [];
     const rowIndices: number[] | undefined = order ? [] : undefined;
     for (const block of selectionBlocks(query, length)) {
@@ -98,7 +107,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
 
   async function clipboardText(ranges: readonly RangeBounds[], signal: AbortSignal) {
     const chunks: string[] = [];
-    const readBlock = selectionReader(signal, 'Clipboard');
+    const readBlock = windowReader('Clipboard', signal);
     for (const [index, range] of ranges.entries()) {
       if (index) chunks.push('\r\n\r\n');
       let hasRows = false;
@@ -120,7 +129,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     }
 
     const stats = createRangeStats();
-    const readBlock = selectionReader(signal, 'Summary');
+    const readBlock = windowReader('Summary', signal);
     for (const query of queries) {
       for (const block of selectionBlocks(query, length)) {
         const rows = await readBlock(block);
@@ -142,29 +151,41 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
       row: T, columnId: string) => CellValue | undefined,
   ) {
     const query = selectionRange(range);
-    // Capture row identities before a preceding edit can reorder the view.
-    const captured = read(query);
+    const blocks = [...selectionBlocks(query, length)];
+    const readBlock = windowReader('Edit');
+    async function capture() {
+      const rows: GridRow<T>[] = [];
+      for (const block of blocks) rows.push(...await readBlock(block));
+      return rows;
+    }
+    // Start capturing row identities from the current view at dispatch.
+    const captured = capture();
     void captured.catch(() => {}); // The queue reports read failures when the command runs.
     return history.apply(async readCell => {
       const rows = await captured;
-      assertWindowLength(query, rows.length, 'Edit');
       const patch: CellPatch[] = [];
+      const yieldFrame = frameBudget();
       function at(row: number, column: number) {
         const entry = rows[row - range.top];
         const id = query.columnIds[column - range.left];
         return entry && id !== undefined ? readCell(String(entry.id), id, options.value(entry.value, id)) : undefined;
       }
-      for (const [index, row] of rows.entries()) {
-        const rowId = String(row.id);
-        for (const [offset, id] of query.columnIds.entries()) {
-          const point = { row: range.top + index, column: range.left + offset };
-          const previous = readCell(rowId, id, options.value(row.value, id));
-          const value = update(point, previous, at, row.value, id);
-          if (value === undefined || Object.is(value, previous)) continue;
-          if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
-          const change = { rowId, columnId: id, value };
-          if (options.validate) await validate(change);
-          patch.push(change);
+      for (const { rowRange: [start, end] } of blocks) {
+        const pendingFrame = yieldFrame();
+        if (pendingFrame) await pendingFrame;
+        for (let index = start; index < end; index++) {
+          const row = rows[index - range.top]!;
+          const rowId = String(row.id);
+          for (const [offset, id] of query.columnIds.entries()) {
+            const point = { row: index, column: range.left + offset };
+            const previous = readCell(rowId, id, options.value(row.value, id));
+            const value = update(point, previous, at, row.value, id);
+            if (value === undefined || Object.is(value, previous)) continue;
+            if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
+            const change = { rowId, columnId: id, value };
+            if (options.validate) await validate(change);
+            patch.push(change);
+          }
         }
       }
       return patch;

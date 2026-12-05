@@ -86,3 +86,71 @@ test('@m3 copies and pastes an empty final spreadsheet row', async ({ page }) =>
   await expect(page.getByRole('alert')).toContainText('Unexpected character after quoted TSV field');
   await expect(name).toHaveText('Ada');
 });
+
+const largePaste = Array.from({ length: 8_200 }, (_, i) => String(20_000 + i)).join('\r\n');
+
+async function boundedEdit(page: Page, mode: string) {
+  await page.goto(`/react17-arco262-ts4/dist/?bounded-edit=${mode}`);
+  const grid = page.getByRole('grid', { name: 'Bounded edit' });
+  const cell = (index: number) => grid.locator(`[data-og-row-index="${index}"] [data-og-col-id="value"]`);
+  await expect(cell(0)).toHaveText('1');
+  await cell(0).click();
+  return { grid, cell, scroll: grid.locator('[data-og-scroll]') };
+}
+
+test('@m3 captures a large paste in bounded windows and undoes it in one command', async ({ page }) => {
+  const { grid, cell, scroll } = await boundedEdit(page, 'held');
+  await paste(grid, largePaste);
+  await expect.poll(() => page.evaluate(() => typeof window.boundedEditTrace.release)).toBe('function');
+  const before = await page.evaluate(() => ({
+    reads: window.boundedEditTrace.reads.filter(([start, end]) => end - start >= 4096 || start === 8192),
+    commits: window.boundedEditTrace.commits,
+    validations: window.boundedEditTrace.validations,
+  }));
+  expect(before).toEqual({ reads: [[0, 4096], [4096, 8192]], commits: [], validations: 0 });
+  await page.evaluate(() => window.boundedEditTrace.release!());
+  await expect(cell(0)).toHaveText('20000');
+  expect(await page.evaluate(() => window.boundedEditTrace.commits)).toEqual([8200]);
+  expect(await page.evaluate(() => window.boundedEditTrace.reads)).toContainEqual([8192, 8200]);
+  await scroll.evaluate(element => { element.scrollTop = 8192 * 24; });
+  await expect(cell(8199)).toHaveText('28199');
+  await grid.press('Control+z');
+  await expect(cell(8199)).toHaveText('8200');
+  expect(await page.evaluate(() => window.boundedEditTrace.commits)).toEqual([8200, 8200]);
+});
+
+test('@m3 a short later paste window leaves the entire transaction untouched', async ({ page }) => {
+  const { grid, cell } = await boundedEdit(page, 'short');
+  await paste(grid, largePaste);
+  await expect(page.getByRole('alert')).toContainText('Edit source returned 4095 rows for [4096, 8192)');
+  await expect(cell(0)).toHaveText('1');
+  expect(await page.evaluate(() => ({ commits: window.boundedEditTrace.commits, validations: window.boundedEditTrace.validations })))
+    .toEqual({ commits: [], validations: 0 });
+  await paste(grid, '27');
+  await expect(cell(0)).toHaveText('27');
+  await grid.press('Control+z');
+  await expect(cell(0)).toHaveText('1');
+  expect(await page.evaluate(() => window.boundedEditTrace.commits)).toEqual([1, 1]);
+});
+
+test('@m3 fills across bounded edit windows while preserving the original fill source', async ({ page }) => {
+  const { grid, cell, scroll } = await boundedEdit(page, 'fill');
+  const handle = await cell(0).getByRole('button', { name: 'Fill selection' }).boundingBox();
+  if (!handle) throw new Error('Fill handle is outside the grid');
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x - 12, handle.y - 8);
+  await scroll.evaluate(element => { element.scrollTop = 8192 * 24; });
+  await expect(cell(8200)).toBeVisible();
+  const target = await cell(8200).boundingBox();
+  if (!target) throw new Error('Fill destination is outside the grid');
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2);
+  await expect(cell(8200)).toHaveAttribute('data-og-fill', 'true');
+  await page.mouse.up();
+  await expect(cell(8200)).toHaveText('1');
+  expect(await page.evaluate(() => window.boundedEditTrace.commits)).toEqual([8200]);
+  expect(await page.evaluate(() => window.boundedEditTrace.reads.filter(([start, end]) => end - start >= 4096 || start === 8192 && end === 8201)))
+    .toEqual([[0, 4096], [4096, 8192], [8192, 8201]]);
+  await grid.press('Control+z');
+  await expect(cell(8200)).toHaveText('8201');
+});
