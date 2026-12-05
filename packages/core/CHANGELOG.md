@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.51
+
+### Patch Changes
+
+- 727541e: Validate spreadsheet status-bar reads and pass cancellation to row sources for summaries, clipboard copies, and chart selections.
+
 ## 0.1.50
 
 ## 0.1.49
