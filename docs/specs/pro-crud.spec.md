@@ -16,7 +16,7 @@ Support column widths, visibility, pinning, order and density preferences, query
 
 `persistence.key` and the storage adapter identify a column preference profile. Reuse the same adapter object while its storage target stays the same. A new profile opens with its own defaults while the storage read runs. The response fills untouched fields in that profile. Accepted controlled props determine their corresponding visible fields, and local edits made during the read take precedence over the saved values for those fields.
 
-Once restored, a profile saves edits after a short debounce. Changing the profile or unmounting flushes a pending save for the restored profile. Writes are ordered for the same key and adapter, and remounting a profile within the same grid waits for its earlier write before reading. Other profiles can load and save independently. If a read fails, `onError` receives the error and the grid uses in-memory preferences for that profile visit.
+Once restored, a profile saves edits after a short debounce. Changing the profile or unmounting flushes a pending save for the restored profile. Writes are ordered for the same key and adapter. A grid that opens that profile on the same page waits for its earlier write before reading. Other profiles can load and save independently. If a read fails, `onError` receives the error and the grid uses in-memory preferences for that profile visit.
 
 ## Row selection
 

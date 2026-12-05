@@ -110,3 +110,26 @@ test('@m2 keeps in-memory controls usable after a failed preference read without
   await expect(density).toHaveValue('compact');
   expect(await writes(page)).toEqual([]);
 });
+
+test('@m2 waits for a replaced grid instance to finish saving the same preference profile', async ({ page }) => {
+  await page.clock.install();
+  await page.goto(host);
+  await expect.poll(() => reads(page)).toEqual(['primary:a']);
+  await accept(page, 'reads', 0);
+  const density = page.getByLabel('Density');
+  await expect(density).toHaveValue('compact');
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+  await density.selectOption('comfortable');
+
+  await button(page, 'Remount grid').dispatchEvent('click');
+  await expect(density).toHaveValue('normal');
+  await page.clock.runFor(200);
+  expect(await reads(page)).toEqual(['primary:a']);
+  await expect.poll(() => writes(page)).toEqual([expect.objectContaining({
+    scope: 'primary:a', value: expect.objectContaining({ density: 'comfortable' }),
+  })]);
+  await accept(page, 'writes', 0);
+  await expect.poll(() => reads(page)).toEqual(['primary:a', 'primary:a']);
+  await accept(page, 'reads', 1);
+  await expect(density).toHaveValue('comfortable');
+});

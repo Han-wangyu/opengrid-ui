@@ -40,13 +40,15 @@ export function PreferenceProfilesFixture() {
   const [key, setKey] = useState('a');
   const [backend, setBackend] = useState(primary);
   const [errors, setErrors] = useState(0);
+  const [instance, setInstance] = useState(0);
   return <>
     <button type="button" onClick={() => setKey('a')}>Profile A</button>
     <button type="button" onClick={() => setKey('b')}>Profile B</button>
     <button type="button" onClick={() => setBackend(primary)}>Primary storage</button>
     <button type="button" onClick={() => setBackend(secondary)}>Secondary storage</button>
+    <button type="button" onClick={() => setInstance(value => value + 1)}>Remount grid</button>
     <output aria-label="Preference errors">{errors}</output>
-    <ProGrid rows={rows} columns={columns} getRowId={row => row.name} label="Saved columns"
+    <ProGrid key={instance} rows={rows} columns={columns} getRowId={row => row.name} label="Saved columns"
       gridLocale="en-US" form={false} persistence={{ key, storage: backend, onError: () => setErrors(count => count + 1) }} />
   </>;
 }

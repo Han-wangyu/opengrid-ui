@@ -5,7 +5,7 @@ import type { ColumnPreferences, PersistenceOptions, PreferenceStorage } from '.
 
 type Field = keyof ColumnPreferences;
 type Change = <K extends Field>(key: K, value: ColumnPreferences[K]) => void;
-type Writes = Map<PreferenceStorage | undefined, Map<string, Promise<void>>>;
+const writes = new Map<PreferenceStorage | undefined, Map<string, Promise<void>>>();
 
 interface Options {
   defaults: Partial<ColumnPreferences>;
@@ -25,7 +25,7 @@ function profile(initial: ColumnPreferences) {
   };
 }
 
-function save(writes: Writes, storage: PreferenceStorage | undefined, key: string, value: ColumnPreferences) {
+function save(storage: PreferenceStorage | undefined, key: string, value: ColumnPreferences) {
   const keys = writes.get(storage) ?? new Map<string, Promise<void>>();
   writes.set(storage, keys);
   const write = Promise.resolve(keys.get(key)).then(() => (storage ?? localPreferenceStorage()).set(key, value));
@@ -49,7 +49,6 @@ export function usePreferences({ defaults, controlled, persistence, onChange }: 
   const key = persistence?.key;
   const storage = persistence?.storage;
   const scope = useMemo(() => profile({ ...emptyPreferences, ...defaults }), [key, storage]);
-  const writes = useMemo<Writes>(() => new Map(), []);
   const { values, restored } = useGridStore(scope.store, value => value);
 
   useEffect(() => {
@@ -79,7 +78,7 @@ export function usePreferences({ defaults, controlled, persistence, onChange }: 
     const { key, onError } = persistence;
     scope.pending = () => {
       scope.lastWrite = serialized;
-      void save(writes, storage, key, resolved).catch(error => {
+      void save(storage, key, resolved).catch(error => {
         if (scope.lastWrite === serialized) scope.lastWrite = undefined;
         onError?.(error);
       });
