@@ -10,6 +10,6 @@ export { computedSource } from './react/computed-source';
 export type { ComputedRow } from './react/computed-source';
 export { createRecoveringWorkerEngine } from './worker/recovery';
 export type { RecoveringEngine, RecoveringWorkerOptions } from './worker/recovery';
-export type { CellEditorContext, CellSelectionSnapshot, SheetLabels, SheetMenuContext, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';
+export type { CellEditorContext, CellPasteContext, CellSelectionSnapshot, SheetLabels, SheetMenuContext, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';
 export { startComputeWorker } from './worker/host';
 export type { CellSpan } from './engine/cell-spans';

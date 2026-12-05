@@ -136,7 +136,8 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
 
   function applyRange(
     range: RangeBounds,
-    update: (point: CellPoint, prior: CellValue, at: (row: number, column: number) => CellValue | undefined) => CellValue | undefined,
+    update: (point: CellPoint, prior: CellValue, at: (row: number, column: number) => CellValue | undefined,
+      row: T, columnId: string) => CellValue | undefined,
   ) {
     const query = selectionRange(range);
     // Capture row identities before a preceding edit can reorder the view.
@@ -156,7 +157,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
         for (const [offset, id] of query.columnIds.entries()) {
           const point = { row: range.top + index, column: range.left + offset };
           const previous = readCell(rowId, id, options.value(row.value, id));
-          const value = update(point, previous, at);
+          const value = update(point, previous, at, row.value, id);
           if (value === undefined || Object.is(value, previous)) continue;
           if (options.canEdit?.(row.value, id) === false) throw new Error('A selected cell is read-only');
           const change = { rowId, columnId: id, value };
@@ -180,9 +181,10 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
       bottom: Math.min(length - 1, Math.max(start.bottom, start.top + input.length - 1)),
       right: Math.min(columns.length - 1, Math.max(start.right, start.left + width - 1)),
     };
-    return applyRange(range, ({ row, column }, previous) => {
-      const text = input[repeatIndex(row, range.top, input.length)]?.[repeatIndex(column, range.left, width)];
-      return text === undefined ? undefined : coerceCell(text, previous);
+    return applyRange(range, (point, previous, _, row, columnId) => {
+      const text = input[repeatIndex(point.row, range.top, input.length)]?.[repeatIndex(point.column, range.left, width)];
+      if (text === undefined) return;
+      return options.parsePaste ? options.parsePaste({ row, columnId, text, previous }) : coerceCell(text, previous);
     });
   }
 

@@ -14,7 +14,7 @@ milestones:
     depends_on: [M1]
     status: verified
     gate: pnpm verify:m2
-    tasks: [query-store, schema, schema-editors, toolbar, pagination, persistence, preference-profile-isolation, migration, race-e2e, packed-local-worker-benchmark, stable-local-numeric-sort, host-owned-pages, pro-header-and-export-order, pro-versioned-workbook-export, cancel-pending-workbook-export, category-keyboard-navigation, scoped-column-filter-dialogs, atomic-controlled-query-acknowledgements, startup-query-restoration, query-history-isolation, displayed-result-row-selection]
+    tasks: [query-store, schema, schema-editors, schema-paste-conversion, toolbar, pagination, persistence, preference-profile-isolation, migration, race-e2e, packed-local-worker-benchmark, stable-local-numeric-sort, host-owned-pages, pro-header-and-export-order, pro-versioned-workbook-export, cancel-pending-workbook-export, category-keyboard-navigation, scoped-column-filter-dialogs, atomic-controlled-query-acknowledgements, startup-query-restoration, query-history-isolation, displayed-result-row-selection]
   - id: M3
     depends_on: [M2]
     status: verified

@@ -43,10 +43,18 @@ export interface CellEditorContext<T> {
   cancel(): void;
 }
 
+export interface CellPasteContext<T> {
+  row: T;
+  columnId: string;
+  text: string;
+  previous: CellValue;
+}
+
 export interface SpreadsheetOptions<T> {
   value(row: T, columnId: string): CellValue;
   commit: PatchCommit;
   renderEditor?(context: CellEditorContext<T>): ReactNode;
+  parsePaste?(context: CellPasteContext<T>): CellValue;
   canEdit?(row: T, columnId: string): boolean;
   validate?(change: CellPatch): string | boolean | undefined | Promise<string | boolean | undefined>;
   selections?: readonly CellRange[];

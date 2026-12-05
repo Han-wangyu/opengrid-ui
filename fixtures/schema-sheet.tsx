@@ -7,17 +7,20 @@ import type { ProColumn } from '@opengrid-ui/pro';
 
 type SheetRow = { id: string } & Record<string, CellValue>;
 const starting: SheetRow[] = [
-  { id: '1', name: 'Ada', status: 'open', balance: null, units: 2, period: '2026-11-10/2026-11-12' },
-  { id: '2', name: 'Grace', status: 'closed', balance: 10, units: 4, period: null },
+  { id: '1', name: 'Ada', status: 'open', balance: null, units: 2, period: '2026-11-10/2026-11-12', due: null, updated: null },
+  { id: '2', name: 'Grace', status: 'closed', balance: 10, units: 4, period: null, due: null, updated: null },
 ];
 const columns: ProColumn<SheetRow>[] = [
   { id: 'name', title: 'Name', editable: false, width: 96 },
   { id: 'status', title: 'Status', valueType: 'select', valueEnum: [
     { label: 'Open', value: 'open' }, { label: 'Closed', value: 'closed' },
+    { label: 'Pending', value: 3 }, { label: 'Paused', value: false },
   ], width: 132 },
   { id: 'balance', title: 'Balance', valueType: 'money', width: 116 },
   { id: 'units', title: 'Units', valueType: 'fixture-units', width: 140 },
   { id: 'period', title: 'Period', valueType: 'dateRange', width: 340 },
+  { id: 'due', title: 'Due', valueType: 'date', width: 130 },
+  { id: 'updated', title: 'Updated', valueType: 'dateTime', width: 160 },
 ];
 
 registerValueTypes({
@@ -25,6 +28,7 @@ registerValueTypes({
     render: ({ value }) => `${value} units`,
     editor: ({ label, value, update }) => <input aria-label={label} type="number" value={String(value ?? '')}
       onChange={event => update(event.currentTarget.value === '' ? [] : [event.currentTarget.valueAsNumber])} />,
+    parsePaste: ({ text }) => text === 'dozen' ? 12 : Number(text),
   },
 });
 

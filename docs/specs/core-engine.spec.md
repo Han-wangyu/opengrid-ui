@@ -30,6 +30,8 @@ Inline edits, paste, fill, undo and redo enter the command queue in input order.
 
 Paste and fill require the captured source window to contain every requested row before preparing patches. A partial window rejects the whole edit. TSV accepts a terminal line break and preserves explicitly quoted empty cells, including a blank final single-cell row. Characters after a closing quote must start a new field or row.
 
+Pass `spreadsheet.parsePaste` to decode each clipboard field before batch validation. The callback receives its text, target row, column ID and current scalar value. Its result is the proposed cell value, so `null` clears a cell. A parse error rejects the batch. Without a callback, Core uses the current scalar value to interpret the text.
+
 When `renderDetail` contains another grid, keyboard shortcuts, clipboard events and cell editing apply to the closest grid. Selection and fill gestures use points within the grid where the drag began. Interactive descendants such as text inputs retain their own editing, clipboard and context menu behavior.
 
 Hold a selection drag or fill handle near a body edge to scroll across virtual rows. The center pane edges scroll across virtual columns. The gesture continues when the origin scrolls out of view, using the data coordinates for the new endpoint. Release the handle to apply the fill as one edit. Escape or loss of capture clears the preview and cancels the fill.
