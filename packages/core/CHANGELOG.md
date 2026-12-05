@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.45
+
+### Patch Changes
+
+- cce29b5: Read spreadsheet menu selections in bounded windows. Chart actions receive complete results and discard a superseded read after a newer action or data view change.
+
 ## 0.1.44
 
 ## 0.1.43
