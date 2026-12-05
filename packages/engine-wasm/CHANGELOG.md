@@ -1,5 +1,7 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.48
+
 ## 0.1.47
 
 ## 0.1.46

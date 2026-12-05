@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.47
-npm install "$release/opengrid-ui-core-0.1.47.tgz" "$release/opengrid-ui-pro-0.1.47.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.48
+npm install "$release/opengrid-ui-core-0.1.48.tgz" "$release/opengrid-ui-pro-0.1.48.tgz"
 ```
 
 ```tsx
