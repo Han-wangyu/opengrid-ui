@@ -1,5 +1,6 @@
 import { createColumnEngine } from '../engine/column-engine';
 import type { ComputeEngine } from '../engine/protocol';
+import { SupersededViewError } from '../engine/view-error';
 import type { WorkerCommand, WorkerReply, WorkerRequest, WorkerResult } from './messages';
 
 interface Pending {
@@ -43,7 +44,8 @@ export function createWorkerEngine({
     if (data.protocolVersion !== 1 || data.datasetEpoch !== entry.epoch || entry.epoch !== epoch) {
       entry.reject(new Error('Stale compute response'));
     } else if (data.payload.kind === 'error') {
-      entry.reject(new Error(data.payload.message));
+      const Failure = data.payload.supersededView ? SupersededViewError : Error;
+      entry.reject(new Failure(data.payload.message));
     } else {
       revision = Math.max(revision, data.revision);
       entry.resolve(data.payload);

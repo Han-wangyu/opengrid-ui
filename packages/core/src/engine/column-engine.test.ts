@@ -23,7 +23,7 @@ describe('columnar compute engine', () => {
     const engine = createColumnEngine();
     await engine.reset(input);
     await expect(engine.window(read('all'))).rejects.toThrow('Unknown view');
-    await expect(engine.view('all', {})).resolves.toEqual({ viewId: 'all', revision: 0, length: 4 });
+    await expect(engine.view('all', {})).resolves.toMatchObject({ viewId: 'all', revision: 0, length: 4 });
     expect((await engine.window(read('all'))).rowIds).toEqual(['c', 'a', 'b', 'd']);
     expect(await engine.window({ ...read('all'), rowRange: [6, 8] })).toEqual({
       revision: 0, start: 4, rowIds: [], columns: { price: [], name: [] },
@@ -126,7 +126,7 @@ it('reuses the view index for display edits and refreshes dependent views once',
     changes: [{ rowId: 'a', columnId: 'name', value: 'Updated' }] });
   await expect(engine.view('current', {
     sort: [{ id: 'price', desc: false }], filters: [{ id: 'price', values: [10, 20] }],
-  })).resolves.toEqual({ viewId: 'current', revision: 1, length: 3 });
+  })).resolves.toMatchObject({ viewId: 'current', revision: 1, length: 3 });
   expect((await engine.window(read('current', 1))).columns.name).toEqual(['Updated', 'C', null]);
   expect([sorts, filters]).toEqual([1, 1]);
 
@@ -136,12 +136,29 @@ it('reuses the view index for display edits and refreshes dependent views once',
   expect((await engine.window(read('current', 2))).rowIds).toEqual(['b', 'd']);
   expect(await engine.view('current', {
     sort: [{ id: 'price' }], filters: [{ id: 'price', values: [10, 20] }],
-  })).toEqual({ viewId: 'current', revision: 2, length: 2 });
+  })).toMatchObject({ viewId: 'current', revision: 2, length: 2 });
   expect([sorts, filters]).toEqual([2, 2]);
 
-  expect(await engine.view('current', definition)).toEqual({ viewId: 'current', revision: 2, length: 4 });
+  expect(await engine.view('current', definition)).toMatchObject({ viewId: 'current', revision: 2, length: 4 });
   expect((await engine.window(read('current', 2))).rowIds).toEqual(['b', 'd', 'c', 'a']);
   expect([sorts, filters]).toEqual([3, 3]);
+});
+
+it('keeps reads pinned to a view definition across replaced views and dataset resets', async () => {
+  const engine = createColumnEngine();
+  await engine.reset(input);
+  const original = await engine.view('active', { sort: [{ id: 'price' }] });
+  await expect(engine.view('active', { sort: [{ id: 'price', desc: false }] })).resolves.toEqual(original);
+  const changed = await engine.view('active', { sort: [{ id: 'price', desc: true }] });
+  expect(changed.revision).toBe(original.revision);
+  expect(changed.viewVersion).not.toBe(original.viewVersion);
+  await expect(engine.window({ ...read('active'), ...original })).rejects.toThrow('The source view was replaced');
+  await expect(engine.summarize!({ ...original, ranges: [read('active')] })).rejects.toThrow('The source view was replaced');
+  expect((await engine.window({ ...read('active'), ...changed })).rowIds).toEqual(['c', 'b', 'd', 'a']);
+
+  await engine.reset(input);
+  await engine.view('active', { sort: [{ id: 'price', desc: true }] });
+  await expect(engine.window({ ...read('active'), ...changed })).rejects.toThrow('The source view was replaced');
 });
 
 it('keeps the edited numeric sort projection current across column switches and mixed values', async () => {

@@ -1,4 +1,5 @@
 import type { ComputeEngine } from '../engine/protocol';
+import { isSupersededView } from '../engine/view-error';
 import type { WorkerCommand, WorkerReply, WorkerRequest, WorkerResult } from './messages';
 
 interface WorkerScope {
@@ -42,7 +43,11 @@ export function startComputeWorker(backend: ComputeEngine | Promise<ComputeEngin
         if (data.datasetEpoch !== epoch) throw new Error('Stale dataset epoch');
         payload = await execute(engine, data.payload);
       } catch (error) {
-        payload = { kind: 'error', message: error instanceof Error ? error.message : String(error) };
+        payload = {
+          kind: 'error',
+          message: error instanceof Error ? error.message : String(error),
+          ...(isSupersededView(error) && { supersededView: true }),
+        };
       }
       const reply: WorkerReply = { ...data, revision, payload };
       host.postMessage(reply);

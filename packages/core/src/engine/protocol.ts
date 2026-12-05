@@ -43,14 +43,15 @@ export interface ViewportRange {
   columnIds: readonly string[];
 }
 
-export interface ViewportQuery extends ViewportRange {
+export interface ViewReference {
   viewId: string;
   revision: number;
+  viewVersion?: number;
 }
 
-export interface SelectionSummaryQuery {
-  viewId: string;
-  revision: number;
+export interface ViewportQuery extends ViewportRange, ViewReference {}
+
+export interface SelectionSummaryQuery extends ViewReference {
   ranges: readonly ViewportRange[];
 }
 
@@ -84,9 +85,7 @@ export interface ComputeView {
   filters?: readonly FilterColumn[];
 }
 
-export interface ViewResult {
-  viewId: string;
-  revision: number;
+export interface ViewResult extends ViewReference {
   length: number;
 }
 

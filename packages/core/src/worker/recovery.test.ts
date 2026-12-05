@@ -121,3 +121,22 @@ it('captures mutable commands at submission while previous operations are queued
     engine.dispose();
   }
 });
+
+it('retains the current view reference across recovery when the Worker recreates its view versions', async () => {
+  const { engine } = fixture();
+  try {
+    await engine.reset({ columns: { score: Int32Array.of(20, 10), status: ['open', 'open'] }, length: 2, schemaVersion: 1 });
+    const original = await engine.view('active', {});
+    await engine.view('another', {});
+    const sorted = await engine.view('active', { sort: [{ id: 'score' }] });
+    const expected = { rowIds: ['1', '0'] };
+    await expect(engine.window({ ...query, ...sorted })).resolves.toMatchObject(expected);
+
+    await engine.restart();
+    await expect(engine.window({ ...query, ...sorted })).resolves.toMatchObject(expected);
+    await expect(engine.window({ ...query, ...original })).rejects.toThrow('The source view was replaced');
+    await expect(engine.view('active', { sort: [{ id: 'score', desc: false }] })).resolves.toEqual(sorted);
+  } finally {
+    engine.dispose();
+  }
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { RowWindow } from '../engine/geometry';
+import { isSupersededView } from '../engine/view-error';
 import type { GridProps, GridRow, GridRowSource } from './types';
 
 interface Chunk<T> {
@@ -31,7 +32,7 @@ export function useRows<T>(props: GridProps<T>, window: RowWindow, ids: readonly
     void request.then(next => {
       if (!signal.aborted) setChunk({ source, key: columnKey, start, rows: next });
     }, error => {
-      if (!signal.aborted) onViewportError?.(error);
+      if (!signal.aborted && !isSupersededView(error)) onViewportError?.(error);
     });
     return () => controller.abort();
   }, [source, start, end, columns, columnKey, onViewportError]);
