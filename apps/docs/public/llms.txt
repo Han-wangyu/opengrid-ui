@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.46
-npm install "$release/opengrid-ui-core-0.1.46.tgz" "$release/opengrid-ui-pro-0.1.46.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.47
+npm install "$release/opengrid-ui-core-0.1.47.tgz" "$release/opengrid-ui-pro-0.1.47.tgz"
 ```
 
 ```tsx
@@ -148,7 +148,7 @@ For large local Pro queries, the browser Worker caches sort and filter columns a
 
 When an application supplies [host-owned pages](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/pro-crud.spec.md#host-owned-pages), Pro keeps the same query intent handling and renders the page supplied by the host. The host controls page loading, retry and the authoritative result metadata.
 
-Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. Core sends scalar values through validation and the edit interface, which accepts an authoritative transaction ACK and inverse patches. Pro selects editors and edit permissions through the same column schema used for display, search and filters. A recovering Worker client captures submitted inputs, replays confirmed batches against its owned dataset checkpoint, rebuilds active views and then resumes queued work.
+Spreadsheet mode adds a coordinate selection model and an on-demand cell editor. Core sends scalar values through validation and the edit interface, which accepts an authoritative transaction ACK and inverse patches. Pro selects editors, clipboard parsers and edit permissions through the same column schema used for display, search and filters. A recovering Worker client captures submitted inputs, replays confirmed batches against its owned dataset checkpoint, rebuilds active views and then resumes queued work.
 
 The [compute protocol](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/wasm-protocol.spec.md) reuses the row order when a view's definition and dependencies remain current. Spreadsheet actions bridge to one edit transaction, and recovery retries an interrupted edit with its original transaction ID.
 

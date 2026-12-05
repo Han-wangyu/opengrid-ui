@@ -3,7 +3,7 @@ import type { SpreadsheetOptions } from '@opengrid-ui/core';
 import { schemaCellValue } from '../schema/cell-value';
 import { columnValue } from '../schema/columns';
 import type { ProColumn } from '../schema/columns';
-import { getValueType } from '../schema/value-types';
+import { getValueType, parseValuePaste } from '../schema/value-types';
 import { SchemaEditor } from './schema-editor';
 import type { ProSpreadsheetOptions } from './types';
 
@@ -14,6 +14,10 @@ export function schemaSpreadsheet<T>(columns: readonly ProColumn<T>[], config: P
     value: config.value ?? ((row, id) => {
       const column = byId.get(id);
       return column ? schemaCellValue(columnValue(column, row), column.valueType) : null;
+    }),
+    parsePaste: config.parsePaste ?? (({ columnId, text, previous }) => {
+      const column = byId.get(columnId);
+      return parseValuePaste(column?.valueType, { text, value: previous, locale, options: column?.valueEnum, currency: column?.currency });
     }),
     canEdit: (row, id) => {
       const column = byId.get(id);

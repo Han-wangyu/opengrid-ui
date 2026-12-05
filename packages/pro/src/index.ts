@@ -12,7 +12,7 @@ export { decodeQuery, encodeQuery, browserQueryHistory } from './query/url';
 export type { URLSyncOptions } from './query/url';
 export type { GridQuery, GridRequest, Pagination, QueryHistory, QueryPatch, QueryReason, QueryResult, TabCounts, TabCountRequest } from './query/contract';
 export { getValueType, registerValueTypes } from './schema/value-types';
-export type { FieldContext, ValueContext, ValueType } from './schema/value-types';
+export type { FieldContext, ValueContext, ValuePasteContext, ValueType } from './schema/value-types';
 export type { BuiltinValueType, ProColumn, RowAction, ValueOption } from './schema/columns';
 export { GridEnvironmentProvider, localeFromHost, useGridEnvironment } from './react/environment';
 export type { GridEnvironment, GridLocale, GridTokens, ThemeMode } from './react/environment';

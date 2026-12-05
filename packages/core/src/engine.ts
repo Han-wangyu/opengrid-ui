@@ -10,6 +10,6 @@ export { patchCommit, commandHistory } from './engine/history';
 export type { PatchCommit } from './engine/history';
 export { bounds, pointIn, selectRange, navigate } from './engine/selection';
 export type { CellPoint, CellRange, RangeBounds } from './engine/selection';
-export { formatTSV, parseTSV } from './engine/tsv';
+export { coerceCell, formatTSV, parseTSV } from './engine/tsv';
 export { rangeStats } from './engine/range-stats';
 export { reorder } from './engine/row-layout';

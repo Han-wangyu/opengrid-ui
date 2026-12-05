@@ -408,3 +408,9 @@ The packed React 17 host charts 500,000 rows across 123 windows, validates both 
 The v0.1.45 spreadsheet committed two rows when a Worker returned a short reply to a three-row paste. Copying a single-column selection also lost a final empty row. Paste and fill now reject incomplete reads before making patches. Clipboard TSV preserves empty records and rejects text after a closing quote.
 
 The browser scenarios reproduce the partial-commit regression with both Workers and confirm that the next paste and undo still work. They also copy an empty final row and verify the text-parse error through the grid. The related 39 checks passed across Chromium, Firefox, and WebKit. [Paste decision](../adr/0048-keep-spreadsheet-pastes-complete.md)
+
+## Schema-driven clipboard values
+
+The packed v0.1.46 ProGrid wrote pasted numbers as strings into blank money cells, stored option labels in place of option values, and skipped custom value types when parsing the clipboard. Paste now uses the target column's parser and validates the resulting scalar patches before committing.
+
+Three packed-host regressions verify numeric and option types, open date ranges and UTC timestamps, and a registered parser. Invalid fields leave the batch and undo history intact. The related 24 browser checks passed across Chromium, Firefox and WebKit. [Clipboard value decision](../adr/0049-apply-column-schema-to-clipboard-values.md)

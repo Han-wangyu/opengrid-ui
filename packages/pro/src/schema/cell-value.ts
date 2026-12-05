@@ -2,6 +2,8 @@ import type { CellValue } from '@opengrid-ui/core';
 
 const interval = /^(?:\d{4}-\d{2}-\d{2})?\/(?:\d{4}-\d{2}-\d{2})?$/;
 const localDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/;
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const isoDateTime = /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)?$/;
 
 export function rangeDates(value: unknown): readonly unknown[] {
   if (Array.isArray(value)) return value;
@@ -36,4 +38,37 @@ export function editorCommitValue(draft: readonly CellValue[], prior: CellValue,
   if (value === undefined) return typeof prior === 'string' && (type == null || type === 'text' || type === 'code') ? '' : null;
   if (type === 'dateTime' && typeof value === 'string' && localDateTime.test(value)) return value + 'Z';
   return value;
+}
+
+function validDate(value: string): boolean {
+  if (!isoDate.test(value)) return false;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function pasteDate(text: string): CellValue {
+  if (!text) return null;
+  const value = text.trim();
+  if (!validDate(value)) throw new Error('This cell requires a valid date (YYYY-MM-DD)');
+  return value;
+}
+
+export function pasteDateTime(text: string): CellValue {
+  if (!text) return null;
+  const value = text.trim().replace(' ', 'T');
+  const match = isoDateTime.exec(value);
+  if (!match || !validDate(match[1]!)) throw new Error('This cell requires a valid ISO date and time');
+  const zone = match[2];
+  if (!zone) return value + 'Z';
+  return zone === 'Z' ? value : new Date(value).toISOString();
+}
+
+export function pasteDateRange(text: string): CellValue {
+  if (!text) return null;
+  const value = text.trim();
+  const [start = '', end = ''] = value.split('/', 2);
+  if (!interval.test(value) || (start && !validDate(start)) || (end && !validDate(end))) {
+    throw new Error('This cell requires a valid ISO date range');
+  }
+  return start || end ? value : null;
 }
