@@ -26,6 +26,7 @@ const words = {
   en: {
     all: 'All', draft: 'Draft', paid: 'Paid', invoice: 'Invoice', account: 'Account', region: 'Region',
     status: 'Status', amount: 'Amount', workbook: 'Workbook', fetch: 'Download .xlsx', open: 'Import CSV or XLSX',
+    importing: 'Reading file…', cancelImport: 'Cancel import',
     formula: 'Formula', first: 'Q1 amount', second: 'Q2 amount', result: 'Result', activity: 'Quarterly activity',
     group: 'Group', mode: 'Design system', title: 'Invoices', pivot: 'Pivot report', calculateError: 'Unable to calculate the result.',
     sampleRows: 'Sample rows', pivotEngine: 'Pivot engine',
@@ -33,6 +34,7 @@ const words = {
   zh: {
     all: '全部', draft: '草稿', paid: '已付款', invoice: '单号', account: '客户', region: '区域',
     status: '状态', amount: '金额', workbook: '工作簿', fetch: '下载 .xlsx', open: '导入 CSV 或 XLSX',
+    importing: '正在读取文件…', cancelImport: '取消导入',
     formula: '公式', first: '一季度金额', second: '二季度金额', result: '结果', activity: '季度趋势',
     group: '分组', mode: '设计体系', title: '发票', pivot: '透视报表', calculateError: '计算结果失败。',
     sampleRows: '样例行数', pivotEngine: '透视引擎',
@@ -243,15 +245,37 @@ function Excel({ language }: { language: Language }) {
   const text = words[language];
   const [rows, setRows] = useState<readonly (readonly CellValue[])[]>([]);
   const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const active = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => {
+    active.current?.abort();
+    active.current = undefined;
+  }, []);
+
   const read = async (file: File) => {
-    const { readCSV, readWorkbook } = await import('@opengrid-ui/plugin-excel');
-    const preview: CellValue[][] = [];
-    if (file.name.toLowerCase().endsWith('.csv')) {
-      for await (const row of readCSV(file)) { preview.push(row); if (preview.length === 40) break; }
-    } else {
-      for await (const row of readWorkbook(file)) { preview.push(row.cells); if (preview.length === 40) break; }
+    active.current?.abort();
+    const operation = new AbortController();
+    active.current = operation;
+    const { signal } = operation;
+    setError('');
+    setImporting(true);
+    try {
+      const { readCSV, readWorkbook } = await import('@opengrid-ui/plugin-excel');
+      const preview: CellValue[][] = [];
+      if (file.name.toLowerCase().endsWith('.csv')) {
+        for await (const row of readCSV(file, { signal })) { preview.push(row); if (preview.length === 40) break; }
+      } else {
+        for await (const row of readWorkbook(file, signal)) { preview.push(row.cells); if (preview.length === 40) break; }
+      }
+      if (!signal.aborted) setRows(preview);
+    } catch (reason) {
+      if (!signal.aborted) setError(String(reason));
+    } finally {
+      if (active.current === operation) {
+        active.current = undefined;
+        setImporting(false);
+      }
     }
-    setRows(preview);
   };
   const cols = (rows[0] ?? []).map((heading, index) => ({
     id: String(index), header: String(heading ?? ''), value: (row: readonly CellValue[]) => row[index],
@@ -265,11 +289,13 @@ function Excel({ language }: { language: Language }) {
       }}>{text.fetch}</button>
       <label>{text.open}<input type="file" accept=".csv,.xlsx" onChange={event => {
         const file = event.currentTarget.files?.[0];
-        if (file) {
-          setError('');
-          void read(file).catch(reason => setError(String(reason)));
-        }
+        event.currentTarget.value = '';
+        if (file) void read(file);
       }} /></label>
+      {importing && <>
+        <span role="status">{text.importing}</span>
+        <button type="button" onClick={() => { active.current?.abort(); }}>{text.cancelImport}</button>
+      </>}
     </div>
     {error && <p role="alert">{error}</p>}
     {rows.length > 0 && <Grid label={text.workbook} columns={cols} rows={rows.slice(1)} getRowId={(_, index) => index} height={320} />}

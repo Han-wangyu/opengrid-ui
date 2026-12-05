@@ -378,3 +378,7 @@ The published v0.1.38 Core package left the viewport at scroll offset zero durin
 ## ProGrid row selection
 
 The packed v0.1.39 host exposed no partial selection state and left its page control active on stale results. The virtual source had no way to select the loaded viewport from the header. ProGrid now keeps selected keys across pages, disables stale row actions and uses the source's canonical IDs for the visible window. Four packed React 17 and Arco regression cases pass in Chromium, Firefox and WebKit. [Row selection decision](../adr/0043-scope-batch-selection-to-the-displayed-result.md)
+
+## Streaming import cancellation
+
+The v0.1.40 CSV reader waited for a stalled source after cancellation and still returned a buffered second row. It also interpreted a suffix after a closing quote as part of the field. The reader now stops pending and buffered input, returns its stream lock, and rejects the malformed field. Five targeted regressions pass. The documentation example cancels and releases a superseded or cancelled import while keeping the last complete preview. The related 18 checks passed across Chromium, Firefox and WebKit. [Import decision](../adr/0044-cancel-streaming-import-at-the-source.md)

@@ -1,5 +1,13 @@
 # Workbook import and export
 
+## Streaming import
+
+`readCSV` reads UTF-8 from a `Blob`, a byte `ReadableStream`, or an async iterable of byte chunks. It preserves quoted delimiters, line endings and doubled quotes across chunk boundaries. A closing quote must be followed by the configured delimiter, a record boundary or the end of the file. [CSV field syntax](https://www.rfc-editor.org/rfc/rfc4180.html#section-2)
+
+Pass `signal` to stop a pending read or discard CSV rows buffered in the current chunk. Aborting cancels the active stream and unlocks it immediately. For an async iterable, the importer calls `return()` when available and can reject before the producer has finished its cleanup. Breaking out of the iterator closes the active input. [Readable stream cancellation](https://streams.spec.whatwg.org/#rs-default-reader-cancel)
+
+CSV decoding processes at most 64 KiB per slice and gives the browser a chance to handle user input during consecutive slices. XLSX import also yields between chunks during long reads. The documentation example previews the first 40 rows, cancels the previous import when a new file is selected, and keeps the last completed preview on cancellation.
+
 `readWorkbook` yields worksheet rows in workbook tab order. It resolves parts through the package and workbook relationships, including shared string tables stored at custom paths. Chart sheets have no rows. Stopping the iterator closes the active worksheet before another worksheet is opened. Passing an `AbortSignal` cancels the active stream and stops delivery of buffered rows. [SpreadsheetML workbook structure](https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document)
 
 The reader indexes ZIP metadata, keeps the shared string table for lookup, and decodes worksheet XML in chunks of at most 64 KiB. Reading compressed worksheets uses the browser's `DecompressionStream` with `deflate-raw`, available starting with Chrome 103, Firefox 113 and Safari 16.4. [Browser compatibility data](https://github.com/mdn/browser-compat-data/blob/main/api/DecompressionStream.json)

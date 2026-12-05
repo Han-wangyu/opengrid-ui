@@ -210,6 +210,109 @@ it('parses CSV by chunks across UTF-8, quotes and CRLF boundaries', async () => 
   await expect(collect(readCSV(new Blob(['a,b']), { signal: abort.signal }))).rejects.toThrow('stop reading');
 });
 
+it('stops a waiting CSV stream and releases its lock while cleanup is pending', async () => {
+  const cancel = new AbortController();
+  const started = deferred();
+  const cleaned = deferred();
+  const onCancel = vi.fn(() => cleaned.promise);
+  let input!: ReadableStreamDefaultController<Uint8Array>;
+  const chunks = new ReadableStream<Uint8Array>({
+    start(controller) { input = controller; },
+    pull() { started.resolve(); },
+    cancel: onCancel,
+  });
+  const outcome = readCSV(chunks, { signal: cancel.signal }).next().catch(error => error);
+  await started.promise;
+  const reason = new Error('Cancelled CSV stream');
+  cancel.abort(reason);
+  try {
+    expect(await beforeRelease(outcome)).toBe(reason);
+    expect(onCancel).toHaveBeenCalledWith(reason);
+    expect(chunks.locked).toBe(false);
+  } finally {
+    if (!onCancel.mock.calls.length) input.close();
+    cleaned.resolve();
+    await outcome;
+  }
+});
+
+it('closes a waiting CSV iterator without waiting for its next chunk or cleanup', async () => {
+  const cancel = new AbortController();
+  const started = deferred();
+  const pending = deferred<IteratorResult<Uint8Array>>();
+  const cleaned = deferred<IteratorResult<Uint8Array>>();
+  const close = vi.fn(() => cleaned.promise);
+  const chunks = { [Symbol.asyncIterator]: vi.fn(() => ({
+    next() { started.resolve(); return pending.promise; }, return: close,
+  })) };
+  const reason = new Error('Cancelled CSV iterator');
+  const outcome = readCSV(chunks, { signal: cancel.signal }).next().catch(error => error);
+  await started.promise;
+  cancel.abort(reason);
+  try {
+    expect(await beforeRelease(outcome)).toBe(reason);
+    expect(close).toHaveBeenCalledOnce();
+  } finally {
+    pending.resolve({ done: true, value: undefined });
+    cleaned.resolve({ done: true, value: undefined });
+    await outcome;
+  }
+  chunks[Symbol.asyncIterator].mockClear();
+  await expect(readCSV(chunks, { signal: cancel.signal }).next()).rejects.toBe(reason);
+  expect(chunks[Symbol.asyncIterator]).not.toHaveBeenCalled();
+});
+
+it('discards buffered CSV rows after cancellation and releases a stream on early return', async () => {
+  const cancel = new AbortController();
+  const reason = new Error('Stopped between rows');
+  const stop = vi.fn();
+  const buffered = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(strToU8('first\nsecond\nthird')); }, cancel: stop,
+  });
+  const rows = readCSV(buffered, { signal: cancel.signal });
+  expect(await rows.next()).toEqual({ value: ['first'], done: false });
+  cancel.abort(reason);
+  expect(stop).toHaveBeenCalledWith(reason);
+  expect(buffered.locked).toBe(false);
+  await expect(rows.next()).rejects.toBe(reason);
+
+  const close = vi.fn();
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) { controller.enqueue(strToU8('first\nsecond')); }, cancel: close,
+  });
+  const preview = readCSV(stream);
+  expect(await preview.next()).toEqual({ value: ['first'], done: false });
+  await preview.return(undefined);
+  expect(close).toHaveBeenCalledOnce();
+  expect(stream.locked).toBe(false);
+});
+
+it('rejects extra characters after a closing CSV quote across chunk boundaries', async () => {
+  async function* chunks() { yield strToU8('"amount"'); yield strToU8('USD,12'); }
+  await expect(collect(readCSV(chunks()))).rejects.toThrow('Unexpected character after a quoted CSV field');
+});
+
+it('yields to cancellation while parsing a large in-memory CSV chunk', async () => {
+  const abort = new AbortController();
+  const reason = new Error('Stop parsing');
+  const chunk = strToU8('invoice,\"账单𠮷\",325\r\n'.repeat(250_000));
+  async function* chunks() { yield chunk; }
+  const timer = setTimeout(() => abort.abort(reason), 0);
+  let count = 0;
+  async function read() {
+    for await (const row of readCSV(chunks(), { signal: abort.signal })) {
+      if (count === 0) expect(row).toEqual(['invoice', '账单𠮷', '325']);
+      count++;
+    }
+  }
+  try {
+    await expect(read()).rejects.toBe(reason);
+    expect(count).toBeLessThan(250_000);
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 it('writes spreadsheet escapes without losing text or mistaking literal tokens for escapes', async () => {
   const sheet = '账户\t_x0041_\n明细';
   const values = ['A\r\nB\t终🙂', '\u0000\u000b\u001f\uffff', '_x000D_x0041_ _x005f_', '𠮷 & <x>'];
