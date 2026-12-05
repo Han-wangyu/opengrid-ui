@@ -85,3 +85,43 @@ test('@m4 imports shared strings from an independently generated XLSX in the bro
   await expect(cells).toHaveCount(3);
   expect(await cells.allTextContents()).toEqual(['First\r\nSecond\t终🙂', 'literal _x000D_ and _x005F_', '账单𠮷']);
 });
+
+test('@m5 releases superseded file imports and previews only the current file', async ({ page }) => {
+  await page.addInitScript(() => {
+    const open = File.prototype.stream;
+    File.prototype.stream = function () {
+      if (this.name !== 'waiting.csv') return open.call(this);
+      return new ReadableStream<Uint8Array>({
+        pull() { document.documentElement.dataset.inputWaiting = 'true'; },
+        cancel() {
+          const root = document.documentElement;
+          root.dataset.inputWaiting = 'false';
+          root.dataset.inputsClosed = String(Number(root.dataset.inputsClosed ?? 0) + 1);
+        },
+      });
+    };
+  });
+  await page.goto('/docs/?lang=en');
+  await page.getByRole('tab', { name: 'Excel', exact: true }).click();
+  const file = page.getByLabel('Import CSV or XLSX');
+  const html = page.locator('html');
+  const stalled = { name: 'waiting.csv', mimeType: 'text/csv', buffer: Buffer.from('old\nOld preview') };
+  await file.setInputFiles(stalled);
+  await expect(html).toHaveAttribute('data-input-waiting', 'true');
+  await file.setInputFiles({ name: 'latest.csv', mimeType: 'text/csv', buffer: Buffer.from('Name,Total\r\nLumen,42') });
+  const grid = page.getByRole('grid', { name: 'Workbook' });
+  await expect(grid.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await expect(html).toHaveAttribute('data-inputs-closed', '1');
+
+  await file.setInputFiles(stalled);
+  await expect(html).toHaveAttribute('data-input-waiting', 'true');
+  await page.getByRole('button', { name: 'Cancel import' }).click();
+  await expect(html).toHaveAttribute('data-inputs-closed', '2');
+  await expect(grid.getByRole('gridcell', { name: 'Lumen' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await file.setInputFiles(stalled);
+  await expect(html).toHaveAttribute('data-input-waiting', 'true');
+  await page.getByRole('tab', { name: 'CRUD' }).click();
+  await expect(html).toHaveAttribute('data-inputs-closed', '3');
+});

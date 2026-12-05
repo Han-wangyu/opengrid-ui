@@ -2,6 +2,7 @@ import { SaxesParser } from 'saxes';
 import { unzipRaw } from 'unzipit';
 import type { ZipEntry } from 'unzipit';
 import type { CellValue } from '@opengrid-ui/core/engine';
+import { streamChunks, timeSlice, waitForWork } from '../engine/stream';
 import type { WorkbookReadRow } from './types';
 import { columnOffset, decodeSpreadsheetString } from './xml';
 
@@ -36,24 +37,16 @@ function valueText(parser: SaxesParser<{ xmlns: false }>) {
 
 async function* xmlChunks(entry: ZipEntry, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  const reader = (await entry.stream({ chunkSize: xmlChunkSize })).getReader();
+  const stream = await entry.stream({ chunkSize: xmlChunkSize });
   const decoder = new TextDecoder();
-  const cancel = () => reader.cancel().catch(() => {});
-  const abort = () => { void cancel(); };
-  signal?.addEventListener('abort', abort, { once: true });
-  try {
+  const pause = timeSlice();
+  for await (const value of streamChunks(stream, signal)) {
+    const turn = pause();
+    if (turn) await turn;
     signal?.throwIfAborted();
-    while (true) {
-      const { value, done } = await reader.read();
-      signal?.throwIfAborted();
-      yield decoder.decode(value, { stream: !done });
-      if (done) break;
-    }
-  } finally {
-    signal?.removeEventListener('abort', abort);
-    await cancel();
-    reader.releaseLock();
+    yield decoder.decode(value, { stream: true });
   }
+  yield decoder.decode();
 }
 
 async function parsePart(entry: ZipEntry, parser: Pick<SaxesParser, 'write' | 'close'>, signal?: AbortSignal) {
@@ -151,7 +144,7 @@ async function workbookTabs(entry: ZipEntry, signal?: AbortSignal) {
 
 export async function* readWorkbook(input: Blob, signal?: AbortSignal): AsyncGenerator<WorkbookReadRow> {
   signal?.throwIfAborted();
-  const { entries } = await unzipRaw(input);
+  const { entries } = await waitForWork(unzipRaw(input), signal);
   signal?.throwIfAborted();
   const parts = new Map(entries.map(entry => [entry.name, entry]));
   const rootLinks = await readRelationships(parts.get('_rels/.rels'), '', signal);

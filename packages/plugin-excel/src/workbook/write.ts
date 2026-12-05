@@ -1,6 +1,7 @@
 import { strToU8, Zip, ZipDeflate } from 'fflate';
 import type { CellValue } from '@opengrid-ui/core/engine';
 import type { WorkbookCell, WorkbookOptions, WorkbookSheet, WorkbookStyle } from './types';
+import { iterableChunks, timeSlice, waitForWork } from '../engine/stream';
 import { excelColumn, mainNS, officeNS, packageNS, spreadsheetString, styleXML, xml, xmlHeader } from './xml';
 
 const contentNS = 'http://schemas.openxmlformats.org/package/2006/content-types';
@@ -48,37 +49,6 @@ function validateSheets(sheets: readonly WorkbookSheet[]) {
   }
 }
 
-function waitForWork<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const cancel = () => reject(signal.reason);
-    if (signal.aborted) cancel();
-    else signal.addEventListener('abort', cancel, { once: true });
-    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
-  });
-}
-
-async function* readRows(rows: AsyncIterable<Row>, signal: AbortSignal) {
-  const iterator = rows[Symbol.asyncIterator]();
-  let done = false;
-  try {
-    while (true) {
-      signal.throwIfAborted();
-      const next = await waitForWork(iterator.next(), signal);
-      if (next.done) {
-        done = true;
-        return;
-      }
-      signal.throwIfAborted();
-      yield next.value;
-    }
-  } finally {
-    if (!done && iterator.return) {
-      const close = Promise.resolve().then(() => iterator.return?.());
-      await waitForWork(close, signal).catch(() => {});
-    }
-  }
-}
-
 export async function writeWorkbook(sheets: readonly WorkbookSheet[], options: WorkbookOptions = {}): Promise<Uint8Array> {
   options.signal?.throwIfAborted();
   validateSheets(sheets);
@@ -117,7 +87,7 @@ export async function writeWorkbook(sheets: readonly WorkbookSheet[], options: W
     const styleIds = new Map(entries.map(([name], index) => [name, index + 1]));
     for (const [name, contents] of Object.entries(xmlParts(sheets, entries.map(([, style]) => style)))) file(name)(contents, true);
     await flush();
-    let started = performance.now();
+    const pause = timeSlice();
     for (const [index, sheet] of sheets.entries()) {
       signal.throwIfAborted();
       const write = file(`xl/worksheets/sheet${index + 1}.xml`);
@@ -134,7 +104,7 @@ export async function writeWorkbook(sheets: readonly WorkbookSheet[], options: W
         }).join('')}</row>`;
       }
       for (const fields of sheet.headers ?? [sheet.columns.map(column => column.header)]) append(fields, true);
-      const rows = Symbol.asyncIterator in sheet.rows ? readRows(sheet.rows, signal) : sheet.rows;
+      const rows = Symbol.asyncIterator in sheet.rows ? iterableChunks(sheet.rows, signal) : sheet.rows;
       for await (const cells of rows) {
         signal.throwIfAborted();
         append(cells, false);
@@ -142,10 +112,10 @@ export async function writeWorkbook(sheets: readonly WorkbookSheet[], options: W
           write(buffer);
           buffer = '';
           await flush();
-          if (performance.now() - started >= 8) {
-            await new Promise<void>(resolve => setTimeout(resolve, 0));
+          const turn = pause();
+          if (turn) {
+            await turn;
             signal.throwIfAborted();
-            started = performance.now();
           }
         }
       }
