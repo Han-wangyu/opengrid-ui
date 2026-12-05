@@ -19,7 +19,7 @@ milestones:
     depends_on: [M2]
     status: verified
     gate: pnpm verify:m3
-    tasks: [ranges, tsv, tsv-empty-record-roundtrip, keyboard, edit-transactions, complete-edit-windows, history, worker-recovery, ime-e2e, edit-view-reuse, wasm-paste-and-ack-recovery, worker-selection-summaries, worker-recovery-snapshots, spreadsheet-intent-order, nested-spreadsheet-input-ownership, keyboard-row-reveal, master-detail-spreadsheet-rows, keyboard-focus-entry-and-return, keyboard-bulk-selection-focus, bounded-clipboard-copy, cross-window-pointer-gestures]
+    tasks: [ranges, tsv, tsv-empty-record-roundtrip, keyboard, edit-transactions, complete-edit-windows, history, worker-recovery, ime-e2e, edit-view-reuse, wasm-paste-and-ack-recovery, worker-selection-summaries, validated-selection-reads, worker-recovery-snapshots, spreadsheet-intent-order, nested-spreadsheet-input-ownership, keyboard-row-reveal, master-detail-spreadsheet-rows, keyboard-focus-entry-and-return, keyboard-bulk-selection-focus, bounded-clipboard-copy, cross-window-pointer-gestures]
   - id: M4
     depends_on: [M3]
     status: verified

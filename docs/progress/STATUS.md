@@ -434,3 +434,9 @@ The v0.1.49 packed host produced header-only CSV and XLSX files from a populated
 Three packed-host scenarios verify CSV and workbook contents beyond the mounted rows, stable exports across source and column changes, and retry after cancellation and short reads. The React 17–19 matrix and 48 related Chromium, Firefox and WebKit cases passed. [Export decision](../adr/0052-export-virtual-row-sources-in-windows.md)
 
 In a Chromium 159 load check, each format read 500,000 synthetic rows from a packed React 17 / Arco view in 977 windows. Reading the downloaded files back confirmed every row in display order.
+
+## Complete and cancellable selection reads
+
+The packed v0.1.50 status bar displayed a count of 11,999 for a 12,000-row selection after the source returned a short block. Superseded summaries, clipboard copies, and chart actions also left the source's pending request active. The status bar now shares the validated selection reader, and each operation supplies its abort signal to the row source.
+
+Six cases reproduce the short summary and missing cancellation signals against v0.1.50. The candidate passed 60 related Chromium, Firefox and WebKit checks, including the existing 14-million-cell Worker summaries and bounded 500,000-row copies and charts. [Selection read decision](../adr/0053-validate-and-cancel-spreadsheet-selection-reads.md)

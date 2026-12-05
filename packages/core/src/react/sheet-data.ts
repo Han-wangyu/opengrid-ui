@@ -25,8 +25,19 @@ function* selectionBlocks(query: ViewportRange, length: number): Iterable<Viewpo
   }
 }
 
-function assertWindowLength({ rowRange: [start, end] }: ViewportRange, rows: number, operation: 'Clipboard' | 'Selection' | 'Edit') {
+type SelectionRead = 'Clipboard' | 'Selection' | 'Summary';
+
+function assertWindowLength({ rowRange: [start, end] }: ViewportRange, rows: number, operation: SelectionRead | 'Edit') {
   if (rows !== end - start) throw new Error(`${operation} source returned ${rows} rows for [${start}, ${end})`);
+}
+
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(signal.reason);
+    if (signal.aborted) cancel();
+    else signal.addEventListener('abort', cancel, { once: true });
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
+  });
 }
 
 export function useSheetData<T>(props: GridProps<T>, columns: readonly string[], visualLength: number, order: SheetRowOrder | undefined) {
@@ -38,8 +49,8 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     return { rowRange: [range.top, range.bottom + 1], columnIds: columns.slice(range.left, range.right + 1) };
   }
 
-  async function read({ rowRange: [start, end], columnIds }: ViewportRange) {
-    if (props.source) return props.source.read(start, end, columnIds);
+  async function read({ rowRange: [start, end], columnIds }: ViewportRange, signal?: AbortSignal) {
+    if (props.source) return props.source.read(start, end, columnIds, signal);
     const rows = props.rows ?? [];
     if (order) {
       return Array.from({ length: end - start }, (_, offset) => {
@@ -53,7 +64,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     }));
   }
 
-  function selectionReader(signal: AbortSignal, operation: 'Clipboard' | 'Selection') {
+  function selectionReader(signal: AbortSignal, operation: SelectionRead) {
     let started = performance.now();
     return async (block: ViewportRange) => {
       signal.throwIfAborted();
@@ -62,11 +73,7 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
         signal.throwIfAborted();
         started = performance.now();
       }
-      const rows = await new Promise<readonly GridRow<T>[]>((resolve, reject) => {
-        const cancel = () => reject(signal.reason);
-        signal.addEventListener('abort', cancel, { once: true });
-        void read(block).then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
-      });
+      const rows = await untilAborted(read(block, signal), signal);
       signal.throwIfAborted();
       assertWindowLength(block, rows.length, operation);
       return rows;
@@ -108,20 +115,15 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
 
   async function summarize(ranges: readonly RangeBounds[], signal: AbortSignal) {
     const queries = ranges.map(range => selectionRange(dataBounds(range, order)));
-    if (options.statusBar === 'source' && props.source?.summarize) return props.source.summarize(queries);
+    if (options.statusBar === 'source' && props.source?.summarize) {
+      return untilAborted(props.source.summarize(queries, signal), signal);
+    }
 
     const stats = createRangeStats();
-    let started = performance.now();
+    const readBlock = selectionReader(signal, 'Summary');
     for (const query of queries) {
       for (const block of selectionBlocks(query, length)) {
-        if (signal.aborted) return;
-        if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
-          await new Promise<void>(resolve => setTimeout(resolve, 0));
-          if (signal.aborted) return;
-          started = performance.now();
-        }
-        const rows = await read(block);
-        if (signal.aborted) return;
+        const rows = await readBlock(block);
         for (const row of rows) for (const id of block.columnIds) stats.add(options.value(row.value, id));
       }
     }

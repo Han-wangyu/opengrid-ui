@@ -40,6 +40,7 @@ declare global {
     chartSelectionReads: [number, number][];
     releaseChartSelectionRead?: () => void;
     chartSelectionReadReleased: boolean;
+    chartSelectionAborts: number;
     chartActionsFinished: number;
   }
 }
@@ -50,11 +51,18 @@ export function ChartSelectionFixture({ mode }: { mode: string | null }) {
   const [error, setError] = useState('');
   const source = useMemo<GridRowSource<Account>>(() => ({
     length: mode === 'large' ? 500_000 : 12_000,
-    async read(start, end) {
+    async read(start, end, _ids, signal) {
       window.chartSelectionReads.push([start, end]);
       if (end - start > 1_000) {
         if (mode === 'held' && !window.releaseChartSelectionRead) {
-          await new Promise<void>(resolve => { window.releaseChartSelectionRead = resolve; });
+          await new Promise<void>(resolve => {
+            const abort = () => { window.chartSelectionAborts++; };
+            signal?.addEventListener('abort', abort, { once: true });
+            window.releaseChartSelectionRead = () => {
+              signal?.removeEventListener('abort', abort);
+              resolve();
+            };
+          });
           window.chartSelectionReadReleased = true;
         }
         if (mode !== 'held' && end - start > 8_192) throw new Error('Source rejected oversized chart read');

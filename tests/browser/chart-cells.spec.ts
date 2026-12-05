@@ -57,6 +57,7 @@ async function openChartFixture(page: Page, mode: string) {
   await page.addInitScript(() => {
     window.chartSelectionReads = [];
     window.chartSelectionReadReleased = false;
+    window.chartSelectionAborts = 0;
     window.chartActionsFinished = 0;
   });
   await page.goto(`/react17-arco262-ts4/dist/?chart-selection=${mode}`);
@@ -129,6 +130,7 @@ test('@m4 a new chart action supersedes a held selection read', async ({ page })
   });
   await expect(chart).toHaveText(latest);
   await expect.poll(() => page.evaluate(() => window.chartActionsFinished)).toBe(2);
+  expect(await page.evaluate(() => window.chartSelectionAborts)).toBe(1);
   await releaseChartRead(page);
   await expect(chart).toHaveText(latest);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -144,6 +146,7 @@ test('@m4 replacing the grid source drops a held chart result', async ({ page })
   await page.getByRole('button', { name: 'Replace chart source' }).click();
   await expect(page.getByText('Account 2-1', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.chartActionsFinished)).toBe(1);
+  expect(await page.evaluate(() => window.chartSelectionAborts)).toBe(1);
   expect(await page.evaluate(() => window.chartSelectionReadReleased)).toBe(false);
   await releaseChartRead(page);
   await expect(chart).toBeEmpty();
