@@ -390,3 +390,9 @@ Applying a patch Changeset on the v0.1.41 source advanced one public package and
 ## Column preference profiles
 
 Four cases reproduced preference leakage, premature writes and lost edits in the packed v0.1.42 React 17 host. A fifth case exercised a new grid instance opening a profile while the old instance was saving it. A key and storage adapter now have their own restore state and an ordered write queue. The grid flushes pending saves when leaving a restored profile. A failed restore leaves the preferences usable in memory. The new cases and existing CRUD and column-order cases passed 39 checks across Chromium, Firefox and WebKit. [Profile isolation decision](../adr/0046-isolate-column-preferences-by-profile.md)
+
+## Pro local numeric sorting
+
+ProGrid runs unfiltered single-column numeric sorts in its local Worker with stable radix ordering. The fast path keeps tie order for signed zeros, fractional values and infinities. Mixed values, NaN, filtered views and multiple sort columns use the general query comparison.
+
+The same React 17 / Arco production fixture alternated between v0.1.43 and the rebuilt Pro package on Apple M5 Pro with Chromium 159. Each run used ten measured events after one warm-up. Cold sort p95 went from 495–540 ms to 171–208 ms, and reverse sort p95 went from 544–562 ms to 62–77 ms. Both candidate runs met the 350 ms budget. [Raw measurements](../benchmarks/pro-local-numeric-sort.json)
