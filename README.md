@@ -16,8 +16,8 @@ GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 <!-- release-install -->
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.46
-npm install "$release/opengrid-ui-core-0.1.46.tgz" "$release/opengrid-ui-pro-0.1.46.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.47
+npm install "$release/opengrid-ui-core-0.1.47.tgz" "$release/opengrid-ui-pro-0.1.47.tgz"
 ```
 <!-- /release-install -->
 
