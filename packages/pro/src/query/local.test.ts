@@ -75,12 +75,26 @@ it('projects typed filters and sort keys into the same view and pages without re
 });
 
 it('keeps the input order of ties when sorting dense numeric columns in either direction', () => {
-  const score = Float64Array.of(-0, 0, 10, 10, -3);
+  const score = Float64Array.of(-0, 0, 10, 10, -3, 1 + Number.EPSILON, 1, -Number.MIN_VALUE, Infinity, -Infinity);
   const view = createLocalView();
   const run = (desc: boolean, projected: readonly (readonly [string, Float64Array])[]) => view({
     id: desc ? 2 : 1, length: score.length, columns: projected, pagination: defaults.pagination,
     plan: localPlan({ ...defaults, sorting: [{ id: 'score', desc }] }, () => 'digit'),
   }).rows;
-  expect(run(false, [['order:score', score]])).toEqual([4, 0, 1, 2, 3]);
-  expect(run(true, [])).toEqual([2, 3, 0, 1, 4]);
+  expect(run(false, [['order:score', score]])).toEqual([9, 4, 7, 0, 1, 6, 5, 2, 3, 8]);
+  expect(run(true, [])).toEqual([8, 2, 3, 5, 6, 0, 1, 7, 4, 9]);
+});
+
+it('keeps the regular sort behavior for a dense numeric column containing NaN', () => {
+  const values = [5, 1, NaN, 7, -1];
+  const view = createLocalView();
+  const rows = values.map(score => ({ score }));
+  const columns: ProColumn<typeof rows[number]>[] = [{ id: 'score', field: 'score' }];
+  for (const desc of [false, true]) {
+    const query = { ...defaults, sorting: [{ id: 'score', desc }] };
+    const plan = localPlan(query, () => 'digit');
+    const projected = desc ? [] : [['order:score', Float64Array.from(values)] as const];
+    const result = view({ id: Number(desc), length: rows.length, columns: projected, plan, pagination: defaults.pagination });
+    expect(result.rows.map(slot => rows[slot])).toEqual(localResult(rows, columns, query).rows);
+  }
 });

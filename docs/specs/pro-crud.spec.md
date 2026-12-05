@@ -60,6 +60,8 @@ Each block must contain the requested number of rows and the opened revision. A 
 
 With more than 5,000 local `rows`, Pro runs sorting and filtering in a browser Worker. It extracts the sort and filter columns through the schema accessors and renders the original row objects from the returned positions. Page changes reuse the computed view. An unfiltered, unsorted page uses a direct slice. Small datasets and browsers that cannot load the Worker use the same query rules in process. A supplied `request` or `source` uses its existing data path.
 
+An unfiltered sort by a single numeric column uses stable radix ordering. Equal values, including signed zeros, keep their input order in either direction. Mixed values, `NaN`, filters, and multiple sort columns use the general query comparison.
+
 Treat `rows` and `columns` as snapshots. Replacing either snapshot rebuilds local projections. Call `refresh()` after updating data in place or changing what an accessor reads from external state. Switching to a host-managed provider or unmounting the grid releases its Worker.
 
 ## Host-owned pages

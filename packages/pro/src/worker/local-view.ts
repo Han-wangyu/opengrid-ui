@@ -1,5 +1,6 @@
 import { fieldKey, localView } from '../query/local-plan';
 import type { LocalPlan } from '../query/local-plan';
+import { numericOrder } from './numeric-order';
 import type { LocalReply, LocalRequest, LocalValues } from './protocol';
 
 function samePlan(a: LocalPlan, b: LocalPlan): boolean {
@@ -22,11 +23,9 @@ export function createLocalView() {
   function order(plan: LocalPlan, length: number) {
     const first = plan.sorting[0];
     const numbers = first && columns.get(fieldKey(first.field));
-    if (first && plan.sorting.length === 1 && !plan.filters.length && numbers instanceof Float64Array && !numbers.some(Number.isNaN)) {
-      const index = new Uint32Array(length);
-      for (let slot = 0; slot < length; slot++) index[slot] = slot;
-      const direction = first.desc ? -1 : 1;
-      return index.sort((a, b) => direction * (numbers[a]! - numbers[b]!));
+    if (first && plan.sorting.length === 1 && !plan.filters.length && numbers instanceof Float64Array) {
+      const ordered = numericOrder(numbers, first.desc);
+      if (ordered) return ordered;
     }
     slots ??= Array.from({ length }, (_, slot) => slot);
     return localView(slots, plan, field => {
