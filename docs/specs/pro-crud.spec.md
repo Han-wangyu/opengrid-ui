@@ -12,6 +12,12 @@ Controlled fields emit change requests. A query intent that changes several cont
 
 Support column widths, visibility, pinning, order and density preferences, query history, and stable selected IDs across pages. Each adapter converts its native column type and reports unsupported fields.
 
+## Column preference profiles
+
+`persistence.key` and the storage adapter identify a column preference profile. Reuse the same adapter object while its storage target stays the same. A new profile opens with its own defaults while the storage read runs. The response fills untouched fields in that profile. Accepted controlled props determine their corresponding visible fields, and local edits made during the read take precedence over the saved values for those fields.
+
+Once restored, a profile saves edits after a short debounce. Changing the profile or unmounting flushes a pending save for the restored profile. Writes are ordered for the same key and adapter, and remounting a profile within the same grid waits for its earlier write before reading. Other profiles can load and save independently. If a read fails, `onError` receives the error and the grid uses in-memory preferences for that profile visit.
+
 ## Row selection
 
 Enable `selectable` and supply stable row IDs across the result set. Start with `defaultRowSelection` or control the keys with `rowSelection` and apply proposals from `onRowSelectionChange`. Provide `batchAlertRender({ ids, clear })` for actions on the full selection across pages. The batch clear action clears all keys.

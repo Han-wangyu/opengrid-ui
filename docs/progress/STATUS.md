@@ -386,3 +386,7 @@ The v0.1.40 CSV reader waited for a stalled source after cancellation and still 
 ## Release versioning
 
 Applying a patch Changeset on the v0.1.41 source advanced one public package and left both guides pointing at v0.1.41. `pnpm release:version` now applies the same Changesets plan to the nine public packages and sets the installation URLs from their shared version. An isolated patch and minor rehearsal applied the minor version to all nine, wrote the affected changelogs and left both private apps unchanged. A second invocation kept the same files. CI and release packaging reject version or guide drift. [Release versioning decision](../adr/0045-use-one-changesets-release-version.md)
+
+## Column preference profiles
+
+Four cases reproduced preference leakage, premature writes and lost edits in the packed v0.1.42 React 17 host. Each key and storage adapter now restores its own profile. The grid flushes pending saves when leaving a restored profile and waits for the previous write when returning to it. A failed restore leaves the preferences usable in memory. The new cases and existing CRUD and column-order cases passed 36 checks across Chromium, Firefox and WebKit. [Profile isolation decision](../adr/0046-isolate-column-preferences-by-profile.md)

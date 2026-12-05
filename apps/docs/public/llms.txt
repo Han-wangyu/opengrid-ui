@@ -102,6 +102,8 @@ React 17 and TypeScript 4 are supported targets alongside React 18 and 19. All p
 
 The [milestones](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/ROADMAP.md) define observable launch criteria. [Package contracts](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/specs/) and [decision records](https://github.com/Han-wangyu/opengrid-ui/tree/main/docs/adr/) define behavior and document changes.
 
+Pro assigns each column preference profile its own restore and edit state. Saves are ordered by storage adapter and key so revisiting a profile reads its committed settings. [Preference contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/pro-crud.spec.md#column-preference-profiles)
+
 One Changesets fixed group covers all nine public packages. The shared version drives the versioned installation links and the published tarballs. CI checks those links before a release can be packed. [Publishing procedure](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/releasing.md)
 
 The Excel plugin yields imported rows from byte streams and checks cancellation across reads and buffered rows. Its documentation example owns one import at a time and commits a preview when that import completes. [Import contract](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/excel.spec.md#streaming-import)
