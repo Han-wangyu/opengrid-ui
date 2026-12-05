@@ -40,6 +40,8 @@ The `patchCommit` bridge submits one transaction per spreadsheet action. It send
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. When the grid has expanded details, `rowIndices` provides each returned data row's zero-based visual index. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
 
+The selection read uses the same bounded windows as clipboard copy and resolves with the full snapshot after all windows arrive. A short or failed window rejects the read. A newer custom menu action, replacement of the grid's data view, or grid unmount ends a pending selection read. An ended read resolves to `undefined` while the source may still be processing its last request.
+
 ## Scroll benchmark
 
 `pnpm verify:bench` records Chromium's production-build scroll benchmark with the JavaScript Worker. The M4 and M5 gates also run the same 500,000-row scroll with the Rust/WASM Worker. Each pass starts from a sorted view and advances 36 pixels per animation frame. A 250 ms warm-up precedes the roughly two-second measurement.

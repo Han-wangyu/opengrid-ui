@@ -45,4 +45,6 @@ const contextMenu = [
 
 The category column is identified by its column ID and can appear anywhere in the rectangle. When it is absent, one-based visual row numbers provide the categories. Expanded details are skipped, so those numbers can have gaps. Non-numeric cells become gaps, and columns without numbers are omitted. The chart represents the data available at invocation, including acknowledged edits and rows outside the rendered viewport.
 
+The chart callback receives a complete selection after Core reads it in bounded windows. A superseded read or a changed data view releases the pending selection without publishing a chart. A failed or short window reports an error through `spreadsheet.onError`.
+
 Host components can consume `ChartRange` directly or call `attachChart(container, adapter, data)` and use the returned cleanup function when the chart changes or unmounts.

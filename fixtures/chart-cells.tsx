@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Grid } from '@opengrid-ui/core';
-import type { GridColumn } from '@opengrid-ui/core';
-import { Sparkline, conditionalStyle } from '@opengrid-ui/plugin-charts';
+import type { GridColumn, GridRowSource } from '@opengrid-ui/core';
+import { Sparkline, chartMenuItem, conditionalStyle } from '@opengrid-ui/plugin-charts';
+import type { ChartRange } from '@opengrid-ui/plugin-charts';
 
 const rows = [
   { label: 'Loss', change: -40 },
@@ -26,4 +27,67 @@ const columns: GridColumn<typeof rows[number]>[] = [
 
 export function ChartCellsFixture() {
   return <Grid label="Account charts" rows={rows} columns={columns} getRowId={row => row.label} height={210} />;
+}
+
+interface Account { name: string; amount: number }
+const chartColumns: GridColumn<Account>[] = [
+  { id: 'name', header: 'Account', value: row => row.name },
+  { id: 'amount', header: 'Amount', value: row => row.amount },
+];
+
+declare global {
+  interface Window {
+    chartSelectionReads: [number, number][];
+    releaseChartSelectionRead?: () => void;
+    chartSelectionReadReleased: boolean;
+    chartActionsFinished: number;
+  }
+}
+
+export function ChartSelectionFixture({ mode }: { mode: string | null }) {
+  const [revision, setRevision] = useState(1);
+  const [result, setResult] = useState('');
+  const [error, setError] = useState('');
+  const source = useMemo<GridRowSource<Account>>(() => ({
+    length: mode === 'large' ? 500_000 : 12_000,
+    async read(start, end) {
+      window.chartSelectionReads.push([start, end]);
+      if (end - start > 1_000) {
+        if (mode === 'held' && !window.releaseChartSelectionRead) {
+          await new Promise<void>(resolve => { window.releaseChartSelectionRead = resolve; });
+          window.chartSelectionReadReleased = true;
+        }
+        if (mode !== 'held' && end - start > 8_192) throw new Error('Source rejected oversized chart read');
+        if (mode === 'short' && start > 0) end--;
+      }
+      return Array.from({ length: end - start }, (_, offset) => {
+        const position = start + offset + 1;
+        return { id: position, value: { name: `Account ${revision}-${position}`, amount: position } };
+      });
+    },
+  }), [mode, revision]);
+  function chart(data: ChartRange) {
+    const amounts = data.series[0]?.values;
+    setResult(JSON.stringify({
+      count: data.categories.length, first: data.categories[0], last: data.categories.at(-1),
+      firstAmount: amounts?.[0], lastAmount: amounts?.at(-1),
+      sequential: amounts?.every((amount, index) => amount === Number(amounts[0]) + index),
+    }));
+  }
+  const chartItem = chartMenuItem({ label: 'Chart selection', categoryColumn: 'name', onChart: chart });
+  return <>
+    <button onClick={() => setRevision(2)}>Replace chart source</button>
+    <Grid label="Selectable accounts" source={source} columns={chartColumns} getRowId={row => row.name}
+      spreadsheet={{
+        value: (row, column) => column === 'name' ? row.name : row.amount,
+        commit: async () => ({ txId: 'fixture', revision: 0, inverse: [] }), statusBar: false,
+        onError: error => setError(String(error)),
+        contextMenu: [{ ...chartItem, async action(...args) {
+          try { await chartItem.action(...args); }
+          finally { window.chartActionsFinished++; }
+        } }],
+      }} />
+    <output aria-label="Chart result">{result}</output>
+    {error && <div role="alert">{error}</div>}
+  </>;
 }

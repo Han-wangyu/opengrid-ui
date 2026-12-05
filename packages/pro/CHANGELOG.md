@@ -1,5 +1,12 @@
 # @opengrid-ui/pro
 
+## 0.1.45
+
+### Patch Changes
+
+- Updated dependencies [cce29b5]
+  - @opengrid-ui/core@0.1.45
+
 ## 0.1.44
 
 ### Patch Changes

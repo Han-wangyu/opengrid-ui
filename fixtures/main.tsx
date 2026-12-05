@@ -11,7 +11,7 @@ import { SchemaSheetFixture } from './schema-sheet';
 import { EnterpriseFixture, FormulaChainFixture } from './enterprise';
 import { LocalWorkerFixture } from './local-worker';
 import { EngineScaleFixture } from './engine-scale';
-import { ChartCellsFixture } from './chart-cells';
+import { ChartCellsFixture, ChartSelectionFixture } from './chart-cells';
 import { NativePivotFixture } from './native-pivot';
 import { ColumnOrderFixture } from './column-order';
 import { RowOrderFixture } from './row-order';
@@ -69,6 +69,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('local-worker') ? <React.StrictMode><LocalWorkerFixture count={Number(flags.get('local-worker'))} /></React.StrictMode>
   : flags.has('engine-scale') ? <EngineScaleFixture volume={Number(flags.get('engine-scale'))} wasm={flags.get('backend') === 'wasm'} />
   : flags.has('chart-cells') ? <ChartCellsFixture />
+  : flags.has('chart-selection') ? <ChartSelectionFixture mode={flags.get('chart-selection')} />
   : flags.has('formula-chain') ? <FormulaChainFixture />
   : flags.has('native-pivot') ? <NativePivotFixture volume={Number(flags.get('native-pivot'))} acceleration={flags.get('pivot-backend') === 'js' ? 'js' : 'auto'} />
   : flags.has('nested-sheet') ? <NestedSheetFixture />
