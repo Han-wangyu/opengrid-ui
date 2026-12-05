@@ -30,9 +30,7 @@ export interface ServerOptions<T> {
   onTotal?(groupPath: readonly CellValue[], total: number): void;
 }
 
-type CacheOptions<T> = Pick<ServerOptions<T>, 'fetch' | 'blockSize' | 'maxBlocks' | 'onTotal'> & {
-  validate?(result: BlockResult<T>, request: BlockRequest): void;
-};
+type CacheOptions<T> = Omit<ServerOptions<T>, 'id'>;
 
 function snapshotQuery(query: ServerQuery): ServerQuery {
   return {
@@ -53,7 +51,7 @@ function untilAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 }
 
 export function createBlockCache<T>({
-  fetch, blockSize = 100, maxBlocks = 32, onTotal, validate,
+  fetch, blockSize = 100, maxBlocks = 32, onTotal,
 }: CacheOptions<T>, initialQuery: ServerQuery = {}) {
   if (!Number.isInteger(blockSize) || blockSize < 1 || !Number.isInteger(maxBlocks) || maxBlocks < 1) {
     throw new Error('Positive block size and cache limit are required');
@@ -127,11 +125,15 @@ export function createBlockCache<T>({
         return untilAbort(fetch(request), controller.signal);
       }).then(result => {
         check();
-        validate?.(result, request);
+        const { rows, total } = result;
+        const end = Math.min(total, request.range[1]);
+        if (!Number.isSafeInteger(total) || total < 0 || rows.length !== Math.max(0, end - start)) {
+          throw new Error('A server block must return its total and all available rows in the requested range');
+        }
         block.result = result;
         settled++;
         trim();
-        onTotal?.(request.groupPath, result.total);
+        onTotal?.(request.groupPath, total);
         return result;
       }).catch(error => {
         if (cache.get(key) === block) {
@@ -163,20 +165,29 @@ export function createServerRows<T>({ id, ...options }: ServerOptions<T>) {
   function source(length: number, groupPath: readonly CellValue[] = []): GridRowSource<T> {
     const epoch = version;
     const path = groupPath.slice();
+    function check(signal?: AbortSignal) {
+      if (epoch !== version) throw new Error('Server row source was superseded');
+      signal?.throwIfAborted();
+    }
     return {
       length,
-      async read(start, end, columns) {
-        if (epoch !== version) throw new Error('Server row source was superseded');
+      async read(start, end, columns, signal) {
+        check(signal);
+        end = Math.min(end, length);
+        if (start >= end) return [];
         const blockStart = Math.floor(start / blockSize) * blockSize;
         const pending: Promise<BlockResult<T>>[] = [];
-        for (let index = blockStart; index < Math.min(end, length); index += blockSize) {
-          pending.push(cache.read(path, index, columns));
+        for (let index = blockStart; index < end; index += blockSize) {
+          pending.push(cache.read(path, index, columns, undefined, signal));
         }
         const data = await Promise.all(pending);
-        return data.flatMap(({ rows }, index) => {
+        check(signal);
+        const rows = data.flatMap(({ rows }, index) => {
           const offset = blockStart + index * blockSize;
-          return rows.slice(Math.max(0, start - offset), Math.max(0, end - offset));
-        }).map(value => ({ id: id(value), value }));
+          return rows.slice(Math.max(0, start - offset), end - offset);
+        });
+        if (rows.length !== end - start) throw new Error('The requested server rows are unavailable');
+        return rows.map(value => ({ id: id(value), value }));
       },
     };
   }

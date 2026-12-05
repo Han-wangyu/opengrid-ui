@@ -31,11 +31,6 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
   let viewport = { projection: '', blocks: new Map<string, BlockResult<T>>() };
   const cache = createBlockCache({
     ...options,
-    validate({ rows, total }, { range: [start, end] }) {
-      if (!Number.isSafeInteger(total) || total < 0 || rows.length !== Math.max(0, Math.min(total, end) - start)) {
-        throw new Error('A server block must return its total and all available rows in the requested range');
-      }
-    },
     onTotal(path, total) {
       const branch = paths.get(JSON.stringify(path))!;
       if (branch.total !== total) {
@@ -157,8 +152,9 @@ export function createServerTree<T>({ id, group, ...options }: ServerTreeOptions
     return {
       source: {
         length, tree,
-        async read(start, end, columns) {
-          const rows = await load(start, end, columns, false);
+        async read(start, end, columns, signal) {
+          const rows = await load(start, end, columns, false, signal);
+          signal?.throwIfAborted();
           return rows.map(row => {
             if (!row) throw new Error('The requested server rows are unavailable');
             return row;

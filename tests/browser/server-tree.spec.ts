@@ -147,3 +147,66 @@ test('@m4 retries a failed branch and drops a late response from an earlier serv
   expect(sent.filter(request => request.query.filter)).toHaveLength(1);
   expect(sent.filter(request => request.query.filter)[0]?.query.groups).toEqual(['region', 'segment']);
 });
+
+function accounts([start, end]: Request['range']) {
+  return {
+    total: 8_192,
+    rows: Array.from({ length: end - start }, (_, index) => {
+      const number = start + index + 1;
+      return { id: String(number), name: `Account ${number}`, amount: number * 2 };
+    }),
+  };
+}
+
+test('@m4 rejects a short flat block without shifting account rows and retries the failed block', async ({ page }) => {
+  const starts: number[] = [];
+  await page.route(endpoint, async route => {
+    const { range } = route.request().postDataJSON() as Request;
+    const data = accounts(range);
+    if (range[0] === 0 && !starts.includes(0)) data.rows.shift();
+    starts.push(range[0]);
+    await route.fulfill({ json: data });
+  });
+  await page.goto('/react17-arco262-ts4/dist/?server-flat');
+  const grid = page.getByRole('grid', { name: 'Flat server accounts' });
+  await expect(page.getByRole('alert')).toContainText('Unable to read accounts');
+  await expect(grid.getByRole('gridcell', { name: 'Account 2', exact: true })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Retry accounts' }).click();
+  await expect(row(grid, 'Account 1')).toHaveAttribute('aria-rowindex', '2');
+  await expect(row(grid, 'Account 2')).toHaveAttribute('aria-rowindex', '3');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(starts.sort((a, b) => a - b)).toEqual([0, 0, 128, 256]);
+});
+
+test('@m4 releases abandoned flat requests in a selectable ProGrid and preserves projected data', async ({ page }) => {
+  const first = gate();
+  const held = gate();
+  const requests: Request[] = [];
+  await page.route(endpoint, async route => {
+    const request = route.request().postDataJSON() as Request;
+    requests.push(request);
+    if (request.range[0] === 0) {
+      first.release();
+      await held.ready;
+      return;
+    }
+    await route.fulfill({ json: accounts(request.range) });
+  });
+  await page.goto('/react17-arco262-ts4/dist/?server-flat=selectable');
+  await first.ready;
+  const grid = page.getByRole('grid', { name: 'Flat server accounts' });
+  try {
+    await Promise.all([
+      page.waitForEvent('requestfailed', { timeout: 5_000, predicate: request => request.url().endsWith('/__opengrid/server-tree')
+        && (request.postDataJSON() as Request).range[0] === 0 }),
+      page.getByRole('button', { name: 'Last account' }).click(),
+    ]);
+  } finally {
+    held.release();
+  }
+  await expect(row(grid, 'Account 8192')).toHaveAttribute('aria-rowindex', '8193');
+  expect(requests.every(request => request.columns.join() === 'name,amount')).toBe(true);
+  await expect(grid.getByRole('columnheader').getByRole('checkbox')).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

@@ -53,10 +53,18 @@ export function Accounts() {
 
 The `group` accessor returns a stable JSON scalar for a group and `undefined` for a leaf. It receives the parent path as a second argument. Keys are unique among sibling groups, and leaf IDs are unique within their path. Keep row order consistent across blocks and projections for each query.
 
+Both server models validate the total and block length before caching rows or publishing totals. Flat reads can retry a malformed block while reusing successful neighbors. Tree viewports keep their aligned slots and show the affected branch's retry action.
+
 Keep the provider and accessors stable while the result set is current. When the query's JSON changes, the hook starts a fresh view and discards late replies. Each view captures its query and each block request captures its projection. Call `refresh()` to reload the captured query. The model coalesces requests by path, range and projection. `blockSize` defaults to 100 and `maxBlocks` defaults to 32 settled cache entries. The current viewport keeps its own block references so loaded siblings can stay visible during layout changes even with a small cache.
 
 Expanding a group with an unknown total reserves one position until its first block arrives. Empty results remove that position. Collapsing a group hides its descendants, and reopening restores remembered nested expansion. Group controls announce expansion and loading, and offer a retry on the affected row. A failed block waits for a retry while successful siblings stay visible.
 
 Core supplies an abort signal for each tree viewport read. A scroll or fold releases blocks that leave the viewport and cancels pending requests once their last reader leaves. Overlapping viewports and direct readers share in-flight blocks. Cancelled reads can return empty slots promptly, even when the provider ignores cancellation and responds later. Completed blocks remain available for normal cache reuse.
 
-For imperative integration, `createServerTree(options, query)` exposes `getSnapshot`, `subscribe`, `setQuery`, `retry`, `refresh` and `dispose`. Applying a query again refreshes its blocks. The flat `createServerRows` API serves callers that manage group navigation themselves.
+For imperative integration, `createServerTree(options, query)` exposes `getSnapshot`, `subscribe`, `setQuery`, `retry`, `refresh` and `dispose`. Applying a query again refreshes its blocks.
+
+## Flat server rows
+
+`createServerRows(options)` serves callers that manage group navigation themselves. Pass a row count and optional group path to `source(length, groupPath)`. Reads are clipped to that source length and either return an entire requested window or reject. Pass a new source with the latest length when `onTotal` reports that the server's result has changed. A new read reuses valid cached blocks and fetches any missing blocks again.
+
+Flat viewport reads and direct reads with a signal release blocks on cancellation. Overlapping readers share pending blocks until the last reader leaves. Late replies from abandoned blocks leave the cache and reported totals alone. Call `invalidate(query)` to expire previous sources and capture a new query.

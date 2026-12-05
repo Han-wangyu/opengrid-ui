@@ -414,3 +414,9 @@ The browser scenarios reproduce the partial-commit regression with both Workers 
 The packed v0.1.46 ProGrid wrote pasted numbers as strings into blank money cells, stored option labels in place of option values, and skipped custom value types when parsing the clipboard. Paste now uses the target column's parser and validates the resulting scalar patches before committing.
 
 Three packed-host regressions verify numeric and option types, open date ranges and UTC timestamps, and a registered parser. Invalid fields leave the batch and undo history intact. The related 24 browser checks passed across Chromium, Firefox and WebKit. [Clipboard value decision](../adr/0049-apply-column-schema-to-clipboard-values.md)
+
+## Flat server windows
+
+The packed v0.1.47 host displayed the second account in the first position after a short server block. A selectable ProGrid also kept fetching an abandoned viewport after a jump to the last row. The shared cache now rejects malformed blocks before publishing totals, and flat sources return complete windows. Viewport cancellation releases unused blocks while allowing overlapping readers to finish.
+
+Four focused unit cases cover malformed blocks, source bounds, changed totals, and shared cancellation. They passed with Node and Bun 1.4.4. The React 17–19 packaged matrix and 48 related Chromium, Firefox and WebKit checks passed, including retrying only the failed block and loading the final account after cancellation. [Flat server window decision](../adr/0050-keep-flat-server-windows-complete-and-cancellable.md)
