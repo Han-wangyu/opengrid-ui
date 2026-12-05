@@ -44,7 +44,7 @@ export interface GridTreeViewport<T> {
 export interface GridRowSource<T> {
   length: number;
   read(start: number, end: number, columnIds: readonly string[], signal?: AbortSignal): Promise<readonly GridRow<T>[]>;
-  summarize?(ranges: readonly ViewportRange[]): Promise<RangeStats>;
+  summarize?(ranges: readonly ViewportRange[], signal?: AbortSignal): Promise<RangeStats>;
   tree?: GridTreeViewport<T>;
 }
 

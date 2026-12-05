@@ -15,8 +15,8 @@ npm install @opengrid-ui/core @opengrid-ui/pro
 GitHub Releases also provides versioned tarballs with SHA-256 checksums.
 
 ```sh
-release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.50
-npm install "$release/opengrid-ui-core-0.1.50.tgz" "$release/opengrid-ui-pro-0.1.50.tgz"
+release=https://github.com/Han-wangyu/opengrid-ui/releases/download/v0.1.51
+npm install "$release/opengrid-ui-core-0.1.51.tgz" "$release/opengrid-ui-pro-0.1.51.tgz"
 ```
 
 ```tsx
@@ -156,7 +156,7 @@ Spreadsheet mode adds a coordinate selection model and an on-demand cell editor.
 
 The [compute protocol](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/wasm-protocol.spec.md) reuses the row order when a view's definition and dependencies remain current. Spreadsheet actions bridge to one edit transaction, and recovery retries an interrupted edit with its original transaction ID.
 
-[Selection summaries](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/core-engine.spec.md#selection-summaries) run against Worker views when the spreadsheet uses raw source values. Sheets with custom value projections read bounded blocks and yield between batches of main-thread work.
+[Selection summaries](https://github.com/Han-wangyu/opengrid-ui/blob/main/docs/specs/core-engine.spec.md#selection-summaries) run against Worker views when the spreadsheet uses raw source values. Sheets with custom value projections use the same cancellable and validated windows as copy and chart actions. Both summary paths pass the selection lifetime to the source.
 
 Enterprise features are explicit imports. Core supports pinned rows, dynamic heights, local cell spans, row drag, trees and nested details. Each nested grid handles its own spreadsheet input. The pivot plugin owns grouping, aggregation, filters and server-side blocks. The Excel plugin indexes the ZIP directory and streams worksheet parts in workbook tab order. Its writer flushes compressed batches against sink backpressure and observes cancellation while waiting on rows or writes. The Charts plugin renders inline sparklines and conditional formats and maps a Core spreadsheet selection to a chart adapter's series and categories. The Rust worker shares the JS transaction and viewport contract while providing native numeric sorting, filters and aggregates.
 

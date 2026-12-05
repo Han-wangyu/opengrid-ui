@@ -140,3 +140,25 @@ test('@m3 a short clipboard block rejects the write before returning any data', 
   const result = await page.evaluate(() => ({ samples: window.clipboardSamples, windows: window.copiedWindows }));
   expect(result).toEqual({ samples: [], windows: [[0, 4096], [4096, 8192]] });
 });
+
+test('@m3 a new copy cancels an abandoned row-source window', async ({ page }) => {
+  await observeCopy(page);
+  await page.goto('/react17-arco262-ts4/dist/?selection-source=copy');
+  const grid = page.getByRole('grid', { name: 'Source selection' });
+  await expect(grid.getByRole('gridcell', { name: '1', exact: true })).toBeVisible();
+  await grid.focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Copy' }).click();
+  await expect.poll(() => page.evaluate(() => typeof window.selectionSourceTrace.release)).toBe('function');
+  await grid.getByRole('gridcell', { name: '2', exact: true }).click();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Copy' }).click();
+  await expect.poll(() => page.evaluate(() => window.clipboardSamples)).toEqual([
+    { rows: 1, first: '2', last: '2', inOrder: true },
+  ]);
+  expect(await page.evaluate(() => window.selectionSourceTrace.aborts)).toBe(1);
+  await page.evaluate(() => window.selectionSourceTrace.release!());
+  await expect.poll(() => page.evaluate(() => window.clipboardFailures)).toBe(1);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

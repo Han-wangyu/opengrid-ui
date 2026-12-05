@@ -96,3 +96,45 @@ for (const engine of ['js', 'wasm']) {
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 }
+
+async function openSourceSummary(page: Page, mode: string) {
+  await page.goto(`/react17-arco262-ts4/dist/?selection-source=${mode}`);
+  const grid = page.getByRole('grid', { name: 'Source selection' });
+  await expect(grid.getByRole('gridcell', { name: '1', exact: true })).toBeVisible();
+  await grid.focus();
+  return { grid, status: page.locator('.og-sheet-status') };
+}
+
+test('@m3 rejects an incomplete status-bar window and summarizes the next selection', async ({ page }) => {
+  const { grid, status } = await openSourceSummary(page, 'short');
+  await page.keyboard.press('Control+a');
+  await expect(page.getByRole('alert')).toContainText('Summary source returned 4095 rows for [4096, 8192)');
+  await expect(status).toHaveCount(0);
+  await grid.getByRole('gridcell', { name: '2', exact: true }).click();
+  await expect(status.getByText('Count 1', { exact: true })).toBeVisible();
+  await expect(status.getByText('Sum 2', { exact: true })).toBeVisible();
+});
+
+for (const mode of ['held', 'delegated']) {
+  test(`@m3 cancels a superseded ${mode} source summary`, async ({ page }) => {
+    const { grid, status } = await openSourceSummary(page, mode);
+    await page.keyboard.press('Control+a');
+    await expect.poll(() => page.evaluate(() => typeof window.selectionSourceTrace.release)).toBe('function');
+    await grid.getByRole('gridcell', { name: '2', exact: true }).click();
+    await expect(status.getByText('Sum 2', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.selectionSourceTrace.aborts)).toBe(1);
+    if (mode === 'delegated') {
+      expect(await page.evaluate(() => window.selectionSourceTrace.summaries)).toEqual([
+        [{ rowRange: [0, 12_000], columnIds: ['value'] }], [{ rowRange: [1, 2], columnIds: ['value'] }],
+      ]);
+    }
+    await page.evaluate(async () => {
+      window.selectionSourceTrace.release!();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    expect(await page.evaluate(() => window.selectionSourceTrace.released)).toBe(true);
+    await expect(status.getByText('Count 1', { exact: true })).toBeVisible();
+    await expect(status.getByText('Sum 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+}

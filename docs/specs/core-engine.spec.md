@@ -40,13 +40,13 @@ Hold a selection drag or fill handle near a body edge to scroll across virtual r
 
 An expanded detail occupies a visual row in its parent. Parent spreadsheet navigation skips the detail. Copy, paste, fill and the status bar use the data rows covered by the range in their display order. Each pasted line advances one data row. Public cell coordinates and `aria-rowindex` retain their visual positions.
 
-Copy reads and encodes selected ranges in order, with one data window in flight per copy. Window sizes use up to 4,096 rows and target 32,768 cells. The browser receives one plain-text clipboard item after all windows arrive. The same row source and column IDs serve the entire copy. A short window or a failed read rejects the write. Starting another copy supersedes earlier work.
+Copy reads and encodes selected ranges in order, with one data window in flight per copy. Window sizes use up to 4,096 rows and target 32,768 cells. The browser receives one plain-text clipboard item after all windows arrive. The same row source and column IDs serve the entire copy. A short window or a failed read rejects the write. Starting another copy aborts the signal for the earlier copy's source read.
 
 The `patchCommit` bridge submits one transaction per spreadsheet action. It sends edits of at least 128 cells as columnar patches. On a single typed numeric column, the JavaScript sort can reuse a dense projection of edited values. The projection holds one column per dataset and preserves the original input buffers.
 
 Spreadsheet context menu actions can call `context.readSelection()` to read the selected rectangle containing the clicked cell. The snapshot includes its bounds, column IDs in display order, and scalar cell values. When the grid has expanded details, `rowIndices` provides each returned data row's zero-based visual index. Core reads the active row source so offscreen rows and authoritative edits are included. The Charts plugin uses this contract to generate chart data without coupling Core to a chart library.
 
-The selection read uses the same bounded windows as clipboard copy and resolves with the full snapshot after all windows arrive. A short or failed window rejects the read. A newer custom menu action, replacement of the grid's data view, or grid unmount ends a pending selection read. An ended read resolves to `undefined` while the source may still be processing its last request.
+The selection read uses the same bounded windows as clipboard copy and resolves with the full snapshot after all windows arrive. A short or failed window rejects the read. A newer custom menu action, replacement of the grid's data view, or grid unmount aborts the source signal and resolves the previous selection read to `undefined`.
 
 ## Scroll benchmark
 
@@ -58,9 +58,9 @@ The gate requires a complete trace with heap samples, 58 fps or more, zero blank
 
 ## Selection summaries
 
-The spreadsheet status bar computes Count, Sum, Average, Min, and Max for the selected rectangles. By default it reads bounded blocks and applies `spreadsheet.value` to preserve custom projections. Overlapping rectangles contribute once per occurrence, and changing the selection discards pending results for the previous selection.
+The spreadsheet status bar computes Count, Sum, Average, Min, and Max for the selected rectangles. By default it reads bounded blocks, verifies their lengths, and applies `spreadsheet.value` to preserve custom projections. A short or failed read reports through `spreadsheet.onError`. Overlapping rectangles contribute once per occurrence. Changing the selection aborts the previous read and discards its late response.
 
-Set `spreadsheet.statusBar` to `'source'` when the source's raw cells agree with `spreadsheet.value`. With `computedSource` and a built-in Worker, the summary reads the current view and returns five scalars. A custom source can implement `summarize` with the same half-open ranges and column order. Sources without that method use the bounded block path. Pass `false` to hide the status bar.
+Set `spreadsheet.statusBar` to `'source'` when the source's raw cells agree with `spreadsheet.value`. With `computedSource` and a built-in Worker, the summary reads the current view and returns five scalars. A custom source can implement `summarize` with the same half-open ranges and column order. Its optional second argument is the selection's `AbortSignal`. Sources without that method use the bounded block path. Pass `false` to hide the status bar.
 
 ## Server tree windows
 

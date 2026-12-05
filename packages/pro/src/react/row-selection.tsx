@@ -21,9 +21,9 @@ function selectionSource<T>(source: GridRowSource<T>): GridRowSource<T> {
   return {
     get length() { return source.length; },
     read: (start, end, ids, signal) => source.read(start, end, dataColumns(ids), signal),
-    ...(summarize && { summarize: ranges => summarize.call(source, ranges.map(range => ({
+    ...(summarize && { summarize: (ranges, signal) => summarize.call(source, ranges.map(range => ({
       ...range, columnIds: dataColumns(range.columnIds),
-    }))) }),
+    })), signal) }),
     ...(tree && { tree: {
       peek: (start, end, ids) => tree.peek(start, end, dataColumns(ids)),
       read: (start, end, ids, signal) => tree.read(start, end, dataColumns(ids), signal),
