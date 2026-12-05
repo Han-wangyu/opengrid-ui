@@ -49,35 +49,52 @@ export function useSheetData<T>(props: GridProps<T>, columns: readonly string[],
     }));
   }
 
-  async function snapshot(range: RangeBounds): Promise<CellSelectionSnapshot> {
+  function selectionReader(signal: AbortSignal, operation: 'Clipboard' | 'Selection') {
+    let started = performance.now();
+    return async (block: ViewportRange) => {
+      signal.throwIfAborted();
+      if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
+        await new Promise<void>(resolve => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+        started = performance.now();
+      }
+      const rows = await new Promise<readonly GridRow<T>[]>((resolve, reject) => {
+        const cancel = () => reject(signal.reason);
+        signal.addEventListener('abort', cancel, { once: true });
+        void read(block).then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel));
+      });
+      signal.throwIfAborted();
+      const [start, end] = block.rowRange;
+      if (rows.length !== end - start) throw new Error(`${operation} source returned ${rows.length} rows for [${start}, ${end})`);
+      return rows;
+    };
+  }
+
+  async function snapshot(range: RangeBounds, signal: AbortSignal): Promise<CellSelectionSnapshot> {
     const projected = dataBounds(range, order);
     const query = selectionRange(projected);
-    const rows = await read(query);
-    return {
-      range, columnIds: query.columnIds,
-      values: rows.map(row => query.columnIds.map(id => options.value(row.value, id))),
-      ...(order && { rowIndices: rows.map((_, index) => order.at(projected.top + index)) }),
-    };
+    const readBlock = selectionReader(signal, 'Selection');
+    const values: CellValue[][] = [];
+    const rowIndices: number[] | undefined = order ? [] : undefined;
+    for (const block of selectionBlocks(query, length)) {
+      const rows = await readBlock(block);
+      for (const [offset, row] of rows.entries()) {
+        values.push(query.columnIds.map(id => options.value(row.value, id)));
+        if (order && rowIndices) rowIndices.push(order.at(block.rowRange[0] + offset));
+      }
+    }
+    return { range, columnIds: query.columnIds, values, ...(rowIndices && { rowIndices }) };
   }
 
   async function clipboardText(ranges: readonly RangeBounds[], signal: AbortSignal) {
     const chunks: string[] = [];
-    let started = performance.now();
+    const readBlock = selectionReader(signal, 'Clipboard');
     for (const [index, range] of ranges.entries()) {
       if (index) chunks.push('\r\n\r\n');
       let hasRows = false;
       const query = selectionRange(dataBounds(range, order));
       for (const block of selectionBlocks(query, length)) {
-        signal.throwIfAborted();
-        if (performance.now() - started >= SELECTION_MAIN_THREAD_MS) {
-          await new Promise<void>(resolve => setTimeout(resolve, 0));
-          signal.throwIfAborted();
-          started = performance.now();
-        }
-        const rows = await read(block);
-        signal.throwIfAborted();
-        const [start, end] = block.rowRange;
-        if (rows.length !== end - start) throw new Error(`Clipboard source returned ${rows.length} rows for [${start}, ${end})`);
+        const rows = await readBlock(block);
         if (hasRows) chunks.push('\r\n');
         chunks.push(formatTSV(rows.map(row => query.columnIds.map(id => options.value(row.value, id)))));
         hasRows = true;

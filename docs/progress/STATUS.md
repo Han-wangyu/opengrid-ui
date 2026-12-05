@@ -396,3 +396,9 @@ Four cases reproduced preference leakage, premature writes and lost edits in the
 ProGrid runs unfiltered single-column numeric sorts in its local Worker with stable radix ordering. The fast path keeps tie order for signed zeros, fractional values and infinities. Mixed values, NaN, filtered views and multiple sort columns use the general query comparison.
 
 The same React 17 / Arco production fixture alternated between v0.1.43 and the rebuilt Pro package on Apple M5 Pro with Chromium 159. Each run used ten measured events after one warm-up. Cold sort p95 went from 495–540 ms to 171–208 ms, and reverse sort p95 went from 544–562 ms to 62–77 ms. Both candidate runs met the 350 ms budget. [Raw measurements](../benchmarks/pro-local-numeric-sort.json)
+
+## Bounded chart selection reads
+
+The v0.1.44 chart menu requested the full selected range in one source call. Slow reads also replaced the chart after a newer action or a source change. The selection snapshot now uses the clipboard window reader, rejects short windows, and can finish cancellation while the source is still processing a request.
+
+The packed React 17 host charts 500,000 rows across 123 windows, validates both series endpoints, and checks short reads and held results. The four new cases and related chart and clipboard scenarios passed across Chromium, Firefox, and WebKit. [Selection read decision](../adr/0047-read-chart-selections-in-bounded-windows.md)

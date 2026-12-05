@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const fixture = '/react17-arco262-ts4/dist/?chart-cells';
 const white = [255, 255, 255];
@@ -51,4 +51,102 @@ test('@m4 paints isolated sparkline points and leaves real gaps in a packed host
 
   const bars = row.getByRole('img', { name: 'Bar history' }).locator('rect');
   expect(await bars.evaluateAll(rects => rects.map(rect => rect.getAttribute('height')))).toEqual(['12', '12', '0']);
+});
+
+async function openChartFixture(page: Page, mode: string) {
+  await page.addInitScript(() => {
+    window.chartSelectionReads = [];
+    window.chartSelectionReadReleased = false;
+    window.chartActionsFinished = 0;
+  });
+  await page.goto(`/react17-arco262-ts4/dist/?chart-selection=${mode}`);
+  const grid = page.getByRole('grid', { name: 'Selectable accounts' });
+  await expect(grid.getByText('Account 1-1', { exact: true })).toBeVisible();
+  await grid.focus();
+  return page.getByRole('status', { name: 'Chart result' });
+}
+
+async function chartSelection(page: Page) {
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Chart selection' }).click();
+}
+
+function chartWindows(page: Page) {
+  return page.evaluate(() => window.chartSelectionReads.filter(([start, end]) => end - start > 1_000 || start >= 4096));
+}
+
+async function releaseChartRead(page: Page) {
+  await page.evaluate(async () => {
+    window.releaseChartSelectionRead!();
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  expect(await page.evaluate(() => window.chartSelectionReadReleased)).toBe(true);
+}
+
+test('@m4 charts a 500,000-row selection through bounded reads', async ({ page }) => {
+  const chart = await openChartFixture(page, 'large');
+  await page.keyboard.press('Control+a');
+  await chartSelection(page);
+  await expect(chart).toHaveText(JSON.stringify({
+    count: 500_000, first: 'Account 1-1', last: 'Account 1-500000', firstAmount: 1, lastAmount: 500_000, sequential: true,
+  }));
+  const reads = await chartWindows(page);
+  expect(reads).toHaveLength(123);
+  expect(reads[0]).toEqual([0, 4096]);
+  expect(reads.at(-1)?.[1]).toBe(500_000);
+  for (const [index, [start, end]] of reads.entries()) {
+    expect(start).toBe(index === 0 ? 0 : reads[index - 1]![1]);
+    expect(end - start).toBeLessThanOrEqual(4096);
+  }
+});
+
+test('@m4 a short chart read leaves the previous chart unchanged', async ({ page }) => {
+  const chart = await openChartFixture(page, 'short');
+  await page.keyboard.press('Shift+Space');
+  await chartSelection(page);
+  const previous = JSON.stringify({
+    count: 1, first: 'Account 1-1', last: 'Account 1-1', firstAmount: 1, lastAmount: 1, sequential: true,
+  });
+  await expect(chart).toHaveText(previous);
+  await page.keyboard.press('Control+a');
+  await chartSelection(page);
+  await expect(page.getByRole('alert')).toContainText('Selection source returned 4095 rows for [4096, 8192)');
+  await expect(chart).toHaveText(previous);
+  expect(await chartWindows(page)).toEqual([[0, 4096], [4096, 8192]]);
+});
+
+test('@m4 a new chart action supersedes a held selection read', async ({ page }) => {
+  const chart = await openChartFixture(page, 'held');
+  await page.keyboard.press('Control+a');
+  await chartSelection(page);
+  await expect.poll(() => page.evaluate(() => typeof window.releaseChartSelectionRead)).toBe('function');
+
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Shift+Space');
+  await chartSelection(page);
+  const latest = JSON.stringify({
+    count: 1, first: 'Account 1-2', last: 'Account 1-2', firstAmount: 2, lastAmount: 2, sequential: true,
+  });
+  await expect(chart).toHaveText(latest);
+  await expect.poll(() => page.evaluate(() => window.chartActionsFinished)).toBe(2);
+  await releaseChartRead(page);
+  await expect(chart).toHaveText(latest);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await chartWindows(page)).toEqual([[0, 4096]]);
+});
+
+test('@m4 replacing the grid source drops a held chart result', async ({ page }) => {
+  const chart = await openChartFixture(page, 'held');
+  await page.keyboard.press('Control+a');
+  await chartSelection(page);
+  await expect.poll(() => page.evaluate(() => typeof window.releaseChartSelectionRead)).toBe('function');
+
+  await page.getByRole('button', { name: 'Replace chart source' }).click();
+  await expect(page.getByText('Account 2-1', { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.chartActionsFinished)).toBe(1);
+  expect(await page.evaluate(() => window.chartSelectionReadReleased)).toBe(false);
+  await releaseChartRead(page);
+  await expect(chart).toBeEmpty();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await chartWindows(page)).toEqual([[0, 4096]]);
 });

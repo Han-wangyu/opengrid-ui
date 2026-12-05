@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent, SyntheticEvent } from 'react';
 import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
@@ -61,10 +61,13 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const [stats, setStats] = useState<RangeStats>();
   const [menu, setMenu] = useState<{ point: CellPoint; x: number; y: number }>();
   const menuElement = useRef<HTMLDivElement>(null);
+  const menuRead = useRef<AbortController>();
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
   const report = (error: unknown) => options?.onError?.(error);
   const writeClipboard = useSheetClipboard(report);
+
+  useLayoutEffect(() => () => menuRead.current?.abort(), [props.source, props.rows, viewport.columns, viewport.rows, sheetRows]);
 
   function set(next: readonly CellRange[], point?: CellPoint) {
     preserveFocus(next[next.length - 1], point);
@@ -276,9 +279,20 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   function runMenuAction(action: SheetMenuItem, point: CellPoint) {
     const range = ranges.reduce<RangeBounds | undefined>((last, candidate) =>
       pointIn(candidate, point.row, point.column) ? candidate : last, undefined);
+    menuRead.current?.abort();
+    const read = new AbortController();
+    menuRead.current = read;
     try {
       void Promise.resolve(action.action(point, selections, {
-        readSelection: async () => range && data.snapshot(range),
+        async readSelection() {
+          if (!range || read.signal.aborted) return;
+          try {
+            const snapshot = await data.snapshot(range, read.signal);
+            if (!read.signal.aborted) return snapshot;
+          } catch (error) {
+            if (!read.signal.aborted) throw error;
+          }
+        },
       })).catch(report);
     } catch (error) {
       report(error);
