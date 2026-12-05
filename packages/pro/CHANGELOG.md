@@ -1,5 +1,12 @@
 # @opengrid-ui/pro
 
+## 0.1.43
+
+### Patch Changes
+
+- 8c26b49: Keep column preferences isolated when a grid switches storage keys or adapters. Preserve pending saves when leaving a restored profile, and keep the controls usable in memory when storage cannot be read.
+  - @opengrid-ui/core@0.1.43
+
 ## 0.1.42
 
 ### Patch Changes

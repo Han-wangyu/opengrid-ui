@@ -1,5 +1,12 @@
 # @opengrid-ui/arco
 
+## 0.1.43
+
+### Patch Changes
+
+- Updated dependencies [8c26b49]
+  - @opengrid-ui/pro@0.1.43
+
 ## 0.1.42
 
 ### Patch Changes

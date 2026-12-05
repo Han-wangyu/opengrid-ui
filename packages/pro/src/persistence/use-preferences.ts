@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { createStore, useGridStore } from '@opengrid-ui/core';
 import { emptyPreferences, localPreferenceStorage } from './preferences';
-import type { ColumnPreferences, PersistenceOptions } from './preferences';
+import type { ColumnPreferences, PersistenceOptions, PreferenceStorage } from './preferences';
 
-type Change = <K extends keyof ColumnPreferences>(key: K, value: ColumnPreferences[K]) => void;
+type Field = keyof ColumnPreferences;
+type Change = <K extends Field>(key: K, value: ColumnPreferences[K]) => void;
+const writes = new Map<PreferenceStorage | undefined, Map<string, Promise<void>>>();
 
 interface Options {
   defaults: Partial<ColumnPreferences>;
@@ -12,51 +14,85 @@ interface Options {
   onChange: Change;
 }
 
+function profile(initial: ColumnPreferences) {
+  return {
+    initial,
+    store: createStore({ values: initial, restored: false }),
+    edited: new Set<Field>(),
+    read: undefined as Promise<Partial<ColumnPreferences> | null> | undefined,
+    lastWrite: undefined as string | undefined,
+    pending: undefined as (() => void) | undefined,
+  };
+}
+
+function save(storage: PreferenceStorage | undefined, key: string, value: ColumnPreferences) {
+  const keys = writes.get(storage) ?? new Map<string, Promise<void>>();
+  writes.set(storage, keys);
+  const write = Promise.resolve(keys.get(key)).then(() => (storage ?? localPreferenceStorage()).set(key, value));
+  const tail = write.then(release, release);
+  keys.set(key, tail);
+  function release() {
+    if (keys.get(key) !== tail) return;
+    keys.delete(key);
+    if (keys.size === 0) writes.delete(storage);
+  }
+  return write;
+}
+
+function flush(scope: ReturnType<typeof profile>) {
+  const pending = scope.pending;
+  scope.pending = undefined;
+  pending?.();
+}
+
 export function usePreferences({ defaults, controlled, persistence, onChange }: Options) {
-  const store = useMemo(() => createStore({ ...emptyPreferences, ...defaults }), []);
-  const touched = useRef(new Set<keyof ColumnPreferences>());
-  const writes = useRef(Promise.resolve());
-  const lastSaved = useRef('');
-  const [ready, restoredKey] = useMemo(() => [createStore(false), persistence?.key] as const, [persistence?.key]);
-  const restored = useGridStore(ready, value => value);
-  const stored = useGridStore(store, value => value);
+  const key = persistence?.key;
+  const storage = persistence?.storage;
+  const scope = useMemo(() => profile({ ...emptyPreferences, ...defaults }), [key, storage]);
+  const { values, restored } = useGridStore(scope.store, value => value);
 
   useEffect(() => {
     if (!persistence) return;
-    const { key, storage, onError } = persistence;
+    const { key, onError } = persistence;
     let active = true;
-    lastSaved.current = '';
-    void Promise.resolve().then(() => (storage ?? localPreferenceStorage()).get(key)).then(value => {
+    scope.read ??= Promise.resolve(writes.get(storage)?.get(key)).then(() => (storage ?? localPreferenceStorage()).get(key));
+    void scope.read.then(saved => {
       if (!active) return;
-      if (value) store.update(snapshot => ({
-        ...snapshot,
-        ...Object.fromEntries(Object.entries(value).filter(([field]) => !touched.current.has(field as keyof ColumnPreferences))),
+      const baseline = { ...scope.initial, ...saved };
+      scope.lastWrite = JSON.stringify(baseline);
+      scope.store.update(snapshot => ({
+        values: { ...baseline, ...Object.fromEntries([...scope.edited].map(field => [field, snapshot.values[field]])) },
+        restored: true,
       }));
-      ready.update(() => true);
     }, error => {
-      if (!active) return;
-      onError?.(error);
-      ready.update(() => true);
+      if (active) onError?.(error);
     });
-    return () => { active = false; };
-  }, [restoredKey, persistence?.storage, ready, store]);
+    return () => { active = false; flush(scope); };
+  }, [scope]);
 
-  const resolved = { ...stored, ...controlled };
+  const resolved = { ...values, ...controlled };
   const serialized = JSON.stringify(resolved);
   useEffect(() => {
-    if (!persistence || !restored || serialized === lastSaved.current) return;
-    const { key, storage, onError } = persistence;
-    const timer = setTimeout(() => {
-      lastSaved.current = serialized;
-      writes.current = writes.current.then(() => (storage ?? localPreferenceStorage()).set(key, resolved)).catch(onError);
-    }, 120);
+    scope.pending = undefined;
+    if (!persistence || !restored || serialized === scope.lastWrite) return;
+    const { key, onError } = persistence;
+    scope.pending = () => {
+      scope.lastWrite = serialized;
+      void save(storage, key, resolved).catch(error => {
+        if (scope.lastWrite === serialized) scope.lastWrite = undefined;
+        onError?.(error);
+      });
+    };
+    const timer = setTimeout(() => flush(scope), 120);
     return () => clearTimeout(timer);
-  }, [restored, serialized, persistence?.key, persistence?.storage]);
+  }, [scope, restored, serialized]);
 
-  function change<K extends keyof ColumnPreferences>(key: K, value: ColumnPreferences[K]) {
-    touched.current.add(key);
-    if (controlled[key] === undefined) store.update(snapshot => ({ ...snapshot, [key]: value }));
-    onChange(key, value);
+  function change<K extends Field>(field: K, value: ColumnPreferences[K]) {
+    if (controlled[field] === undefined) {
+      scope.edited.add(field);
+      scope.store.update(snapshot => ({ ...snapshot, values: { ...snapshot.values, [field]: value } }));
+    }
+    onChange(field, value);
   }
   return { preferences: resolved, change };
 }

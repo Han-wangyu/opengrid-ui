@@ -64,6 +64,7 @@ export async function matrix() {
       cp('fixtures/wide-columns.tsx', resolve(cwd, 'wide-columns.tsx')),
       cp('fixtures/merged-window.tsx', resolve(cwd, 'merged-window.tsx')),
       cp('fixtures/pro-column-order.tsx', resolve(cwd, 'pro-column-order.tsx')),
+      cp('fixtures/preference-profiles.tsx', resolve(cwd, 'preference-profiles.tsx')),
       cp('fixtures/workbook-export.tsx', resolve(cwd, 'workbook-export.tsx')),
       cp('fixtures/worker-checkpoint.tsx', resolve(cwd, 'worker-checkpoint.tsx')),
       cp('fixtures/server-tree.tsx', resolve(cwd, 'server-tree.tsx')),

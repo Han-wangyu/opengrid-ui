@@ -1,5 +1,7 @@
 # @opengrid-ui/core
 
+## 0.1.43
+
 ## 0.1.42
 
 ### Patch Changes

@@ -21,6 +21,7 @@ import { KeyboardFocusFixture, KeyboardWindowFixture, MergedWindowFixture } from
 import { ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
+import { PreferenceProfilesFixture } from './preference-profiles';
 import { WorkbookExportFixture, WorkbookWriterFixture } from './workbook-export';
 import { WorkerCheckpointFixture } from './worker-checkpoint';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
@@ -55,6 +56,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('keyboard-focus') ? <KeyboardFocusFixture delayed={flags.get('keyboard-focus') === 'delayed'}
     holdBulk={flags.get('keyboard-focus') === 'held'} />
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
+  : flags.has('preference-profiles') ? <React.StrictMode><PreferenceProfilesFixture /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
   : flags.has('workbook-writer') ? <WorkbookWriterFixture />
   : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>
