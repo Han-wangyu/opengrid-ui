@@ -1,5 +1,6 @@
 import React from 'react';
 import { ProGrid } from '@opengrid-ui/arco';
+import type { GridRowSource } from '@opengrid-ui/core';
 import type { ExportSnapshot, GridQuery, GridRequest, OpenExportSnapshot, ProColumn } from '@opengrid-ui/pro';
 import { writeWorkbook } from '@opengrid-ui/plugin-excel';
 
@@ -22,6 +23,13 @@ declare global {
       reads: { start: number; end: number; revision: string | number }[];
       closed: number[];
       aborted: number;
+      resume?: () => void;
+    };
+    virtualExportTrace?: {
+      reads: { start: number; end: number; ids: readonly string[]; revision: number }[];
+      aborted: number;
+      hold: boolean;
+      short: boolean;
       resume?: () => void;
     };
   }
@@ -100,6 +108,49 @@ export function WorkbookExportFixture() {
       defaultActiveTab="open" defaultSorting={[{ id: 'amount', desc: true }]}
       defaultPagination={{ page: 1, pageSize: 3 }}
       openExportSnapshot={open} exportXlsx={exportWorkbook} />
+  </>;
+}
+
+function virtualTrace() {
+  return window.virtualExportTrace ??= { reads: [], aborted: 0, hold: false, short: false };
+}
+
+export function VirtualExportFixture() {
+  const [revision, setRevision] = React.useState(1);
+  const [showRevision, setShowRevision] = React.useState(true);
+  const source = React.useMemo<GridRowSource<RecordRow>>(() => ({
+    length: records.length,
+    async read(start, end, ids, signal) {
+      const current = virtualTrace();
+      if (end - start === 512 || start >= 512) {
+        current.reads.push({ start, end, ids, revision });
+        if (current.hold) {
+          current.hold = false;
+          await new Promise<void>(resolve => {
+            const abort = () => { current.aborted++; };
+            signal?.addEventListener('abort', abort, { once: true });
+            current.resume = () => { signal?.removeEventListener('abort', abort); resolve(); };
+          });
+        }
+        if (current.short && start === 512) {
+          current.short = false;
+          end--;
+        }
+      }
+      return Array.from({ length: end - start }, (_, index) => {
+        const value = records[records.length - 1 - start - index]!;
+        return { id: value.title, value: { ...value, revision } };
+      });
+    },
+  }), [revision]);
+
+  return <>
+    <button type="button" onClick={() => setRevision(value => value + 1)}>Replace virtual source</button>
+    <button type="button" onClick={() => { virtualTrace().hold = true; }}>Hold export block</button>
+    <button type="button" onClick={() => { virtualTrace().short = true; }}>Return a short block</button>
+    <button type="button" onClick={() => setShowRevision(false)}>Hide revision</button>
+    <ProGrid columns={columns} getRowId={row => row.title} source={source} label="Virtual export" locale="en-US"
+      selectable height={300} columnVisibility={{ revision: showRevision }} exportXlsx={exportWorkbook} />
   </>;
 }
 

@@ -44,7 +44,13 @@ Set `columnReordering` to enable the Core grips on ProGrid headers. Drag within 
 
 Header moves and toolbar column settings share the `columnOrder` preference. Use `defaultColumnOrder` for an initial preference or pair `columnOrder` with `onColumnOrderChange` for controlled order. The object form of `columnReordering` also accepts `order`, `defaultOrder`, `onOrderChange` and custom grip labels. The top-level Pro order props take precedence over their respective aliases. The emitted preference includes hidden leaves and can be stored through the existing persistence adapter.
 
-CSV and Excel export snapshots enumerate visible schema leaves in the current left, center, and right pane order. The synthetic row selection column is omitted. Export rows and query metadata describe the loaded result.
+CSV and Excel export snapshots enumerate visible schema leaves in the current left, center, and right pane order. The synthetic row selection column is omitted. For paged grids, the default export uses the loaded page and its query metadata.
+
+For an unpaged `source`, CSV and the Excel callback read the complete captured view in 512-row windows. The capture includes the source, its length, and the ordered visible columns at the time of the click. Supply a dedicated source object for each data view so readers can finish against the requested view. A source that expires or returns a short window fails the current export. CSV downloads after the last window succeeds, and the toolbar can cancel either format while a virtual export is running.
+
+Use `source.rows` in the Excel callback to consume a virtual export. It is a single-pass async iterable. The default virtual snapshot's `revision` identifies this capture within the export session. Use `openExportSnapshot` to supply a server revision and a dedicated Excel reader.
+
+Use `snapshotCSV` to serialize a snapshot's in-memory `rows` synchronously.
 
 ## Full-query Excel export
 
@@ -52,7 +58,7 @@ Supply `openExportSnapshot` alongside `exportXlsx` to export all matching rows. 
 
 Return an `ExportRowSource<T>` with a fixed `revision` and `total`. Implement `read([start, end], revision, signal)` to return the rows in that half-open range and the revision read. Pro requests ordered blocks of 512 rows by default. Set `blockSize` to match the provider's limit. The host must serve each range from the same result revision, in query order.
 
-`exportXlsx` receives `source.rows` as a single-pass async iterable, plus `source.total`, `source.revision`, and `signal`. Read the iterable in the handler and await the workbook writer before returning. For example, feed an async cell-row generator into `writeWorkbook` from `@opengrid-ui/plugin-excel` and save the resulting bytes after checking the signal. The handler's `rows` still contains the loaded page. CSV uses the loaded page.
+`exportXlsx` receives `source.rows` as a single-pass async iterable, plus `source.total`, `source.revision`, and `signal`. Read the iterable in the handler and await the workbook writer before returning. For example, feed an async cell-row generator into `writeWorkbook` from `@opengrid-ui/plugin-excel` and save the resulting bytes after checking the signal. The handler's `rows` contains the loaded page. Paged CSV uses the loaded page, and virtual CSV uses the view supplied to the grid.
 
 Each block must contain the requested number of rows and the opened revision. A mismatch fails the export. Cancelling returns the toolbar to its ready state and aborts the current signal. Pro stops yielding buffered rows and releases an active source even when a pending read ignores its signal. If a source opens after cancellation, Pro closes it without passing it to the workbook handler. Unmounting the grid also aborts its active export. Implement optional `close()` to release the host resource, and pass the signal through the provider and writer to stop work they own.
 

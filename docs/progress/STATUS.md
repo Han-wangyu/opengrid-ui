@@ -426,3 +426,11 @@ Four focused unit cases cover malformed blocks, source bounds, changed totals, a
 The native engine uses stable counting sort for dense signed-integer ranges. The counting buffers are bounded by the number of requested rows. Sparse values and fractional edits use the radix path. Rust tests and the shared engine contract verify ties, both sort directions, filtered subsets and edits that change the numeric representation.
 
 On Apple M5 Pro with Chromium 159, the same packed React 17 fixture alternated the v0.1.48 and updated WASM binaries across ten measured runs after warm-up. At five million rows, first-sort p95 decreased from 799.9 to 140.3 ms and resident descending p95 from 248.2 to 82.0 ms. Filter and sort stayed near 48 ms. [Raw samples and method](../benchmarks/dense-integer-sort.json)
+
+## Virtual source exports
+
+The v0.1.49 packed host produced header-only CSV and XLSX files from a populated virtual source. Pro now uses the source and visible column order captured at the export click. Its shared export reader validates each window before handing rows to either writer. A short read fails the export, and cancelling a blocked read releases the toolbar for the next attempt.
+
+Three packed-host scenarios verify CSV and workbook contents beyond the mounted rows, stable exports across source and column changes, and retry after cancellation and short reads. The React 17–19 matrix and 48 related Chromium, Firefox and WebKit cases passed. [Export decision](../adr/0052-export-virtual-row-sources-in-windows.md)
+
+In a Chromium 159 load check, each format read 500,000 synthetic rows from a packed React 17 / Arco view in 977 windows. Reading the downloaded files back confirmed every row in display order.

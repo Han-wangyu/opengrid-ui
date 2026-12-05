@@ -1,5 +1,7 @@
 # @opengrid-ui/plugin-pivot
 
+## 0.1.50
+
 ## 0.1.49
 
 ### Patch Changes

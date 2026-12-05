@@ -6,8 +6,7 @@ import type { ColumnPreferences } from '../persistence/preferences';
 import { columnTreeIds, mergeHeaderOrder } from '../schema/column-order';
 import { leafColumns } from '../schema/columns';
 import { Toolbar } from '../toolbar/toolbar';
-import { downloadCSV } from '../toolbar/export';
-import { useWorkbookExport } from '../toolbar/use-workbook-export';
+import { useGridExport } from '../toolbar/use-grid-export';
 import { OpenGridContext } from './api';
 import type { OpenGridApi } from './api';
 import { renderColumns } from './cells';
@@ -31,10 +30,11 @@ export function ProGrid<T>(props: ProGridProps<T>) {
   const messages = messagesFor(env.locale, locale);
   const { state, controller, refresh } = useQuery(props);
   const [fullscreen, setFullscreen] = useState(false);
-  const workbook = useWorkbookExport(props);
   const grid = useRef<GridHandle<T>>(null);
   const rows = pageData?.rows ?? state.data?.rows ?? [];
   const { source, selectedIds, clear, report, column: selectionColumn } = useRowSelection(props, state, rows, messages);
+  const exporter = useGridExport(props, source);
+  const { csv, xlsx } = exporter;
   const total = pageData?.total ?? state.data?.total ?? 0;
   const refreshAction = pageData && !pageData.refresh ? undefined : refresh;
   const leaves = useMemo(() => leafColumns(columns), [columns]);
@@ -131,15 +131,16 @@ export function ProGrid<T>(props: ProGridProps<T>) {
       {props.toolbar !== false && <Toolbar
         messages={messages} prefs={preferences} columns={settingsColumns} change={change}
         loading={loading} updatedAt={pageData ? pageData.updatedAt : state.updatedAt} locale={language} fullscreen={fullscreen}
-        refresh={refreshAction} toggle={() => setFullscreen(value => !value)} csv={() => downloadCSV(snapshot())} slot={props.renderToolbar}
-        xlsx={workbook.start ? () => { void workbook.start?.(snapshot()); } : undefined}
-        exporting={workbook.status === 'running'} cancelExport={workbook.cancel}
+        refresh={refreshAction} toggle={() => setFullscreen(value => !value)} slot={props.renderToolbar}
+        csv={csv && (() => { void csv(snapshot()); })}
+        xlsx={xlsx && (() => { void xlsx(snapshot()); })}
+        exporting={exporter.exporting} cancelExport={exporter.cancel}
       />}
       {selectable && selectedIds.length > 0 && <div className="og-pro-batch" role="status">
         {props.batchAlertRender?.({ ids: selectedIds, clear }) ??
           <><span>{selectedIds.length} {messages.selected}</span><button type="button" onClick={clear}>{messages.clear}</button></>}
       </div>}
-      {workbook.status === 'failed' && <p role="alert">{messages.exportError}</p>}
+      {exporter.failed && <p role="alert">{messages.exportError}</p>}
       {failed && <div className="og-pro-state" role="alert">{messages.error}
         {refreshAction && <button type="button" onClick={refreshAction} disabled={loading}>{messages.retry}</button>}
       </div>}

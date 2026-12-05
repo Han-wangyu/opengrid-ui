@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { ExportRowSource, ExportSnapshot } from '../react/types';
-import { runWorkbookExport } from './export';
+import { runExport } from './export';
 
 const page: ExportSnapshot<string> = {
   rows: ['visible'], columns: [{ id: 'name' }],
@@ -10,7 +10,7 @@ const page: ExportSnapshot<string> = {
 it('provides the visible page without opening an export snapshot', async () => {
   const signal = new AbortController().signal;
   const write = vi.fn();
-  await runWorkbookExport(page, undefined, write, signal);
+  await runExport(page, undefined, write, signal);
   expect(write).toHaveBeenCalledExactlyOnceWith(page);
 });
 
@@ -23,7 +23,7 @@ it('closes a source that opens after cancellation before handing rows to the wri
     abort.abort(new Error('cancelled'));
     return { total: 1, revision: 1, close, read };
   };
-  await expect(runWorkbookExport(page, open, write, abort.signal)).rejects.toThrow('cancelled');
+  await expect(runExport(page, open, write, abort.signal)).rejects.toThrow('cancelled');
   expect(close).toHaveBeenCalledOnce();
   expect(read).not.toHaveBeenCalled();
   expect(write).not.toHaveBeenCalled();
@@ -36,7 +36,7 @@ it('rejects a short export block and releases the source', async () => {
     read: vi.fn(async () => ({ revision: 'read-1', rows: ['too short'] })),
   };
   const received: string[] = [];
-  await expect(runWorkbookExport(page, () => source, async ({ source }) => {
+  await expect(runExport(page, () => source, async ({ source }) => {
     for await (const row of source!.rows) received.push(row);
   }, signal)).rejects.toThrow('Export snapshot size changed');
   expect(received).toEqual([]);
@@ -51,7 +51,7 @@ it('stops yielding buffered export rows after cancellation', async () => {
     read: vi.fn(async () => ({ revision: 1, rows: ['first', 'second'] })),
   };
   const received: string[] = [];
-  await expect(runWorkbookExport(page, () => source, async ({ source }) => {
+  await expect(runExport(page, () => source, async ({ source }) => {
     for await (const row of source!.rows) {
       received.push(row);
       abort.abort(new Error('cancelled'));

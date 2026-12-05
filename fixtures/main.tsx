@@ -22,7 +22,7 @@ import { FlatServerFixture, ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
 import { PreferenceProfilesFixture } from './preference-profiles';
-import { WorkbookExportFixture, WorkbookWriterFixture } from './workbook-export';
+import { VirtualExportFixture, WorkbookExportFixture, WorkbookWriterFixture } from './workbook-export';
 import { WorkerCheckpointFixture } from './worker-checkpoint';
 import { ProGrid as ArcoGrid } from '@opengrid-ui/arco';
 import { ProGrid as AntGrid } from '@opengrid-ui/antd';
@@ -58,6 +58,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('pro-column-order') ? <React.StrictMode><ProColumnOrderFixture controlled={flags.get('pro-column-order') === 'controlled'} /></React.StrictMode>
   : flags.has('preference-profiles') ? <React.StrictMode><PreferenceProfilesFixture /></React.StrictMode>
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
+  : flags.has('virtual-export') ? <VirtualExportFixture />
   : flags.has('workbook-writer') ? <WorkbookWriterFixture />
   : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>
   : flags.has('server-flat') ? <FlatServerFixture selectable={flags.get('server-flat') === 'selectable'} />

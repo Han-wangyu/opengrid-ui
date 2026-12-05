@@ -1,5 +1,7 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.50
+
 ## 0.1.49
 
 ## 0.1.48
