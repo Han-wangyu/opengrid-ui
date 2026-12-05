@@ -1,43 +1,49 @@
 import type { CellValue } from './protocol';
 
 export function formatTSV(rows: readonly (readonly CellValue[])[]): string {
-  return rows.map(row => row.map(value => {
-    const text = String(value ?? '');
-    return /[\t\n\r"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  }).join('\t')).join('\r\n');
+  return rows.map(row => {
+    const fields = row.map(value => {
+      const text = String(value ?? '');
+      return /[\t\n\r"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    });
+    // A quoted empty cell distinguishes a one-cell row from a final line break.
+    return fields.length === 1 && fields[0] === '' ? '""' : fields.join('\t');
+  }).join('\r\n');
 }
 
 export function parseTSV(input: string): string[][] {
   const result: string[][] = [];
   let row: string[] = [];
   let field = '';
-  let quoted = false;
+  let mode: 'plain' | 'quoted' | 'closed' = 'plain';
   let ended = false;
   for (let index = 0; index < input.length; index++) {
     const char = input[index]!;
     ended = false;
-    if (quoted) {
+    if (mode === 'quoted') {
       if (char !== '"') field += char;
       else if (input[index + 1] === '"') { field += '"'; index++; }
-      else quoted = false;
+      else mode = 'closed';
       continue;
     }
-    if (char === '"' && field === '' && (index === 0 || /[\t\r\n]/.test(input[index - 1]!))) {
-      quoted = true;
-    } else if (char === '\t') {
+    if (char === '\t') {
       row.push(field);
       field = '';
+      mode = 'plain';
     } else if (char === '\r' || char === '\n') {
       if (char === '\r' && input[index + 1] === '\n') index++;
       result.push([...row, field]);
       row = [];
       field = '';
+      mode = 'plain';
       ended = true;
     } else {
-      field += char;
+      if (mode === 'closed') throw new Error('Unexpected character after quoted TSV field');
+      if (char === '"' && field === '') mode = 'quoted';
+      else field += char;
     }
   }
-  if (quoted) throw new Error('Unclosed quote in TSV');
+  if (mode === 'quoted') throw new Error('Unclosed quote in TSV');
   if (!ended) result.push([...row, field]);
   return result;
 }
