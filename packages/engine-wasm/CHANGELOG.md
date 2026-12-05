@@ -1,5 +1,11 @@
 # @opengrid-ui/engine-wasm
 
+## 0.1.49
+
+### Patch Changes
+
+- 09194e3: Use stable counting sort for dense integer ranges in the native engine. Preserve equal-value order across filter, ascending and descending operations, with radix sorting for sparse and non-integer values.
+
 ## 0.1.48
 
 ## 0.1.47
