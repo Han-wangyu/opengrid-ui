@@ -2,10 +2,23 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.1/schema.json",
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "fixed": [],
+  "fixed": [
+    [
+      "@opengrid-ui/antd",
+      "@opengrid-ui/arco",
+      "@opengrid-ui/core",
+      "@opengrid-ui/engine-wasm",
+      "@opengrid-ui/icons",
+      "@opengrid-ui/plugin-charts",
+      "@opengrid-ui/plugin-excel",
+      "@opengrid-ui/plugin-pivot",
+      "@opengrid-ui/pro"
+    ]
+  ],
   "linked": [],
   "access": "public",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
+  "privatePackages": { "version": false, "tag": false },
   "ignore": []
 }

@@ -4,7 +4,7 @@ milestones:
     depends_on: []
     status: verified
     gate: pnpm verify:m0
-    tasks: [workspace, package-contracts, pack-fixtures, packed-esm-type-resolution, browser-smoke, quality-gates]
+    tasks: [workspace, package-contracts, pack-fixtures, packed-esm-type-resolution, browser-smoke, quality-gates, changesets-release-versioning]
   - id: M1
     depends_on: [M0]
     status: verified

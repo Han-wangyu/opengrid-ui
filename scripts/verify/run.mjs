@@ -23,6 +23,7 @@ async function quick() {
     check('typescript-build', () => pnpm('build')),
     check('eslint', () => pnpm('lint')),
     check('vitest-coverage', () => pnpm('test', '--coverage')),
+    check('release-docs', () => pnpm('generate:llms', '--check')),
   ]);
   if (!report.ok) return;
   await Promise.all([

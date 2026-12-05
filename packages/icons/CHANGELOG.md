@@ -1,5 +1,7 @@
 # @opengrid-ui/icons
 
+## 0.1.42
+
 ## 0.1.41
 
 ### Patch Changes

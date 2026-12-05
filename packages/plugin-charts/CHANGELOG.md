@@ -1,5 +1,7 @@
 # @opengrid-ui/plugin-charts
 
+## 0.1.42
+
 ## 0.1.41
 
 ### Patch Changes

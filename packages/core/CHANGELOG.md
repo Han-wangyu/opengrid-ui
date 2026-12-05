@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.42
+
+### Patch Changes
+
+- 6c1130e: Generate the package installation links from the shared Changesets release version. Verify that the public package versions and agent guide agree before creating release tarballs.
+
 ## 0.1.41
 
 ### Patch Changes
