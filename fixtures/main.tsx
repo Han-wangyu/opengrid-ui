@@ -18,7 +18,7 @@ import { RowOrderFixture } from './row-order';
 import { RowSelectionFixture } from './row-selection';
 import { WideColumnsFixture } from './wide-columns';
 import { KeyboardFocusFixture, KeyboardWindowFixture, MergedWindowFixture } from './merged-window';
-import { ServerTreeFixture } from './server-tree';
+import { FlatServerFixture, ServerTreeFixture } from './server-tree';
 import { HostPageFixture } from './host-page';
 import { ProColumnOrderFixture } from './pro-column-order';
 import { PreferenceProfilesFixture } from './preference-profiles';
@@ -60,6 +60,7 @@ export const fixture = flags.has('column-order') ? <React.StrictMode><ColumnOrde
   : flags.has('workbook-export') ? <React.StrictMode><WorkbookExportFixture /></React.StrictMode>
   : flags.has('workbook-writer') ? <WorkbookWriterFixture />
   : flags.has('worker-checkpoint') ? <React.StrictMode><WorkerCheckpointFixture /></React.StrictMode>
+  : flags.has('server-flat') ? <FlatServerFixture selectable={flags.get('server-flat') === 'selectable'} />
   : flags.has('server-tree') ? <React.StrictMode><ServerTreeFixture /></React.StrictMode>
   : flags.has('host-page') ? <React.StrictMode><HostPageFixture switched={flags.get('host-page') === 'switch'} /></React.StrictMode>
   : flags.has('controlled-query') ? <React.StrictMode><ControlledQueryFixture antd={flags.get('controlled-query') === 'antd'} /></React.StrictMode>

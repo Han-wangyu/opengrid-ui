@@ -1,5 +1,12 @@
 # @opengrid-ui/antd
 
+## 0.1.48
+
+### Patch Changes
+
+- Updated dependencies [1e0a41e]
+  - @opengrid-ui/pro@0.1.48
+
 ## 0.1.47
 
 ### Patch Changes

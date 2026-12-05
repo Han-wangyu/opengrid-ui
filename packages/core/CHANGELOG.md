@@ -1,5 +1,11 @@
 # @opengrid-ui/core
 
+## 0.1.48
+
+### Patch Changes
+
+- 1e0a41e: Validate and retry incomplete flat server blocks. Cancel abandoned viewport reads while retaining blocks shared by current readers, including when ProGrid adds a selection column.
+
 ## 0.1.47
 
 ### Patch Changes

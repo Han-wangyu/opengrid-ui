@@ -20,7 +20,7 @@ function selectionSource<T>(source: GridRowSource<T>): GridRowSource<T> {
   const { summarize, tree } = source;
   return {
     get length() { return source.length; },
-    read: (start, end, ids) => source.read(start, end, dataColumns(ids)),
+    read: (start, end, ids, signal) => source.read(start, end, dataColumns(ids), signal),
     ...(summarize && { summarize: ranges => summarize.call(source, ranges.map(range => ({
       ...range, columnIds: dataColumns(range.columnIds),
     }))) }),

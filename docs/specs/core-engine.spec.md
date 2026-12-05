@@ -4,6 +4,8 @@
 
 The viewport uses half-open row ranges and explicit column IDs. The DOM cell budget follows the current viewport, visible pinned columns, and overscan. TanStack owns column compilation, grouped headers, widths, pinning, and ordering. The row hot path reads direct row arrays for small datasets and compute windows for large datasets.
 
+`GridRowSource.read` accepts an optional `AbortSignal` after the column IDs. Core aborts an outstanding viewport read when its row window, column projection, source, or lifetime ends. An aborted viewport never replaces the rendered rows or raises a viewport error. Direct callers can supply their own signal when the source supports cancellation.
+
 On horizontal scroll, Core binary-searches the first intersecting center column and walks the visible range plus pinned columns. Header ancestry is indexed with the TanStack column layout. Each scroll visits the ancestor paths of mounted leaves, with the visual bounds clipped to the mounted columns. A group's ARIA index and span describe its full logical range within its pin pane.
 
 Scaled scrolling maps the physical scroll bounds to the full logical row range. It preserves the first and last reachable rows. All index probes use zero-based coordinates. ARIA indices are one-based and include header rows.

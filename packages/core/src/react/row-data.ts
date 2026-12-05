@@ -25,15 +25,15 @@ export function useRows<T>(props: GridProps<T>, window: RowWindow, ids: readonly
   const [chunk, setChunk] = useState<Chunk<T>>();
   useEffect(() => {
     if (!source || end <= start) return;
-    let current = true;
-    const controller = source.tree ? new AbortController() : undefined;
-    const request = source.tree?.read(start, end, columns, controller?.signal) ?? source.read(start, end, columns);
+    const controller = new AbortController();
+    const { signal } = controller;
+    const request = source.tree?.read(start, end, columns, signal) ?? source.read(start, end, columns, signal);
     void request.then(next => {
-      if (current) setChunk({ source, key: columnKey, start, rows: next });
+      if (!signal.aborted) setChunk({ source, key: columnKey, start, rows: next });
     }, error => {
-      if (current) onViewportError?.(error);
+      if (!signal.aborted) onViewportError?.(error);
     });
-    return () => { current = false; controller?.abort(); };
+    return () => controller.abort();
   }, [source, start, end, columns, columnKey, onViewportError]);
 
   if (source) {
