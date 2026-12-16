@@ -104,12 +104,16 @@ export function startConformanceServer(options) {
             .end(JSON.stringify({ error: 'session log limit reached' }));
           return;
         }
+        // Compute before touching the log or the response: a malformed request
+        // must produce a clean 400 with no session pollution, never a second
+        // writeHead on an already-sent 200 (ERR_HTTP_HEADERS_SENT hang).
+        const payload = queryRows(dataset, request);
         history.push({ ...request, seq: history.length, at: Date.now() });
         res.writeHead(200, {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': '*',
         });
-        res.end(JSON.stringify(queryRows(dataset, request)));
+        res.end(JSON.stringify(payload));
         return;
       }
 
@@ -121,6 +125,12 @@ export function startConformanceServer(options) {
       res.writeHead(200, { 'Content-Type': MIME[extname(path)] ?? 'application/octet-stream' });
       res.end(data);
     } catch (error) {
+      // Defensive: any future write-before-throw path must terminate the
+      // socket instead of attempting a second status line and hanging.
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
       const code = error?.code;
       // A directory path (e.g. GET /) is a missing resource, not a bad request.
       const status = code === 'ENOENT' || code === 'EISDIR' ? 404 : 400;

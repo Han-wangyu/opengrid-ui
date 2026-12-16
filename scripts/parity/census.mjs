@@ -46,8 +46,9 @@ function findInterface(program, checker, name, expectedFile) {
   for (const sourceFile of program.getSourceFiles()) {
     if (sourceFile.isDeclarationFile === false) continue;
     // Scope to the declared d.ts entry so a same-named interface in another
-    // declaration file cannot win on program traversal order.
-    if (!sourceFile.fileName.endsWith(expectedFile)) continue;
+    // declaration file cannot win on program traversal order. The leading
+    // separator rules out a prefix-collision filename (e.g. x-gridApi.d.ts).
+    if (!sourceFile.fileName.endsWith(`/${expectedFile}`)) continue;
     let match;
     ts.forEachChild(sourceFile, function visit(node) {
       if (ts.isInterfaceDeclaration(node) && node.name.text === name) match = node;

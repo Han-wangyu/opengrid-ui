@@ -138,6 +138,7 @@ describe('normalizeOptions', () => {
     ['defaultColDef'],
     ['defaultColGroupDef'],
     ['autoGroupColumnDef'],
+    ['selectionColumnDef'],
   ] as const)('rejects excluded keys nested in the %s carrier', (carrier) => {
     expect(() => assertNoExcludedOptions({
       [carrier]: { field: 'a', sortable: true },
@@ -145,6 +146,22 @@ describe('normalizeOptions', () => {
     expect(() => assertNoExcludedOptions({
       [carrier]: { field: 'a', licenseKey: 'x' },
     })).toThrow(/column definition "licenseKey" is categorically excluded/);
+  });
+
+  it('rejects excluded keys nested in every columnTypes entry', () => {
+    expect(() => assertNoExcludedOptions({
+      columnTypes: { numeric: { field: 'a' }, editable: { field: 'b' } },
+    })).not.toThrow();
+    expect(() => assertNoExcludedOptions({
+      columnTypes: { numeric: { validateLicense: 'x' } },
+    })).toThrow(/column definition "validateLicense" is categorically excluded/);
+  });
+
+  it('rejects the enterprise watermark and license mechanism names', () => {
+    expect(() => assertNoExcludedOptions({ isDisplayWatermark: true })).toThrow(/categorically excluded/);
+    expect(() => assertNoExcludedOptions({ getWatermarkMessage: 'x' })).toThrow(/categorically excluded/);
+    expect(() => assertNoExcludedOptions({ columnDefs: [{ field: 'a', setChartsLicenseManager: 'x' }] }))
+      .toThrow(/column definition "setChartsLicenseManager" is categorically excluded/);
   });
 
   it('lets business fields whose names merely contain license pass through', () => {

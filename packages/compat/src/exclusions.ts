@@ -5,20 +5,24 @@
 // rather than a substring scan: a business field such as `licenseNumber`
 // must still pass through.
 const EXCLUDED_KEYS = new Set([
-  // LicenseManager / module-registration surface.
+  // LicenseManager / module-registration surface (community + enterprise).
   'licensekey',
   'licensemanager',
+  'gridlicensemanager',
   'licensedetails',
   'licenseinfo',
-  'gridlicensemanager',
   'setlicensekey',
+  'validatelicense',
+  'setchartslicensemanager',
   'getlicensedetails',
   'getlicenseinfo',
-  // IWatermark surface.
+  // IWatermark surface (including enterprise GridLicenseManager members).
   'watermark',
   'watermarkmessage',
   'watermarkselector',
+  'isdisplaywatermark',
   'setwatermarkmessage',
+  'getwatermarkmessage',
   'getwatermarkselector',
 ]);
 

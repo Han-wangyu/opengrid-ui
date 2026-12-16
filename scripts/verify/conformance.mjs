@@ -32,7 +32,7 @@ async function assertFixtureProvisioned() {
       throw new Error(`vendor package not provisioned: ${pkgJson}. Re-run scripts/conformance/setup-fixture.mjs`);
     }
   }
-  return verifyFixtureManifest(manifest, VENDOR_ROOT);
+  return verifyFixtureManifest(manifest, VENDOR_ROOT, REQUIRED_VENDOR_PACKAGES);
 }
 
 // Builds the dual-side fixture (OpenGrid vite app + framework-free AG Grid

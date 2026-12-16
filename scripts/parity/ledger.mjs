@@ -365,7 +365,14 @@ function esc(value) {
 function renderTable(rows) {
   const lines = ['| Name | Status | Milestone | Upstream module | Mapped to | Reason |', '| --- | --- | --- | --- | --- | --- |'];
   const order = { active: 0, excluded: 1, 'mapped-pending': 2 };
-  const sorted = [...rows].sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
+  // UTF-16 code-unit order, not localeCompare: rendered docs must sort
+  // identically across host locales (C vs en-US vs zh-CN), matching the
+  // locale-independent sort used by the manifest generator.
+  const sorted = [...rows].sort((a, b) => {
+    const byStatus = order[a.status] - order[b.status];
+    if (byStatus !== 0) return byStatus;
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
   for (const row of sorted) {
     const moduleLabel = moduleTokens(row.agModule).join(' + ') || '—';
     const reason = row.status === 'active' ? '—' : esc(row.reason);

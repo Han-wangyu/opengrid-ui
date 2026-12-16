@@ -107,14 +107,16 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `getColumnFilterModel` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `getColumnGroup` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `getColumnGroupState` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `getColumns` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getColumnState` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `getColumns` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getCurrentRedoSize` | mapped-pending | M7 | UndoRedoEditModule | — | upstream module UndoRedoEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getCurrentUndoSize` | mapped-pending | M7 | UndoRedoEditModule | — | upstream module UndoRedoEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDataAsCsv` | mapped-pending | M6 | CsvExportModule | — | upstream module CsvExportModule; compat facade mapping scheduled for M6 per MILESTONES.yaml |
 | `getDataAsExcel` | mapped-pending | M10 | ExcelExportModule | — | upstream module ExcelExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `getDataAsPdf` | mapped-pending | M10 | PdfExportModule | — | upstream module PdfExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `getDetailGridInfo` | mapped-pending | M9 | MasterDetailModule | — | upstream module MasterDetailModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
+| `getDisplayNameForColumn` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `getDisplayNameForColumnGroup` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `getDisplayedCenterColumns` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDisplayedColAfter` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDisplayedColBefore` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -122,11 +124,9 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `getDisplayedRightColumns` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDisplayedRowAtIndex` | mapped-pending | M7 | RowApiModule | — | upstream module RowApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDisplayedRowCount` | mapped-pending | M7 | RowApiModule | — | upstream module RowApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `getDisplayNameForColumn` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `getDisplayNameForColumnGroup` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `getEditingCells` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getEditRowValues` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getEditValidationErrors` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `getEditingCells` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getFilterModel` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `getFirstDisplayedRowIndex` | mapped-pending | M7 | RowApiModule | — | upstream module RowApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getFocusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -164,8 +164,8 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `getState` | mapped-pending | M9 | GridStateModule | — | upstream module GridStateModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `getStatusPanel` | mapped-pending | M7 | StatusBarModule | — | upstream module StatusBarModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getStructuredSchema` | mapped-pending | M7 | AiToolkitModule | — | upstream module AiToolkitModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `getToolbarItemInstance` | mapped-pending | M7 | ToolbarModule | — | upstream module ToolbarModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getToolPanelInstance` | mapped-pending | M7 | SideBarModule | — | upstream module SideBarModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `getToolbarItemInstance` | mapped-pending | M7 | ToolbarModule | — | upstream module ToolbarModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getValueColumns` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `getVerticalPixelRange` | mapped-pending | M7 | ScrollApiModule | — | upstream module ScrollApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `hideAdvancedFilterBuilder` | mapped-pending | M8 | AdvancedFilterModule | — | upstream module AdvancedFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -244,9 +244,9 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `setColumnFilterModel` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `setColumnGroupOpened` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setColumnGroupState` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
+| `setColumnWidths` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setColumnsPinned` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `setColumnsVisible` | mapped-pending | M7 | ColumnApiModule | — | upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `setColumnWidths` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setFilterModel` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `setFocusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setFocusedHeader` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

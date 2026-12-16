@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, type Ref } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { Grid, type GridHandle, type GridProps } from '@opengrid-ui/core';
 import { normalizeOptions } from '../options/normalize';
 import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
@@ -12,6 +12,11 @@ export function CompatGrid(
 ) {
   const props = useMemo(() => normalizeOptions(options, api), [options, api]);
   useEffect(() => () => bridge.setHandle(null), [bridge]);
-  const handle: Ref<GridHandle<CompatRow>> = (instance) => bridge.setHandle(instance);
+  // Stable ref identity: an inline function recreated per render would force
+  // ref(null) -> ref(instance) churn on every re-render of the grid.
+  const handle = useCallback(
+    (instance: GridHandle<CompatRow> | null) => bridge.setHandle(instance),
+    [bridge],
+  );
   return <Grid {...(props as GridProps<CompatRow>)} handle={handle} />;
 }

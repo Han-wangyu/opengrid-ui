@@ -120,6 +120,16 @@ describe('SSRM wire endpoint', () => {
     expect(log[0].seq).toBe(0);
   });
 
+  it('answers a queryRows failure with 400 and leaves the session log clean', async () => {
+    const response = await postSsrm('unit-bad-window', JSON.stringify({ startRow: -1, endRow: 10 }));
+    expect(response.status).toBe(400);
+    // The response must terminate (no hung socket) and carry a JSON error body.
+    const body = await response.json();
+    expect(body.error).toMatch(/invalid startRow/);
+    // The rejected request never entered the session history.
+    expect(await (await fetch(`${base}/ssrm/log?session=unit-bad-window`)).json()).toEqual([]);
+  });
+
   it('refuses further entries once the per-session log cap is reached', async () => {
     const body = JSON.stringify({ startRow: 0, endRow: 10 });
     let lastStatus = 200;

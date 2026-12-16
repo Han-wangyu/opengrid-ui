@@ -40,6 +40,19 @@ describe('mountLegacyGrid', () => {
     expect(unmountComponentAtNode).toHaveBeenCalledWith(element);
   });
 
+  it('aborts when destroy() lands while the react-dom import is pending', async () => {
+    const { mountLegacyGrid } = await import('./mount-legacy');
+    let destroyed = false;
+    const racingGuard: MountGuard = { isDestroyed: () => destroyed };
+    const mountPromise = mountLegacyGrid({} as HTMLElement, {}, bridge, racingGuard, api);
+    // The first guard check already passed; flip before the dynamic import
+    // microtask resumes so the post-import guard must short-circuit.
+    destroyed = true;
+    const mounted = await mountPromise;
+    expect(mounted).toBeNull();
+    expect(render).not.toHaveBeenCalled();
+  });
+
   it('falls back to the namespace itself when no default export exists', async () => {
     const namespaceRender = vi.fn();
     const namespaceUnmount = vi.fn();

@@ -9,10 +9,14 @@ const OPENGRID_SCROLLER = '[data-og-scroll]';
 const BLOCK_SIZE = 100;
 const TOTAL_ROWS = 1000;
 
-// Fresh session ids per test keep parallel/retry runs from sharing wire logs.
-function sessions(testId: string) {
+type SessionIds = { reference: string; opengrid: string };
+
+// Fresh session ids per test and per retry keep parallel/retry runs from
+// sharing wire logs: a retried attempt must never read the failed attempt's
+// residual requests as its own initial-load traffic.
+function sessions(testId: string, retry: number): SessionIds {
   const slug = testId.replace(/[^a-zA-Z0-9_-]/g, '-');
-  return { reference: `ref-${slug}`, opengrid: `og-${slug}` };
+  return { reference: `ref-${slug}-r${retry}`, opengrid: `og-${slug}-r${retry}` };
 }
 
 async function jumpToBottom(page: Page, selector: string) {
@@ -46,8 +50,24 @@ function assertBlockInvariants(request: ReturnType<typeof normalizeRequest>) {
 }
 
 test.describe('M6 SSRM wire conformance', () => {
-  test('initial block and scroll coverage issue equivalent wire requests', async ({ page }, testInfo) => {
-    const { reference, opengrid } = sessions(testInfo.testId);
+  let activeSessions: SessionIds;
+
+  test.beforeEach(({}, testInfo) => {
+    activeSessions = sessions(testInfo.testId, testInfo.retry);
+  });
+
+  // Release both server-side sessions no matter how the test ends. The harness
+  // caps concurrent sessions at 128, so leaked entries from failures, timeouts
+  // or retries would eventually surface as HTTP 429 instead of a real defect.
+  test.afterEach(async ({ page }) => {
+    await Promise.allSettled([
+      clearSsrmLog(page, activeSessions.reference),
+      clearSsrmLog(page, activeSessions.opengrid),
+    ]);
+  });
+
+  test('initial block and scroll coverage issue equivalent wire requests', async ({ page }) => {
+    const { reference, opengrid } = activeSessions;
     await clearSsrmLog(page, reference);
     await clearSsrmLog(page, opengrid);
 
@@ -90,8 +110,12 @@ test.describe('M6 SSRM wire conformance', () => {
     console.log(`[ssrm] request counts reference=${referenceLog.length} opengrid=${openGridLog.length}`);
   });
 
-  test('sorting replays the same leading-edge request and ordered block sequence', async ({ page }, testInfo) => {
-    const { reference, opengrid } = sessions(testInfo.testId);
+  test('sorting replays the same leading-edge request and ordered block sequence', async ({ page }) => {
+    const { reference, opengrid } = activeSessions;
+    // Clear before navigation so a retry's residual traffic cannot leak into
+    // the initial-load log of this attempt.
+    await clearSsrmLog(page, reference);
+    await clearSsrmLog(page, opengrid);
 
     await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);

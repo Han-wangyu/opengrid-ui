@@ -8,8 +8,17 @@ import { columnsFromRows, toGridColumns } from './columns';
 
 // v37 col-def-family carriers beyond columnDefs: exclusion enforcement has to
 // reach every place a column definition can be supplied, otherwise a denied
-// key would slip in through a default/auto-group definition.
-const COL_DEF_CARRIERS = ['defaultColDef', 'defaultColGroupDef', 'autoGroupColumnDef'] as const;
+// key would slip in through a default/selection/auto-group definition.
+const COL_DEF_CARRIERS = [
+  'defaultColDef',
+  'defaultColGroupDef',
+  'autoGroupColumnDef',
+  'selectionColumnDef',
+] as const;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function assertNoExcludedColDef(def: CompatColDef): void {
   for (const name of Object.keys(def)) {
@@ -17,7 +26,7 @@ function assertNoExcludedColDef(def: CompatColDef): void {
       throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
     }
   }
-  if (def.children) for (const child of def.children) assertNoExcludedColDef(child);
+  if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child);
 }
 
 function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
@@ -33,7 +42,14 @@ export function assertNoExcludedOptions<T>(options: CompatGridOptions<T>): void 
   assertNoExcludedColDefs(options.columnDefs);
   for (const carrier of COL_DEF_CARRIERS) {
     const def = options[carrier];
-    if (def && typeof def === 'object') assertNoExcludedColDef(def as CompatColDef);
+    if (isPlainRecord(def)) assertNoExcludedColDef(def as CompatColDef);
+  }
+  // columnTypes is a Record<string, ColTypeDef>: every named type is itself a
+  // column-def-shaped object that needs the same enforcement.
+  if (isPlainRecord(options.columnTypes)) {
+    for (const typeDef of Object.values(options.columnTypes)) {
+      if (isPlainRecord(typeDef)) assertNoExcludedColDef(typeDef as CompatColDef);
+    }
   }
 }
 

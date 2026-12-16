@@ -7,12 +7,20 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, resolve, join } from 'node:path';
+import { dirname, resolve, join, sep, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const FIXTURE = resolve('artifacts/conformance-fixture');
 const VENDOR_TARGET = join(FIXTURE, 'vendor');
 const REQUIRED = ['ag-grid-community-37.0.0', 'ag-grid-enterprise-37.0.0'];
+
+// Every executable/loadable artifact the reference pages might import must be
+// covered; .mjs are the package ESM entries, .cjs the CJS entries, .wasm a
+// potential module payload.
+const HASHED_EXTENSIONS = /\.(m?js|cjs|css|json|wasm)$/;
+// Package coordinates are used in path joins, so only npm-name/semver-shaped
+// tokens are accepted: no separators, no `..`, no absolute fragments.
+const SAFE_COORDINATE = /^[\w.-]+$/;
 
 function parseArgs(argv) {
   const index = argv.indexOf('--vendor');
@@ -24,16 +32,25 @@ function parseArgs(argv) {
   return { vendor: resolve(vendor) };
 }
 
+function relativePosix(directory, full) {
+  return full.slice(directory.length + 1).split(sep).join(posix.sep);
+}
+
 async function hashFiles(directory) {
   const hashes = {};
   async function walk(current) {
     const entries = await readdir(current, { withFileTypes: true });
     for (const entry of entries) {
       const full = join(current, entry.name);
+      // A symlink (to a file or directory) is invisible to isDirectory()/
+      // isFile(); reject it outright so no un-hashed link can shadow content.
+      if (entry.isSymbolicLink()) {
+        throw new Error(`symbolic link inside vendor fixture is not allowed: ${relativePosix(directory, full)}`);
+      }
       if (entry.isDirectory()) await walk(full);
-      else if (/\.(js|css|json)$/.test(entry.name)) {
+      else if (HASHED_EXTENSIONS.test(entry.name)) {
         const digest = createHash('sha256').update(await readFile(full)).digest('hex');
-        hashes[full.slice(directory.length + 1)] = digest;
+        hashes[relativePosix(directory, full)] = digest;
       }
     }
   }
@@ -44,17 +61,37 @@ async function hashFiles(directory) {
 // Re-hashes every provisioned package and compares against the recorded
 // manifest so tampering, corruption or version drift in the quarantined
 // fixture fails the gate instead of silently diffing against altered bytes.
+// `requiredPackages` names the directory entries the manifest must cover, so
+// deleting a package from manifest.json cannot exempt it from verification.
 // Returns a compact provenance summary for the verification report.
-export async function verifyFixtureManifest(manifest, vendorRoot) {
+export async function verifyFixtureManifest(manifest, vendorRoot, requiredPackages = []) {
   const problems = [];
   const summary = [];
+  const coveredDirs = new Set();
   for (const pkg of manifest.packages ?? []) {
-    const directory = join(vendorRoot, `${pkg.name}-${pkg.version}`);
+    if (typeof pkg.name !== 'string' || !SAFE_COORDINATE.test(pkg.name)
+      || typeof pkg.version !== 'string' || !SAFE_COORDINATE.test(pkg.version)) {
+      problems.push(`manifest entry has unsafe coordinates: ${JSON.stringify({ name: pkg.name, version: pkg.version })}`);
+      continue;
+    }
+    const directory = resolve(vendorRoot, `${pkg.name}-${pkg.version}`);
+    // Containment: a crafted name like "../escape" must never leave vendorRoot.
+    if (directory !== vendorRoot && !directory.startsWith(vendorRoot + sep)) {
+      problems.push(`manifest entry resolves outside the vendor root: ${pkg.name}-${pkg.version}`);
+      continue;
+    }
+    coveredDirs.add(`${pkg.name}-${pkg.version}`);
     if (!existsSync(directory)) {
       problems.push(`vendor directory missing: ${directory}`);
       continue;
     }
-    const actual = await hashFiles(directory);
+    let actual;
+    try {
+      actual = await hashFiles(directory);
+    } catch (error) {
+      problems.push(error.message);
+      continue;
+    }
     const recorded = pkg.files ?? {};
     for (const [file, expected] of Object.entries(recorded)) {
       if (!Object.hasOwn(actual, file)) problems.push(`${pkg.name}: missing provisioned file ${file}`);
@@ -71,6 +108,9 @@ export async function verifyFixtureManifest(manifest, vendorRoot) {
       files: Object.keys(recorded).length,
       ...(coreBundle && { coreBundleSha256_12: coreBundle.slice(0, 12) }),
     });
+  }
+  for (const required of requiredPackages) {
+    if (!coveredDirs.has(required)) problems.push(`manifest.json does not cover required vendor package ${required}`);
   }
   if (problems.length) throw new Error(`conformance fixture failed SHA-256 verification:\n - ${problems.join('\n - ')}`);
   return summary;

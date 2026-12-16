@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGridWith } from './create-grid';
+import type { CompatGridBridge } from './react/compat-grid';
 import type { MountGrid, MountedRoot } from './react/mount-types';
 import type { CompatGridOptions } from './types';
 
 interface ControlledMount {
   mount: ReturnType<typeof vi.fn> & MountGrid;
   calls: Array<{ element: HTMLElement; options: CompatGridOptions; guard: { isDestroyed(): boolean } }>;
+  bridge: CompatGridBridge | null;
   unmount: ReturnType<typeof vi.fn>;
   resolve(): void;
   reject(error: unknown): void;
@@ -16,7 +18,9 @@ function controlledMount(): ControlledMount {
   const unmount = vi.fn();
   let resolveMounted: ((root: MountedRoot | null) => void) | null = null;
   let rejectMounted: ((error: unknown) => void) | null = null;
-  const mount = vi.fn((element, options, _bridge, guard, _api) => {
+  let bridge: CompatGridBridge | null = null;
+  const mount = vi.fn((element, options, mountedBridge, guard, _api) => {
+    bridge = mountedBridge;
     calls.push({ element, options, guard });
     return new Promise<MountedRoot | null>((resolve, reject) => {
       resolveMounted = resolve;
@@ -26,6 +30,7 @@ function controlledMount(): ControlledMount {
   return {
     mount,
     calls,
+    get bridge() { return bridge; },
     unmount,
     resolve: () => resolveMounted?.({ unmount }),
     reject: (error) => rejectMounted?.(error),
@@ -57,6 +62,33 @@ describe('createGridWith', () => {
     expect(controlled.unmount).toHaveBeenCalledOnce();
     api.destroy?.();
     expect(controlled.unmount).toHaveBeenCalledOnce();
+  });
+
+  it('drops the handle on destroy and rejects a late ref resurrection', async () => {
+    const controlled = controlledMount();
+    const api = createGridWith(controlled.mount, {} as HTMLElement, {});
+    const scrollToRow = vi.fn();
+    controlled.bridge?.setHandle({ scrollToRow } as never);
+    controlled.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    api.ensureIndexVisible?.(10);
+    expect(scrollToRow).toHaveBeenCalledWith(10);
+
+    api.destroy?.();
+    api.ensureIndexVisible?.(11);
+    expect(scrollToRow).toHaveBeenCalledOnce();
+
+    // A renderer whose ref(instance) lands after destroy cannot revive the handle.
+    controlled.bridge?.setHandle({ scrollToRow } as never);
+    api.ensureIndexVisible?.(12);
+    expect(scrollToRow).toHaveBeenCalledOnce();
+
+    // ref(null) cleanup stays accepted and keeps the handle empty.
+    controlled.bridge?.setHandle(null);
+    api.ensureIndexVisible?.(13);
+    expect(scrollToRow).toHaveBeenCalledOnce();
   });
 
   it('unmounts a root that resolves after destroy was called', async () => {

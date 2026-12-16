@@ -25,11 +25,21 @@ export function createGridWith<T = CompatRow>(
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      // Synchronous null-out: a renderer that defers ref cleanup until an
+      // async unmount must not leave a stale GridHandle reachable from the api.
+      handle = null;
       root?.unmount();
     },
   };
   const api = createGridApi(context);
-  const bridge = { setHandle: (instance: GridHandle<CompatRow> | null) => { handle = instance; } };
+  const bridge = {
+    setHandle: (instance: GridHandle<CompatRow> | null) => {
+      // A late ref(instance) after destroy must never resurrect the handle;
+      // ref(null) cleanup is always accepted.
+      if (destroyed && instance !== null) return;
+      handle = instance;
+    },
+  };
   const guard = { isDestroyed: () => destroyed };
 
   // Public surface is generic over the caller's row type; the runtime engine

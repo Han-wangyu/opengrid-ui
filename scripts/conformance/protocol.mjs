@@ -63,12 +63,17 @@ function fieldName(col, rows) {
 
 function applySorting(rows, sortModel, autoColumnField) {
   if (!sortModel?.length) return rows;
-  const keys = sortModel.map((item) => ({
+  const keys = sortModel.map((item) => {
+    // A non-string colId cannot index row data; fail loudly instead of
+    // coercing undefined/null into the literal sort key "undefined".
+    if (typeof item?.colId !== 'string' || item.colId.length === 0) {
+      throw new Error(`invalid sortModel entry: colId must be a non-empty string, got ${String(item?.colId)}`);
+    }
     // On grouped rows the auto column shows the active group label, which the
     // engine exposes under the group field, not `id` (group rows have no id).
-    key: /^ag-Grid-AutoColumn/.test(item.colId) ? (autoColumnField ?? 'id') : item.colId,
-    sign: item.sort === 'desc' ? -1 : 1,
-  }));
+    const key = /^ag-Grid-AutoColumn/.test(item.colId) ? (autoColumnField ?? 'id') : item.colId;
+    return { key, sign: item.sort === 'desc' ? -1 : 1 };
+  });
   return [...rows].sort((a, b) => {
     for (const { key, sign } of keys) {
       const left = a[key];
@@ -127,13 +132,19 @@ export function queryRows(dataset, request) {
 
   result = applySorting(result, request.sortModel, activeGroup ? fieldName(activeGroup, dataset) : undefined);
   const start = request.startRow ?? 0;
-  const end = request.endRow ?? result.length;
   // SSRM windows are non-negative integer ranges; reject invalid requests
   // loudly instead of letting Array.slice interpret negatives as reverse
   // indexes and compare two sides over nonsense data.
   if (!Number.isInteger(start) || start < 0) {
     throw new Error(`invalid startRow (expected a non-negative integer): ${String(request.startRow)}`);
   }
+  // An omitted endRow is an open tail: rows from start to the end, which
+  // slice() already returns as [] when start is past the result — it must not
+  // be rejected against a defaulted, smaller end.
+  if (request.endRow === undefined) {
+    return { rowData: result.slice(start), rowCount: result.length };
+  }
+  const end = request.endRow;
   if (!Number.isInteger(end) || end < 0) {
     throw new Error(`invalid endRow (expected a non-negative integer): ${String(request.endRow)}`);
   }

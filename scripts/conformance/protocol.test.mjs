@@ -85,6 +85,25 @@ describe('queryRows window validation', () => {
     expect(() => queryRows(dataset, { startRow: 1.5, endRow: 10 })).toThrow(/invalid startRow/);
     expect(() => queryRows(dataset, { startRow: 10, endRow: 4 })).toThrow(/endRow 4 precedes startRow 10/);
   });
+
+  it('treats an omitted endRow as an open tail, even when start passes the result length', () => {
+    const flat = queryRows(createDataset(50), { startRow: 100 });
+    expect(flat).toEqual({ rowData: [], rowCount: 50 });
+    const grouped = queryRows(createDataset(50), {
+      rowGroupCols: [{ field: 'region' }],
+      groupKeys: [],
+      startRow: 10,
+    });
+    expect(grouped.rowData).toEqual([]);
+    expect(grouped.rowCount).toBe(5);
+  });
+
+  it('rejects sort entries whose colId is not a non-empty string', () => {
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: [{ colId: undefined, sort: 'asc' }] }))
+      .toThrow(/colId must be a non-empty string/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: [{ colId: 7, sort: 'asc' }] }))
+      .toThrow(/colId must be a non-empty string/);
+  });
 });
 
 function expectedEastCount() {

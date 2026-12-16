@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGridApi, type ApiContext } from './grid-api';
 import { resetDiagnostics } from '../diagnostics';
+import { KNOWN_API_METHODS } from '../manifest';
 
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
@@ -120,10 +121,40 @@ describe('createGridApi', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
     expect(() => api.getLicenseInfo?.()).toThrow(/categorically excluded/);
     expect(() => api.setWatermarkMessage?.()).toThrow(/categorically excluded/);
+    expect(() => api.validateLicense?.()).toThrow(/categorically excluded/);
+    expect(() => api.isDisplayWatermark?.()).toThrow(/categorically excluded/);
+    expect(() => api.getWatermarkMessage?.()).toThrow(/categorically excluded/);
+    expect(() => api.setChartsLicenseManager?.()).toThrow(/categorically excluded/);
   });
 
   it('does not classify business names containing license as excluded machinery', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
     expect(() => api.getLicenseNumber?.()).toThrow(/not part of the AG Grid 37 API surface/);
+  });
+
+  it('pins every embedded Get/Is ledger name to the known v37 read set', () => {
+    // Future-version guard: the embedded-segment heuristic is exact for v37.
+    // A later upstream adding a write such as setIsActive() fails this test so
+    // the classification gets an explicit decision instead of silently
+    // treating the new method as an empty-result read.
+    const EMBEDDED_READ_SEGMENT = /(Get|Is)[A-Z]/;
+    const embedded = [...KNOWN_API_METHODS].filter(
+      (name) => EMBEDDED_READ_SEGMENT.test(name)
+        && !name.startsWith('get') && !name.startsWith('is') && !name.startsWith('forEach'),
+    );
+    expect(embedded.sort()).toEqual([
+      'findGetActiveMatch', 'findGetNumMatches', 'findGetParts', 'findGetTotalMatches',
+      'paginationGetCurrentPage', 'paginationGetPageSize', 'paginationGetRowCount',
+      'paginationGetTotalPages', 'paginationIsLastPageFound',
+    ]);
+
+    const booleanSegment = /Is[A-Z]/;
+    for (const name of embedded) {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+      const result = api[name]?.();
+      expect(result).toBe(booleanSegment.test(name) ? false : undefined);
+      warn.mockRestore();
+    }
   });
 });
