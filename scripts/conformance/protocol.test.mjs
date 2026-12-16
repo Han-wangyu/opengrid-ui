@@ -63,6 +63,28 @@ describe('queryRows grouping', () => {
     expect(response.rowCount).toBe(expectedEastCount());
     expect(response.rowData[0]?.region).toBe('East');
   });
+
+  it('sorts grouped rows through the auto column via the active group field', () => {
+    const sort = (direction) => queryRows(dataset, {
+      ...request,
+      sortModel: [{ colId: 'ag-Grid-AutoColumn', sort: direction }],
+    }).rowData.map((row) => row.region);
+    const labels = ['Central', 'East', 'North', 'South', 'West'];
+    expect(sort('asc')).toEqual([...labels].sort());
+    expect(sort('desc')).toEqual([...labels].sort().reverse());
+  });
+});
+
+describe('queryRows window validation', () => {
+  it('rejects negative boundaries instead of reverse slicing', () => {
+    expect(() => queryRows(dataset, { startRow: -1, endRow: 10 })).toThrow(/invalid startRow/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: -5 })).toThrow(/invalid endRow/);
+  });
+
+  it('rejects non-integer boundaries and inverted windows', () => {
+    expect(() => queryRows(dataset, { startRow: 1.5, endRow: 10 })).toThrow(/invalid startRow/);
+    expect(() => queryRows(dataset, { startRow: 10, endRow: 4 })).toThrow(/endRow 4 precedes startRow 10/);
+  });
 });
 
 function expectedEastCount() {

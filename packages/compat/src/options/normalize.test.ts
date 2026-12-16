@@ -38,7 +38,8 @@ describe('normalizeOptions', () => {
     expect((seen[0] as { api: CompatGridApi }).api).toBe(api);
   });
 
-  it('reports rowPinned for pinned rows sharing the getRowId callback', () => {    const top = { id: 'sum' };
+  it('reports rowPinned for pinned rows sharing the getRowId callback', () => {
+    const top = { id: 'sum' };
     const bottom = { id: 'grand' };
     const normal = { id: 'r1' };
     const seen: Array<{ data: { id: string }; rowPinned: 'top' | 'bottom' | null | undefined }> = [];
@@ -131,6 +132,26 @@ describe('normalizeOptions', () => {
     expect(() => assertNoExcludedOptions({
       columnDefs: [{ headerName: 'Group', children: [{ field: 'a', licenseKey: 'x' }] }],
     })).toThrow(/column definition "licenseKey" is categorically excluded/);
+  });
+
+  it.each([
+    ['defaultColDef'],
+    ['defaultColGroupDef'],
+    ['autoGroupColumnDef'],
+  ] as const)('rejects excluded keys nested in the %s carrier', (carrier) => {
+    expect(() => assertNoExcludedOptions({
+      [carrier]: { field: 'a', sortable: true },
+    })).not.toThrow();
+    expect(() => assertNoExcludedOptions({
+      [carrier]: { field: 'a', licenseKey: 'x' },
+    })).toThrow(/column definition "licenseKey" is categorically excluded/);
+  });
+
+  it('lets business fields whose names merely contain license pass through', () => {
+    expect(() => assertNoExcludedOptions({
+      columnDefs: [{ field: 'licenseNumber', headerName: 'License number' }],
+    })).not.toThrow();
+    expect(() => assertNoExcludedOptions({ licenseNumber: 'x' })).not.toThrow();
   });
 
   it('reports mapped-pending column definition keys without dropping them', () => {

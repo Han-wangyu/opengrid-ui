@@ -61,10 +61,12 @@ function fieldName(col, rows) {
   return name;
 }
 
-function applySorting(rows, sortModel) {
+function applySorting(rows, sortModel, autoColumnField) {
   if (!sortModel?.length) return rows;
   const keys = sortModel.map((item) => ({
-    key: item.colId.replace(/^ag-Grid-AutoColumn/, 'id'),
+    // On grouped rows the auto column shows the active group label, which the
+    // engine exposes under the group field, not `id` (group rows have no id).
+    key: /^ag-Grid-AutoColumn/.test(item.colId) ? (autoColumnField ?? 'id') : item.colId,
     sign: item.sort === 'desc' ? -1 : 1,
   }));
   return [...rows].sort((a, b) => {
@@ -123,8 +125,20 @@ export function queryRows(dataset, request) {
     result = pool;
   }
 
-  result = applySorting(result, request.sortModel);
+  result = applySorting(result, request.sortModel, activeGroup ? fieldName(activeGroup, dataset) : undefined);
   const start = request.startRow ?? 0;
   const end = request.endRow ?? result.length;
+  // SSRM windows are non-negative integer ranges; reject invalid requests
+  // loudly instead of letting Array.slice interpret negatives as reverse
+  // indexes and compare two sides over nonsense data.
+  if (!Number.isInteger(start) || start < 0) {
+    throw new Error(`invalid startRow (expected a non-negative integer): ${String(request.startRow)}`);
+  }
+  if (!Number.isInteger(end) || end < 0) {
+    throw new Error(`invalid endRow (expected a non-negative integer): ${String(request.endRow)}`);
+  }
+  if (end < start) {
+    throw new Error(`invalid row window: endRow ${end} precedes startRow ${start}`);
+  }
   return { rowData: result.slice(start, end), rowCount: result.length };
 }

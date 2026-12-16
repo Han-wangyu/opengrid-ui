@@ -66,6 +66,17 @@ describe('offline parity cross-checks', () => {
     expect(errors.some((message) => message.includes('baseline drift ColDef.total'))).toBe(true);
   });
 
+  it('flags an interface silently deleted from the frozen baseline', () => {
+    const ledgers = loadLedgers();
+    const report = interfaceCounts(ledgers);
+    const baseline = JSON.parse(readFileSync(join(LEDGER_DIR, 'baseline.json'), 'utf8'));
+    const shrunk = { ...baseline, interfaces: { ...baseline.interfaces } };
+    delete shrunk.interfaces.GridApi;
+    const errors = [];
+    checkBaselines(report, errors, shrunk);
+    expect(errors.some((message) => message.includes('baseline.json missing interface GridApi'))).toBe(true);
+  });
+
   it('fails when a runtime module stops consuming the manifest', () => {
     // Real negative input: every wired module is present on disk, but one of
     // them has been replaced with content that dropped the manifest imports.

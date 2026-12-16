@@ -1,38 +1,45 @@
 import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
 import { emitColDefDiagnostic, emitOptionDiagnostic } from '../diagnostics';
+import { isExcludedKey } from '../exclusions';
 import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '../manifest';
 import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
 import { columnsFromRows, toGridColumns } from './columns';
 
-// Categorical exclusions per ADR 0056/0057: no license, license-validation or
-// watermark machinery may enter the facade. The guard makes any future census
-// addition in this namespace fail loudly.
-const EXCLUDED_PATTERN = /licen|watermark/i;
+// v37 col-def-family carriers beyond columnDefs: exclusion enforcement has to
+// reach every place a column definition can be supplied, otherwise a denied
+// key would slip in through a default/auto-group definition.
+const COL_DEF_CARRIERS = ['defaultColDef', 'defaultColGroupDef', 'autoGroupColumnDef'] as const;
+
+function assertNoExcludedColDef(def: CompatColDef): void {
+  for (const name of Object.keys(def)) {
+    if (name !== 'children' && isExcludedKey(name)) {
+      throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
+    }
+  }
+  if (def.children) for (const child of def.children) assertNoExcludedColDef(child);
+}
 
 function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
-  for (const def of defs ?? []) {
-    for (const name of Object.keys(def)) {
-      if (name !== 'children' && EXCLUDED_PATTERN.test(name)) {
-        throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
-      }
-    }
-    if (def.children) assertNoExcludedColDefs(def.children);
-  }
+  for (const def of defs ?? []) assertNoExcludedColDef(def);
 }
 
 export function assertNoExcludedOptions<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
-    if (EXCLUDED_PATTERN.test(name)) {
+    if (isExcludedKey(name)) {
       throw new Error(`[opengrid/compat] option "${name}" is categorically excluded (ADR 0056/0057)`);
     }
   }
   assertNoExcludedColDefs(options.columnDefs);
+  for (const carrier of COL_DEF_CARRIERS) {
+    const def = options[carrier];
+    if (def && typeof def === 'object') assertNoExcludedColDef(def as CompatColDef);
+  }
 }
 
 function reportPending<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
-    if (!ACTIVE_OPTION_KEYS.has(name) && !EXCLUDED_PATTERN.test(name)) emitOptionDiagnostic(name);
+    if (!ACTIVE_OPTION_KEYS.has(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
   }
   const walkDefs = (defs: readonly CompatColDef[] | undefined): void => {
     for (const def of defs ?? []) {
@@ -40,7 +47,7 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
       const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
       for (const name of Object.keys(def)) {
         if (name === 'children') continue;
-        if (!activeKeys.has(name) && !EXCLUDED_PATTERN.test(name)) emitColDefDiagnostic(name, isGroup);
+        if (!activeKeys.has(name) && !isExcludedKey(name)) emitColDefDiagnostic(name, isGroup);
       }
       if (isGroup) walkDefs(def.children);
     }

@@ -299,12 +299,12 @@ function checkManifestAgainstLedger(ledgers, errors) {
 // Frozen per-interface census size: an offline gate must still notice an
 // upstream add/remove or an accidental status edit. Re-baselining is a
 // deliberate, reviewed action following a version upgrade.
-function checkBaselines(interfaceCounts, errors) {
-  if (!existsSync(BASELINE_PATH)) {
+function checkBaselines(interfaceCounts, errors, baselineOverride) {
+  if (!baselineOverride && !existsSync(BASELINE_PATH)) {
     errors.push('scripts/parity/ledger/baseline.json missing');
     return;
   }
-  const baseline = readJson(BASELINE_PATH);
+  const baseline = baselineOverride ?? readJson(BASELINE_PATH);
   if (baseline.referenceVersion !== REFERENCE_VERSION) {
     errors.push(`baseline.json: referenceVersion must be ${REFERENCE_VERSION}, got ${baseline.referenceVersion}`);
   }
@@ -318,6 +318,14 @@ function checkBaselines(interfaceCounts, errors) {
       if (actual[key] !== expectedCounts[key]) {
         errors.push(`baseline drift ${iface}.${key}: expected ${expectedCounts[key]}, got ${actual[key]}; re-baseline only after a reviewed upstream upgrade`);
       }
+    }
+  }
+  // Reverse direction: deleting an interface from baseline.json must not
+  // silently unfreeze its ledger — every registered interface has to be
+  // present in the frozen snapshot.
+  for (const iface of Object.keys(interfaceCounts)) {
+    if (!Object.hasOwn(baseline.interfaces, iface)) {
+      errors.push(`baseline.json missing interface ${iface}; re-baseline only after a reviewed upstream upgrade`);
     }
   }
 }

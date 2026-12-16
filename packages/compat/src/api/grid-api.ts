@@ -1,5 +1,6 @@
 import type { GridHandle } from '@opengrid-ui/core';
 import { emitApiDiagnostic } from '../diagnostics';
+import { isExcludedKey } from '../exclusions';
 import { ACTIVE_API_METHODS, KNOWN_API_METHODS } from '../manifest';
 import type { CompatGridApi } from '../types';
 
@@ -11,8 +12,13 @@ export interface ApiContext {
 }
 
 const READ_PREFIXES = ['get', 'is', 'forEach'];
-const EXCLUDED_PATTERN = /licen|watermark/i;
-
+// v37 also exposes module-prefixed reads (paginationGetCurrentPage,
+// paginationIsLastPageFound, findGetActiveMatch, ...): the read segment sits
+// behind a camelCase module prefix instead of leading the name. Every embedded
+// Get/Is method on the v37 GridApi surface is a read; no write method carries
+// such a segment.
+const EMBEDDED_READ_SEGMENT = /(Get|Is)[A-Z]/;
+const EMBEDDED_BOOLEAN_SEGMENT = /Is[A-Z]/;
 // Probe names that host tooling and loggers access without intending a call.
 const PASS_THROUGH_PROPS = new Set(['then', 'toJSON']);
 
@@ -36,11 +42,12 @@ for (const name of OBJECT_PROTOCOL_METHODS) {
 }
 
 function isReadName(name: string): boolean {
-  return READ_PREFIXES.some((prefix) => name.startsWith(prefix));
+  return READ_PREFIXES.some((prefix) => name.startsWith(prefix))
+    || EMBEDDED_READ_SEGMENT.test(name);
 }
 
 function emptyReadResult(name: string): unknown {
-  if (name.startsWith('is')) return false;
+  if (name.startsWith('is') || EMBEDDED_BOOLEAN_SEGMENT.test(name)) return false;
   // forEach* reads are iteration callbacks; a no-op iteration returns nothing.
   return undefined;
 }
@@ -89,7 +96,7 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       const mapped = active[name];
       if (mapped) return mapped;
       return (...args: unknown[]) => {
-        if (EXCLUDED_PATTERN.test(name)) {
+        if (isExcludedKey(name)) {
           throw new Error(`[opengrid/compat] GridApi.${name}() is categorically excluded (ADR 0056/0057)`);
         }
         if (!KNOWN_API_METHODS.has(name)) {

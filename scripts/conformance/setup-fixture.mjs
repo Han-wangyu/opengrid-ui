@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, writeFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const FIXTURE = resolve('artifacts/conformance-fixture');
 const VENDOR_TARGET = join(FIXTURE, 'vendor');
@@ -38,6 +39,41 @@ async function hashFiles(directory) {
   }
   await walk(directory);
   return hashes;
+}
+
+// Re-hashes every provisioned package and compares against the recorded
+// manifest so tampering, corruption or version drift in the quarantined
+// fixture fails the gate instead of silently diffing against altered bytes.
+// Returns a compact provenance summary for the verification report.
+export async function verifyFixtureManifest(manifest, vendorRoot) {
+  const problems = [];
+  const summary = [];
+  for (const pkg of manifest.packages ?? []) {
+    const directory = join(vendorRoot, `${pkg.name}-${pkg.version}`);
+    if (!existsSync(directory)) {
+      problems.push(`vendor directory missing: ${directory}`);
+      continue;
+    }
+    const actual = await hashFiles(directory);
+    const recorded = pkg.files ?? {};
+    for (const [file, expected] of Object.entries(recorded)) {
+      if (!Object.hasOwn(actual, file)) problems.push(`${pkg.name}: missing provisioned file ${file}`);
+      else if (actual[file] !== expected) problems.push(`${pkg.name}: SHA-256 mismatch on ${file}`);
+    }
+    for (const file of Object.keys(actual)) {
+      if (!Object.hasOwn(recorded, file)) problems.push(`${pkg.name}: unrecorded file present ${file}`);
+    }
+    const coreBundle = recorded['dist/ag-grid-community.js'];
+    summary.push({
+      name: pkg.name,
+      version: pkg.version,
+      license: pkg.license,
+      files: Object.keys(recorded).length,
+      ...(coreBundle && { coreBundleSha256_12: coreBundle.slice(0, 12) }),
+    });
+  }
+  if (problems.length) throw new Error(`conformance fixture failed SHA-256 verification:\n - ${problems.join('\n - ')}`);
+  return summary;
 }
 
 async function main() {
@@ -71,7 +107,9 @@ async function main() {
   console.log(`manifest: ${join(FIXTURE, 'manifest.json')}`);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

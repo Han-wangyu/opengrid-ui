@@ -53,6 +53,22 @@ describe('createGridApi', () => {
     warn.mockRestore();
   });
 
+  it('returns safe empty results for module-prefixed v37 read methods', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+    expect(api.paginationGetCurrentPage?.()).toBeUndefined();
+    expect(api.paginationGetPageSize?.()).toBeUndefined();
+    expect(api.paginationGetRowCount?.()).toBeUndefined();
+    expect(api.paginationGetTotalPages?.()).toBeUndefined();
+    expect(api.paginationIsLastPageFound?.()).toBe(false);
+    expect(api.findGetActiveMatch?.()).toBeUndefined();
+    expect(api.findGetNumMatches?.()).toBeUndefined();
+    expect(api.findGetParts?.()).toBeUndefined();
+    expect(api.findGetTotalMatches?.()).toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('rejects mapped-pending writes instead of pretending success', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null));
@@ -104,5 +120,10 @@ describe('createGridApi', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
     expect(() => api.getLicenseInfo?.()).toThrow(/categorically excluded/);
     expect(() => api.setWatermarkMessage?.()).toThrow(/categorically excluded/);
+  });
+
+  it('does not classify business names containing license as excluded machinery', () => {
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+    expect(() => api.getLicenseNumber?.()).toThrow(/not part of the AG Grid 37 API surface/);
   });
 });

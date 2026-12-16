@@ -35,10 +35,21 @@ async function writeEsmDeclarations(directory) {
   }));
 }
 
+// tsc emits declarations for every source file including *.test.ts; test
+// declarations must never ship in the published tarball, so prune them before
+// the ESM specifier rewrite and packaging.
+async function pruneTestDeclarations(directory) {
+  const entries = await readdir(resolve(directory), { recursive: true, withFileTypes: true });
+  await Promise.all(entries
+    .filter((entry) => entry.isFile() && /\.test\.d\.ts$/.test(entry.name))
+    .map((entry) => rm(join(entry.parentPath, entry.name))));
+}
+
 const manifest = JSON.parse(await readFile('package.json', 'utf8'));
 await rm('dist', { recursive: true, force: true });
 const declarations = spawnSync('tsc', ['-p', 'tsconfig.json'], { stdio: 'inherit' });
 if (declarations.status !== 0) process.exit(declarations.status ?? 1);
+await pruneTestDeclarations('dist');
 await writeEsmDeclarations('dist');
 const entries = ['src/index.ts'];
 const alias = {};

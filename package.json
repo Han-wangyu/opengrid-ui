@@ -61,6 +61,12 @@
       "path": "packages/core/dist/index.js",
       "limit": "45 kB",
       "gzip": true
+    },
+    {
+      "name": "compat ESM entry",
+      "path": "packages/compat/dist/index.js",
+      "limit": "8 kB",
+      "gzip": true
     }
   ]
 }

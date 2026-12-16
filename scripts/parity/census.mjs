@@ -2,7 +2,7 @@
 // Regenerates the reference API census from official, unmodified npm type declarations.
 // Usage: node scripts/parity/census.mjs --declarations <path-to>/ag-grid-community/dist/types
 import { mkdir, writeFile } from 'node:fs/promises';
-import { resolve, dirname } from 'node:path';
+import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
@@ -42,9 +42,12 @@ function loadProgram() {
   return program;
 }
 
-function findInterface(program, checker, name) {
+function findInterface(program, checker, name, expectedFile) {
   for (const sourceFile of program.getSourceFiles()) {
     if (sourceFile.isDeclarationFile === false) continue;
+    // Scope to the declared d.ts entry so a same-named interface in another
+    // declaration file cannot win on program traversal order.
+    if (!sourceFile.fileName.endsWith(expectedFile)) continue;
     let match;
     ts.forEachChild(sourceFile, function visit(node) {
       if (ts.isInterfaceDeclaration(node) && node.name.text === name) match = node;
@@ -55,7 +58,7 @@ function findInterface(program, checker, name) {
       return { node: match, symbol };
     }
   }
-  throw new Error(`Interface ${name} not found under ${typesRoot}`);
+  throw new Error(`Interface ${name} not found under ${join(typesRoot, expectedFile)}`);
 }
 
 function docTags(declarations) {
@@ -112,8 +115,8 @@ function censusCreateGridParameter(program) {
 const program = loadProgram();
 const checker = program.getTypeChecker();
 const interfaces = {};
-for (const [name] of Object.entries(targets)) {
-  const found = findInterface(program, checker, name);
+for (const [name, expectedFile] of Object.entries(targets)) {
+  const found = findInterface(program, checker, name, expectedFile);
   const members = membersOf(checker, found);
   interfaces[name] = {
     count: members.length,
