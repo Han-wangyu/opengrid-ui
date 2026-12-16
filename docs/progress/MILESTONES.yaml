@@ -31,3 +31,33 @@ milestones:
     gate: pnpm verify:m5
     tasks: [bilingual-docs, sandbox, side-by-side-benchmark, agent-skill, packaged-agent-docs, github-release, npm-registry-release, pages, pilot-assessment, pilot-local-validation, trusted-publisher-activation, registry-download-verification]
     follow_up: [internal-pilot-rollout]
+  - id: M6
+    depends_on: [M5]
+    status: planned
+    gate: pnpm verify:m6
+    tasks: [parity-adr-and-gap-audit, options-api-census, compat-package-skeleton, coverage-ledger, differential-harness, mock-row-servers, reference-eval-fixture, csv-conformance-gate, ssrm-request-sequence-gate, keyboard-trace-gate, verify-m6-wiring]
+  - id: M7
+    depends_on: [M6]
+    status: planned
+    gate: pnpm verify:m7
+    tasks: [find-service, row-numbers-column, batch-edit-session, rich-select-editor, full-row-editing, column-menu-and-chooser, context-menu-tokens, quick-filter, clipboard-header-and-callbacks, range-header-highlight]
+  - id: M8
+    depends_on: [M6]
+    status: planned
+    gate: pnpm verify:m8
+    tasks: [grouping-display-types, sticky-group-and-total-rows, aggregation-callbacks, aggregate-filtering, show-values-as, group-filter, multi-filter, advanced-filter-autocomplete, floating-filters, pivot-result-column-contract, pivot-with-ssrm, formula-builtins-parity]
+  - id: M9
+    depends_on: [M6]
+    status: planned
+    gate: pnpm verify:m9
+    tasks: [client-transactions-api, infinite-row-model, viewport-row-model, ssrm-transactions, ssrm-selection-state, ssrm-conformance-battery, view-subscription, tree-data-three-modes, master-detail-registry, row-group-selection-propagation]
+  - id: M10
+    depends_on: [M7, M8, M9]
+    status: planned
+    gate: pnpm verify:m10
+    tasks: [pdf-export, calculated-columns, duplicate-columns, column-header-edit, cell-notes, structured-schema, charts-container, cross-filter-charts, locale-packs-47, rtl-support, theme-presets, axe-zero-gate, export-fidelity-gates]
+  - id: M11
+    depends_on: [M10]
+    status: planned
+    gate: pnpm verify:m11
+    tasks: [benchmark-ratio-gates, scale-five-million-gate, umd-single-tag-charts, deterministic-rebuild-check, offline-install-check, coverage-ledger-98-percent, final-report]
