@@ -38,8 +38,7 @@ describe('normalizeOptions', () => {
     expect((seen[0] as { api: CompatGridApi }).api).toBe(api);
   });
 
-  it('reports rowPinned for pinned rows sharing the getRowId callback', () => {
-    const top = { id: 'sum' };
+  it('reports rowPinned for pinned rows sharing the getRowId callback', () => {    const top = { id: 'sum' };
     const bottom = { id: 'grand' };
     const normal = { id: 'r1' };
     const seen: Array<{ data: { id: string }; rowPinned: 'top' | 'bottom' | null | undefined }> = [];
@@ -62,6 +61,22 @@ describe('normalizeOptions', () => {
     const props = normalizeOptions({ rowData: [{ a: 1 }, { a: 2 }] }, api);
     expect(props.getRowId?.({ a: 1 }, 4)).toBe(4);
     expect(props.columns.map((column) => column.id)).toEqual(['a']);
+  });
+
+  it('passes undefined (not null) as context when the option is omitted', () => {
+    const fallback = { tenant: 'default' };
+    const rowIdProps = normalizeOptions({
+      rowData: [{ id: 'r1' }],
+      // Destructuring defaults only trigger on undefined, matching v37.
+      getRowId: ({ context = fallback }) => (context as { tenant: string }).tenant,
+    }, api);
+    expect(rowIdProps.getRowId?.({ id: 'r1' }, 0)).toBe('default');
+
+    const heightProps = normalizeOptions({
+      rowData: [{ id: 'r1' }],
+      getRowHeight: ({ context = fallback }) => ((context as { tenant: string }).tenant === 'default' ? 48 : 24),
+    }, api);
+    expect(heightProps.getRowHeight?.({ id: 'r1' }, 0)).toBe(48);
   });
 
   it('maps row height options including the params wrapper', () => {

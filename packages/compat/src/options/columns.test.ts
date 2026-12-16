@@ -24,6 +24,11 @@ describe('toGridColumn', () => {
     expect(toGridColumn({ field: 'c' }, 2).pin).toBeUndefined();
   });
 
+  it('treats null and false pinned values as unpinned, matching v37', () => {
+    expect(toGridColumn({ field: 'a', pinned: null }, 0).pin).toBeUndefined();
+    expect(toGridColumn({ field: 'b', pinned: false }, 1).pin).toBeUndefined();
+  });
+
   it('recurses into column groups', () => {
     const group = toGridColumn({ headerName: 'Group', children: [{ field: 'a' }, { field: 'b' }] }, 0);
     expect(group.columns).toHaveLength(2);

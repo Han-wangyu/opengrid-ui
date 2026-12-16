@@ -63,8 +63,10 @@ function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: 
   };
   return (row: CompatRow, _index: number) => upstream({
     // v37 converts an empty route to undefined (falsy), never an empty array.
+    // context is passed through verbatim: v37 supplies undefined when the
+    // option is omitted, so destructuring defaults in user callbacks work.
     data: row, level: 0, rowPinned: rowPinnedOf(row), parentKeys: undefined,
-    api, context: options.context ?? null,
+    api, context: options.context,
   });
 }
 
@@ -85,7 +87,7 @@ export function normalizeOptions(options: CompatGridOptions, api: CompatGridApi)
   if (options.getRowHeight) {
     const upstream = options.getRowHeight;
     props.getRowHeight = (row: CompatRow) => upstream({
-      data: row, node: null, api, context: options.context ?? null,
+      data: row, node: null, api, context: options.context,
     }) ?? options.rowHeight ?? 36;
   }
   if (options.pinnedTopRowData?.length) props.pinnedTopRows = options.pinnedTopRowData;

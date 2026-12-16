@@ -26,7 +26,9 @@ export interface CompatColDef {
   minWidth?: number;
   maxWidth?: number;
   sortable?: boolean;
-  pinned?: boolean | 'left' | 'right';
+  // Mirrors AG Grid 37 ColDef.pinned (boolean | 'left' | 'right' | null);
+  // null and undefined both mean unpinned at runtime.
+  pinned?: boolean | 'left' | 'right' | null;
   children?: readonly CompatColDef[];
   [key: string]: unknown;
 }
