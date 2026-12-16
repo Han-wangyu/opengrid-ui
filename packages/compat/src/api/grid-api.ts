@@ -43,7 +43,9 @@ for (const name of OBJECT_PROTOCOL_METHODS) {
 
 // Mapped-pending handlers close over nothing but the method name, so one
 // wrapper per name is shared across every proxy and repeated reads keep
-// identity (api.getDisplayedRowCount === api.getDisplayedRowCount).
+// identity (api.getDisplayedRowCount === api.getDisplayedRowCount). Only
+// ledger names are cached: the map is bounded by the 272-method v37 surface,
+// while dynamic probes and excluded keys get ephemeral handlers.
 const PENDING_HANDLERS = new Map<string, (...args: unknown[]) => unknown>();
 function pendingHandler(name: string): (...args: unknown[]) => unknown {
   const cached = PENDING_HANDLERS.get(name);
@@ -60,7 +62,7 @@ function pendingHandler(name: string): (...args: unknown[]) => unknown {
     // Mapped-pending write methods must never pretend the operation happened.
     throw new Error(pendingMessage(name, 'write'));
   };
-  PENDING_HANDLERS.set(name, handler);
+  if (KNOWN_API_METHODS.has(name)) PENDING_HANDLERS.set(name, handler);
   return handler;
 }
 

@@ -71,4 +71,36 @@ describe('mountLegacyGrid', () => {
     vi.doUnmock('react-dom');
     vi.resetModules();
   });
+
+  it('releases the container when render throws synchronously', async () => {
+    vi.resetModules();
+    vi.doMock('react-dom', () => ({ default: { render, unmountComponentAtNode } }));
+    const { mountLegacyGrid } = await import('./mount-legacy');
+    const element = { id: 'legacy-boom-host' } as HTMLElement;
+    render.mockImplementationOnce(() => {
+      throw new Error('render boom');
+    });
+    await expect(mountLegacyGrid(element, {}, bridge, guard(false), api)).rejects.toThrow('render boom');
+    expect(render).toHaveBeenCalledOnce();
+    expect(unmountComponentAtNode).toHaveBeenCalledWith(element);
+    vi.doUnmock('react-dom');
+    vi.resetModules();
+  });
+
+  it('surfaces the render error even when cleanup unmount also throws', async () => {
+    vi.resetModules();
+    vi.doMock('react-dom', () => ({ default: { render, unmountComponentAtNode } }));
+    const { mountLegacyGrid } = await import('./mount-legacy');
+    const element = { id: 'legacy-double-boom-host' } as HTMLElement;
+    render.mockImplementationOnce(() => {
+      throw new Error('render boom');
+    });
+    unmountComponentAtNode.mockImplementationOnce(() => {
+      throw new Error('unmount boom');
+    });
+    await expect(mountLegacyGrid(element, {}, bridge, guard(false), api)).rejects.toThrow('render boom');
+    expect(unmountComponentAtNode).toHaveBeenCalledOnce();
+    vi.doUnmock('react-dom');
+    vi.resetModules();
+  });
 });

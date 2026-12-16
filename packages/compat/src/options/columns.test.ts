@@ -80,11 +80,29 @@ describe('toGridColumn', () => {
     expect(() => toGridColumn(cyclic as never, 0)).toThrow(/circular column definition/);
   });
 
-  it('still allows one def object reused across separate roots (DAG, not a cycle)', () => {
+  it('allows one def object reused across separate roots (DAG, not a cycle)', () => {
     const shared = { field: 'shared' };
     const columns = toGridColumns([shared, { headerName: 'G', children: [shared] }]);
     expect(columns[0]?.id).toBe('shared');
     expect(columns[1]?.columns?.[0]?.id).toBe('shared');
+  });
+
+  it('allows sibling branches inside one root to share the same leaf or subtree', () => {
+    const sharedLeaf = { field: 'shared' };
+    const repeated = toGridColumn({ headerName: 'Root', children: [sharedLeaf, sharedLeaf] }, 0);
+    expect(repeated.columns).toHaveLength(2);
+    expect(repeated.columns?.map((column) => column.id)).toEqual(['shared', 'shared']);
+
+    const diamond = toGridColumn({
+      headerName: 'Root',
+      children: [
+        { headerName: 'Left', children: [sharedLeaf] },
+        { headerName: 'Right', children: [sharedLeaf] },
+      ],
+    }, 0);
+    expect(diamond.columns).toHaveLength(2);
+    expect(diamond.columns?.[0]?.columns?.[0]?.id).toBe('shared');
+    expect(diamond.columns?.[1]?.columns?.[0]?.id).toBe('shared');
   });
 });
 

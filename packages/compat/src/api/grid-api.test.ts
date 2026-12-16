@@ -157,6 +157,18 @@ describe('createGridApi', () => {
     warn.mockRestore();
   });
 
+  it('never caches handlers for names outside the 272-method ledger', () => {
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+    // Dynamic probes get fresh ephemeral handlers, so the module cache is
+    // bounded by the ledger and cannot grow without limit.
+    expect(api.totallyMadeUpMethod).not.toBe(api.totallyMadeUpMethod);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the AG Grid 37 API surface/);
+    // Excluded machinery is outside the ledger too: ephemeral but still
+    // categorically rejected on every call.
+    expect(api.getLicenseInfo).not.toBe(api.getLicenseInfo);
+    expect(() => api.getLicenseInfo?.()).toThrow(/categorically excluded/);
+  });
+
   it('pins every embedded Get/Is ledger name to the known v37 read set', () => {
     // Future-version guard: the embedded-segment heuristic is exact for v37.
     // A later upstream adding a write such as setIsActive() fails this test so

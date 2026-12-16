@@ -187,14 +187,31 @@ describe('normalizeOptions', () => {
       .toThrow(/"columnDefs" must be an array/);
   });
 
-  it('cuts cyclic children walks instead of overflowing the stack', () => {
+  it('rejects cyclic children with wrapped errors on both gate and render paths', () => {
     const cyclic = { headerName: 'G', children: [] as unknown[] } as { headerName: string; children: unknown[] };
     cyclic.children.push(cyclic);
-    // The exclusion gate accepts the shape and cuts the cycle.
-    expect(() => assertNoExcludedOptions({ columnDefs: [cyclic] as never })).not.toThrow();
-    // Rendering fails with a wrapped circularity error, never a raw RangeError.
+    // The exclusion gate now fails with the same wrapped circularity error
+    // the renderer raises, instead of silently pruning the cycle.
+    expect(() => assertNoExcludedOptions({ columnDefs: [cyclic] as never }))
+      .toThrow(/circular column definition/);
     expect(() => normalizeOptions({ rowData: [], columnDefs: [cyclic] as never }, api))
       .toThrow(/circular column definition/);
+  });
+
+  it('accepts a subtree shared by sibling branches inside one root (diamond DAG)', () => {
+    const sharedLeaf = { field: 'shared' };
+    const diamond = {
+      headerName: 'Root',
+      children: [
+        { headerName: 'Left', children: [sharedLeaf] },
+        { headerName: 'Right', children: [sharedLeaf] },
+      ],
+    };
+    expect(() => assertNoExcludedOptions({ columnDefs: [diamond] })).not.toThrow();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = normalizeOptions({ rowData: [], columnDefs: [diamond] }, api);
+    expect(props.columns[0]?.columns).toHaveLength(2);
+    warn.mockRestore();
   });
 
   it('treats empty children as a leaf column in both diagnostics and rendering', () => {

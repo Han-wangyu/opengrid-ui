@@ -25,33 +25,40 @@ export function toGridColumn(
   if (!isRecord(def)) {
     throw new Error('[opengrid/compat] column definition must be a plain object');
   }
+  // `seen` is the current ancestor stack, not a visited-set: a node shared by
+  // sibling branches (a diamond DAG) re-enters after the first branch unwinds,
+  // while a true ancestor cycle stays present and fails loudly.
   if (seen.has(def)) {
     throw new Error('[opengrid/compat] circular column definition detected in column group "children"');
   }
   seen.add(def);
-  const id = columnId(def, index, prefix);
-  const header = def.headerName ?? def.field ?? id;
-  const children = def.children;
-  if (children !== undefined && !Array.isArray(children)) {
-    throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
+  try {
+    const id = columnId(def, index, prefix);
+    const header = def.headerName ?? def.field ?? id;
+    const children = def.children;
+    if (children !== undefined && !Array.isArray(children)) {
+      throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
+    }
+    if (Array.isArray(children) && children.length > 0) {
+      const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
+      return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen)) };
+    }
+    const field = def.field;
+    const column: GridColumn<CompatRow> = {
+      id,
+      header,
+      ...(field ? { value: (row: CompatRow) => row[field] } : {}),
+      ...(def.width !== undefined ? { width: def.width } : {}),
+      ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
+      ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
+      ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
+    };
+    const pin = toPin(def.pinned);
+    if (pin) column.pin = pin;
+    return column;
+  } finally {
+    seen.delete(def);
   }
-  if (Array.isArray(children) && children.length > 0) {
-    const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
-    return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen)) };
-  }
-  const field = def.field;
-  const column: GridColumn<CompatRow> = {
-    id,
-    header,
-    ...(field ? { value: (row: CompatRow) => row[field] } : {}),
-    ...(def.width !== undefined ? { width: def.width } : {}),
-    ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
-    ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
-    ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
-  };
-  const pin = toPin(def.pinned);
-  if (pin) column.pin = pin;
-  return column;
 }
 
 export function toGridColumns(defs: readonly CompatColDef[]): GridColumn<CompatRow>[] {

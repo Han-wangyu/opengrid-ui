@@ -97,19 +97,26 @@ const DEFAULT_MILESTONE = 'M7';
 
 function parseArgs(argv) {
   const args = { check: false, prune: false, minCoverage: 0, writeDocs: false };
+  const minCoveragePrefix = '--min-coverage=';
   for (const arg of argv.slice(2)) {
     if (arg === '--check') args.check = true;
     else if (arg === '--prune') args.prune = true;
     else if (arg === '--write-docs') args.writeDocs = true;
-    else if (arg.startsWith('--min-coverage=')) {
-      const raw = arg.split('=')[1];
+    else if (arg.startsWith(minCoveragePrefix)) {
+      // slice, not split('='): a value containing extra '=' (e.g. "0.5=bad")
+      // must reach Number() intact and be rejected instead of being truncated.
+      const raw = arg.slice(minCoveragePrefix.length);
       const value = Number(raw);
-      // NaN would make every `coverage < NaN` comparison false and silently
-      // disable the coverage gate; reject non-finite and out-of-range values.
-      if (!Number.isFinite(value) || value < 0 || value > 1) {
+      // Number('') and Number('   ') both coerce to 0, silently disabling the
+      // gate; empty/whitespace values must fail like NaN and out-of-range ones.
+      if (raw.trim() === '' || !Number.isFinite(value) || value < 0 || value > 1) {
         throw new Error(`invalid --min-coverage "${raw}" (expected a finite number between 0 and 1)`);
       }
       args.minCoverage = value;
+    } else {
+      // Unknown flags must not be silently ignored: a typo such as --chek
+      // would otherwise run with the wrong mode and look successful.
+      throw new Error(`unknown argument "${arg}"`);
     }
   }
   return args;

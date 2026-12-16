@@ -21,7 +21,19 @@ export const mountLegacyGrid: MountGrid = async (element, options, bridge, guard
   const namespace = (await import('react-dom')) as ReactDomNamespace & ReactDomLegacy;
   const reactDom = namespace.default ?? namespace;
   if (guard.isDestroyed()) return null;
-  reactDom.render(React.createElement(CompatGrid, { options, bridge, api }), element);
+  // Mirror the createRoot path: a synchronous render failure has to release
+  // the container it partially mounted into, otherwise a retry on the same
+  // element collides with the stale fiber.
+  try {
+    reactDom.render(React.createElement(CompatGrid, { options, bridge, api }), element);
+  } catch (error) {
+    try {
+      reactDom.unmountComponentAtNode(element);
+    } catch {
+      // discard: the primary error is rethrown below
+    }
+    throw error;
+  }
   const mounted: MountedRoot = {
     unmount: () => {
       reactDom.unmountComponentAtNode(element);

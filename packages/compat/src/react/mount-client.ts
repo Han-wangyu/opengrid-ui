@@ -33,7 +33,12 @@ export const mountClientGrid: ClientMountGrid = (element, options, bridge, guard
   try {
     root.render(React.createElement(CompatGrid, { options, bridge, api }));
   } catch (error) {
-    root.unmount();
+    // A cleanup failure must not mask the render failure that triggered it.
+    try {
+      root.unmount();
+    } catch {
+      // discard: the primary error is rethrown below
+    }
     throw error;
   }
   return {

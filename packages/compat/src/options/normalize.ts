@@ -26,19 +26,26 @@ function assertNoExcludedColDef(def: CompatColDef, seen: WeakSet<object> = new W
   if (!isPlainRecord(def)) {
     throw new Error('[opengrid/compat] column definition must be a plain object');
   }
-  // Cyclic children would otherwise recurse into a stack overflow; the same
-  // node visited twice is accepted and simply not re-walked.
-  if (seen.has(def)) return;
+  // Ancestor stack, symmetric with columns.ts: true cycles fail with the same
+  // wrapped message the renderer would raise; shared sibling subtrees are
+  // allowed because the frame is removed on unwind.
+  if (seen.has(def)) {
+    throw new Error('[opengrid/compat] circular column definition detected in column group "children"');
+  }
   seen.add(def);
-  for (const name of Object.keys(def)) {
-    if (name !== 'children' && isExcludedKey(name)) {
-      throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
+  try {
+    for (const name of Object.keys(def)) {
+      if (name !== 'children' && isExcludedKey(name)) {
+        throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
+      }
     }
+    if (def.children !== undefined && !Array.isArray(def.children)) {
+      throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
+    }
+    if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child, seen);
+  } finally {
+    seen.delete(def);
   }
-  if (def.children !== undefined && !Array.isArray(def.children)) {
-    throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
-  }
-  if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child, seen);
 }
 
 function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
@@ -76,19 +83,24 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
   }
   const walkDefs = (defs: readonly CompatColDef[] | undefined, seen: WeakSet<object> = new WeakSet()): void => {
     for (const def of defs ?? []) {
-      // Diagnostics must never throw on malformed input; skip non-records.
-      if (!isPlainRecord(def)) continue;
-      if (seen.has(def)) continue;
+      // Diagnostics must never throw on malformed input; skip non-records and
+      // ancestor cycles. Unwind the frame so a subtree shared by siblings is
+      // diagnosed on every branch (the emitted-key set still dedupes).
+      if (!isPlainRecord(def) || seen.has(def)) continue;
       seen.add(def);
-      // Mirror columns.ts: an empty children array renders as a leaf column,
-      // so its pending keys must be checked against the leaf key set.
-      const isGroup = Array.isArray(def.children) && def.children.length > 0;
-      const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
-      for (const name of Object.keys(def)) {
-        if (name === 'children') continue;
-        if (!activeKeys.has(name) && !isExcludedKey(name)) emitColDefDiagnostic(name, isGroup);
+      try {
+        // Mirror columns.ts: an empty children array renders as a leaf column,
+        // so its pending keys must be checked against the leaf key set.
+        const isGroup = Array.isArray(def.children) && def.children.length > 0;
+        const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
+        for (const name of Object.keys(def)) {
+          if (name === 'children') continue;
+          if (!activeKeys.has(name) && !isExcludedKey(name)) emitColDefDiagnostic(name, isGroup);
+        }
+        if (isGroup) walkDefs(def.children, seen);
+      } finally {
+        seen.delete(def);
       }
-      if (isGroup) walkDefs(def.children, seen);
     }
   };
   // Per-root cycle guards: a def object reused by two separate roots is a DAG

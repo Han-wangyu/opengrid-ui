@@ -73,4 +73,16 @@ describe('mountClientGrid', () => {
     expect(render).toHaveBeenCalledOnce();
     expect(unmount).toHaveBeenCalledOnce();
   });
+
+  it('surfaces the render error even when cleanup unmount also throws', () => {
+    render.mockImplementationOnce(() => {
+      throw new Error('render boom');
+    });
+    unmount.mockImplementationOnce(() => {
+      throw new Error('unmount boom');
+    });
+    const element = { id: 'double-boom-host' } as HTMLElement;
+    expect(() => mountClientGrid(element, {}, bridge, guard(false), api)).toThrow('render boom');
+    expect(unmount).toHaveBeenCalledOnce();
+  });
 });

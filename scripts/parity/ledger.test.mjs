@@ -41,6 +41,26 @@ describe('CLI argument parsing', () => {
     expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=-0.1']))
       .toThrow(/invalid --min-coverage/);
   });
+
+  it('rejects empty, whitespace, and extra-equals thresholds that coerce to zero', () => {
+    // Number('') and Number('   ') both coerce to 0: without the trim guard
+    // an empty threshold would silently set the gate to 0%.
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=']))
+      .toThrow(/invalid --min-coverage/);
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=   ']))
+      .toThrow(/invalid --min-coverage/);
+    // split("=")[1] would truncate this to "0.5" and accept it; slice keeps
+    // the full value so Number() rejects the trailing junk.
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=0.5=bad']))
+      .toThrow(/invalid --min-coverage/);
+  });
+
+  it('rejects unknown flags instead of silently ignoring typos', () => {
+    expect(() => parseArgs(['node', 'ledger.mjs', '--chek']))
+      .toThrow(/unknown argument "--chek"/);
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage']))
+      .toThrow(/unknown argument/);
+  });
 });
 
 describe('offline parity cross-checks', () => {
