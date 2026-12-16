@@ -61,6 +61,18 @@ describe('toGridColumn', () => {
   it('maps a full definition list', () => {
     expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
   });
+
+  it('rejects non-object definitions and non-array children with wrapped errors', () => {
+    expect(() => toGridColumn(null as never, 0)).toThrow(/column definition must be a plain object/);
+    expect(() => toGridColumn({ headerName: 'G', children: 'bad' } as never, 0))
+      .toThrow(/"children" must be an array/);
+  });
+
+  it('treats an empty children array as a leaf column', () => {
+    const leaf = toGridColumn({ headerName: 'Empty', children: [] }, 2);
+    expect(leaf.columns).toBeUndefined();
+    expect(leaf.id).toBe('og-col-2');
+  });
 });
 
 describe('columnsFromRows', () => {
@@ -72,5 +84,10 @@ describe('columnsFromRows', () => {
 
   it('returns no columns for empty data', () => {
     expect(columnsFromRows([])).toEqual([]);
+  });
+
+  it('skips non-object rows instead of throwing on Object.keys', () => {
+    const columns = columnsFromRows([null, { a: 1 }, null] as never);
+    expect(columns.map((column) => column.id)).toEqual(['a']);
   });
 });

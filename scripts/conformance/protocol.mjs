@@ -62,12 +62,22 @@ function fieldName(col, rows) {
 }
 
 function applySorting(rows, sortModel, autoColumnField) {
-  if (!sortModel?.length) return rows;
+  // An absent sort model means "unsorted"; any present value must be an
+  // array so a malformed object/string fails with a wrapped protocol error
+  // instead of a raw TypeError from .map() deeper in the call stack.
+  if (sortModel === undefined) return rows;
+  if (!Array.isArray(sortModel)) {
+    throw new Error(`invalid sortModel (expected an array): ${String(sortModel)}`);
+  }
+  if (sortModel.length === 0) return rows;
   const keys = sortModel.map((item) => {
     // A non-string colId cannot index row data; fail loudly instead of
     // coercing undefined/null into the literal sort key "undefined".
     if (typeof item?.colId !== 'string' || item.colId.length === 0) {
       throw new Error(`invalid sortModel entry: colId must be a non-empty string, got ${String(item?.colId)}`);
+    }
+    if (item.sort !== 'asc' && item.sort !== 'desc') {
+      throw new Error(`invalid sortModel entry: sort must be "asc" or "desc", got ${String(item?.sort)}`);
     }
     // On grouped rows the auto column shows the active group label, which the
     // engine exposes under the group field, not `id` (group rows have no id).
@@ -131,7 +141,9 @@ export function queryRows(dataset, request) {
   }
 
   result = applySorting(result, request.sortModel, activeGroup ? fieldName(activeGroup, dataset) : undefined);
-  const start = request.startRow ?? 0;
+  // Only an explicit undefined omission defaults to zero; null is an invalid
+  // explicit value and must fail the integer check, symmetrically with endRow.
+  const start = request.startRow === undefined ? 0 : request.startRow;
   // SSRM windows are non-negative integer ranges; reject invalid requests
   // loudly instead of letting Array.slice interpret negatives as reverse
   // indexes and compare two sides over nonsense data.

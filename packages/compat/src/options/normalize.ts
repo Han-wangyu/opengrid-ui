@@ -21,10 +21,18 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assertNoExcludedColDef(def: CompatColDef): void {
+  // Fail at the synchronous createGrid boundary with a wrapped message rather
+  // than a raw Object.keys(null) TypeError deep inside option processing.
+  if (!isPlainRecord(def)) {
+    throw new Error('[opengrid/compat] column definition must be a plain object');
+  }
   for (const name of Object.keys(def)) {
     if (name !== 'children' && isExcludedKey(name)) {
       throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
     }
+  }
+  if (def.children !== undefined && !Array.isArray(def.children)) {
+    throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
   }
   if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child);
 }
@@ -59,6 +67,8 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
   }
   const walkDefs = (defs: readonly CompatColDef[] | undefined): void => {
     for (const def of defs ?? []) {
+      // Diagnostics must never throw on malformed input; skip non-records.
+      if (!isPlainRecord(def)) continue;
       const isGroup = Array.isArray(def.children);
       const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
       for (const name of Object.keys(def)) {

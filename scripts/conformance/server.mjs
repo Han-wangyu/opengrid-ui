@@ -86,6 +86,10 @@ export function startConformanceServer(options) {
           chunks.push(chunk);
         }
         const request = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        // Compute before allocating anything: a malformed request returns a
+        // clean 400 without consuming a MAX_SESSIONS slot, and the critical
+        // section below only ever sees validated requests.
+        const payload = queryRows(dataset, request);
         // Synchronous critical section. Node runs this whole block in one turn,
         // so concurrent same-session posts always share the map's own array:
         // no duplicate seq=0, no last-writer clobbering, and a DELETE cannot be
@@ -104,10 +108,6 @@ export function startConformanceServer(options) {
             .end(JSON.stringify({ error: 'session log limit reached' }));
           return;
         }
-        // Compute before touching the log or the response: a malformed request
-        // must produce a clean 400 with no session pollution, never a second
-        // writeHead on an already-sent 200 (ERR_HTTP_HEADERS_SENT hang).
-        const payload = queryRows(dataset, request);
         history.push({ ...request, seq: history.length, at: Date.now() });
         res.writeHead(200, {
           'Content-Type': 'application/json',

@@ -171,6 +171,25 @@ describe('normalizeOptions', () => {
     expect(() => assertNoExcludedOptions({ licenseNumber: 'x' })).not.toThrow();
   });
 
+  it('rejects malformed columnDef entries and children with wrapped errors', () => {
+    expect(() => assertNoExcludedOptions({ columnDefs: [null] as never }))
+      .toThrow(/column definition must be a plain object/);
+    expect(() => assertNoExcludedOptions({ selectionColumnDef: { children: [null] } } as never))
+      .toThrow(/column definition must be a plain object/);
+    expect(() => assertNoExcludedOptions({ columnDefs: [{ headerName: 'G', children: 'bad' }] as never }))
+      .toThrow(/"children" must be an array/);
+  });
+
+  it('skips malformed entries during pending-key diagnostics instead of throwing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(() => normalizeOptions({
+      rowData: [],
+      columnDefs: [null, { field: 'a', editable: true }] as never,
+    }, api)).not.toThrow();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('reports mapped-pending column definition keys without dropping them', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const props = normalizeOptions({

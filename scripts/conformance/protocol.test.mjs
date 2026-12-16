@@ -104,6 +104,29 @@ describe('queryRows window validation', () => {
     expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: [{ colId: 7, sort: 'asc' }] }))
       .toThrow(/colId must be a non-empty string/);
   });
+
+  it('rejects non-array sort models with a wrapped protocol error', () => {
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: {} }))
+      .toThrow(/invalid sortModel \(expected an array\)/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: 'abc' }))
+      .toThrow(/invalid sortModel \(expected an array\)/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: null }))
+      .toThrow(/invalid sortModel \(expected an array\)/);
+  });
+
+  it('rejects sort entries whose sort value is missing or outside asc/desc', () => {
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: [{ colId: 'region' }] }))
+      .toThrow(/sort must be "asc" or "desc"/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: 10, sortModel: [{ colId: 'region', sort: 'bogus' }] }))
+      .toThrow(/sort must be "asc" or "desc"/);
+  });
+
+  it('treats null boundaries as invalid on both sides, symmetrically', () => {
+    expect(() => queryRows(dataset, { startRow: null, endRow: 10 })).toThrow(/invalid startRow/);
+    expect(() => queryRows(dataset, { startRow: 0, endRow: null })).toThrow(/invalid endRow/);
+    // An omitted startRow still defaults to zero.
+    expect(queryRows(createDataset(5), { endRow: 2 }).rowData).toHaveLength(2);
+  });
 });
 
 function expectedEastCount() {

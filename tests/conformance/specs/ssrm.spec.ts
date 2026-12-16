@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { clearSsrmLog, drainAndClearSsrmLog, normalizeRequest, ssrmLog } from './helpers';
 
 // Both grids expose a native vertical scroller; AG Grid v37 renamed its
@@ -25,6 +25,7 @@ async function jumpToBottom(page: Page, selector: string) {
 
 async function scrollUntilRange(
   page: Page,
+  context: APIRequestContext,
   selector: string,
   session: string,
   range: string,
@@ -33,7 +34,7 @@ async function scrollUntilRange(
   while (Date.now() < deadline) {
     await jumpToBottom(page, selector);
     await page.waitForTimeout(300);
-    const log = await ssrmLog(page, session);
+    const log = await ssrmLog(context, session);
     if (log.some(entry => `${Number(entry.startRow)}:${Number(entry.endRow)}` === range)) return;
   }
   throw new Error(`range ${range} never appeared for session ${session}`);
@@ -59,33 +60,37 @@ test.describe('M6 SSRM wire conformance', () => {
   // Release both server-side sessions no matter how the test ends. The harness
   // caps concurrent sessions at 128, so leaked entries from failures, timeouts
   // or retries would eventually surface as HTTP 429 instead of a real defect.
-  test.afterEach(async ({ page }) => {
+  // The standalone request fixture (not page.request) stays usable even when
+  // the page itself was torn down by a timeout; allSettled keeps teardown
+  // failures from masking the primary test failure.
+  test.afterEach(async ({ request }) => {
+    if (!activeSessions) return;
     await Promise.allSettled([
-      clearSsrmLog(page, activeSessions.reference),
-      clearSsrmLog(page, activeSessions.opengrid),
+      clearSsrmLog(request, activeSessions.reference),
+      clearSsrmLog(request, activeSessions.opengrid),
     ]);
   });
 
-  test('initial block and scroll coverage issue equivalent wire requests', async ({ page }) => {
+  test('initial block and scroll coverage issue equivalent wire requests', async ({ page, request }) => {
     const { reference, opengrid } = activeSessions;
-    await clearSsrmLog(page, reference);
-    await clearSsrmLog(page, opengrid);
+    await clearSsrmLog(request, reference);
+    await clearSsrmLog(request, opengrid);
 
     await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
     await expect(page.locator('.ag-row').first()).toBeVisible();
-    await expect.poll(async () => (await ssrmLog(page, reference)).length, { timeout: 15000 })
+    await expect.poll(async () => (await ssrmLog(request, reference)).length, { timeout: 15000 })
       .toBeGreaterThanOrEqual(1);
-    await scrollUntilRange(page, REFERENCE_SCROLLER, reference, '900:1000');
+    await scrollUntilRange(page, request, REFERENCE_SCROLLER, reference, '900:1000');
 
     await page.goto(`/opengrid/?session=${opengrid}#/ssrm`);
     await expect(page.locator('[data-og-scenario="ssrm"] [data-og-row-index]').first()).toBeVisible();
-    await expect.poll(async () => (await ssrmLog(page, opengrid)).length, { timeout: 15000 })
+    await expect.poll(async () => (await ssrmLog(request, opengrid)).length, { timeout: 15000 })
       .toBeGreaterThanOrEqual(1);
-    await scrollUntilRange(page, OPENGRID_SCROLLER, opengrid, '900:1000');
+    await scrollUntilRange(page, request, OPENGRID_SCROLLER, opengrid, '900:1000');
 
-    const referenceLog = (await ssrmLog(page, reference)).map(normalizeRequest);
-    const openGridLog = (await ssrmLog(page, opengrid)).map(normalizeRequest);
+    const referenceLog = (await ssrmLog(request, reference)).map(normalizeRequest);
+    const openGridLog = (await ssrmLog(request, opengrid)).map(normalizeRequest);
 
     // First paint must issue the identical initial block request, including
     // the full SSRM body (pivot/filter fields included), not just the range.
@@ -110,33 +115,33 @@ test.describe('M6 SSRM wire conformance', () => {
     console.log(`[ssrm] request counts reference=${referenceLog.length} opengrid=${openGridLog.length}`);
   });
 
-  test('sorting replays the same leading-edge request and ordered block sequence', async ({ page }) => {
+  test('sorting replays the same leading-edge request and ordered block sequence', async ({ page, request }) => {
     const { reference, opengrid } = activeSessions;
     // Clear before navigation so a retry's residual traffic cannot leak into
     // the initial-load log of this attempt.
-    await clearSsrmLog(page, reference);
-    await clearSsrmLog(page, opengrid);
+    await clearSsrmLog(request, reference);
+    await clearSsrmLog(request, opengrid);
 
     await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
     await expect(page.locator('.ag-row').first()).toBeVisible();
-    await drainAndClearSsrmLog(page, reference);
+    await drainAndClearSsrmLog(request, reference);
     await page.locator('.ag-header-cell[col-id="region"]').click();
-    await expect.poll(async () => (await ssrmLog(page, reference))
+    await expect.poll(async () => (await ssrmLog(request, reference))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);
 
     await page.goto(`/opengrid/?session=${opengrid}#/ssrm`);
     await expect(page.locator('[data-og-scenario="ssrm"] [data-og-row-index]').first()).toBeVisible();
-    await drainAndClearSsrmLog(page, opengrid);
+    await drainAndClearSsrmLog(request, opengrid);
     await page.locator('.og-header-cell[data-og-col-id="region"] .og-sort').click();
-    await expect.poll(async () => (await ssrmLog(page, opengrid))
+    await expect.poll(async () => (await ssrmLog(request, opengrid))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);
 
     // Logs were cleared before this phase, so every captured request belongs
     // to the post-sort sequence: assert on the whole log instead of filtering
     // to the value under test (which would make the assertion a tautology).
-    const referenceSorts = (await ssrmLog(page, reference)).map(normalizeRequest);
-    const openGridSorts = (await ssrmLog(page, opengrid)).map(normalizeRequest);
+    const referenceSorts = (await ssrmLog(request, reference)).map(normalizeRequest);
+    const openGridSorts = (await ssrmLog(request, opengrid)).map(normalizeRequest);
 
     expect(referenceSorts.length).toBeGreaterThan(0);
     expect(openGridSorts.length).toBeGreaterThan(0);
@@ -147,8 +152,8 @@ test.describe('M6 SSRM wire conformance', () => {
 
     // Server-stamped seq is monotonic per session and starts at zero after
     // the clear; arrival order must match the seq order.
-    const rawReference = await ssrmLog(page, reference);
-    const rawOpenGrid = await ssrmLog(page, opengrid);
+    const rawReference = await ssrmLog(request, reference);
+    const rawOpenGrid = await ssrmLog(request, opengrid);
     rawReference.forEach((entry, index) => expect(Number(entry.seq)).toBe(index));
     rawOpenGrid.forEach((entry, index) => expect(Number(entry.seq)).toBe(index));
 

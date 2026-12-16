@@ -7,6 +7,13 @@ import { published } from './published.mjs';
 import { run } from './process.mjs';
 
 const gate = process.argv[2];
+// The gate name is interpolated into the report path below; restrict it to a
+// fixed shape so a CLI typo or traversal argument can never write outside
+// artifacts/verification. Exit before any report file is created.
+if (typeof gate !== 'string' || !/^[a-z0-9-]+$/i.test(gate)) {
+  console.error(`Invalid gate name: ${String(gate)} (expected letters, digits and hyphens only)`);
+  process.exit(2);
+}
 const report = { gate, ok: true, checks: [] };
 const pnpm = (...args) => run('pnpm', args);
 async function check(name, task) {

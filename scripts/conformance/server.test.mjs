@@ -128,6 +128,9 @@ describe('SSRM wire endpoint', () => {
     expect(body.error).toMatch(/invalid startRow/);
     // The rejected request never entered the session history.
     expect(await (await fetch(`${base}/ssrm/log?session=unit-bad-window`)).json()).toEqual([]);
+    // A brand-new session rejected at validation must not hold a map slot:
+    // repeated 400s can never exhaust MAX_SESSIONS for legitimate grids.
+    expect(server.logs.has('unit-bad-window')).toBe(false);
   });
 
   it('refuses further entries once the per-session log cap is reached', async () => {

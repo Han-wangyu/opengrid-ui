@@ -1,4 +1,4 @@
-import type { Page, Locator } from '@playwright/test';
+import type { APIRequestContext, Page, Locator } from '@playwright/test';
 
 export interface TracePoint {
   row: number | null;
@@ -86,14 +86,25 @@ export async function recordTrace(
   return trace;
 }
 
-export async function ssrmLog(page: Page, session: string) {
-  const response = await page.request.get(`/ssrm/log?session=${encodeURIComponent(session)}`);
-  if (!response.ok()) throw new Error(`Failed to read SSRM log for ${session}`);
+// Bounded so a wedged harness fails the test fast instead of burning the
+// default 30s request timeout inside a polling loop or teardown.
+const REQUEST_TIMEOUT_MS = 5000;
+
+export async function ssrmLog(context: APIRequestContext, session: string) {
+  const response = await context.get(`/ssrm/log?session=${encodeURIComponent(session)}`, {
+    timeout: REQUEST_TIMEOUT_MS,
+  });
+  if (!response.ok()) throw new Error(`Failed to read SSRM log for ${session}: HTTP ${response.status()}`);
   return response.json() as Promise<Record<string, unknown>[]>;
 }
 
-export async function clearSsrmLog(page: Page, session: string) {
-  await page.request.delete(`/ssrm/log?session=${encodeURIComponent(session)}`);
+export async function clearSsrmLog(context: APIRequestContext, session: string) {
+  const response = await context.delete(`/ssrm/log?session=${encodeURIComponent(session)}`, {
+    timeout: REQUEST_TIMEOUT_MS,
+  });
+  // A failed DELETE must surface: otherwise the next phase reads stale entries
+  // and fails with a misleading wire-mismatch instead of the real teardown error.
+  if (!response.ok()) throw new Error(`Failed to clear SSRM log for ${session}: HTTP ${response.status()}`);
 }
 
 // Waits until the per-session wire log stops growing, then clears it. Without
@@ -101,23 +112,26 @@ export async function clearSsrmLog(page: Page, session: string) {
 // show up as stale-phase entries (e.g. unsorted requests in a sort test).
 // A deadline miss means the grid never converged (runaway fetch/retry loop),
 // which must fail the spec loudly instead of being cleared into a flake.
-export async function drainAndClearSsrmLog(page: Page, session: string): Promise<void> {
+export async function drainAndClearSsrmLog(
+  context: APIRequestContext,
+  session: string,
+): Promise<void> {
   let previous = -1;
   let stableSince: number | null = null;
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    const length = (await ssrmLog(page, session)).length;
+    const length = (await ssrmLog(context, session)).length;
     if (length === previous) {
       if (stableSince === null) stableSince = Date.now();
       else if (Date.now() - stableSince >= 400) {
-        await clearSsrmLog(page, session);
+        await clearSsrmLog(context, session);
         return;
       }
     } else {
       stableSince = null;
       previous = length;
     }
-    await page.waitForTimeout(100);
+    await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`SSRM log for session "${session}" did not settle within 15000ms`);
 }
