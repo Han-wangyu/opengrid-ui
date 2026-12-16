@@ -7,6 +7,7 @@ import {
   checkManifestAgainstLedger,
   checkRuntimeWiring,
   counts,
+  RUNTIME_WIRING,
 } from './ledger.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,9 +67,30 @@ describe('offline parity cross-checks', () => {
   });
 
   it('fails when a runtime module stops consuming the manifest', () => {
+    // Real negative input: every wired module is present on disk, but one of
+    // them has been replaced with content that dropped the manifest imports.
+    const broken = new Map(
+      RUNTIME_WIRING.map((entry, index) => [
+        entry.path,
+        index === 0 ? '// module rewritten without the manifest' : readFileSync(entry.path, 'utf8'),
+      ]),
+    );
     const errors = [];
-    checkRuntimeWiring(errors);
+    checkRuntimeWiring(errors, broken);
+    expect(errors.some(message => message.includes('no longer references'))).toBe(true);
+  });
+
+  it('fails when a wired module disappears entirely', () => {
+    const errors = [];
+    checkRuntimeWiring(errors, new Map());
+    expect(errors).toHaveLength(RUNTIME_WIRING.length);
+    expect(errors.every(message => message.includes('missing'))).toBe(true);
+  });
+
+  it('accepts the real runtime sources through the injectable reader', () => {
+    const sources = new Map(RUNTIME_WIRING.map(entry => [entry.path, readFileSync(entry.path, 'utf8')]));
+    const errors = [];
+    checkRuntimeWiring(errors, sources);
     expect(errors).toEqual([]);
-    expect(checkRuntimeWiring.toString()).toContain('RUNTIME_WIRING');
   });
 });

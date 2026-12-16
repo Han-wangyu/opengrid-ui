@@ -10,14 +10,17 @@ interface CsvRow {
   id: number;
   name: string;
   team: string;
-  note: string;
+  note: string | undefined;
   formula: string;
 }
 
+// Pass raw values through: pre-stringifying here would bypass the
+// serializer's own undefined/numeric handling and weaken the byte-level
+// differential against AG Grid's getDataAsCsv().
 const columns: GridColumn<CsvRow>[] = csvColumns.map((column: { field: keyof CsvRow; headerName: string }) => ({
   id: column.field,
   header: column.headerName,
-  value: (row: CsvRow) => String(row[column.field] ?? ''),
+  value: (row: CsvRow) => row[column.field],
 }));
 
 export function CsvScenario() {

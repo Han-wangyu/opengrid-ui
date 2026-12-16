@@ -25,6 +25,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { renderGeneratedTs } from './compat-manifest.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CENSUS_DIR = join(ROOT, 'artifacts', 'parity', 'census');
@@ -261,7 +262,12 @@ function checkManifestAgainstLedger(ledgers, errors) {
     errors.push(`active-manifest.json: referenceVersion must be ${REFERENCE_VERSION}, got ${manifest.referenceVersion}`);
   }
   const expected = {
-    gridOptions: sortedNames(ledgers.GridOptions.rows, (row) => row.status === 'active'),
+    // Keep in lockstep with buildManifest(): the createGrid-parameter row is
+    // a documented signature entry, not a runtime grid option key.
+    gridOptions: sortedNames(
+      ledgers.GridOptions.rows,
+      (row) => row.status === 'active' && row.kind !== 'createGrid-parameter',
+    ),
     colDef: sortedNames(ledgers.ColDef.rows, (row) => row.status === 'active'),
     colGroupDef: sortedNames(ledgers.ColGroupDef.rows, (row) => row.status === 'active'),
     gridApi: sortedNames(ledgers.GridApi.rows, (row) => row.status === 'active'),
@@ -282,12 +288,11 @@ function checkManifestAgainstLedger(ledgers, errors) {
     return;
   }
   const generatedSource = readFileSync(GENERATED_MANIFEST_PATH, 'utf8');
-  for (const [key, names] of Object.entries(manifest)) {
-    if (key === 'schemaVersion' || key === 'referenceVersion') continue;
-    const literal = JSON.stringify(names);
-    if (!generatedSource.includes(literal)) {
-      errors.push(`manifest.generated.ts out of sync with active-manifest.json (${key}); run pnpm parity:manifest`);
-    }
+  // Exact, whole-file comparison against the deterministic renderer: a
+  // substring check would miss schema/version drift and swapped arrays.
+  const expectedSource = renderGeneratedTs(manifest);
+  if (generatedSource !== expectedSource) {
+    errors.push('manifest.generated.ts out of sync with active-manifest.json; run pnpm parity:manifest');
   }
 }
 
@@ -317,13 +322,24 @@ function checkBaselines(interfaceCounts, errors) {
   }
 }
 
-function checkRuntimeWiring(errors) {
+// Injectable for negative tests: pass a Map keyed by the same absolute paths
+// as RUNTIME_WIRING. When a map is given, a missing key is treated as a
+// deleted module instead of falling back to disk.
+function checkRuntimeWiring(errors, sources) {
   for (const { path, needles } of RUNTIME_WIRING) {
-    if (!existsSync(path)) {
+    let source;
+    if (sources instanceof Map) {
+      if (!sources.has(path)) {
+        errors.push(`runtime wiring check: ${path.replace(ROOT, '.')} missing`);
+        continue;
+      }
+      source = sources.get(path);
+    } else if (!existsSync(path)) {
       errors.push(`runtime wiring check: ${path} missing`);
       continue;
+    } else {
+      source = readFileSync(path, 'utf8');
     }
-    const source = readFileSync(path, 'utf8');
     for (const needle of needles) {
       if (!source.includes(needle)) {
         errors.push(`runtime wiring check: ${path.replace(ROOT, '.')} no longer references ${needle}`);
@@ -332,7 +348,7 @@ function checkRuntimeWiring(errors) {
   }
 }
 
-export { checkBaselines, checkManifestAgainstLedger, checkRuntimeWiring, counts };
+export { checkBaselines, checkManifestAgainstLedger, checkRuntimeWiring, counts, RUNTIME_WIRING };
 
 function esc(value) {
   return String(value ?? '').replace(/\|/g, '\\|');

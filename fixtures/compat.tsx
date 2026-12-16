@@ -27,21 +27,12 @@ export function mountCompatFixture(container: HTMLElement, createGrid: CompatCre
 }
 
 // The host must live outside #root: a React root owns its container DOM and
-// removes foreign children on commit. Both roots are body siblings, so each
-// gets its own stacking context with app chrome above the grid; otherwise
-// toolbar popovers (z-index 9, nested in the app context) lose pointer hits
-// to the grid's sticky header (z-index 3, which would otherwise compete
-// directly at body level and win by later DOM order).
+// removes foreign children on commit. Stacking against sibling grids is handled
+// in product CSS (.og-theme:has(.og-pro-settings[open])), not by inline styles
+// here, so the fixture exercises the same arbitration real pages get.
 export function attachCompatHost(): HTMLElement {
-  const appRoot = document.getElementById('root');
-  if (appRoot) {
-    appRoot.style.position = 'relative';
-    appRoot.style.zIndex = '1';
-  }
   const host = document.createElement('section');
   host.setAttribute('data-og-compat', '');
-  host.style.position = 'relative';
-  host.style.zIndex = '0';
   document.body.append(host);
   return host;
 }

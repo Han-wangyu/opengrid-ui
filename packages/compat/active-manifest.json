@@ -6,7 +6,6 @@
     "context",
     "getRowHeight",
     "getRowId",
-    "gridOptions",
     "pinnedBottomRowData",
     "pinnedTopRowData",
     "rowData",

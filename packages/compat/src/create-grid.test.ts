@@ -110,4 +110,35 @@ describe('createGridWith', () => {
     expect(first.unmount).toHaveBeenCalledOnce();
     expect(second.unmount).not.toHaveBeenCalled();
   });
+
+  it('settles a synchronous create -> destroy -> create sequence on one element', () => {
+    const unmount = vi.fn();
+    const mount = vi.fn(() => ({ unmount })) as unknown as MountGrid;
+    const element = {} as HTMLElement;
+
+    const firstApi = createGridWith(mount, element, { rowData: [] });
+    expect(mount).toHaveBeenCalledOnce();
+    firstApi.destroy?.();
+    expect(unmount).toHaveBeenCalledOnce();
+
+    const secondApi = createGridWith(mount, element, { rowData: [] });
+    expect(mount).toHaveBeenCalledTimes(2);
+    secondApi.destroy?.();
+    expect(unmount).toHaveBeenCalledTimes(2);
+  });
+
+  it('routes a synchronous mount throw through console.error and still returns the api', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mount = vi.fn(() => {
+      throw new Error('Target container is not a DOM element');
+    }) as unknown as MountGrid;
+    const api = createGridWith(mount, {} as HTMLElement, { rowData: [] });
+    expect(api.getGridId?.()).toMatch(/^og-compat-\d+$/);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[opengrid/compat] failed to mount grid',
+      expect.any(Error),
+    );
+    expect(() => api.destroy?.()).not.toThrow();
+    errorSpy.mockRestore();
+  });
 });

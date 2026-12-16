@@ -61,7 +61,9 @@ test.describe('M6 CSV wire conformance', () => {
 
   test('serialized output keeps RFC 4180 structure and raw values', async ({ page }) => {
     await page.goto('/opengrid/#/csv');
-    const openGrid = await page.locator('[data-og-csv]').textContent();
+    const openGridOutput = page.locator('[data-og-csv]');
+    await expect(openGridOutput).not.toHaveText('');
+    const openGrid = await openGridOutput.textContent();
     expect(openGrid).toBeTruthy();
     const csv = openGrid as string;
 

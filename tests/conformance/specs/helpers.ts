@@ -96,6 +96,27 @@ export async function clearSsrmLog(page: Page, session: string) {
   await page.request.delete(`/ssrm/log?session=${encodeURIComponent(session)}`);
 }
 
+// Waits until the per-session wire log stops growing, then clears it. Without
+// the quiet window, prefetch blocks still in flight land after the DELETE and
+// show up as stale-phase entries (e.g. unsorted requests in a sort test).
+export async function drainAndClearSsrmLog(page: Page, session: string): Promise<void> {
+  let previous = -1;
+  let stableSince: number | null = null;
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    const length = (await ssrmLog(page, session)).length;
+    if (length === previous) {
+      if (stableSince === null) stableSince = Date.now();
+      else if (Date.now() - stableSince >= 400) break;
+    } else {
+      stableSince = null;
+      previous = length;
+    }
+    await page.waitForTimeout(100);
+  }
+  await clearSsrmLog(page, session);
+}
+
 // Normalizes the full AG Grid SSRM request shape, not just the range fields:
 // rowGroupCols/valueCols/filterModel drift would otherwise be invisible. The
 // conformance fixture uses root-level requests with empty pivot/filter fields,

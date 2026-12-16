@@ -1,7 +1,7 @@
 import type { GridHandle } from '@opengrid-ui/core';
 import { createGridApi, type ApiContext } from './api/grid-api';
 import { assertNoExcludedOptions } from './options/normalize';
-import type { MountGrid } from './react/mount-types';
+import type { MountGrid, MountedRoot } from './react/mount-types';
 import type { CompatGridApi, CompatGridOptions, CompatRow } from './types';
 
 let gridSequence = 0;
@@ -34,13 +34,28 @@ export function createGridWith<T = CompatRow>(
 
   // Public surface is generic over the caller's row type; the runtime engine
   // erases rows to CompatRow at this boundary.
-  mount(element, options as CompatGridOptions, bridge, guard, api).then((mounted) => {
+  const settle = (mounted: MountedRoot | null): void => {
     if (!mounted) return;
     root = mounted;
     if (destroyed) mounted.unmount();
-  }).catch((error: unknown) => {
+  };
+  let mounted: ReturnType<MountGrid>;
+  try {
+    mounted = mount(element, options as CompatGridOptions, bridge, guard, api);
+  } catch (error) {
+    // A synchronous mount (React 18/19 client path) validates the container
+    // up front and throws on bad input; route that through the same channel a
+    // legacy async rejection would use instead of crashing the caller.
     console.error('[opengrid/compat] failed to mount grid', error);
-  });
+    return api;
+  }
+  if (mounted && typeof (mounted as PromiseLike<MountedRoot | null>).then === 'function') {
+    (mounted as Promise<MountedRoot | null>).then(settle).catch((error: unknown) => {
+      console.error('[opengrid/compat] failed to mount grid', error);
+    });
+  } else {
+    settle(mounted as MountedRoot | null);
+  }
 
   return api;
 }

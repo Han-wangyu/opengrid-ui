@@ -90,15 +90,34 @@ describe('SSRM wire endpoint', () => {
   it('caps request bodies by byte length, not UTF-16 string length', async () => {
     // 90_000 euro signs are 270_000 UTF-8 bytes but only 90_000 string units.
     const oversized = '€'.repeat(90_000);
-    let status;
-    try {
-      status = (await postSsrm('unit-oversize', oversized)).status;
-    } catch {
-      // req.destroy() can surface as a socket error after the 413 is sent.
-      status = 413;
-    }
-    expect(status).toBe(413);
+    const response = await postSsrm('unit-oversize', oversized);
+    expect(response.status).toBe(413);
+    expect(response.headers.get('connection')).toBe('close');
     expect(await (await fetch(`${base}/ssrm/log?session=unit-oversize`)).json()).toEqual([]);
+  });
+
+  it('keeps concurrent same-session posts in one array with contiguous seq', async () => {
+    const parallel = 20;
+    const responses = await Promise.all(
+      Array.from({ length: parallel }, (_, index) =>
+        postSsrm('unit-concurrent', JSON.stringify({ startRow: index * 10, endRow: index * 10 + 10 }))),
+    );
+    expect(responses.every(response => response.ok)).toBe(true);
+    const log = await (await fetch(`${base}/ssrm/log?session=unit-concurrent`)).json();
+    expect(log).toHaveLength(parallel);
+    expect(log.map(entry => entry.seq)).toEqual(Array.from({ length: parallel }, (_, index) => index));
+    const starts = new Set(log.map(entry => entry.startRow));
+    expect(starts).toEqual(new Set(Array.from({ length: parallel }, (_, index) => index * 10)));
+  });
+
+  it('does not resurrect entries logged before a DELETE when a post lands afterward', async () => {
+    const body = JSON.stringify({ startRow: 0, endRow: 10 });
+    expect((await postSsrm('unit-rebirth', body)).status).toBe(200);
+    expect((await fetch(`${base}/ssrm/log?session=unit-rebirth`, { method: 'DELETE' })).status).toBe(204);
+    expect((await postSsrm('unit-rebirth', body)).status).toBe(200);
+    const log = await (await fetch(`${base}/ssrm/log?session=unit-rebirth`)).json();
+    expect(log).toHaveLength(1);
+    expect(log[0].seq).toBe(0);
   });
 
   it('refuses further entries once the per-session log cap is reached', async () => {

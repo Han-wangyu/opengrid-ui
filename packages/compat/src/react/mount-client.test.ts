@@ -53,9 +53,10 @@ describe('mountClientGrid', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
-  it('renders the compat grid and unmounts through the returned handle', async () => {
+  it('renders the compat grid and unmounts through the returned handle', () => {
     const element = { id: 'host' } as HTMLElement;
-    const mounted = await mountClientGrid(element, {}, bridge, guard(false), api);
+    const mounted = mountClientGrid(element, {}, bridge, guard(false), api);
+    expect(mounted).not.toBeInstanceOf(Promise);
     expect(createRoot).toHaveBeenCalledWith(element);
     expect(render).toHaveBeenCalledOnce();
     mounted?.unmount();

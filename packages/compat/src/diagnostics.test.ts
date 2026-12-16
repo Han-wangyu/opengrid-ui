@@ -16,7 +16,10 @@ describe('resolveIsDev', () => {
   it('falls back to NODE_ENV only when the Vite flag is unavailable', () => {
     expect(resolveIsDev(undefined, 'production')).toBe(false);
     expect(resolveIsDev(undefined, 'development')).toBe(true);
-    expect(resolveIsDev(undefined, undefined)).toBe(true);
+  });
+
+  it('fails closed when neither signal exists, as in a process-less browser build', () => {
+    expect(resolveIsDev(undefined, undefined)).toBe(false);
   });
 });
 
@@ -57,4 +60,9 @@ describe('compat diagnostics', () => {
     expect(emittedDiagnostics()).toEqual([]);
     warn.mockRestore();
   });
+
+  // The true process-less end-to-end case runs against the built bundle in
+  // scripts/verify/compat-dist-smoke.mjs (browser-processless-silent): under
+  // vitest, import.meta.env is itself backed by the process global, so it
+  // cannot be removed in-process without breaking the test runner.
 });

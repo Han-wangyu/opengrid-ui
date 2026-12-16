@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clearSsrmLog, normalizeRequest, ssrmLog } from './helpers';
+import { clearSsrmLog, drainAndClearSsrmLog, normalizeRequest, ssrmLog } from './helpers';
 
 // Both grids expose a native vertical scroller; AG Grid v37 renamed its
 // viewport class, while OpenGrid stamps a stable data attribute.
@@ -96,14 +96,14 @@ test.describe('M6 SSRM wire conformance', () => {
     await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
     await expect(page.locator('.ag-row').first()).toBeVisible();
-    await clearSsrmLog(page, reference);
+    await drainAndClearSsrmLog(page, reference);
     await page.locator('.ag-header-cell[col-id="region"]').click();
     await expect.poll(async () => (await ssrmLog(page, reference))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);
 
     await page.goto(`/opengrid/?session=${opengrid}#/ssrm`);
     await expect(page.locator('[data-og-scenario="ssrm"] [data-og-row-index]').first()).toBeVisible();
-    await clearSsrmLog(page, opengrid);
+    await drainAndClearSsrmLog(page, opengrid);
     await page.locator('.og-header-cell[data-og-col-id="region"] .og-sort').click();
     await expect.poll(async () => (await ssrmLog(page, opengrid))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);

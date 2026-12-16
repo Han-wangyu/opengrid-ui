@@ -52,6 +52,30 @@ describe('normalizeOptions', () => {
     expect(props.getRowHeight?.({ tall: false } as Record<string, unknown>, 1)).toBe(40);
   });
 
+  it('passes the real api and context through getRowHeight params', () => {
+    const seen: unknown[] = [];
+    const props = normalizeOptions({
+      context: { tenant: 'acme' },
+      getRowHeight: (params) => {
+        seen.push(params);
+        return null;
+      },
+    }, api);
+    props.getRowHeight?.({ id: 'r1' }, 0);
+    expect(seen[0]).toMatchObject({
+      data: { id: 'r1' }, node: null, context: { tenant: 'acme' },
+    });
+    expect((seen[0] as { api: CompatGridApi }).api).toBe(api);
+  });
+
+  it('warns on a caller-supplied gridOptions key, which is not a real option', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    normalizeOptions({ gridOptions: { rowData: [] } }, api);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[0])).toContain('grid option "gridOptions"');
+    warn.mockRestore();
+  });
+
   it('maps pinned row data', () => {
     const props = normalizeOptions({
       pinnedTopRowData: [{ id: 'top' }],

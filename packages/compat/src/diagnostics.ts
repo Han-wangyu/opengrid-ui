@@ -22,10 +22,13 @@ function isDev(): boolean {
   return resolveIsDev(viteDevFlag(), runtimeNodeEnv());
 }
 
-// A boolean Vite flag is authoritative; when the host is not Vite (flag is
-// undefined), fall back to the runtime NODE_ENV, defaulting to dev.
+// Fail-closed by default. A boolean Vite flag is authoritative (Vite always
+// defines import.meta.env.DEV). Outside Vite, only an explicit development
+// NODE_ENV enables diagnostics: a process-less browser production build
+// (neither signal present) must stay silent rather than leak dev warnings.
 export function resolveIsDev(viteDev: boolean | undefined, nodeEnv: string | undefined): boolean {
-  return viteDev ?? nodeEnv !== 'production';
+  if (viteDev !== undefined) return viteDev;
+  return nodeEnv === 'development';
 }
 
 export function resetDiagnostics(): void {

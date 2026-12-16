@@ -11,6 +11,8 @@ export interface CompatRowIdParams<T = CompatRow> {
 export interface CompatHeightParams<T = CompatRow> {
   data: T | undefined;
   node: unknown;
+  api: unknown;
+  context: unknown;
 }
 
 export interface CompatColDef {

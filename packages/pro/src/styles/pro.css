@@ -63,3 +63,8 @@
   border-color: var(--og-primary, #2757cf); color: var(--og-primary, #2757cf);
 }
 .og-theme:has(> .og-column-filter) { z-index: 1; }
+/* The Columns panel lives in the toolbar, a sibling before the engine theme.
+   While the <details> is open the component theme must be elevated itself:
+   the theme's isolation:isolate traps z-index on inner elements, so only a
+   z-index on the theme wins pointer arbitration against later sibling grids. */
+.og-theme:has(.og-pro-settings[open]) { z-index: 10; }

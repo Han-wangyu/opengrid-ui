@@ -72,7 +72,9 @@ export function normalizeOptions(options: CompatGridOptions, api: CompatGridApi)
   if (options.rowHeight !== undefined) props.rowHeight = options.rowHeight;
   if (options.getRowHeight) {
     const upstream = options.getRowHeight;
-    props.getRowHeight = (row: CompatRow) => upstream({ data: row, node: null }) ?? options.rowHeight ?? 36;
+    props.getRowHeight = (row: CompatRow) => upstream({
+      data: row, node: null, api, context: options.context ?? null,
+    }) ?? options.rowHeight ?? 36;
   }
   if (options.pinnedTopRowData?.length) props.pinnedTopRows = options.pinnedTopRowData;
   if (options.pinnedBottomRowData?.length) props.pinnedBottomRows = options.pinnedBottomRowData;

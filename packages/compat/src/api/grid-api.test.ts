@@ -71,6 +71,19 @@ describe('createGridApi', () => {
     expect(JSON.stringify(api)).toBe('{}');
   });
 
+  it('honors the ordinary Object protocol instead of throwing for prototype names', () => {
+    const api = createGridApi(contextWith(null));
+    expect(() => String(api)).not.toThrow();
+    expect(String(api)).toBe('[object Object]');
+    expect(`${api}`).toBe('[object Object]');
+    expect(api.valueOf()).toBe(api);
+    expect(api.constructor).toBe(Object);
+    expect(() => api.toLocaleString()).not.toThrow();
+    expect(api.hasOwnProperty?.('getGridId')).toBe(false);
+    expect(api.isPrototypeOf?.({})).toBe(false);
+    expect(api.propertyIsEnumerable?.('getGridId')).toBe(false);
+  });
+
   it('rejects names outside the AG Grid 37 surface with a TypeError', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;

@@ -72,32 +72,39 @@ export function startConformanceServer(options) {
           return;
         }
         const session = url.searchParams.get('session') ?? 'default';
-        if (!logs.has(session) && logs.size >= MAX_SESSIONS) {
-          res.writeHead(429, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ error: 'session limit reached' }));
-          return;
-        }
-        const history = logs.get(session) ?? [];
-        if (history.length >= MAX_LOG_ENTRIES_PER_SESSION) {
-          res.writeHead(429, { 'Content-Type': 'application/json' })
-            .end(JSON.stringify({ error: 'session log limit reached' }));
-          return;
-        }
         const chunks = [];
         let bodyBytes = 0;
         for await (const chunk of req) {
           bodyBytes += Buffer.byteLength(chunk);
           if (bodyBytes > MAX_BODY_BYTES) {
-            res.writeHead(413).end();
-            req.destroy();
+            // Flush the response before tearing down the socket so the client
+            // observes a real 413 instead of an undifferentiated reset.
+            res.writeHead(413, { Connection: 'close' });
+            res.end(() => req.destroy());
             return;
           }
           chunks.push(chunk);
         }
-        const body = Buffer.concat(chunks).toString('utf8');
-        const request = JSON.parse(body || '{}');
+        const request = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        // Synchronous critical section. Node runs this whole block in one turn,
+        // so concurrent same-session posts always share the map's own array:
+        // no duplicate seq=0, no last-writer clobbering, and a DELETE cannot be
+        // undone by a request that captured an old array reference.
+        if (!logs.has(session)) {
+          if (logs.size >= MAX_SESSIONS) {
+            res.writeHead(429, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ error: 'session limit reached' }));
+            return;
+          }
+          logs.set(session, []);
+        }
+        const history = logs.get(session);
+        if (history.length >= MAX_LOG_ENTRIES_PER_SESSION) {
+          res.writeHead(429, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ error: 'session log limit reached' }));
+          return;
+        }
         history.push({ ...request, seq: history.length, at: Date.now() });
-        logs.set(session, history);
         res.writeHead(200, {
           'Content-Type': 'application/json',
           'Access-Control-Allow-Origin': '*',

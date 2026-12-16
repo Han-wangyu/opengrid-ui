@@ -16,6 +16,21 @@ const EXCLUDED_PATTERN = /licen|watermark/i;
 // Probe names that host tooling and loggers access without intending a call.
 const PASS_THROUGH_PROPS = new Set(['then', 'toJSON']);
 
+// Object.prototype names must behave like those of an ordinary object:
+// loggers do String(api), libraries call valueOf/hasOwnProperty, and the
+// dynamic branch would otherwise hand back a throwing function for each.
+const OBJECT_PROTOCOL_METHODS = new Set(
+  Object.getOwnPropertyNames(Object.prototype)
+    .filter((name) => name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(Object.prototype, name)?.value === 'function'),
+);
+
+function objectProtocolMethod(name: string): (...args: unknown[]) => unknown {
+  const method = Object.getOwnPropertyDescriptor(Object.prototype, name)?.value as (...args: unknown[]) => unknown;
+  return function protocolFallback(this: unknown, ...args: unknown[]) {
+    return Reflect.apply(method, this, args);
+  };
+}
+
 function isReadName(name: string): boolean {
   return READ_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
@@ -61,6 +76,8 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       if (typeof prop === 'symbol') return undefined;
       const name = String(prop);
       if (PASS_THROUGH_PROPS.has(name)) return undefined;
+      if (name === 'constructor') return Object;
+      if (OBJECT_PROTOCOL_METHODS.has(name)) return objectProtocolMethod(name);
       const mapped = active[name];
       if (mapped) return mapped;
       return (...args: unknown[]) => {
