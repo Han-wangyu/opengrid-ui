@@ -45,9 +45,12 @@ export function startConformanceServer(options) {
   const vendorRoot = realpathSync(options.vendorRoot);
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://conformance.local');
-    const pathname = url.pathname;
     try {
+      // URL parsing must stay inside the try: a malformed request target on a
+      // raw socket (fetch clients reject it before sending) would otherwise
+      // reject the async handler and crash the process as unhandledRejection.
+      const url = new URL(req.url ?? '/', 'http://conformance.local');
+      const pathname = url.pathname;
       if (pathname === '/ssrm/log' && req.method === 'GET') {
         const session = url.searchParams.get('session') ?? 'default';
         res.writeHead(200, { 'Content-Type': 'application/json' });

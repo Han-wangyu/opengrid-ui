@@ -7,6 +7,7 @@ import {
   checkManifestAgainstLedger,
   checkRuntimeWiring,
   counts,
+  parseArgs,
   RUNTIME_WIRING,
 } from './ledger.mjs';
 
@@ -24,6 +25,23 @@ function loadLedgers() {
 function interfaceCounts(ledgers) {
   return Object.fromEntries(Object.entries(ledgers).map(([iface, ledger]) => [iface, counts(ledger.rows)]));
 }
+
+describe('CLI argument parsing', () => {
+  it('parses flags and a valid min-coverage threshold', () => {
+    const args = parseArgs(['node', 'ledger.mjs', '--check', '--min-coverage=0.98']);
+    expect(args.check).toBe(true);
+    expect(args.minCoverage).toBe(0.98);
+  });
+
+  it('rejects NaN and out-of-range thresholds instead of silently disabling the gate', () => {
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=abc']))
+      .toThrow(/invalid --min-coverage/);
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=1.5']))
+      .toThrow(/invalid --min-coverage/);
+    expect(() => parseArgs(['node', 'ledger.mjs', '--min-coverage=-0.1']))
+      .toThrow(/invalid --min-coverage/);
+  });
+});
 
 describe('offline parity cross-checks', () => {
   it('accepts the committed ledger/manifest/baseline/runtime state', () => {

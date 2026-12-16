@@ -73,6 +73,19 @@ describe('toGridColumn', () => {
     expect(leaf.columns).toBeUndefined();
     expect(leaf.id).toBe('og-col-2');
   });
+
+  it('rejects cyclic children with a wrapped error instead of overflowing', () => {
+    const cyclic = { headerName: 'G', children: [] as unknown[] } as { headerName: string; children: unknown[] };
+    cyclic.children.push(cyclic);
+    expect(() => toGridColumn(cyclic as never, 0)).toThrow(/circular column definition/);
+  });
+
+  it('still allows one def object reused across separate roots (DAG, not a cycle)', () => {
+    const shared = { field: 'shared' };
+    const columns = toGridColumns([shared, { headerName: 'G', children: [shared] }]);
+    expect(columns[0]?.id).toBe('shared');
+    expect(columns[1]?.columns?.[0]?.id).toBe('shared');
+  });
 });
 
 describe('columnsFromRows', () => {

@@ -20,12 +20,16 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function assertNoExcludedColDef(def: CompatColDef): void {
+function assertNoExcludedColDef(def: CompatColDef, seen: WeakSet<object> = new WeakSet()): void {
   // Fail at the synchronous createGrid boundary with a wrapped message rather
   // than a raw Object.keys(null) TypeError deep inside option processing.
   if (!isPlainRecord(def)) {
     throw new Error('[opengrid/compat] column definition must be a plain object');
   }
+  // Cyclic children would otherwise recurse into a stack overflow; the same
+  // node visited twice is accepted and simply not re-walked.
+  if (seen.has(def)) return;
+  seen.add(def);
   for (const name of Object.keys(def)) {
     if (name !== 'children' && isExcludedKey(name)) {
       throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
@@ -34,11 +38,16 @@ function assertNoExcludedColDef(def: CompatColDef): void {
   if (def.children !== undefined && !Array.isArray(def.children)) {
     throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
   }
-  if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child);
+  if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child, seen);
 }
 
 function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
-  for (const def of defs ?? []) assertNoExcludedColDef(def);
+  if (defs !== undefined && !Array.isArray(defs)) {
+    throw new Error('[opengrid/compat] "columnDefs" must be an array of column definitions');
+  }
+  // One guard per root: cyclic nodes inside a tree stop the recursion, while a
+  // def object legitimately reused across separate roots is still fully walked.
+  for (const def of defs ?? []) assertNoExcludedColDef(def, new WeakSet());
 }
 
 export function assertNoExcludedOptions<T>(options: CompatGridOptions<T>): void {
@@ -65,20 +74,26 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
     if (!ACTIVE_OPTION_KEYS.has(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
   }
-  const walkDefs = (defs: readonly CompatColDef[] | undefined): void => {
+  const walkDefs = (defs: readonly CompatColDef[] | undefined, seen: WeakSet<object> = new WeakSet()): void => {
     for (const def of defs ?? []) {
       // Diagnostics must never throw on malformed input; skip non-records.
       if (!isPlainRecord(def)) continue;
-      const isGroup = Array.isArray(def.children);
+      if (seen.has(def)) continue;
+      seen.add(def);
+      // Mirror columns.ts: an empty children array renders as a leaf column,
+      // so its pending keys must be checked against the leaf key set.
+      const isGroup = Array.isArray(def.children) && def.children.length > 0;
       const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
       for (const name of Object.keys(def)) {
         if (name === 'children') continue;
         if (!activeKeys.has(name) && !isExcludedKey(name)) emitColDefDiagnostic(name, isGroup);
       }
-      if (isGroup) walkDefs(def.children);
+      if (isGroup) walkDefs(def.children, seen);
     }
   };
-  walkDefs(options.columnDefs);
+  // Per-root cycle guards: a def object reused by two separate roots is a DAG
+  // and must still be diagnosed on each walk.
+  for (const def of options.columnDefs ?? []) walkDefs([def]);
 }
 
 function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {

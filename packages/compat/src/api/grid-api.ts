@@ -41,6 +41,29 @@ for (const name of OBJECT_PROTOCOL_METHODS) {
   });
 }
 
+// Mapped-pending handlers close over nothing but the method name, so one
+// wrapper per name is shared across every proxy and repeated reads keep
+// identity (api.getDisplayedRowCount === api.getDisplayedRowCount).
+const PENDING_HANDLERS = new Map<string, (...args: unknown[]) => unknown>();
+function pendingHandler(name: string): (...args: unknown[]) => unknown {
+  const cached = PENDING_HANDLERS.get(name);
+  if (cached) return cached;
+  const handler = (): unknown => {
+    if (isExcludedKey(name)) {
+      throw new Error(`[opengrid/compat] GridApi.${name}() is categorically excluded (ADR 0056/0057)`);
+    }
+    if (!KNOWN_API_METHODS.has(name)) {
+      throw new TypeError(`[opengrid/compat] GridApi.${name}() is not part of the AG Grid 37 API surface`);
+    }
+    if (!ACTIVE_API_METHODS.has(name)) emitApiDiagnostic(name);
+    if (isReadName(name)) return emptyReadResult(name);
+    // Mapped-pending write methods must never pretend the operation happened.
+    throw new Error(pendingMessage(name, 'write'));
+  };
+  PENDING_HANDLERS.set(name, handler);
+  return handler;
+}
+
 function isReadName(name: string): boolean {
   return READ_PREFIXES.some((prefix) => name.startsWith(prefix))
     || EMBEDDED_READ_SEGMENT.test(name);
@@ -95,18 +118,17 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       if (protocolFallback) return protocolFallback;
       const mapped = active[name];
       if (mapped) return mapped;
-      return (...args: unknown[]) => {
-        if (isExcludedKey(name)) {
-          throw new Error(`[opengrid/compat] GridApi.${name}() is categorically excluded (ADR 0056/0057)`);
-        }
-        if (!KNOWN_API_METHODS.has(name)) {
-          throw new TypeError(`[opengrid/compat] GridApi.${name}() is not part of the AG Grid 37 API surface`);
-        }
-        if (!ACTIVE_API_METHODS.has(name)) emitApiDiagnostic(name);
-        if (isReadName(name)) return emptyReadResult(name);
-        // Mapped-pending write methods must never pretend the operation happened.
-        throw new Error(pendingMessage(name, 'write'));
-      };
+      return pendingHandler(name);
+    },
+    has(target, prop) {
+      if (typeof prop === 'symbol') return Reflect.has(target, prop);
+      const name = String(prop);
+      // then/toJSON must stay invisible so await/JSON.stringify pass through.
+      if (PASS_THROUGH_PROPS.has(name)) return false;
+      // Feature detection (`'destroy' in api`) must agree with the get trap:
+      // every active and every known ledger name is a real member.
+      if (name in active || KNOWN_API_METHODS.has(name)) return true;
+      return Reflect.has(target, prop);
     },
   });
 }

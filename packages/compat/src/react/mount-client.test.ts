@@ -62,4 +62,15 @@ describe('mountClientGrid', () => {
     mounted?.unmount();
     expect(unmount).toHaveBeenCalledOnce();
   });
+
+  it('unmounts the created root when render throws synchronously', () => {
+    render.mockImplementationOnce(() => {
+      throw new Error('render boom');
+    });
+    const element = { id: 'boom-host' } as HTMLElement;
+    expect(() => mountClientGrid(element, {}, bridge, guard(false), api)).toThrow('render boom');
+    expect(createRoot).toHaveBeenCalledOnce();
+    expect(render).toHaveBeenCalledOnce();
+    expect(unmount).toHaveBeenCalledOnce();
+  });
 });

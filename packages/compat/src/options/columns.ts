@@ -16,10 +16,19 @@ function columnId(def: CompatColDef, index: number, prefix = ''): string {
   return def.colId ?? def.field ?? fallback;
 }
 
-export function toGridColumn(def: CompatColDef, index: number, prefix = ''): GridColumn<CompatRow> {
+export function toGridColumn(
+  def: CompatColDef,
+  index: number,
+  prefix = '',
+  seen: WeakSet<object> = new WeakSet(),
+): GridColumn<CompatRow> {
   if (!isRecord(def)) {
     throw new Error('[opengrid/compat] column definition must be a plain object');
   }
+  if (seen.has(def)) {
+    throw new Error('[opengrid/compat] circular column definition detected in column group "children"');
+  }
+  seen.add(def);
   const id = columnId(def, index, prefix);
   const header = def.headerName ?? def.field ?? id;
   const children = def.children;
@@ -28,7 +37,7 @@ export function toGridColumn(def: CompatColDef, index: number, prefix = ''): Gri
   }
   if (Array.isArray(children) && children.length > 0) {
     const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
-    return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix)) };
+    return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen)) };
   }
   const field = def.field;
   const column: GridColumn<CompatRow> = {
@@ -48,7 +57,8 @@ export function toGridColumn(def: CompatColDef, index: number, prefix = ''): Gri
 export function toGridColumns(defs: readonly CompatColDef[]): GridColumn<CompatRow>[] {
   // The createGrid assertion gate already rejects non-object entries; filter
   // defensively for direct mapper consumers so indices stay contiguous and no
-  // raw TypeError escapes option normalization.
+  // raw TypeError escapes option normalization. Each root gets its own cycle
+  // guard, so reusing one def object across separate roots stays a valid DAG.
   return defs
     .filter((def): def is CompatColDef => isRecord(def))
     .map((def, index) => toGridColumn(def, index));

@@ -101,7 +101,16 @@ function parseArgs(argv) {
     if (arg === '--check') args.check = true;
     else if (arg === '--prune') args.prune = true;
     else if (arg === '--write-docs') args.writeDocs = true;
-    else if (arg.startsWith('--min-coverage=')) args.minCoverage = Number(arg.split('=')[1]);
+    else if (arg.startsWith('--min-coverage=')) {
+      const raw = arg.split('=')[1];
+      const value = Number(raw);
+      // NaN would make every `coverage < NaN` comparison false and silently
+      // disable the coverage gate; reject non-finite and out-of-range values.
+      if (!Number.isFinite(value) || value < 0 || value > 1) {
+        throw new Error(`invalid --min-coverage "${raw}" (expected a finite number between 0 and 1)`);
+      }
+      args.minCoverage = value;
+    }
   }
   return args;
 }
@@ -356,7 +365,7 @@ function checkRuntimeWiring(errors, sources) {
   }
 }
 
-export { checkBaselines, checkManifestAgainstLedger, checkRuntimeWiring, counts, RUNTIME_WIRING };
+export { checkBaselines, checkManifestAgainstLedger, checkRuntimeWiring, counts, parseArgs, RUNTIME_WIRING };
 
 function esc(value) {
   return String(value ?? '').replace(/\|/g, '\\|');
@@ -531,6 +540,11 @@ function main() {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
 }
 

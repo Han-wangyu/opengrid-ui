@@ -132,6 +132,31 @@ describe('createGridApi', () => {
     expect(() => api.getLicenseNumber?.()).toThrow(/not part of the AG Grid 37 API surface/);
   });
 
+  it('answers the in-operator consistently with property access', () => {
+    const api = createGridApi(contextWith(null));
+    expect('destroy' in api).toBe(true);
+    expect('getGridId' in api).toBe(true);
+    expect('getSelectedRows' in api).toBe(true);
+    expect('totallyMadeUpMethod' in api).toBe(false);
+    expect('then' in api).toBe(false);
+    expect('toJSON' in api).toBe(false);
+    // Ordinary object protocol stays visible through the prototype chain.
+    expect('toString' in api).toBe(true);
+    expect('__proto__' in api).toBe(true);
+    // Host feature-detection guards now reach the cleanup call.
+    if ('destroy' in api) expect(() => api.destroy?.()).not.toThrow();
+  });
+
+  it('returns stable function references for mapped-pending methods', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null));
+    expect(api.getSelectedRows).toBe(api.getSelectedRows);
+    const other = createGridApi(contextWith(null));
+    // The wrapper closes over only the name, so identity is shared across proxies.
+    expect(other.getSelectedRows).toBe(api.getSelectedRows);
+    warn.mockRestore();
+  });
+
   it('pins every embedded Get/Is ledger name to the known v37 read set', () => {
     // Future-version guard: the embedded-segment heuristic is exact for v37.
     // A later upstream adding a write such as setIsActive() fails this test so

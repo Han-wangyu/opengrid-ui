@@ -27,7 +27,15 @@ export const mountClientGrid: ClientMountGrid = (element, options, bridge, guard
     root.unmount();
     return null;
   }
-  root.render(React.createElement(CompatGrid, { options, bridge, api }));
+  // A synchronous render failure must release the root just created:
+  // otherwise the container keeps a half-initialized fiber and a later
+  // createRoot on the same element hits React's double-root warning.
+  try {
+    root.render(React.createElement(CompatGrid, { options, bridge, api }));
+  } catch (error) {
+    root.unmount();
+    throw error;
+  }
   return {
     unmount: () => root.unmount(),
   };

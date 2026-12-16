@@ -180,6 +180,35 @@ describe('normalizeOptions', () => {
       .toThrow(/"children" must be an array/);
   });
 
+  it('rejects a non-array columnDefs carrier with a wrapped error', () => {
+    expect(() => assertNoExcludedOptions({ columnDefs: {} as never }))
+      .toThrow(/"columnDefs" must be an array/);
+    expect(() => assertNoExcludedOptions({ columnDefs: 'nope' as never }))
+      .toThrow(/"columnDefs" must be an array/);
+  });
+
+  it('cuts cyclic children walks instead of overflowing the stack', () => {
+    const cyclic = { headerName: 'G', children: [] as unknown[] } as { headerName: string; children: unknown[] };
+    cyclic.children.push(cyclic);
+    // The exclusion gate accepts the shape and cuts the cycle.
+    expect(() => assertNoExcludedOptions({ columnDefs: [cyclic] as never })).not.toThrow();
+    // Rendering fails with a wrapped circularity error, never a raw RangeError.
+    expect(() => normalizeOptions({ rowData: [], columnDefs: [cyclic] as never }, api))
+      .toThrow(/circular column definition/);
+  });
+
+  it('treats empty children as a leaf column in both diagnostics and rendering', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = normalizeOptions({
+      rowData: [{ a: 1 }],
+      columnDefs: [{ field: 'a', headerName: 'A', children: [] }],
+    }, api);
+    expect(props.columns).toHaveLength(1);
+    expect(props.columns[0]?.id).toBe('a');
+    expect(props.columns[0]).not.toHaveProperty('columns');
+    warn.mockRestore();
+  });
+
   it('skips malformed entries during pending-key diagnostics instead of throwing', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(() => normalizeOptions({

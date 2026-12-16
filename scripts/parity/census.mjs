@@ -100,7 +100,10 @@ function censusCreateGridParameter(program) {
   // The 491st name in upstream ledgers is the lowercase createGrid() parameter name,
   // not a GridOptions interface member. Resolve it explicitly so the count is auditable.
   for (const sourceFile of program.getSourceFiles()) {
-    if (!sourceFile.fileName.endsWith('grid.d.ts')) continue;
+    // Anchor with the directory separator so a sibling like ag-grid.d.ts
+    // can never shadow src/grid.d.ts; keep scanning until the parameter is
+    // actually found instead of returning on the first name collision.
+    if (!sourceFile.fileName.endsWith('/src/grid.d.ts')) continue;
     let parameterName = null;
     ts.forEachChild(sourceFile, function visit(node) {
       if (ts.isFunctionDeclaration(node) && node.name?.text === 'createGrid') {
@@ -108,7 +111,7 @@ function censusCreateGridParameter(program) {
       }
       ts.forEachChild(node, visit);
     });
-    return parameterName;
+    if (parameterName !== null) return parameterName;
   }
   return null;
 }

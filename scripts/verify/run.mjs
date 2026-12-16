@@ -9,9 +9,11 @@ import { run } from './process.mjs';
 const gate = process.argv[2];
 // The gate name is interpolated into the report path below; restrict it to a
 // fixed shape so a CLI typo or traversal argument can never write outside
-// artifacts/verification. Exit before any report file is created.
-if (typeof gate !== 'string' || !/^[a-z0-9-]+$/i.test(gate)) {
-  console.error(`Invalid gate name: ${String(gate)} (expected letters, digits and hyphens only)`);
+// artifacts/verification. Lowercase only (case-insensitive APFS/NTFS would
+// let "M6" clobber m6.json), no leading hyphen, max 64 chars. Exit before
+// any report file is created.
+if (typeof gate !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(gate)) {
+  console.error(`Invalid gate name: ${String(gate)} (expected lowercase letters, digits and hyphens, starting alphanumeric, max 64 chars)`);
   process.exit(2);
 }
 const report = { gate, ok: true, checks: [] };

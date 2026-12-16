@@ -2,6 +2,7 @@ import { describe, expect, it, beforeAll, afterAll } from 'vitest';
 import { mkdtemp, rm, writeFile, symlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
 import { startConformanceServer, safeResolve } from './server.mjs';
 
 let root;
@@ -50,6 +51,21 @@ describe('conformance static serving', () => {
   it('keeps encoded traversal sequences inside the fixture root (404, no escape)', async () => {
     const response = await fetch(`${base}/..%2fpackage.json`);
     expect([400, 404]).toContain(response.status);
+  });
+
+  it('answers a malformed request target on a raw socket with 400 instead of crashing', async () => {
+    const port = server.server.address().port;
+    const raw = connect(port, '127.0.0.1');
+    await new Promise(resolve => raw.once('connect', resolve));
+    raw.write('GET http://[::1/bad HTTP/1.1\r\nHost: conformance.local\r\nConnection: close\r\n\r\n');
+    const chunks = [];
+    for await (const chunk of raw) chunks.push(chunk);
+    raw.destroy();
+    const response = Buffer.concat(chunks).toString('utf8');
+    expect(response.split('\r\n')[0]).toMatch(/^HTTP\/1\.1 400/);
+    // The server process is still alive and serving after the bad request.
+    const followUp = await fetch(`${base}/index.html`);
+    expect(followUp.status).toBe(200);
   });
 
   it('safeResolve rejects paths that resolve outside the root', () => {
