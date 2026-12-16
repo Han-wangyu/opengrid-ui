@@ -52,7 +52,8 @@ function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: 
   const upstream = options.getRowId;
   if (!upstream) return (_row: CompatRow, index: number) => index;
   return (row: CompatRow, _index: number) => upstream({
-    data: row, level: 0, parent: null, api, context: options.context ?? null,
+    data: row, level: 0, rowPinned: undefined, parentKeys: [],
+    api, context: options.context ?? null,
   });
 }
 

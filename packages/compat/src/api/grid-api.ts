@@ -24,11 +24,15 @@ const OBJECT_PROTOCOL_METHODS = new Set(
     .filter((name) => name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(Object.prototype, name)?.value === 'function'),
 );
 
-function objectProtocolMethod(name: string): (...args: unknown[]) => unknown {
+// Built once so repeated reads return the same reference (api.toString ===
+// api.toString); the wrapper resolves `this` at call time, so one entry is
+// shared safely by every proxy.
+const OBJECT_PROTOCOL_FALLBACKS = new Map<string, (...args: unknown[]) => unknown>();
+for (const name of OBJECT_PROTOCOL_METHODS) {
   const method = Object.getOwnPropertyDescriptor(Object.prototype, name)?.value as (...args: unknown[]) => unknown;
-  return function protocolFallback(this: unknown, ...args: unknown[]) {
+  OBJECT_PROTOCOL_FALLBACKS.set(name, function protocolFallback(this: unknown, ...args: unknown[]) {
     return Reflect.apply(method, this, args);
-  };
+  });
 }
 
 function isReadName(name: string): boolean {
@@ -72,12 +76,16 @@ function createActiveApi(context: ApiContext): Record<string, (...args: unknown[
 export function createGridApi(context: ApiContext): CompatGridApi {
   const active = createActiveApi(context);
   return new Proxy({} as CompatGridApi, {
-    get(_target, prop) {
+    get(target, prop) {
       if (typeof prop === 'symbol') return undefined;
       const name = String(prop);
       if (PASS_THROUGH_PROPS.has(name)) return undefined;
       if (name === 'constructor') return Object;
-      if (OBJECT_PROTOCOL_METHODS.has(name)) return objectProtocolMethod(name);
+      // __proto__ is an accessor on Object.prototype, not a callable value, so
+      // it never enters OBJECT_PROTOCOL_FALLBACKS; mirror the ordinary object.
+      if (name === '__proto__') return Object.getPrototypeOf(target);
+      const protocolFallback = OBJECT_PROTOCOL_FALLBACKS.get(name);
+      if (protocolFallback) return protocolFallback;
       const mapped = active[name];
       if (mapped) return mapped;
       return (...args: unknown[]) => {

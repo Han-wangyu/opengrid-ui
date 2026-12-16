@@ -12,14 +12,14 @@ describe('normalizeOptions', () => {
     const props = normalizeOptions({
       rowData: [{ id: 'r1', name: 'Ada' }],
       columnDefs: [{ field: 'name', headerName: 'Name' }],
-      getRowId: ({ data }) => `id:${data?.id}`,
+      getRowId: ({ data }) => `id:${data.id}`,
     }, api);
     expect(props.rows).toHaveLength(1);
     expect(props.columns[0]?.id).toBe('name');
     expect(props.getRowId?.({ id: 'r1', name: 'Ada' }, 0)).toBe('id:r1');
   });
 
-  it('passes the real api and context through getRowId params', () => {
+  it('passes the AG Grid 37 GetRowIdParams shape through getRowId', () => {
     const seen: unknown[] = [];
     const props = normalizeOptions({
       rowData: [{ id: 'r1' }],
@@ -31,8 +31,10 @@ describe('normalizeOptions', () => {
     }, api);
     props.getRowId?.({ id: 'r1' }, 0);
     expect(seen[0]).toMatchObject({
-      data: { id: 'r1' }, level: 0, parent: null, context: { tenant: 'acme' },
+      data: { id: 'r1' }, level: 0, rowPinned: undefined, parentKeys: [],
+      context: { tenant: 'acme' },
     });
+    expect(Object.prototype.hasOwnProperty.call(seen[0], 'parent')).toBe(false);
     expect((seen[0] as { api: CompatGridApi }).api).toBe(api);
   });
 

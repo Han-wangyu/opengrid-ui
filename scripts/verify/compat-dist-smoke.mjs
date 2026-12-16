@@ -66,7 +66,7 @@ export async function compatDistSmoke() {
     // fail-closed default must keep diagnostics silent there as well.
     prod.resetDiagnostics();
     warnings.length = 0;
-    const originalProcess = globalThis.process;
+    const originalProcessDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'process');
     Object.defineProperty(globalThis, 'process', { value: undefined, configurable: true, writable: true });
     try {
       const browserApi = prod.createGrid({}, { rowData: [] });
@@ -75,11 +75,11 @@ export async function compatDistSmoke() {
         throw new Error(`process-less browser build emitted dev diagnostics: ${JSON.stringify(warnings)}`);
       }
     } finally {
-      Object.defineProperty(globalThis, 'process', {
-        value: originalProcess,
-        configurable: true,
-        writable: true,
-      });
+      // Restore the native accessor descriptor itself; redefining a data
+      // property would silently change globalThis.process's descriptor kind.
+      if (originalProcessDescriptor) {
+        Object.defineProperty(globalThis, 'process', originalProcessDescriptor);
+      }
     }
 
     return {

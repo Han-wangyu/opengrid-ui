@@ -141,4 +141,35 @@ describe('createGridWith', () => {
     expect(() => api.destroy?.()).not.toThrow();
     errorSpy.mockRestore();
   });
+
+  it('adopts a .then()-only thenable that has no .catch method', async () => {
+    const unmount = vi.fn();
+    const thenOnly = {
+      then(resolve: (root: MountedRoot) => void) {
+        resolve({ unmount });
+        return undefined;
+      },
+    };
+    const mount = vi.fn(() => thenOnly) as unknown as MountGrid;
+    const api = createGridWith(mount, {} as HTMLElement, { rowData: [] });
+    await Promise.resolve();
+    await Promise.resolve();
+    api.destroy?.();
+    expect(unmount).toHaveBeenCalledOnce();
+  });
+
+  it('routes a rejecting .then()-only thenable through console.error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const thenOnly = {
+      then(_resolve: unknown, reject: (error: unknown) => void) {
+        reject(new Error('legacy mount failed'));
+        return undefined;
+      },
+    };
+    const mount = vi.fn(() => thenOnly) as unknown as MountGrid;
+    expect(() => createGridWith(mount, {} as HTMLElement, { rowData: [] })).not.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(errorSpy).toHaveBeenCalledWith('[opengrid/compat] failed to mount grid', expect.any(Error));
+    errorSpy.mockRestore();
+  });
 });

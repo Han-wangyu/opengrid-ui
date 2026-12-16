@@ -1,9 +1,12 @@
 export type CompatRow = Record<string, unknown>;
 
+// Mirrors AG Grid 37 GetRowIdParams (AgGridCommon + data/level/rowPinned/
+// parentKeys); the legacy pre-v31 `parent` field is intentionally absent.
 export interface CompatRowIdParams<T = CompatRow> {
-  data: T | undefined;
+  data: T;
   level: number;
-  parent: unknown;
+  rowPinned?: 'top' | 'bottom' | null | undefined;
+  parentKeys?: string[];
   api: unknown;
   context: unknown;
 }

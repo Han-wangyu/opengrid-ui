@@ -50,7 +50,10 @@ export function createGridWith<T = CompatRow>(
     return api;
   }
   if (mounted && typeof (mounted as PromiseLike<MountedRoot | null>).then === 'function') {
-    (mounted as Promise<MountedRoot | null>).then(settle).catch((error: unknown) => {
+    // Promise.resolve adopts any .then()-bearing object, including one whose
+    // own .then returns undefined or that lacks .catch, and keeps failures in
+    // both adoption and settle() inside this rejection channel.
+    Promise.resolve(mounted as PromiseLike<MountedRoot | null>).then(settle).catch((error: unknown) => {
       console.error('[opengrid/compat] failed to mount grid', error);
     });
   } else {

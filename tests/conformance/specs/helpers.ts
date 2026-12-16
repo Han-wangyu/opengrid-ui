@@ -99,6 +99,8 @@ export async function clearSsrmLog(page: Page, session: string) {
 // Waits until the per-session wire log stops growing, then clears it. Without
 // the quiet window, prefetch blocks still in flight land after the DELETE and
 // show up as stale-phase entries (e.g. unsorted requests in a sort test).
+// A deadline miss means the grid never converged (runaway fetch/retry loop),
+// which must fail the spec loudly instead of being cleared into a flake.
 export async function drainAndClearSsrmLog(page: Page, session: string): Promise<void> {
   let previous = -1;
   let stableSince: number | null = null;
@@ -107,14 +109,17 @@ export async function drainAndClearSsrmLog(page: Page, session: string): Promise
     const length = (await ssrmLog(page, session)).length;
     if (length === previous) {
       if (stableSince === null) stableSince = Date.now();
-      else if (Date.now() - stableSince >= 400) break;
+      else if (Date.now() - stableSince >= 400) {
+        await clearSsrmLog(page, session);
+        return;
+      }
     } else {
       stableSince = null;
       previous = length;
     }
     await page.waitForTimeout(100);
   }
-  await clearSsrmLog(page, session);
+  throw new Error(`SSRM log for session "${session}" did not settle within 15000ms`);
 }
 
 // Normalizes the full AG Grid SSRM request shape, not just the range fields:
