@@ -39,25 +39,23 @@ export function createGridWith<T = CompatRow>(
     root = mounted;
     if (destroyed) mounted.unmount();
   };
-  let mounted: ReturnType<MountGrid>;
   try {
-    mounted = mount(element, options as CompatGridOptions, bridge, guard, api);
+    const mounted = mount(element, options as CompatGridOptions, bridge, guard, api);
+    if (mounted && typeof (mounted as PromiseLike<MountedRoot | null>).then === 'function') {
+      // Promise.resolve adopts any .then()-bearing object, including one whose
+      // own .then returns undefined or that lacks .catch, and keeps failures in
+      // both adoption and settle() inside this rejection channel.
+      Promise.resolve(mounted as PromiseLike<MountedRoot | null>).then(settle).catch((error: unknown) => {
+        console.error('[opengrid/compat] failed to mount grid', error);
+      });
+    } else {
+      settle(mounted as MountedRoot | null);
+    }
   } catch (error) {
-    // A synchronous mount (React 18/19 client path) validates the container
-    // up front and throws on bad input; route that through the same channel a
-    // legacy async rejection would use instead of crashing the caller.
+    // One channel for every synchronous failure: mount validation throws, a
+    // throwing .then getter, and a settle() whose unmount() raises. Async
+    // rejections are handled by the promise .catch above.
     console.error('[opengrid/compat] failed to mount grid', error);
-    return api;
-  }
-  if (mounted && typeof (mounted as PromiseLike<MountedRoot | null>).then === 'function') {
-    // Promise.resolve adopts any .then()-bearing object, including one whose
-    // own .then returns undefined or that lacks .catch, and keeps failures in
-    // both adoption and settle() inside this rejection channel.
-    Promise.resolve(mounted as PromiseLike<MountedRoot | null>).then(settle).catch((error: unknown) => {
-      console.error('[opengrid/compat] failed to mount grid', error);
-    });
-  } else {
-    settle(mounted as MountedRoot | null);
   }
 
   return api;

@@ -172,4 +172,30 @@ describe('createGridWith', () => {
     expect(errorSpy).toHaveBeenCalledWith('[opengrid/compat] failed to mount grid', expect.any(Error));
     errorSpy.mockRestore();
   });
+
+  it('survives a thenable whose .then getter throws synchronously', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const evilThenable = {};
+    Object.defineProperty(evilThenable, 'then', {
+      get() { throw new Error('then getter explodes'); },
+      configurable: true,
+    });
+    const mount = vi.fn(() => evilThenable) as unknown as MountGrid;
+    let api: ReturnType<typeof createGridWith> | undefined;
+    expect(() => { api = createGridWith(mount, {} as HTMLElement, { rowData: [] }); }).not.toThrow();
+    expect(api?.getGridId?.()).toMatch(/^og-compat-\d+$/);
+    expect(errorSpy).toHaveBeenCalledWith('[opengrid/compat] failed to mount grid', expect.any(Error));
+    errorSpy.mockRestore();
+  });
+
+  it('routes a synchronous settle unmount failure through console.error', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const mount: MountGrid = ((_element, _options, _bridge, _guard, api) => {
+      api.destroy?.();
+      return { unmount: () => { throw new Error('unmount explodes'); } };
+    }) as MountGrid;
+    expect(() => createGridWith(mount, {} as HTMLElement, { rowData: [] })).not.toThrow();
+    expect(errorSpy).toHaveBeenCalledWith('[opengrid/compat] failed to mount grid', expect.any(Error));
+    errorSpy.mockRestore();
+  });
 });

@@ -31,11 +31,31 @@ describe('normalizeOptions', () => {
     }, api);
     props.getRowId?.({ id: 'r1' }, 0);
     expect(seen[0]).toMatchObject({
-      data: { id: 'r1' }, level: 0, rowPinned: undefined, parentKeys: [],
+      data: { id: 'r1' }, level: 0, rowPinned: undefined, parentKeys: undefined,
       context: { tenant: 'acme' },
     });
     expect(Object.prototype.hasOwnProperty.call(seen[0], 'parent')).toBe(false);
     expect((seen[0] as { api: CompatGridApi }).api).toBe(api);
+  });
+
+  it('reports rowPinned for pinned rows sharing the getRowId callback', () => {
+    const top = { id: 'sum' };
+    const bottom = { id: 'grand' };
+    const normal = { id: 'r1' };
+    const seen: Array<{ data: { id: string }; rowPinned: 'top' | 'bottom' | null | undefined }> = [];
+    const props = normalizeOptions({
+      rowData: [normal],
+      pinnedTopRowData: [top],
+      pinnedBottomRowData: [bottom],
+      getRowId: (params) => {
+        seen.push({ data: params.data as { id: string }, rowPinned: params.rowPinned });
+        return params.rowPinned ? `${params.rowPinned}:${String(params.data.id)}` : String(params.data.id);
+      },
+    }, api);
+    expect(props.getRowId?.(top, 0)).toBe('top:sum');
+    expect(props.getRowId?.(bottom, 1)).toBe('bottom:grand');
+    expect(props.getRowId?.(normal, 2)).toBe('r1');
+    expect(seen.map((entry) => entry.rowPinned)).toEqual(['top', 'bottom', undefined]);
   });
 
   it('falls back to index-based row ids and inferred columns', () => {

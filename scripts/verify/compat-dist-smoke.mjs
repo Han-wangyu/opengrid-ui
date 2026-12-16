@@ -77,8 +77,12 @@ export async function compatDistSmoke() {
     } finally {
       // Restore the native accessor descriptor itself; redefining a data
       // property would silently change globalThis.process's descriptor kind.
+      // On a runtime without an own process descriptor, remove the property we
+      // just introduced instead of leaving it behind.
       if (originalProcessDescriptor) {
         Object.defineProperty(globalThis, 'process', originalProcessDescriptor);
+      } else {
+        delete globalThis.process;
       }
     }
 

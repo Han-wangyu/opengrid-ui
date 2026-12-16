@@ -6,7 +6,7 @@ export interface CompatRowIdParams<T = CompatRow> {
   data: T;
   level: number;
   rowPinned?: 'top' | 'bottom' | null | undefined;
-  parentKeys?: string[];
+  parentKeys?: string[] | undefined;
   api: unknown;
   context: unknown;
 }

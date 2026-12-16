@@ -51,8 +51,19 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
 function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {
   const upstream = options.getRowId;
   if (!upstream) return (_row: CompatRow, index: number) => index;
+  // Pinned rows flow through the same engine getRowId(row, index) call, so the
+  // compat layer recovers their side by object identity, matching the v37
+  // runtime which passes rowPinned 'top'/'bottom' on those callbacks.
+  const pinnedTop = options.pinnedTopRowData?.length ? new Set(options.pinnedTopRowData) : null;
+  const pinnedBottom = options.pinnedBottomRowData?.length ? new Set(options.pinnedBottomRowData) : null;
+  const rowPinnedOf = (row: CompatRow): 'top' | 'bottom' | undefined => {
+    if (pinnedTop?.has(row)) return 'top';
+    if (pinnedBottom?.has(row)) return 'bottom';
+    return undefined;
+  };
   return (row: CompatRow, _index: number) => upstream({
-    data: row, level: 0, rowPinned: undefined, parentKeys: [],
+    // v37 converts an empty route to undefined (falsy), never an empty array.
+    data: row, level: 0, rowPinned: rowPinnedOf(row), parentKeys: undefined,
     api, context: options.context ?? null,
   });
 }
