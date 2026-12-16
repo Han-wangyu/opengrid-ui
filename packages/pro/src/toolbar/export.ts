@@ -6,25 +6,34 @@ import type { ProColumn } from '../schema/columns';
 const blockRows = 512;
 let nextSourceRevision = 0;
 
-function escape(value: unknown) {
-  let text = String(value ?? '');
-  if (typeof value === 'string' && /^[\t\r\n=+@-]/.test(text)) text = "'" + text;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+export interface CsvFormatOptions {
+  quoteAllFields?: boolean;
+  formulaGuard?: boolean;
 }
 
-function csvHeader<T>(columns: readonly ProColumn<T>[]) {
+function escape(value: unknown, quoteAllFields = false, formulaGuard = true) {
+  let text = String(value ?? '');
+  if (formulaGuard && typeof value === 'string' && /^[\t\r\n=+@-]/.test(text)) text = "'" + text;
+  return (quoteAllFields || /[",\r\n]/.test(text)) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvHeader<T>(columns: readonly ProColumn<T>[], options: CsvFormatOptions) {
   return columns.map(column => {
     const header = column.title ?? column.header;
-    return escape(typeof header === 'string' ? header : column.id);
+    return escape(typeof header === 'string' ? header : column.id, options.quoteAllFields, options.formulaGuard ?? true);
   }).join(',');
 }
 
-function csvRow<T>(row: T, columns: readonly ProColumn<T>[]) {
-  return columns.map(column => escape(columnValue(column, row))).join(',');
+function csvRow<T>(row: T, columns: readonly ProColumn<T>[], options: CsvFormatOptions) {
+  return columns.map(column => escape(columnValue(column, row), options.quoteAllFields, options.formulaGuard ?? true)).join(',');
 }
 
-export function snapshotCSV<T>({ rows, columns }: ExportSnapshot<T>): string {
-  return [csvHeader(columns), ...rows.map(row => csvRow(row, columns))].join('\r\n');
+export function snapshotCSV<T>(
+  { rows, columns }: ExportSnapshot<T>,
+  { quoteAllFields = false, formulaGuard = true }: CsvFormatOptions = {},
+): string {
+  const options = { quoteAllFields, formulaGuard };
+  return [csvHeader(columns, options), ...rows.map(row => csvRow(row, columns, options))].join('\r\n');
 }
 
 function saveCSV(parts: string[]) {
@@ -36,12 +45,17 @@ function saveCSV(parts: string[]) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-async function downloadSourceCSV<T>({ rows }: ExportRowSnapshot<T>, columns: readonly ProColumn<T>[], signal?: AbortSignal) {
-  const parts = ['\ufeff', csvHeader(columns)];
+async function downloadSourceCSV<T>(
+  { rows }: ExportRowSnapshot<T>,
+  columns: readonly ProColumn<T>[],
+  options: CsvFormatOptions,
+  signal?: AbortSignal,
+) {
+  const parts = ['\ufeff', csvHeader(columns, options)];
   let block: string[] = [];
   let started = performance.now();
   for await (const row of rows) {
-    block.push(csvRow(row, columns));
+    block.push(csvRow(row, columns, options));
     if (block.length === blockRows) {
       parts.push('\r\n', block.join('\r\n'));
       block = [];
@@ -56,9 +70,9 @@ async function downloadSourceCSV<T>({ rows }: ExportRowSnapshot<T>, columns: rea
   saveCSV(parts);
 }
 
-export function downloadCSV<T>(snapshot: ExportSnapshot<T>): void | Promise<void> {
-  if (snapshot.source) return downloadSourceCSV(snapshot.source, snapshot.columns, snapshot.signal);
-  saveCSV(['\ufeff', snapshotCSV(snapshot)]);
+export function downloadCSV<T>(snapshot: ExportSnapshot<T>, options: CsvFormatOptions = {}): void | Promise<void> {
+  if (snapshot.source) return downloadSourceCSV(snapshot.source, snapshot.columns, options, snapshot.signal);
+  saveCSV(['\ufeff', snapshotCSV(snapshot, options)]);
 }
 
 export function captureGridSource<T>(source: GridRowSource<T>, columns: readonly ProColumn<T>[]): ExportRowSource<T> {

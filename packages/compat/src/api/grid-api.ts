@@ -1,0 +1,65 @@
+import type { GridHandle } from '@opengrid-ui/core';
+import { emitApiDiagnostic } from '../diagnostics';
+import type { CompatGridApi } from '../types';
+
+export interface ApiContext {
+  readonly gridId: string;
+  getHandle(): GridHandle<Record<string, unknown>> | null;
+  destroy(): void;
+  isDestroyed(): boolean;
+}
+
+const READ_PREFIXES = ['get', 'is', 'forEach'];
+
+function isReadName(name: string): boolean {
+  return READ_PREFIXES.some((prefix) => name.startsWith(prefix));
+}
+
+function emptyReadResult(name: string): unknown {
+  if (name.startsWith('is')) return false;
+  // forEach* reads are iteration callbacks; a no-op iteration returns nothing.
+  return undefined;
+}
+
+function pendingMessage(name: string, kind: 'read' | 'write'): string {
+  return `[opengrid/compat] GridApi.${name}() is mapped-pending (${kind}); see docs/parity/api-ledger.md`;
+}
+
+// Event names use the DOM EventTarget contract, which matches the
+// addEventListener/removeEventListener/dispatchEvent shape of the upstream api.
+function createActiveApi(context: ApiContext): Record<string, (...args: unknown[]) => unknown> {
+  const emitter = new EventTarget();
+  return {
+    destroy: () => context.destroy(),
+    isDestroyed: () => context.isDestroyed(),
+    getGridId: () => context.gridId,
+    ensureIndexVisible: (index: unknown) => {
+      if (typeof index === 'number') context.getHandle()?.scrollToRow(index);
+    },
+    addEventListener: (event: unknown, listener: unknown) => {
+      if (typeof event === 'string') emitter.addEventListener(event, listener as EventListener);
+    },
+    removeEventListener: (event: unknown, listener: unknown) => {
+      if (typeof event === 'string') emitter.removeEventListener(event, listener as EventListener);
+    },
+    dispatchEvent: (event: unknown) => (event instanceof Event ? emitter.dispatchEvent(event) : false),
+  };
+}
+
+export function createGridApi(context: ApiContext): CompatGridApi {
+  const active = createActiveApi(context);
+  return new Proxy({} as CompatGridApi, {
+    get(_target, prop) {
+      if (typeof prop === 'symbol' || prop === 'then') return undefined;
+      const name = String(prop);
+      const mapped = active[name];
+      if (mapped) return mapped;
+      return (...args: unknown[]) => {
+        emitApiDiagnostic(name);
+        if (isReadName(name)) return emptyReadResult(name);
+        // Mapped-pending write methods must never pretend the operation happened.
+        throw new Error(pendingMessage(name, 'write'));
+      };
+    },
+  });
+}

@@ -19,5 +19,6 @@ export type { GridEnvironment, GridLocale, GridTokens, ThemeMode } from './react
 export { localPreferenceStorage } from './persistence/preferences';
 export type { ColumnPreferences, Density, PersistenceOptions, PreferenceStorage } from './persistence/preferences';
 export { snapshotCSV } from './toolbar/export';
+export type { CsvFormatOptions } from './toolbar/export';
 export { migrateColumn, migrationFields } from './schema/migration';
 export type { ColumnMigration, MigrationDiagnostic, MigrationResult } from './schema/migration';

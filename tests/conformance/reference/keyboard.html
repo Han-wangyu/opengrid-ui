@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — keyboard</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 300px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="keyboard">
+    <div id="grid" class="grid"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script src="lib/harness.js"></script>
+  <script type="module">
+    const { keyboardRows, keyboardColumns } = await import('/shared/dataset.mjs');
+    agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz.withParams({ rowHeight: 40 }),
+      columnDefs: keyboardColumns.map(column => ({
+        field: column.field,
+        headerName: column.headerName,
+        width: column.width,
+      })),
+      rowData: keyboardRows,
+    });
+    window.__refReady = true;
+  </script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGridApi, type ApiContext } from './grid-api';
+import { resetDiagnostics } from '../diagnostics';
+
+function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
+  let destroyed = false;
+  return {
+    gridId: 'grid-test',
+    getHandle: () => handle as never,
+    isDestroyed: () => destroyed,
+    destroy: () => { destroyed = true; },
+  };
+}
+
+describe('createGridApi', () => {
+  beforeEach(() => resetDiagnostics());
+
+  it('exposes lifecycle methods with real behavior', () => {
+    const api = createGridApi(contextWith(null));
+    expect(api.getGridId?.()).toBe('grid-test');
+    expect(api.isDestroyed?.()).toBe(false);
+    api.destroy?.();
+    expect(api.isDestroyed?.()).toBe(true);
+  });
+
+  it('delegates ensureIndexVisible to the OpenGrid handle', () => {
+    const scrollToRow = vi.fn();
+    const api = createGridApi(contextWith({ scrollToRow }));
+    api.ensureIndexVisible?.(12);
+    expect(scrollToRow).toHaveBeenCalledWith(12);
+  });
+
+  it('supports the event contract through an internal emitter', () => {
+    const api = createGridApi(contextWith(null));
+    const listener = vi.fn();
+    const event = new Event('rowClicked');
+    api.addEventListener?.('rowClicked', listener);
+    api.dispatchEvent?.(event);
+    expect(listener).toHaveBeenCalledWith(event);
+    api.removeEventListener?.('rowClicked', listener);
+    api.dispatchEvent?.(event);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns documented empty results for mapped-pending reads', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null));
+    expect(api.getAllDisplayedRows?.()).toBeUndefined();
+    expect(api.isAnyFilterPresent?.()).toBe(false);
+    expect(api.forEachNode?.()).toBeUndefined();
+    expect(api.getFilterModel?.()).toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('rejects mapped-pending writes instead of pretending success', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null));
+    expect(() => api.applyTransaction?.({ add: [] })).toThrow(/mapped-pending/);
+  });
+
+  it('stays promise-safe for symbol and then access', () => {
+    const api = createGridApi(contextWith(null)) as unknown as Record<symbol, unknown> & { then?: unknown };
+    expect(api[Symbol.iterator]).toBeUndefined();
+    expect(api.then).toBeUndefined();
+  });
+});

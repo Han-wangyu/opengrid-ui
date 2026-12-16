@@ -6,10 +6,11 @@ export default defineConfig({
     '@opengrid-ui/core/engine': fileURLToPath(new URL('./packages/core/src/engine.ts', import.meta.url)),
     '@opengrid-ui/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
     '@opengrid-ui/pro': fileURLToPath(new URL('./packages/pro/src/index.ts', import.meta.url)),
+    '@opengrid-ui/compat': fileURLToPath(new URL('./packages/compat/src/index.ts', import.meta.url)),
   } },
 
   test: {
-    include: ['packages/**/src/**/*.test.ts', 'scripts/verify/*.test.mjs'],
+    include: ['packages/**/src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     coverage: {
       include: ['packages/*/src/engine/**/*.ts', 'packages/pro/src/query/**/*.ts'],
       exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts'],

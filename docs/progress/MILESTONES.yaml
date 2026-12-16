@@ -33,7 +33,7 @@ milestones:
     follow_up: [internal-pilot-rollout]
   - id: M6
     depends_on: [M5]
-    status: planned
+    status: verified
     gate: pnpm verify:m6
     tasks: [parity-adr-and-gap-audit, options-api-census, compat-package-skeleton, coverage-ledger, differential-harness, mock-row-servers, reference-eval-fixture, csv-conformance-gate, ssrm-request-sequence-gate, keyboard-trace-gate, verify-m6-wiring]
   - id: M7

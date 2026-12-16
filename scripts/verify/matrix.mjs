@@ -58,6 +58,7 @@ export async function matrix() {
     await Promise.all([
       writeFile(resolve(cwd, 'package.json'), JSON.stringify({ name: host, version: '1.0.0', private: true, dependencies, devDependencies })),
       cp('fixtures/main.tsx', resolve(cwd, 'main.tsx')),
+      cp('fixtures/compat.tsx', resolve(cwd, 'compat.tsx')),
       cp('fixtures/column-order.tsx', resolve(cwd, 'column-order.tsx')),
       cp('fixtures/row-order.tsx', resolve(cwd, 'row-order.tsx')),
       cp('fixtures/row-selection.tsx', resolve(cwd, 'row-selection.tsx')),

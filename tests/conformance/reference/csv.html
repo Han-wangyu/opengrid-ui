@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — CSV</title>
+  <style>html, body { margin: 0; } .grid { height: 240px; width: 100%; }</style>
+</head>
+<body>
+  <section data-ref-scenario="csv">
+    <div id="grid" class="grid"></div>
+    <output data-ref-csv style="display: none"></output>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script type="module">
+    const { csvRows, csvColumns } = await import('/shared/dataset.mjs');
+    const columnDefs = csvColumns.map(column => ({ field: column.field, headerName: column.headerName }));
+    const api = agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz,
+      columnDefs,
+      rowData: csvRows,
+      defaultColDef: { flex: 1 },
+    });
+    document.querySelector('[data-ref-csv]').textContent = api.getDataAsCsv();
+    window.__refReady = true;
+  </script>
+</body>
+</html>

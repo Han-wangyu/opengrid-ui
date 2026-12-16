@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { columnsFromRows, toGridColumn, toGridColumns } from './columns';
+
+describe('toGridColumn', () => {
+  it('maps field and header semantics', () => {
+    const column = toGridColumn({ colId: 'id', field: 'name', headerName: 'Name', width: 120, sortable: true }, 0);
+    expect(column.id).toBe('id');
+    expect(column.header).toBe('Name');
+    expect(column.width).toBe(120);
+    expect(column.sortable).toBe(true);
+    expect(column.value?.({ name: 'Ada' }, 0)).toBe('Ada');
+  });
+
+  it('defaults id and header from field, then index', () => {
+    expect(toGridColumn({ field: 'code' }, 3).id).toBe('code');
+    const fallback = toGridColumn({}, 7);
+    expect(fallback.id).toBe('og-col-7');
+    expect(fallback.header).toBe('og-col-7');
+  });
+
+  it('translates pinned booleans to side strings', () => {
+    expect(toGridColumn({ field: 'a', pinned: true }, 0).pin).toBe('left');
+    expect(toGridColumn({ field: 'b', pinned: 'right' }, 1).pin).toBe('right');
+    expect(toGridColumn({ field: 'c' }, 2).pin).toBeUndefined();
+  });
+
+  it('recurses into column groups', () => {
+    const group = toGridColumn({ headerName: 'Group', children: [{ field: 'a' }, { field: 'b' }] }, 0);
+    expect(group.columns).toHaveLength(2);
+    expect(group.columns?.[0]?.id).toBe('a');
+  });
+
+  it('maps a full definition list', () => {
+    expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('columnsFromRows', () => {
+  it('derives stable columns from the first sampled rows', () => {
+    const columns = columnsFromRows([{ a: 1, b: 2 }, { a: 3, c: 4 }]);
+    expect(columns.map((column) => column.id)).toEqual(['a', 'b', 'c']);
+    expect(columns[0]?.value?.({ a: 9 }, 0)).toBe(9);
+  });
+
+  it('returns no columns for empty data', () => {
+    expect(columnsFromRows([])).toEqual([]);
+  });
+});

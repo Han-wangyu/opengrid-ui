@@ -6,6 +6,7 @@
     [
       "@opengrid-ui/antd",
       "@opengrid-ui/arco",
+      "@opengrid-ui/compat",
       "@opengrid-ui/core",
       "@opengrid-ui/engine-wasm",
       "@opengrid-ui/icons",

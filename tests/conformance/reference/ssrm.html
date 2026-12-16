@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — SSRM</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 300px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="ssrm">
+    <div id="grid" class="grid"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script src="lib/harness.js"></script>
+  <script>
+    const session = new URLSearchParams(location.search).get('session') ?? 'reference-default';
+    const columnDefs = [
+      { field: 'id', headerName: 'ID', width: 90, sortable: true },
+      { field: 'region', headerName: 'Region', width: 130, sortable: true },
+      { field: 'channel', headerName: 'Channel', width: 130 },
+      { field: 'product', headerName: 'Product', width: 150 },
+      { field: 'revenue', headerName: 'Revenue', width: 120, type: 'numericColumn' },
+      { field: 'rating', headerName: 'Rating', width: 100, type: 'numericColumn' },
+    ];
+    agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz.withParams({ rowHeight: 40 }),
+      columnDefs,
+      rowModelType: 'serverSide',
+      cacheBlockSize: 100,
+      serverSideDatasource: ConformanceReference.ssrmDatasource(session),
+    });
+    window.__refReady = true;
+  </script>
+</body>
+</html>

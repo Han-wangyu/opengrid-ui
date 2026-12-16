@@ -1,0 +1,302 @@
+{
+  "iface": "GridState",
+  "rows": [
+    {
+      "name": "version",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "aggregation",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnGroup",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnOrder",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnPinning",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnSizing",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnVisibility",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "columnHeaderName",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "filter",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "find",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "quickFilter",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "focusedCell",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "pagination",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "rowPinning",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "pivot",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "cellSelection",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "rangeSelection",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": true,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7; deprecated upstream",
+      "mappedTo": null
+    },
+    {
+      "name": "rowGroup",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "rowGroupExpansion",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "ssrmRowGroupExpansion",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "rowSelection",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "scroll",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "sideBar",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "sort",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "showValuesAs",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "userColumns",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    },
+    {
+      "name": "partialColumnState",
+      "kind": "member",
+      "status": "mapped-pending",
+      "milestone": "M7",
+      "agModule": null,
+      "deprecated": false,
+      "source": "/src/interfaces/gridState.d.ts",
+      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "mappedTo": null
+    }
+  ]
+}

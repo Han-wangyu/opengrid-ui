@@ -60,3 +60,27 @@ it('stops yielding buffered export rows after cancellation', async () => {
   expect(received).toEqual(['first']);
   expect(source.close).toHaveBeenCalledOnce();
 });
+
+import { snapshotCSV } from './export';
+
+interface CsvFixture {
+  id: number;
+  name: string;
+}
+
+const csvSnapshot = (rows: CsvFixture[]) => ({
+  rows,
+  columns: [{ id: 'id' }, { id: 'name' }],
+  query: page.query,
+}) satisfies ExportSnapshot<CsvFixture>;
+
+it('keeps the default CSV dialect: minimal quoting with formula guard', () => {
+  expect(snapshotCSV(csvSnapshot([{ id: 1, name: '=1+2' }, { id: 2, name: 'a, b' }])))
+    .toBe('id,name\r\n1,\'=1+2\r\n2,"a, b"');
+});
+
+it('matches the AG Grid wire dialect when quoteAllFields is set and formula guard disabled', () => {
+  expect(snapshotCSV(csvSnapshot([{ id: 1, name: '=1+2' }, { id: 2, name: 'say "hi"' }, { id: 3, name: '' }]),
+    { quoteAllFields: true, formulaGuard: false }))
+    .toBe('"id","name"\r\n"1","=1+2"\r\n"2","say ""hi"""\r\n"3",""');
+});
