@@ -51,6 +51,7 @@ if (manifest.name === '@opengrid-ui/pro') {
   await cp('src/styles/pro.css', 'dist/styles.css');
 }
 if (manifest.name === '@opengrid-ui/plugin-pivot' || manifest.name === '@opengrid-ui/engine-wasm') entries.push('src/worker.ts');
+if (manifest.name === '@opengrid-ui/compat') entries.push('src/react17/index.ts');
 if (manifest.name === '@opengrid-ui/plugin-pivot') {
   alias['@opengrid-ui/engine-wasm'] = resolve('../engine-wasm/dist/index.js');
   await cp('../engine-wasm/dist/opengrid.wasm', 'dist/opengrid.wasm');
@@ -73,6 +74,14 @@ await build({
   sourcemap: true,
   minify: true,
 });
+if (manifest.name === '@opengrid-ui/compat') {
+  // Legacy node10 resolvers (TS 4.9) ignore the package exports map, so the
+  // React 17 subpath also needs a directory index at the package root. Modern
+  // resolvers keep using the exports entry under dist/.
+  await mkdir('react17', { recursive: true });
+  await writeFile('react17/index.js', "export * from '../dist/react17/index.js';\n");
+  await writeFile('react17/index.d.ts', "export * from '../dist/react17/index';\n");
+}
 await mkdir('dist/skills/opengrid', { recursive: true });
 await Promise.all([
   cp('../../LICENSE', 'dist/LICENSE'),

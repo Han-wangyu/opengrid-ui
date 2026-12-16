@@ -10,6 +10,7 @@
   },
   "files": [
     "dist",
+    "react17",
     "LICENSE"
   ],
   "main": "./dist/index.js",
@@ -19,6 +20,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./react17": {
+      "types": "./dist/react17/index.d.ts",
+      "import": "./dist/react17/index.js",
+      "default": "./dist/react17/index.js"
     }
   },
   "sideEffects": false,

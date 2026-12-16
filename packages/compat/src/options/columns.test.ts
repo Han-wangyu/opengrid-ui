@@ -30,6 +30,29 @@ describe('toGridColumn', () => {
     expect(group.columns?.[0]?.id).toBe('a');
   });
 
+  it('keeps fallback ids unique across nested groups', () => {
+    const columns = toGridColumns([
+      {
+        headerName: 'First',
+        children: [{}, { children: [{}, {}] }],
+      },
+      {
+        headerName: 'Second',
+        children: [{}],
+      },
+    ]);
+    const ids: string[] = [];
+    const collect = (column: ReturnType<typeof toGridColumn>): void => {
+      ids.push(column.id);
+      column.columns?.forEach(collect);
+    };
+    columns.forEach(collect);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain('og-col-0-0');
+    expect(ids).toContain('og-col-0-1-0');
+    expect(ids).toContain('og-col-1-0');
+  });
+
   it('maps a full definition list', () => {
     expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
   });

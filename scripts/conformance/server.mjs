@@ -5,7 +5,10 @@
 
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
 import { resolve, sep, extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Buffer } from 'node:buffer';
 import { createDataset, queryRows } from './protocol.mjs';
 
 const MIME = {
@@ -14,15 +17,32 @@ const MIME = {
   '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 
-function safeResolve(root, relative) {
+// Harness bounds: a legitimate gate scrolls through at most a few dozen
+// blocks per session, so these caps only trigger on runaway or hostile clients.
+const MAX_BODY_BYTES = 262144;
+const MAX_LOG_ENTRIES_PER_SESSION = 500;
+const MAX_SESSIONS = 128;
+
+export function safeResolve(root, relative) {
   const path = resolve(root, relative);
   if (!path.startsWith(root + sep) && path !== root) throw new Error('outside fixture root');
+  return path;
+}
+
+// Resolves symlinks before the prefix check so a link planted inside the
+// fixture cannot serve a file that physically lives outside the root.
+export function safeRealpath(root, relative) {
+  const path = realpathSync(safeResolve(root, relative));
+  if (!path.startsWith(root + sep) && path !== root) throw new Error('symlink escapes fixture root');
   return path;
 }
 
 export function startConformanceServer(options) {
   const dataset = createDataset(options.datasetSize ?? 20_000);
   const logs = new Map();
+  // Normalize roots once at startup so callers may pass relative paths.
+  const root = realpathSync(options.root);
+  const vendorRoot = realpathSync(options.vendorRoot);
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? '/', 'http://conformance.local');
@@ -51,17 +71,31 @@ export function startConformanceServer(options) {
           res.writeHead(405).end();
           return;
         }
-        let body = '';
+        const session = url.searchParams.get('session') ?? 'default';
+        if (!logs.has(session) && logs.size >= MAX_SESSIONS) {
+          res.writeHead(429, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ error: 'session limit reached' }));
+          return;
+        }
+        const history = logs.get(session) ?? [];
+        if (history.length >= MAX_LOG_ENTRIES_PER_SESSION) {
+          res.writeHead(429, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ error: 'session log limit reached' }));
+          return;
+        }
+        const chunks = [];
+        let bodyBytes = 0;
         for await (const chunk of req) {
-          body += chunk;
-          if (body.length > 262144) {
+          bodyBytes += Buffer.byteLength(chunk);
+          if (bodyBytes > MAX_BODY_BYTES) {
             res.writeHead(413).end();
+            req.destroy();
             return;
           }
+          chunks.push(chunk);
         }
+        const body = Buffer.concat(chunks).toString('utf8');
         const request = JSON.parse(body || '{}');
-        const session = url.searchParams.get('session') ?? 'default';
-        const history = logs.get(session) ?? [];
         history.push({ ...request, seq: history.length, at: Date.now() });
         logs.set(session, history);
         res.writeHead(200, {
@@ -73,15 +107,17 @@ export function startConformanceServer(options) {
       }
 
       const base = pathname.startsWith('/vendor/')
-        ? { root: options.vendorRoot, relative: pathname.slice('/vendor/'.length) }
-        : { root: options.root, relative: pathname.slice(1) };
-      const path = safeResolve(base.root, base.relative.endsWith('/') ? join(base.relative, 'index.html') : base.relative);
+        ? { root: vendorRoot, relative: pathname.slice('/vendor/'.length) }
+        : { root, relative: pathname.slice(1) };
+      const path = safeRealpath(base.root, base.relative.endsWith('/') ? join(base.relative, 'index.html') : base.relative);
       const data = await readFile(path);
       res.writeHead(200, { 'Content-Type': MIME[extname(path)] ?? 'application/octet-stream' });
       res.end(data);
     } catch (error) {
       const code = error?.code;
-      res.writeHead(code === 'ENOENT' ? 404 : 400, { 'Content-Type': 'application/json' });
+      // A directory path (e.g. GET /) is a missing resource, not a bad request.
+      const status = code === 'ENOENT' || code === 'EISDIR' ? 404 : 400;
+      res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: error.message }));
     }
   });
@@ -90,7 +126,7 @@ export function startConformanceServer(options) {
   return { server, logs };
 }
 
-const invokedDirectly = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+const invokedDirectly = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url;
 if (invokedDirectly) {
   const port = Number(process.env.OPENGRID_CONFORMANCE_PORT ?? 8130);
   startConformanceServer({

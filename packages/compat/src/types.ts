@@ -1,15 +1,15 @@
 export type CompatRow = Record<string, unknown>;
 
-export interface CompatRowIdParams {
-  data: CompatRow | undefined;
+export interface CompatRowIdParams<T = CompatRow> {
+  data: T | undefined;
   level: number;
   parent: unknown;
   api: unknown;
   context: unknown;
 }
 
-export interface CompatHeightParams {
-  data: CompatRow | undefined;
+export interface CompatHeightParams<T = CompatRow> {
+  data: T | undefined;
   node: unknown;
 }
 
@@ -26,14 +26,14 @@ export interface CompatColDef {
   [key: string]: unknown;
 }
 
-export interface CompatGridOptions {
-  rowData?: readonly CompatRow[];
+export interface CompatGridOptions<T = CompatRow> {
+  rowData?: readonly T[];
   columnDefs?: readonly CompatColDef[];
-  getRowId?: (params: CompatRowIdParams) => string;
+  getRowId?: (params: CompatRowIdParams<T>) => string;
   rowHeight?: number;
-  getRowHeight?: (params: CompatHeightParams) => number | null | undefined;
-  pinnedTopRowData?: readonly CompatRow[];
-  pinnedBottomRowData?: readonly CompatRow[];
+  getRowHeight?: (params: CompatHeightParams<T>) => number | null | undefined;
+  pinnedTopRowData?: readonly T[];
+  pinnedBottomRowData?: readonly T[];
   [key: string]: unknown;
 }
 

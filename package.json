@@ -32,7 +32,8 @@
     "dev": "vite apps/docs",
     "dev:benchmark": "vite apps/benchmark --port 4174",
     "release:version": "pnpm generate:llms --check && changeset version && pnpm generate:llms",
-    "release:pack": "pnpm generate:llms --check && pnpm build && node scripts/release-pack.mjs"
+    "release:pack": "pnpm generate:llms --check && pnpm build && node scripts/release-pack.mjs",
+    "parity:manifest": "node scripts/parity/compat-manifest.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.8",

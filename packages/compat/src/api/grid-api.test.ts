@@ -45,7 +45,7 @@ describe('createGridApi', () => {
   it('returns documented empty results for mapped-pending reads', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null));
-    expect(api.getAllDisplayedRows?.()).toBeUndefined();
+    expect(api.getSelectedRows?.()).toBeUndefined();
     expect(api.isAnyFilterPresent?.()).toBe(false);
     expect(api.forEachNode?.()).toBeUndefined();
     expect(api.getFilterModel?.()).toBeUndefined();
@@ -63,5 +63,24 @@ describe('createGridApi', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<symbol, unknown> & { then?: unknown };
     expect(api[Symbol.iterator]).toBeUndefined();
     expect(api.then).toBeUndefined();
+  });
+
+  it('serializes safely instead of exposing a callable toJSON', () => {
+    const api = createGridApi(contextWith(null));
+    expect((api as unknown as { toJSON?: unknown }).toJSON).toBeUndefined();
+    expect(JSON.stringify(api)).toBe('{}');
+  });
+
+  it('rejects names outside the AG Grid 37 surface with a TypeError', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(TypeError);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the AG Grid 37 API surface/);
+  });
+
+  it('categorically rejects license and watermark calls', () => {
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
+    expect(() => api.getLicenseInfo?.()).toThrow(/categorically excluded/);
+    expect(() => api.setWatermarkMessage?.()).toThrow(/categorically excluded/);
   });
 });

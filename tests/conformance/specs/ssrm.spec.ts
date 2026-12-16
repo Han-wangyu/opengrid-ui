@@ -1,13 +1,19 @@
 import { expect, test, type Page } from '@playwright/test';
 import { clearSsrmLog, normalizeRequest, ssrmLog } from './helpers';
 
-const REFERENCE_SESSION = 'ref-ssrm';
-const OPENGRID_SESSION = 'og-ssrm';
-
 // Both grids expose a native vertical scroller; AG Grid v37 renamed its
 // viewport class, while OpenGrid stamps a stable data attribute.
 const REFERENCE_SCROLLER = '.ag-body-vertical-scroll-viewport';
 const OPENGRID_SCROLLER = '[data-og-scroll]';
+
+const BLOCK_SIZE = 100;
+const TOTAL_ROWS = 1000;
+
+// Fresh session ids per test keep parallel/retry runs from sharing wire logs.
+function sessions(testId: string) {
+  const slug = testId.replace(/[^a-zA-Z0-9_-]/g, '-');
+  return { reference: `ref-${slug}`, opengrid: `og-${slug}` };
+}
 
 async function jumpToBottom(page: Page, selector: string) {
   await page.locator(selector).evaluate(element => { element.scrollTop = element.scrollHeight; });
@@ -29,76 +35,107 @@ async function scrollUntilRange(
   throw new Error(`range ${range} never appeared for session ${session}`);
 }
 
-test.describe('M6 SSRM wire conformance', () => {
-  test('initial block, scroll coverage and sort request shapes are equivalent', async ({ page }) => {
-    await clearSsrmLog(page, REFERENCE_SESSION);
-    await clearSsrmLog(page, OPENGRID_SESSION);
+function assertBlockInvariants(request: ReturnType<typeof normalizeRequest>) {
+  expect(request.startRow).toBeGreaterThanOrEqual(0);
+  expect(request.startRow % BLOCK_SIZE).toBe(0);
+  expect(request.endRow).toBeGreaterThan(request.startRow);
+  expect(request.endRow).toBeLessThanOrEqual(TOTAL_ROWS);
+  expect(request.endRow - request.startRow).toBeLessThanOrEqual(BLOCK_SIZE);
+  // Fixture stays at the root group level.
+  expect(request.groupKeys).toBe('');
+}
 
-    await page.goto(`/reference/ssrm.html?session=${REFERENCE_SESSION}`);
+test.describe('M6 SSRM wire conformance', () => {
+  test('initial block and scroll coverage issue equivalent wire requests', async ({ page }, testInfo) => {
+    const { reference, opengrid } = sessions(testInfo.testId);
+    await clearSsrmLog(page, reference);
+    await clearSsrmLog(page, opengrid);
+
+    await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
     await expect(page.locator('.ag-row').first()).toBeVisible();
-    await expect.poll(async () => (await ssrmLog(page, REFERENCE_SESSION)).length, { timeout: 15000 })
+    await expect.poll(async () => (await ssrmLog(page, reference)).length, { timeout: 15000 })
       .toBeGreaterThanOrEqual(1);
-    await scrollUntilRange(page, REFERENCE_SCROLLER, REFERENCE_SESSION, '900:1000');
+    await scrollUntilRange(page, REFERENCE_SCROLLER, reference, '900:1000');
 
-    await page.goto(`/opengrid/?session=${OPENGRID_SESSION}#/ssrm`);
+    await page.goto(`/opengrid/?session=${opengrid}#/ssrm`);
     await expect(page.locator('[data-og-scenario="ssrm"] [data-og-row-index]').first()).toBeVisible();
-    await expect.poll(async () => (await ssrmLog(page, OPENGRID_SESSION)).length, { timeout: 15000 })
+    await expect.poll(async () => (await ssrmLog(page, opengrid)).length, { timeout: 15000 })
       .toBeGreaterThanOrEqual(1);
-    await scrollUntilRange(page, OPENGRID_SCROLLER, OPENGRID_SESSION, '900:1000');
+    await scrollUntilRange(page, OPENGRID_SCROLLER, opengrid, '900:1000');
 
-    const referenceLog = (await ssrmLog(page, REFERENCE_SESSION)).map(normalizeRequest);
-    const openGridLog = (await ssrmLog(page, OPENGRID_SESSION)).map(normalizeRequest);
+    const referenceLog = (await ssrmLog(page, reference)).map(normalizeRequest);
+    const openGridLog = (await ssrmLog(page, opengrid)).map(normalizeRequest);
 
-    // First paint must issue the identical initial block request on both sides.
+    // First paint must issue the identical initial block request, including
+    // the full SSRM body (pivot/filter fields included), not just the range.
     expect(openGridLog[0]).toEqual(referenceLog[0]);
-    expect(openGridLog[0]).toMatchObject({ startRow: 0, endRow: 100, groupKeys: '', sortModel: '' });
+    expect(openGridLog[0]).toMatchObject({
+      startRow: 0, endRow: 100, groupKeys: '', sortModel: '',
+      rowGroupCols: '[]', valueCols: '[]', filterModel: '{}',
+    });
 
-    for (const request of [...referenceLog, ...openGridLog]) {
-      expect(request.startRow % 100).toBe(0);
-      expect(request.startRow).toBeGreaterThanOrEqual(0);
-      expect(request.endRow).toBeLessThanOrEqual(1000);
-      expect(request.endRow - request.startRow).toBeLessThanOrEqual(100);
-    }
+    for (const request of [...referenceLog, ...openGridLog]) assertBlockInvariants(request);
 
     const referenceRanges = new Set(referenceLog.map(request => `${request.startRow}:${request.endRow}`));
     const openGridRanges = new Set(openGridLog.map(request => `${request.startRow}:${request.endRow}`));
     expect(referenceRanges.has('900:1000')).toBe(true);
     expect(openGridRanges.has('900:1000')).toBe(true);
 
-    // Sorting by region must produce the same wire sortModel on each side.
-    // OpenGrid prefetches several sorted blocks; AG Grid fetches one — so the
-    // conformance contract is the identical leading-edge request plus the same
-    // sortModel on every block, not an equal request count.
-    await clearSsrmLog(page, REFERENCE_SESSION);
-    await page.goto(`/reference/ssrm.html?session=${REFERENCE_SESSION}`);
+    // Block ranges must be unique per session: a duplicate range means a
+    // cache miss the grid was supposed to serve from its block cache.
+    expect(referenceRanges.size).toBe(referenceLog.length);
+    expect(openGridRanges.size).toBe(openGridLog.length);
+
+    console.log(`[ssrm] request counts reference=${referenceLog.length} opengrid=${openGridLog.length}`);
+  });
+
+  test('sorting replays the same leading-edge request and ordered block sequence', async ({ page }, testInfo) => {
+    const { reference, opengrid } = sessions(testInfo.testId);
+
+    await page.goto(`/reference/ssrm.html?session=${reference}`);
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
+    await expect(page.locator('.ag-row').first()).toBeVisible();
+    await clearSsrmLog(page, reference);
     await page.locator('.ag-header-cell[col-id="region"]').click();
-    await expect.poll(async () => (await ssrmLog(page, REFERENCE_SESSION))
+    await expect.poll(async () => (await ssrmLog(page, reference))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);
-    const referenceSorts = (await ssrmLog(page, REFERENCE_SESSION))
-      .map(normalizeRequest)
-      .filter(entry => entry.sortModel === 'region:asc');
 
-    await clearSsrmLog(page, OPENGRID_SESSION);
-    await page.goto(`/opengrid/?session=${OPENGRID_SESSION}#/ssrm`);
+    await page.goto(`/opengrid/?session=${opengrid}#/ssrm`);
     await expect(page.locator('[data-og-scenario="ssrm"] [data-og-row-index]').first()).toBeVisible();
+    await clearSsrmLog(page, opengrid);
     await page.locator('.og-header-cell[data-og-col-id="region"] .og-sort').click();
-    await expect.poll(async () => (await ssrmLog(page, OPENGRID_SESSION))
+    await expect.poll(async () => (await ssrmLog(page, opengrid))
       .some(entry => normalizeRequest(entry).sortModel === 'region:asc'), { timeout: 15000 }).toBe(true);
-    const openGridSorts = (await ssrmLog(page, OPENGRID_SESSION))
-      .map(normalizeRequest)
-      .filter(entry => entry.sortModel === 'region:asc');
 
-    expect(openGridSorts[0]).toEqual(referenceSorts[0]);
-    expect(openGridSorts[0]).toMatchObject({ startRow: 0, endRow: 100, sortModel: 'region:asc' });
+    // Logs were cleared before this phase, so every captured request belongs
+    // to the post-sort sequence: assert on the whole log instead of filtering
+    // to the value under test (which would make the assertion a tautology).
+    const referenceSorts = (await ssrmLog(page, reference)).map(normalizeRequest);
+    const openGridSorts = (await ssrmLog(page, opengrid)).map(normalizeRequest);
+
+    expect(referenceSorts.length).toBeGreaterThan(0);
+    expect(openGridSorts.length).toBeGreaterThan(0);
     for (const request of [...referenceSorts, ...openGridSorts]) {
       expect(request.sortModel).toBe('region:asc');
-      expect(request.startRow % 100).toBe(0);
-      expect(request.endRow - request.startRow).toBeLessThanOrEqual(100);
+      assertBlockInvariants(request);
     }
 
-    console.log(`[ssrm] request counts reference=${referenceLog.length} opengrid=${openGridLog.length}`
-      + `; sorted blocks reference=${referenceSorts.length} opengrid=${openGridSorts.length}`);
+    // Server-stamped seq is monotonic per session and starts at zero after
+    // the clear; arrival order must match the seq order.
+    const rawReference = await ssrmLog(page, reference);
+    const rawOpenGrid = await ssrmLog(page, opengrid);
+    rawReference.forEach((entry, index) => expect(Number(entry.seq)).toBe(index));
+    rawOpenGrid.forEach((entry, index) => expect(Number(entry.seq)).toBe(index));
+
+    // OpenGrid prefetches several sorted blocks; AG Grid fetches one. The
+    // conformance contract is the identical leading-edge request plus an
+    // ordered common-prefix block sequence, not an equal request count.
+    expect(openGridSorts[0]).toEqual(referenceSorts[0]);
+    expect(openGridSorts[0]).toMatchObject({ startRow: 0, endRow: 100, sortModel: 'region:asc' });
+    const sharedLength = Math.min(referenceSorts.length, openGridSorts.length);
+    expect(openGridSorts.slice(0, sharedLength)).toEqual(referenceSorts.slice(0, sharedLength));
+
+    console.log(`[ssrm] sorted blocks reference=${referenceSorts.length} opengrid=${openGridSorts.length}`);
   });
 });

@@ -4,24 +4,24 @@
     {
       "name": "colId",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "field",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "type",
@@ -741,13 +741,13 @@
     {
       "name": "pinned",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "initialPinned",
@@ -1247,13 +1247,13 @@
     {
       "name": "sortable",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "sort",
@@ -1401,13 +1401,13 @@
     {
       "name": "width",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "initialWidth",
@@ -1423,24 +1423,24 @@
     {
       "name": "minWidth",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "maxWidth",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "flex",
@@ -1533,13 +1533,13 @@
     {
       "name": "headerName",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "headerNameEditable",

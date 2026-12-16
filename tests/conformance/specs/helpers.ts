@@ -5,6 +5,8 @@ export interface TracePoint {
   col: number | null;
 }
 
+export type FocusLocation = 'cell' | 'header' | 'none';
+
 // OpenGrid exposes focus through the grid's aria-activedescendant; the id
 // encodes the logical point as `${ownerId}-${row}-${column}`, which stays
 // readable even when the targeted cell is virtualized out of the DOM.
@@ -35,6 +37,31 @@ export async function referenceActivePoint(page: Page): Promise<TracePoint> {
   });
 }
 
+// At the top boundary AG Grid moves DOM focus into the header cell while
+// leaving the ag-cell-focus class on the last cell, so a cell-only reader
+// cannot distinguish a header round-trip from a suppressed key. This reports
+// where DOM focus actually lives.
+export async function referenceFocusState(page: Page): Promise<{ point: TracePoint; location: FocusLocation }> {
+  const point = await referenceActivePoint(page);
+  const location = await page.evaluate((): FocusLocation => {
+    const active = document.activeElement;
+    if (!active || active === document.body) return 'none';
+    const className = String(active.className);
+    if (className.includes('ag-header-cell')) return 'header';
+    if (className.includes('ag-cell')) return 'cell';
+    return 'none';
+  });
+  return { point, location };
+}
+
+function samePoint(a: TracePoint, b: TracePoint): boolean {
+  return a.row === b.row && a.col === b.col;
+}
+
+// Records one logical point per key. A navigation that moves the caret polls
+// until the point actually changes (a stale non-null point would otherwise be
+// recorded too early); a clamped key that cannot move keeps the same point,
+// and the bounded wait plus double-RAF settle makes both cases deterministic.
 export async function recordTrace(
   page: Page,
   grid: Locator,
@@ -43,15 +70,18 @@ export async function recordTrace(
 ): Promise<TracePoint[]> {
   const trace: TracePoint[] = [];
   for (const key of keys) {
+    const before = await readPoint();
     await page.keyboard.press(key);
-    // Virtualized grids mount the active cell one render after navigation;
-    // poll until the logical point is readable instead of racing that render.
+    const deadline = Date.now() + 500;
     let point = await readPoint();
-    for (let i = 0; i < 20 && (point.row === null || point.col === null); i++) {
-      await page.waitForTimeout(25);
+    while (Date.now() < deadline && samePoint(point, before)) {
+      await page.waitForTimeout(20);
       point = await readPoint();
     }
-    trace.push(point);
+    await page.evaluate(() => new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    trace.push(await readPoint());
   }
   return trace;
 }
@@ -66,6 +96,10 @@ export async function clearSsrmLog(page: Page, session: string) {
   await page.request.delete(`/ssrm/log?session=${encodeURIComponent(session)}`);
 }
 
+// Normalizes the full AG Grid SSRM request shape, not just the range fields:
+// rowGroupCols/valueCols/filterModel drift would otherwise be invisible. The
+// conformance fixture uses root-level requests with empty pivot/filter fields,
+// where JSON.stringify is deterministic on both sides.
 export function normalizeRequest(entry: Record<string, unknown>) {
   const sortModel = Array.isArray(entry.sortModel)
     ? entry.sortModel.map((sort) => {
@@ -77,6 +111,9 @@ export function normalizeRequest(entry: Record<string, unknown>) {
     startRow: Number(entry.startRow),
     endRow: Number(entry.endRow),
     groupKeys: Array.isArray(entry.groupKeys) ? entry.groupKeys.map(String).join('.') : '',
+    rowGroupCols: JSON.stringify(entry.rowGroupCols ?? []),
+    valueCols: JSON.stringify(entry.valueCols ?? []),
+    filterModel: JSON.stringify(entry.filterModel ?? {}),
     sortModel,
   };
 }

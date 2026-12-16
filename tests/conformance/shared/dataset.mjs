@@ -7,6 +7,10 @@ export const csvRows = [
   { id: 2, name: 'Grace\nHopper', team: 'Compilers', note: 'line\nbreak', formula: '@someone' },
   { id: 3, name: 'Lin, Torvalds', team: 'Kernel', note: 'plain text', formula: '-5' },
   { id: 4, name: 'Quoted "Queen"', team: '', note: '', formula: '' },
+  // Raw-value edge cases: tabs, a non-special delimiter, preserved padding,
+  // the other formula-prefix characters, a lone CR and a missing field.
+  { id: 5, name: 'Tab\tIn Name', team: 'semi;colon', note: ' padded ', formula: '+2' },
+  { id: 6, name: 'Carriage\rReturn', team: ' leading space', note: undefined, formula: '=tab\tend' },
 ];
 
 export const csvColumns = [

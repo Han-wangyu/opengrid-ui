@@ -1,5 +1,7 @@
 import { ProGrid as AntdGrid, fromAntdColumns } from '@opengrid-ui/antd';
 import { ProGrid as ArcoGrid, fromArcoColumns } from '@opengrid-ui/arco';
+import { createGrid, defineOptions } from '@opengrid-ui/compat';
+import { createGrid as createGridLegacy } from '@opengrid-ui/compat/react17';
 import { Grid, patchCommit } from '@opengrid-ui/core';
 import type { ComputeEngine, Dataset } from '@opengrid-ui/core';
 import { createColumnEngine } from '@opengrid-ui/core/engine';
@@ -44,6 +46,7 @@ export async function checkPublishedImports(bytes: ArrayBuffer) {
   return {
     core: { Grid: Grid<Invoice>, engine, commit, summary, startComputeWorker },
     pro: { ProGrid: ProGrid<Invoice>, options },
+    compat: { createGrid, createGridLegacy, compatOptions: defineOptions({ rowData: rows }) },
     adapters: { AntdGrid: AntdGrid<Invoice>, ArcoGrid: ArcoGrid<Invoice>, migration },
     worksheet: { createFormulaSheet, readCSV, writeWorkbook },
     analytics: { report, PivotSidebar, Sparkline, chartMenuItem },

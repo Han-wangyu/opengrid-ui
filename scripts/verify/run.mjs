@@ -1,5 +1,6 @@
 import { writeFile, mkdir } from 'node:fs/promises';
 import { benchmark, engineScaleBenchmark, localWorkerBenchmark, pivotBenchmark } from './benchmark.mjs';
+import { compatDistSmoke } from './compat-dist-smoke.mjs';
 import { conformance } from './conformance.mjs';
 import { matrix } from './matrix.mjs';
 import { published } from './published.mjs';
@@ -51,6 +52,7 @@ else if (['matrix', 'e2e', 'pivot', 'scale', 'm0', 'm1', 'm2', 'm3', 'm4', 'm5',
   if (report.ok && gate === 'pivot') await check('pivot-performance', pivotBenchmark);
   if (report.ok && gate === 'scale') await check('engine-scale-performance', engineScaleBenchmark);
   if (report.ok && !['matrix', 'pivot', 'scale'].includes(gate)) await e2e(gate === 'm0' ? '@m0' : undefined);
+  if (report.ok && gate === 'm6') await check('compat-dist-smoke', compatDistSmoke);
   if (report.ok && gate === 'm6') await check('parity-ledger', () => pnpm('parity:check'));
   if (report.ok && gate === 'm6') await check('wire-conformance', conformance);
   if (report.ok && (gate === 'm4' || gate === 'm5')) {

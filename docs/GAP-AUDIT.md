@@ -115,5 +115,5 @@ Ranking weights reference-feature frequency in real applications, unblocking eff
 ## Evidence index
 
 - Reference feature inventory: external workspace `ag-grid-replica/docs/feature-matrix.md` (read as research input; not redistributed).
-- Differential gates: `tests/differential/` (added in M6) with reports under `artifacts/parity/`.
+- Differential gates: `tests/conformance/` (added in M6) with reports under `artifacts/verification/`.
 - Per-key ledger: `docs/parity/options-ledger.md` and `docs/parity/api-ledger.md` (added in M6 alongside the generated census).

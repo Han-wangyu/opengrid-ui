@@ -17,18 +17,43 @@
 //                    wrappers, removed surfaces); a non-empty `reason` is required
 //
 // `ledger --check` runs fully offline when the census output is absent: it
-// validates the committed ledgers structurally and fails on stale rendered
-// docs, so verification gates never need a vendor checkout.
+// validates the committed ledgers structurally, cross-checks the generated
+// compat manifest and frozen per-interface baselines, verifies the runtime is
+// still wired to the manifest, and fails on stale rendered docs, so
+// verification gates never need a vendor checkout.
 
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CENSUS_DIR = join(ROOT, 'artifacts', 'parity', 'census');
 const LEDGER_DIR = join(ROOT, 'scripts', 'parity', 'ledger');
 const DOCS_DIR = join(ROOT, 'docs', 'parity');
 const REPORT_PATH = join(ROOT, 'artifacts', 'parity', 'ledger-report.json');
+const BASELINE_PATH = join(LEDGER_DIR, 'baseline.json');
+const COMPAT_DIR = join(ROOT, 'packages', 'compat');
+const MANIFEST_PATH = join(COMPAT_DIR, 'active-manifest.json');
+const GENERATED_MANIFEST_PATH = join(COMPAT_DIR, 'src', 'manifest.generated.ts');
+const REFERENCE_VERSION = '37.0.0';
+
+// The manifest generated from this ledger must stay wired into the runtime;
+// these source-text assertions make "implemented but ledger not promoted"
+// drift mechanically detectable in CI without a vendor checkout.
+const RUNTIME_WIRING = [
+  {
+    path: join(COMPAT_DIR, 'src', 'manifest.ts'),
+    needles: ['./manifest.generated', 'ACTIVE_OPTION_KEYS', 'ACTIVE_COL_DEF_KEYS', 'ACTIVE_GROUP_DEF_KEYS', 'ACTIVE_API_METHODS', 'KNOWN_API_METHODS'],
+  },
+  {
+    path: join(COMPAT_DIR, 'src', 'api', 'grid-api.ts'),
+    needles: ['ACTIVE_API_METHODS', 'KNOWN_API_METHODS'],
+  },
+  {
+    path: join(COMPAT_DIR, 'src', 'options', 'normalize.ts'),
+    needles: ['ACTIVE_OPTION_KEYS', 'ACTIVE_COL_DEF_KEYS', 'ACTIVE_GROUP_DEF_KEYS'],
+  },
+];
 
 const STATUSES = new Set(['active', 'mapped-pending', 'excluded']);
 
@@ -219,6 +244,96 @@ function counts(rows) {
   return result;
 }
 
+function sortedNames(rows, predicate = () => true) {
+  return rows.filter(predicate).map((row) => row.name).sort();
+}
+
+// Bidirectional ledger->manifest check: every active ledger name must be in the
+// generated manifest, and every manifest name must correspond to an active row.
+function checkManifestAgainstLedger(ledgers, errors) {
+  if (!existsSync(MANIFEST_PATH)) {
+    errors.push('packages/compat/active-manifest.json missing; run pnpm parity:manifest');
+    return;
+  }
+  const manifest = readJson(MANIFEST_PATH);
+  if (manifest.schemaVersion !== 1) errors.push(`active-manifest.json: unsupported schemaVersion ${manifest.schemaVersion}`);
+  if (manifest.referenceVersion !== REFERENCE_VERSION) {
+    errors.push(`active-manifest.json: referenceVersion must be ${REFERENCE_VERSION}, got ${manifest.referenceVersion}`);
+  }
+  const expected = {
+    gridOptions: sortedNames(ledgers.GridOptions.rows, (row) => row.status === 'active'),
+    colDef: sortedNames(ledgers.ColDef.rows, (row) => row.status === 'active'),
+    colGroupDef: sortedNames(ledgers.ColGroupDef.rows, (row) => row.status === 'active'),
+    gridApi: sortedNames(ledgers.GridApi.rows, (row) => row.status === 'active'),
+    gridApiKnown: sortedNames(ledgers.GridApi.rows),
+  };
+  for (const [key, expectedNames] of Object.entries(expected)) {
+    const actual = new Set(manifest[key] ?? []);
+    const missing = expectedNames.filter((name) => !actual.has(name));
+    const extra = [...actual].filter((name) => !expectedNames.includes(name));
+    if (missing.length) errors.push(`active-manifest.json ${key}: missing ${missing.join(', ')}; run pnpm parity:manifest`);
+    if (extra.length) errors.push(`active-manifest.json ${key}: stale entries ${extra.join(', ')}; run pnpm parity:manifest`);
+  }
+  // The shipped runtime reads the generated TS module, not the dev-only JSON:
+  // the two artifacts must be regenerated together or the packed package
+  // would carry a different active set than the offline check validates.
+  if (!existsSync(GENERATED_MANIFEST_PATH)) {
+    errors.push('packages/compat/src/manifest.generated.ts missing; run pnpm parity:manifest');
+    return;
+  }
+  const generatedSource = readFileSync(GENERATED_MANIFEST_PATH, 'utf8');
+  for (const [key, names] of Object.entries(manifest)) {
+    if (key === 'schemaVersion' || key === 'referenceVersion') continue;
+    const literal = JSON.stringify(names);
+    if (!generatedSource.includes(literal)) {
+      errors.push(`manifest.generated.ts out of sync with active-manifest.json (${key}); run pnpm parity:manifest`);
+    }
+  }
+}
+
+// Frozen per-interface census size: an offline gate must still notice an
+// upstream add/remove or an accidental status edit. Re-baselining is a
+// deliberate, reviewed action following a version upgrade.
+function checkBaselines(interfaceCounts, errors) {
+  if (!existsSync(BASELINE_PATH)) {
+    errors.push('scripts/parity/ledger/baseline.json missing');
+    return;
+  }
+  const baseline = readJson(BASELINE_PATH);
+  if (baseline.referenceVersion !== REFERENCE_VERSION) {
+    errors.push(`baseline.json: referenceVersion must be ${REFERENCE_VERSION}, got ${baseline.referenceVersion}`);
+  }
+  for (const [iface, expectedCounts] of Object.entries(baseline.interfaces)) {
+    const actual = interfaceCounts[iface];
+    if (!actual) {
+      errors.push(`baseline: ${iface} absent from ledger report`);
+      continue;
+    }
+    for (const key of ['total', 'active', 'mapped-pending', 'excluded']) {
+      if (actual[key] !== expectedCounts[key]) {
+        errors.push(`baseline drift ${iface}.${key}: expected ${expectedCounts[key]}, got ${actual[key]}; re-baseline only after a reviewed upstream upgrade`);
+      }
+    }
+  }
+}
+
+function checkRuntimeWiring(errors) {
+  for (const { path, needles } of RUNTIME_WIRING) {
+    if (!existsSync(path)) {
+      errors.push(`runtime wiring check: ${path} missing`);
+      continue;
+    }
+    const source = readFileSync(path, 'utf8');
+    for (const needle of needles) {
+      if (!source.includes(needle)) {
+        errors.push(`runtime wiring check: ${path.replace(ROOT, '.')} no longer references ${needle}`);
+      }
+    }
+  }
+}
+
+export { checkBaselines, checkManifestAgainstLedger, checkRuntimeWiring, counts };
+
 function esc(value) {
   return String(value ?? '').replace(/\|/g, '\\|');
 }
@@ -262,6 +377,7 @@ function runOfflineCheck(args) {
   // declarations are available locally.
   const report = { generatedAt: new Date().toISOString(), mode: 'offline', minCoverage: args.minCoverage, interfaces: {}, errors: [], ok: true };
   const docSections = new Map();
+  const ledgers = {};
 
   for (const config of INTERFACES) {
     const path = ledgerPath(config.iface);
@@ -270,11 +386,18 @@ function runOfflineCheck(args) {
       continue;
     }
     const ledger = readJson(path);
+    ledgers[config.iface] = ledger;
     report.interfaces[config.iface] = { ...counts(ledger.rows), drift: [], added: 0, pruned: 0 };
     report.errors.push(...validate(config.iface, ledger.rows, [], true));
     if (!docSections.has(config.doc)) docSections.set(config.doc, []);
     docSections.get(config.doc).push({ iface: config.iface, rows: ledger.rows });
   }
+
+  if (Object.keys(ledgers).length === INTERFACES.length) {
+    checkManifestAgainstLedger(ledgers, report.errors);
+    checkBaselines(report.interfaces, report.errors);
+  }
+  checkRuntimeWiring(report.errors);
 
   for (const [docName, sections] of docSections) {
     const rendered = renderDoc(docName, sections);
@@ -316,11 +439,13 @@ function main() {
 
   const report = { generatedAt: new Date().toISOString(), minCoverage: args.minCoverage, interfaces: {}, errors: [], ok: true };
   const docSections = new Map();
+  const ledgers = {};
   let dirtyLedgers = 0;
 
   for (const config of INTERFACES) {
     const censusMembers = readJson(join(CENSUS_DIR, `${config.iface}.json`));
     const synced = syncInterface(config.iface, censusMembers, args);
+    ledgers[config.iface] = { rows: synced.rows };
     report.interfaces[config.iface] = { ...counts(synced.rows), drift: synced.drift, added: synced.added, pruned: synced.pruned };
 
     if (synced.drift.length) {
@@ -337,6 +462,10 @@ function main() {
     if (!docSections.has(config.doc)) docSections.set(config.doc, []);
     docSections.get(config.doc).push({ iface: config.iface, rows: synced.rows });
   }
+
+  checkManifestAgainstLedger(ledgers, report.errors);
+  checkBaselines(report.interfaces, report.errors);
+  checkRuntimeWiring(report.errors);
 
   for (const [docName, sections] of docSections) {
     const rendered = renderDoc(docName, sections);
@@ -370,4 +499,7 @@ function main() {
   if (!report.ok) process.exit(1);
 }
 
-main();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main();
+}
+

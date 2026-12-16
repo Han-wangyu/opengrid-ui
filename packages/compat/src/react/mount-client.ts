@@ -1,0 +1,31 @@
+import React from 'react';
+// The workspace pins @types/react-dom@17, which predates the react-dom/client
+// entry; react-dom 18/19 hosts ship it at runtime. Hosts with newer types see
+// an unused @ts-ignore, which is itself permitted.
+// @ts-ignore react-dom/client type declarations require @types/react-dom >= 18
+import { createRoot as createRootImpl } from 'react-dom/client';
+import { CompatGrid } from './compat-grid';
+import type { MountGrid } from './mount-types';
+
+interface ClientRoot {
+  render(element: React.ReactElement): void;
+  unmount(): void;
+}
+
+const createRoot = createRootImpl as (container: Element | DocumentFragment) => ClientRoot;
+
+// React 18+ mount path. The react-dom/client specifier is a literal so host
+// bundlers can statically resolve and code-split it; a variable specifier
+// would survive as a bare runtime import that browsers cannot resolve.
+export const mountClientGrid: MountGrid = async (element, options, bridge, guard, api) => {
+  if (guard.isDestroyed()) return null;
+  const root = createRoot(element);
+  if (guard.isDestroyed()) {
+    root.unmount();
+    return null;
+  }
+  root.render(React.createElement(CompatGrid, { options, bridge, api }));
+  return {
+    unmount: () => root.unmount(),
+  };
+};

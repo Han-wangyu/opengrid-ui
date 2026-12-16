@@ -12,7 +12,7 @@ const args = process.argv.slice(2);
 const declarationsArg = args.indexOf('--declarations');
 const typesRoot = declarationsArg >= 0
   ? resolve(args[declarationsArg + 1])
-  : resolve(repoRoot, 'artifacts/conformance-fixture/node_modules/ag-grid-community/dist/types');
+  : resolve(repoRoot, 'artifacts/conformance-fixture/vendor/ag-grid-community-37.0.0/dist/types');
 
 const targets = {
   GridOptions: 'src/entities/gridOptions.d.ts',

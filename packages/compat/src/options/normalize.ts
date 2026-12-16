@@ -1,45 +1,62 @@
 import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
-import { emitOptionDiagnostic } from '../diagnostics';
-import type { CompatGridOptions, CompatRow } from '../types';
+import { emitColDefDiagnostic, emitOptionDiagnostic } from '../diagnostics';
+import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '../manifest';
+import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
 import { columnsFromRows, toGridColumns } from './columns';
 
-// Options mapped to real OpenGrid surface in this milestone. Everything else
-// in the census is accepted and reported via a development diagnostic.
-const ACTIVE_OPTION_KEYS = new Set([
-  'rowData', 'columnDefs', 'getRowId', 'rowHeight', 'getRowHeight',
-  'pinnedTopRowData', 'pinnedBottomRowData',
-]);
-
 // Categorical exclusions per ADR 0056/0057: no license, license-validation or
-// watermark machinery may enter the facade. The v37 census contains zero such
-// GridOptions members, but the guard makes any future addition fail loudly.
+// watermark machinery may enter the facade. The guard makes any future census
+// addition in this namespace fail loudly.
 const EXCLUDED_PATTERN = /licen|watermark/i;
 
-export function assertNoExcludedOptions(options: CompatGridOptions): void {
+function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
+  for (const def of defs ?? []) {
+    for (const name of Object.keys(def)) {
+      if (name !== 'children' && EXCLUDED_PATTERN.test(name)) {
+        throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
+      }
+    }
+    if (def.children) assertNoExcludedColDefs(def.children);
+  }
+}
+
+export function assertNoExcludedOptions<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
     if (EXCLUDED_PATTERN.test(name)) {
       throw new Error(`[opengrid/compat] option "${name}" is categorically excluded (ADR 0056/0057)`);
     }
   }
+  assertNoExcludedColDefs(options.columnDefs);
 }
 
-function reportPending(options: CompatGridOptions): void {
+function reportPending<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
     if (!ACTIVE_OPTION_KEYS.has(name) && !EXCLUDED_PATTERN.test(name)) emitOptionDiagnostic(name);
   }
+  const walkDefs = (defs: readonly CompatColDef[] | undefined): void => {
+    for (const def of defs ?? []) {
+      const isGroup = Array.isArray(def.children);
+      const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
+      for (const name of Object.keys(def)) {
+        if (name === 'children') continue;
+        if (!activeKeys.has(name) && !EXCLUDED_PATTERN.test(name)) emitColDefDiagnostic(name, isGroup);
+      }
+      if (isGroup) walkDefs(def.children);
+    }
+  };
+  walkDefs(options.columnDefs);
 }
 
-function resolveGetRowId(options: CompatGridOptions): (row: CompatRow, index: number) => Key {
+function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {
   const upstream = options.getRowId;
   if (!upstream) return (_row: CompatRow, index: number) => index;
   return (row: CompatRow, _index: number) => upstream({
-    data: row, level: 0, parent: null, api: undefined, context: options.context ?? null,
+    data: row, level: 0, parent: null, api, context: options.context ?? null,
   });
 }
 
-export function normalizeOptions(options: CompatGridOptions): GridProps<CompatRow> {
-  assertNoExcludedOptions(options);
+export function normalizeOptions(options: CompatGridOptions, api: CompatGridApi): GridProps<CompatRow> {
   reportPending(options);
 
   const rows = options.rowData ?? [];
@@ -50,7 +67,7 @@ export function normalizeOptions(options: CompatGridOptions): GridProps<CompatRo
   const props: GridProps<CompatRow> = {
     rows,
     columns,
-    getRowId: resolveGetRowId(options),
+    getRowId: resolveGetRowId(options, api),
   };
   if (options.rowHeight !== undefined) props.rowHeight = options.rowHeight;
   if (options.getRowHeight) {

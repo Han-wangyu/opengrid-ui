@@ -8,11 +8,12 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 8, mapped-pending 483, excluded 0; active-or-excluded coverage 1.63%.
+Total 491 — active 9, mapped-pending 482, excluded 0; active-or-excluded coverage 1.83%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `columnDefs` | active | M6 | — | GridProps.columns via toGridColumns (@opengrid-ui/compat) | — |
+| `context` | active | M6 | — | passthrough into compat callback params (getRowId/getRowHeight contexts) | — |
 | `getRowHeight` | active | M6 | — | GridProps.getRowHeight with params wrapper | — |
 | `getRowId` | active | M6 | — | GridProps.getRowId with IGetRowIdParams wrapper | — |
 | `gridOptions` | active | M6 | — | createGrid(element, options) signature (@opengrid-ui/compat) | — |
@@ -68,7 +69,6 @@ Total 491 — active 8, mapped-pending 483, excluded 0; active-or-excluded cover
 | `columnTypes` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `components` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `contentVisibilityAutoDelay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `context` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `copyGroupHeadersToClipboard` | mapped-pending | M7 | ClipboardModule | — | upstream module ClipboardModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `copyHeadersToClipboard` | mapped-pending | M7 | ClipboardModule | — | upstream module ClipboardModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `createChartContainer` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
@@ -506,10 +506,18 @@ Total 491 — active 8, mapped-pending 483, excluded 0; active-or-excluded cover
 
 ## ColDef
 
-Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded coverage 0.00%.
+Total 163 — active 8, mapped-pending 155, excluded 0; active-or-excluded coverage 4.91%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
+| `colId` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `field` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `headerName` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `maxWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `minWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `pinned` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `sortable` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `width` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `accentedSort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `aggFunc` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `aggValueGetter` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -535,7 +543,6 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `cellStyle` | mapped-pending | M7 | CellStyleModule | — | upstream module CellStyleModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `chartDataType` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `checkboxSelection` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
-| `colId` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `colSpan` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnChooserParams` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `columnGroupShow` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -556,7 +563,6 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `enableShowValuesAs` | mapped-pending | M7 | ShowValuesAsModule | — | upstream module ShowValuesAsModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `enableValue` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `equals` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `field` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `filter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `filterParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `filterValueGetter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -575,7 +581,6 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `headerClass` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerComponent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerComponentParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `headerName` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerNameEditable` | mapped-pending | M10 | ColumnHeaderEditModule | — | upstream module ColumnHeaderEditModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `headerStyle` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerTooltip` | mapped-pending | M7 | TooltipModule | — | upstream module TooltipModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -605,14 +610,11 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `lockPosition` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `lockVisible` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `mainMenuItems` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `maxWidth` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `menuTabs` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `minWidth` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellDoubleClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellValueChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `pinned` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `pivot` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `pivotComparator` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `pivotIndex` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -633,7 +635,6 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `showValuesAsDef` | mapped-pending | M7 | ShowValuesAsModule | — | upstream module ShowValuesAsModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `singleClickEdit` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `sort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `sortable` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `sortIndex` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `sortingOrder` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `sortMissingValues` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -670,19 +671,19 @@ Total 163 — active 0, mapped-pending 163, excluded 0; active-or-excluded cover
 | `valueIndex` | mapped-pending | M8 | RowGroupingModule + PivotModule | — | upstream module RowGroupingModule + PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `valueParser` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `valueSetter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `width` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `wrapHeaderText` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `wrapText` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 
 ## ColGroupDef
 
-Total 29 — active 0, mapped-pending 29, excluded 0; active-or-excluded coverage 0.00%.
+Total 29 — active 2, mapped-pending 27, excluded 0; active-or-excluded coverage 6.90%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
+| `children` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `headerName` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `autoHeaderHeight` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `cellAriaRole` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `children` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnGroupShow` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnMenuItems` | mapped-pending | M7 | ColumnMenuModule + ColumnsToolPanelModule | — | upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `context` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -690,7 +691,6 @@ Total 29 — active 0, mapped-pending 29, excluded 0; active-or-excluded coverag
 | `headerClass` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerGroupComponent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerGroupComponentParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `headerName` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerNameEditable` | mapped-pending | M10 | ColumnHeaderEditModule | — | upstream module ColumnHeaderEditModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `headerStyle` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerTooltip` | mapped-pending | M7 | TooltipModule | — | upstream module TooltipModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |

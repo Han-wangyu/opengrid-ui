@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { openGridActivePoint, recordTrace, referenceActivePoint, type TracePoint } from './helpers';
+import {
+  openGridActivePoint,
+  recordTrace,
+  referenceActivePoint,
+  referenceFocusState,
+  type FocusLocation,
+  type TracePoint,
+} from './helpers';
 
 // Strict arrow traces stay in the grid interior: every press actually moves the
 // caret, so neither grid hits its boundary-clamp behavior.
@@ -92,28 +99,32 @@ test.describe('M6 keyboard trace conformance', () => {
     expect(openGridCorners).toEqual([{ row: 0, col: 0 }, { row: 29, col: 7 }]);
 
     // --- Same-axis boundary clamp from (0,0) ---
+    // Empirically established against AG Grid v37: ArrowUp at the top edge
+    // moves DOM focus into the column's header cell (ag-focus-managed) while
+    // ag-cell-focus stays on row 0; ArrowDown returns DOM focus to the row-0
+    // cell, and a second ArrowDown reaches row 1. It is a header round-trip,
+    // not a swallowed key.
     await page.goto('/reference/keyboard.html');
     await page.waitForFunction(() => (window as unknown as { __refReady?: boolean }).__refReady === true);
     await page.locator('.ag-row[row-index="0"] .ag-cell[col-id="c0"]').click();
-    const referenceClamp = await recordTrace(
-      page, page.locator('body'), ['ArrowUp', 'ArrowDown', 'ArrowDown'], () => referenceActivePoint(page),
-    );
+    await page.keyboard.press('ArrowUp');
+    const afterUp = await referenceFocusState(page);
+    expect(afterUp).toEqual({ point: { row: 0, col: 0 }, location: 'header' satisfies FocusLocation });
+    await page.keyboard.press('ArrowDown');
+    const afterDown = await referenceFocusState(page);
+    expect(afterDown).toEqual({ point: { row: 0, col: 0 }, location: 'cell' });
+    await page.keyboard.press('ArrowDown');
+    expect(await referenceActivePoint(page)).toEqual({ row: 1, col: 0 });
 
+    // OpenGrid clamps the logical point at (0,0) and never moves DOM focus
+    // out of the grid; subsequent ArrowDown presses advance immediately.
     await page.goto('/opengrid/#/keyboard');
     await grid.locator('[data-og-row-index="0"] [aria-colindex="1"]').click();
     await expect(grid).toBeFocused();
     const openGridClamp = await recordTrace(
       page, grid, ['ArrowUp', 'ArrowDown', 'ArrowDown'], () => openGridActivePoint(grid),
     );
-
-    // AG Grid v37 suppresses the first key on the clamped axis, so the first
-    // ArrowDown is absorbed and the second one moves.
-    expect(referenceClamp).toEqual([
-      { row: 0, col: 0 },
-      { row: 0, col: 0 },
-      { row: 1, col: 0 },
-    ]);
-    // OpenGrid clamps the position without suppressing later navigation.
+    await expect(grid).toBeFocused();
     expect(openGridClamp).toEqual([
       { row: 0, col: 0 },
       { row: 1, col: 0 },
@@ -140,16 +151,13 @@ test.describe('M6 keyboard trace conformance', () => {
     await recordTrace(page, grid, ['ArrowDown', ...Array(7).fill('ArrowRight')], () => openGridActivePoint(grid));
     const openGridPage = await recordTrace(page, grid, ['PageDown', 'PageUp'], () => openGridActivePoint(grid));
 
+    // At the fixed 1280x900 fixture viewport both grids page by exactly six
+    // rows (row 1 -> 7) and PageUp returns to the exact origin row, column 7
+    // preserved throughout. Assert the measured stride, not just "moved down".
     for (const trace of [referencePage, openGridPage]) {
       const [pageDown, pageUp] = trace;
-      expect(pageDown.col).toBe(7);
-      expect(pageUp.col).toBe(7);
-      expect(pageDown.row).not.toBeNull();
-      expect(pageUp.row).not.toBeNull();
-      expect(pageDown.row!).toBeGreaterThan(1);
-      expect(pageDown.row!).toBeLessThanOrEqual(29);
-      expect(pageUp.row!).toBeLessThan(pageDown.row!);
-      expect(pageUp.row!).toBeGreaterThanOrEqual(0);
+      expect(pageDown).toEqual({ row: 7, col: 7 });
+      expect(pageUp).toEqual({ row: 1, col: 7 });
     }
   });
 });

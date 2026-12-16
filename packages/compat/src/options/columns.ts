@@ -7,16 +7,18 @@ function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   return undefined;
 }
 
-function columnId(def: CompatColDef, index: number): string {
-  return def.colId ?? def.field ?? `og-col-${index}`;
+function columnId(def: CompatColDef, index: number, prefix = ''): string {
+  const fallback = prefix ? `${prefix}-${index}` : `og-col-${index}`;
+  return def.colId ?? def.field ?? fallback;
 }
 
-export function toGridColumn(def: CompatColDef, index: number): GridColumn<CompatRow> {
-  const id = columnId(def, index);
+export function toGridColumn(def: CompatColDef, index: number, prefix = ''): GridColumn<CompatRow> {
+  const id = columnId(def, index, prefix);
   const header = def.headerName ?? def.field ?? id;
   const children = def.children;
   if (children?.length) {
-    return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex)) };
+    const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
+    return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix)) };
   }
   const field = def.field;
   const column: GridColumn<CompatRow> = {

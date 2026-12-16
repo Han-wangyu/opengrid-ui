@@ -1,9 +1,7 @@
 import { createRoot } from 'react-dom/client';
+import { createGrid } from '@opengrid-ui/compat';
 import { fixture } from './main';
-import { mountCompatFixture } from './compat';
+import { attachCompatHost, mountCompatFixture } from './compat';
 
 createRoot(document.getElementById('root')!).render(fixture);
-const compatHost = document.createElement('section');
-compatHost.setAttribute('data-og-compat', '');
-document.getElementById('root')!.append(compatHost);
-mountCompatFixture(compatHost);
+mountCompatFixture(attachCompatHost(), createGrid);

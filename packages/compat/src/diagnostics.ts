@@ -3,11 +3,29 @@
 
 const emitted = new Set<string>();
 
-function isDev(): boolean {
+function viteDevFlag(): boolean | undefined {
   const meta = import.meta as ImportMeta & { env?: { DEV?: boolean } };
   const viteDev = meta.env?.DEV;
-  if (typeof viteDev === 'boolean') return viteDev;
-  return typeof process !== 'undefined' && process.env?.NODE_ENV !== 'production';
+  return typeof viteDev === 'boolean' ? viteDev : undefined;
+}
+
+// Read through globalThis instead of a literal `process.env.NODE_ENV`
+// expression: minifiers (esbuild, SWC) statically fold the literal shape to
+// "production" at library build time, which would silence dev diagnostics in
+// every non-Vite host. A globalThis property chain is evaluated at runtime.
+function runtimeNodeEnv(): string | undefined {
+  const global = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  return global.process?.env?.NODE_ENV;
+}
+
+function isDev(): boolean {
+  return resolveIsDev(viteDevFlag(), runtimeNodeEnv());
+}
+
+// A boolean Vite flag is authoritative; when the host is not Vite (flag is
+// undefined), fall back to the runtime NODE_ENV, defaulting to dev.
+export function resolveIsDev(viteDev: boolean | undefined, nodeEnv: string | undefined): boolean {
+  return viteDev ?? nodeEnv !== 'production';
 }
 
 export function resetDiagnostics(): void {
@@ -33,5 +51,15 @@ export function emitApiDiagnostic(name: string): void {
   console.warn(
     `[opengrid/compat] GridApi.${name}() is recognized but not implemented yet `
     + `(mapped-pending); see docs/parity/api-ledger.md.`,
+  );
+}
+
+export function emitColDefDiagnostic(name: string, group: boolean): void {
+  const key = `${group ? 'colGroupDef' : 'colDef'}:${name}`;
+  if (!isDev() || emitted.has(key)) return;
+  emitted.add(key);
+  console.warn(
+    `[opengrid/compat] column definition "${name}" is recognized but not implemented yet `
+    + `(mapped-pending). It is accepted without crashing; see docs/parity/options-ledger.md.`,
   );
 }

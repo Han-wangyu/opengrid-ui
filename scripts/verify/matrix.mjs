@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,10 @@ export async function pack(output) {
       }
     }
     await cp(`packages/${name}/dist`, resolve(stage, 'dist'), { recursive: true });
+    const legacyEntry = resolve(`packages/${name}`, 'react17');
+    if (existsSync(legacyEntry)) {
+      await cp(legacyEntry, resolve(stage, 'react17'), { recursive: true });
+    }
     await cp('LICENSE', resolve(stage, 'LICENSE'));
     await writeFile(resolve(stage, 'package.json'), JSON.stringify(manifest));
     const result = JSON.parse(await run('npm', ['pack', '--json', '--pack-destination', output], { cwd: stage, silent: true }));

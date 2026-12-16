@@ -4,13 +4,13 @@
     {
       "name": "children",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "groupId",
@@ -103,13 +103,13 @@
     {
       "name": "headerName",
       "kind": "member",
-      "status": "mapped-pending",
-      "milestone": "M7",
+      "status": "active",
+      "milestone": "M6",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
       "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "mappedTo": "CompatColDef translation in @opengrid-ui/compat options/columns.ts"
     },
     {
       "name": "headerNameEditable",
