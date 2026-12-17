@@ -139,6 +139,7 @@ describe('normalizeOptions', () => {
     ['defaultColGroupDef'],
     ['autoGroupColumnDef'],
     ['selectionColumnDef'],
+    ['rowNumbers'],
   ] as const)('rejects excluded keys nested in the %s carrier', (carrier) => {
     expect(() => assertNoExcludedOptions({
       [carrier]: { field: 'a', sortable: true },
@@ -146,6 +147,13 @@ describe('normalizeOptions', () => {
     expect(() => assertNoExcludedOptions({
       [carrier]: { field: 'a', licenseKey: 'x' },
     })).toThrow(/column definition "licenseKey" is categorically excluded/);
+  });
+
+  it('tolerates non-object rowNumbers shorthand while scanning its object form', () => {
+    expect(() => assertNoExcludedOptions({ rowNumbers: true })).not.toThrow();
+    expect(() => assertNoExcludedOptions({ rowNumbers: false })).not.toThrow();
+    expect(() => assertNoExcludedOptions({ rowNumbers: { watermarkMessage: 'x' } }))
+      .toThrow(/column definition "watermarkMessage" is categorically excluded/);
   });
 
   it('rejects excluded keys nested in every columnTypes entry', () => {
@@ -247,5 +255,42 @@ describe('normalizeOptions', () => {
     expect(messages.some((message) => message.includes('"editable"'))).toBe(true);
     expect(messages.some((message) => message.includes('"marryChildren"'))).toBe(true);
     warn.mockRestore();
+  });
+
+  it('prepends the synthetic row-number column without a pending-option warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = normalizeOptions({
+      rowData: [{ name: 'Ada' }, { name: 'Grace' }],
+      columnDefs: [{ field: 'name', headerName: 'Name' }],
+      rowNumbers: true,
+    }, api);
+    expect(props.columns).toHaveLength(2);
+    const leading = props.columns[0];
+    expect(leading?.id).toBe('og-Grid-RowNumbersColumn');
+    expect(leading?.pin).toBe('left');
+    expect(leading?.value?.({ name: 'Ada' }, 1)).toBe('2');
+    expect(props.columns[1]?.id).toBe('name');
+    expect(warn.mock.calls.map((call) => String(call[0])).some((message) => message.includes('rowNumbers'))).toBe(false);
+    warn.mockRestore();
+  });
+
+  it('omits the row-number column entirely when the option is false', () => {
+    const props = normalizeOptions({
+      rowData: [{ name: 'Ada' }],
+      columnDefs: [{ field: 'name' }],
+      rowNumbers: false,
+    }, api);
+    expect(props.columns).toHaveLength(1);
+    expect(props.columns[0]?.id).toBe('name');
+  });
+
+  it('keeps leading row-number numbering stable alongside inferred columns', () => {
+    const props = normalizeOptions({
+      rowData: [{ a: 1 }, { a: 2 }, { a: 3 }],
+      rowNumbers: { width: 80 },
+    }, api);
+    expect(props.columns[0]?.id).toBe('og-Grid-RowNumbersColumn');
+    expect(props.columns[0]?.width).toBe(80);
+    expect(props.columns.slice(1).map((column) => column.id)).toEqual(['a']);
   });
 });

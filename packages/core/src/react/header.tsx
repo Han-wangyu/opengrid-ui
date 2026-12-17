@@ -77,13 +77,15 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           const atEdge = scope && (target?.side === 'before' ? first.id === scope.first : last.id === scope.last);
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
+            aria-label={header.isPlaceholder ? undefined : definition.headerAriaLabel}
             aria-colindex={columnIndex + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
             data-og-col-id={definition.id} data-og-pinned={first.pin ?? undefined} data-og-align={definition.align}
             data-og-movable={movable || undefined}
             data-og-col-dragging={movable && move.drag?.id === definition.id ? true : undefined}
             data-og-col-drop={movable && atEdge ? target?.side : undefined}
-            className="og-cell og-header-cell" style={{ left: first.start, width: last.start + last.width - first.start }}
+            className={['og-cell', 'og-header-cell', definition.headerClass].filter(Boolean).join(' ')}
+            style={{ left: first.start, width: last.start + last.width - first.start }}
           >
             {movable && <button type="button" className="og-column-grip" data-og-move-column={definition.id}
               aria-label={move.label(definition.id)} aria-pressed={move.picked === definition.id}
@@ -102,7 +104,9 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             {!header.isPlaceholder && definition.headerActions}
             {leaf && header.column.getCanResize() && <SizeHandle
               id={definition.id}
-              label={`Resize ${typeof definition.header === 'string' ? definition.header : definition.id}`}
+              label={`Resize ${typeof definition.header === 'string' && definition.header
+                ? definition.header
+                : definition.headerAriaLabel ?? definition.id}`}
               width={first.width} min={definition.minWidth ?? 48} max={definition.maxWidth ?? 960}
               change={onWidth}
             />}

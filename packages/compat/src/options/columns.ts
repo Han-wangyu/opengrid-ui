@@ -20,13 +20,13 @@ export function toGridColumn(
   seen: WeakSet<object> = new WeakSet(),
 ): GridColumn<CompatRow> {
   if (!isRecord(def)) {
-    throw new Error('[opengrid/compat] column definition must be a plain object');
+    throw new Error('column definition must be a plain object');
   }
   // `seen` is the current ancestor stack, not a visited-set: a node shared by
   // sibling branches (a diamond DAG) re-enters after the first branch unwinds,
   // while a true ancestor cycle stays present and fails loudly.
   if (seen.has(def)) {
-    throw new Error('[opengrid/compat] circular column definition in "children"');
+    throw new Error('circular column definition');
   }
   seen.add(def);
   try {
@@ -34,7 +34,7 @@ export function toGridColumn(
     const header = def.headerName ?? def.field ?? id;
     const children = def.children;
     if (children !== undefined && !Array.isArray(children)) {
-      throw new Error('[opengrid/compat] "children" must be an array');
+      throw new Error('"children" must be an array');
     }
     if (Array.isArray(children) && children.length > 0) {
       const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;

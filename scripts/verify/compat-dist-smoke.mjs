@@ -44,7 +44,9 @@ export async function compatDistSmoke() {
   console.error = () => {};
   try {
     process.env.NODE_ENV = 'production';
-    const prod = await import(distEntry);
+    // Query-only cache busting gives each phase a fresh module record with
+    // its own diagnostics dedup Set; the barrel no longer exports resetDiagnostics.
+    const prod = await import(`${distEntry}?t=prod`);
     const prodApi = prod.createGrid({}, { rowData: [] });
     await new Promise((settle) => setTimeout(settle, 0));
     prodApi.isAnyFilterPresent();
@@ -52,9 +54,8 @@ export async function compatDistSmoke() {
       throw new Error(`production build emitted dev diagnostics: ${JSON.stringify(warnings)}`);
     }
 
-    prod.resetDiagnostics();
     process.env.NODE_ENV = 'development';
-    const dev = await import(distEntry);
+    const dev = await import(`${distEntry}?t=dev`);
     const devApi = dev.createGrid({}, { rowData: [] });
     await new Promise((settle) => setTimeout(settle, 0));
     devApi.isAnyFilterPresent();
@@ -64,12 +65,12 @@ export async function compatDistSmoke() {
 
     // Non-Vite browser production builds have no process global at all; the
     // fail-closed default must keep diagnostics silent there as well.
-    prod.resetDiagnostics();
     warnings.length = 0;
     const originalProcessDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'process');
     Object.defineProperty(globalThis, 'process', { value: undefined, configurable: true, writable: true });
     try {
-      const browserApi = prod.createGrid({}, { rowData: [] });
+      const browser = await import(`${distEntry}?t=browser`);
+      const browserApi = browser.createGrid({}, { rowData: [] });
       browserApi.isAnyFilterPresent();
       if (warnings.length !== 0) {
         throw new Error(`process-less browser build emitted dev diagnostics: ${JSON.stringify(warnings)}`);

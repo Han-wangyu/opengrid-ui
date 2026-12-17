@@ -15,9 +15,8 @@ const FIND_STYLE_SELECTOR = 'style[data-opengrid="find"]';
 // invisible to the DOM-less unit test runner otherwise).
 export const FIND_STYLE_CSS = `
 .og-find-cell{display:block;overflow:hidden;text-overflow:ellipsis}
-.og-find-match{background-color:var(--og-find-match-background-color,#ffff00);color:var(--og-find-match-color,inherit);padding-bottom:.2em;-webkit-text-decoration:var(--og-find-match-text-decoration,none);text-decoration:var(--og-find-match-text-decoration,none);text-underline-offset:1px;border-radius:0}
-.og-find-active-match{background-color:var(--og-find-active-match-background-color,#ffa500);color:var(--og-find-active-match-color,inherit);-webkit-text-decoration:var(--og-find-active-match-text-decoration,none);text-decoration:var(--og-find-active-match-text-decoration,none)}
-mark.og-find-match{margin:0;font:inherit}
+.og-find-match{background:var(--og-find-match-background-color,#ff0);color:var(--og-find-match-color,inherit);padding-bottom:.2em;-webkit-text-decoration:var(--og-find-match-text-decoration,none);text-decoration:var(--og-find-match-text-decoration,none);text-underline-offset:1px}
+.og-find-active-match{background:var(--og-find-active-match-background-color,#ffa500);color:var(--og-find-active-match-color,inherit);-webkit-text-decoration:var(--og-find-active-match-text-decoration,none);text-decoration:var(--og-find-active-match-text-decoration,none)}
 `;
 
 export function ensureFindStyles(): void {

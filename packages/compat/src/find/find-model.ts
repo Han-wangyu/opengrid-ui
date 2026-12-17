@@ -71,7 +71,7 @@ function walkFindDef(
 ): void {
   if (!isRecord(def)) return;
   if (seen.has(def)) {
-    throw new Error('[opengrid/compat] circular column definition in "children"');
+    throw new Error('circular column definition');
   }
   seen.add(def);
   try {

@@ -90,11 +90,16 @@ export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, g
       const id = getId(row, index);
       return <div key={id} className="og-row-pinned" data-og-pinned-row={side}
         role="row" aria-rowindex={loadIndex + index} style={{ height }}>
-        {boxes.map(box => <div key={box.id} className="og-cell" role="gridcell" aria-colindex={box.index + 1}
-          data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined}
-          data-og-align={columns.get(box.id)?.align} style={{ left: box.start, width: box.width }}>
-          {columns.get(box.id)?.value?.(row, index, id)}
-        </div>)}
+        {boxes.map(box => {
+          const column = columns.get(box.id);
+          return <div key={box.id}
+            className={['og-cell', column?.cellClass].filter(Boolean).join(' ')}
+            role={column?.cellRole ?? 'gridcell'} aria-colindex={box.index + 1}
+            data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined}
+            data-og-align={column?.align} style={{ left: box.start, width: box.width }}>
+            {column?.value?.(row, index, id)}
+          </div>;
+        })}
       </div>;
     })}
   </div>;

@@ -13,3 +13,5 @@ export type { CellPoint, CellRange, RangeBounds } from './engine/selection';
 export { coerceCell, formatTSV, parseTSV } from './engine/tsv';
 export { rangeStats } from './engine/range-stats';
 export { reorder } from './engine/row-layout';
+export { NotifyQueue } from './engine/notify-queue';
+export type { NotifyHost } from './engine/notify-queue';

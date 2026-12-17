@@ -120,3 +120,25 @@ export function columnAt(layout: ReturnType<typeof layoutColumns>, scrollLeft: n
   }
   return undefined;
 }
+
+// Selects the column that hosts the row-move grip. A synthetic leading
+// column (the row-numbers column) owns the left-pinned lane but must never
+// host the grip, so its id is excluded: with a left-pinned data column that
+// column wins directly, otherwise the first center column intersecting the
+// viewport is chosen, with a geometric fallback for an empty window and a
+// last-resort data column for grids whose data columns are all right-pinned.
+export function leadingColumnIndex(
+  layout: ReturnType<typeof layoutColumns>,
+  windowed: readonly ColumnBox[],
+  scrollLeft: number,
+  viewportWidth: number,
+  excludedId: string,
+): number | undefined {
+  const firstDataBox = layout.boxes.find(box => box.id !== excludedId);
+  if (firstDataBox?.pin === 'left') return firstDataBox.index;
+  return windowed.find(box => box.id !== excludedId
+      && box.start >= scrollLeft + layout.leftWidth
+      && box.start < scrollLeft + viewportWidth - layout.rightWidth)?.index
+    ?? columnAt(layout, scrollLeft, viewportWidth, layout.leftWidth)?.index
+    ?? firstDataBox?.index;
+}

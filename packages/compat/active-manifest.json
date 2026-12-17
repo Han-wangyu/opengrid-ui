@@ -12,7 +12,8 @@
     "pinnedBottomRowData",
     "pinnedTopRowData",
     "rowData",
-    "rowHeight"
+    "rowHeight",
+    "rowNumbers"
   ],
   "colDef": [
     "colId",

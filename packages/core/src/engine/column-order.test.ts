@@ -78,6 +78,90 @@ it('keeps a stationary column in its place without blocking its peers in other p
   expect(model.neighbor('amount', -1)).toBe('name');
 });
 
+it('keeps a non-reorderable anchor missing from a persisted preference in its authored slot', () => {
+  const withAnchor = [
+    { id: 'og-Grid-RowNumbersColumn', pin: 'left', reorderable: false },
+    { id: 'pinL1', pin: 'left' },
+    { id: 'c1' },
+    { id: 'c2' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(withAnchor, ['pinL1', 'c2', 'c1']);
+  expect(model.ordered(withAnchor).map(column => column.id))
+    .toEqual(['og-Grid-RowNumbersColumn', 'pinL1', 'c2', 'c1']);
+  expect(model.canMove('og-Grid-RowNumbersColumn')).toBe(false);
+});
+
+it('tail-buckets only unknown reorderable columns while fixed anchors keep authored order', () => {
+  const columns = [
+    { id: 'anchor', pin: 'left', reorderable: false },
+    { id: 'known' },
+    { id: 'newbie' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(columns, ['known']);
+  expect(model.ordered(columns).map(column => column.id)).toEqual(['anchor', 'known', 'newbie']);
+});
+
+it('locks a tail anchor inside a nested group even when global ranks exceed the local slot count', () => {
+  const groupChildren = [
+    { id: 'a' },
+    { id: 'b' },
+    { id: 'tail-anchor', reorderable: false },
+  ] as const;
+  const definitions = [
+    { id: 'g1', columns: [{ id: 'x' }, { id: 'y' }] },
+    { id: 'g2', columns: groupChildren },
+  ] as const;
+  // Flat preference emitted by move(): g1 subtree precedes g2, whose movable
+  // leaves were reordered to b,a. Ranks 4/5 dwarf the anchor's local slot 2.
+  const model = createColumnOrder<TestColumn>(definitions, ['g1', 'x', 'y', 'g2', 'b', 'a']);
+  expect(model.ordered(groupChildren).map(column => column.id)).toEqual(['b', 'a', 'tail-anchor']);
+  expect(model.canMove('tail-anchor')).toBe(false);
+});
+
+it('keeps a tail anchor in its authored slot when the preference carries deleted stale ids', () => {
+  const columns = [
+    { id: 'a' },
+    { id: 'b' },
+    { id: 'tail-anchor', reorderable: false },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(
+    columns,
+    ['deleted1', 'deleted2', 'deleted3', 'b', 'a'],
+  );
+  expect(model.ordered(columns).map(column => column.id)).toEqual(['b', 'a', 'tail-anchor']);
+});
+
+it('keeps a mid anchor in its authored slot under a short preference that only names a tail column', () => {
+  const columns = [
+    { id: 'a' },
+    { id: 'b' },
+    { id: 'anchor', reorderable: false },
+    { id: 'c3' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(columns, ['c3']);
+  expect(model.ordered(columns).map(column => column.id)).toEqual(['c3', 'a', 'anchor', 'b']);
+  expect(model.canMove('anchor')).toBe(false);
+});
+
+it('ignores preference ranks for fixed anchors and stays stable for duplicate fixed ids', () => {
+  const anchored = [
+    { id: 'rn', pin: 'left', reorderable: false },
+    { id: 'pinL1', pin: 'left' },
+    { id: 'c1' },
+  ] as const;
+  // A corrupt/cross-grid preference tries to move the fixed anchor off slot 0.
+  const movedAnchor = createColumnOrder<TestColumn>(anchored, ['pinL1', 'rn', 'c1']);
+  expect(movedAnchor.ordered(anchored).map(column => column.id)).toEqual(['rn', 'pinL1', 'c1']);
+
+  const duplicated = [
+    { id: 'dup', reorderable: false },
+    { id: 'a' },
+    { id: 'dup', reorderable: false },
+  ] as const;
+  const duplicateModel = createColumnOrder<TestColumn>(duplicated, ['a']);
+  expect(duplicateModel.ordered(duplicated).map(column => column.id)).toEqual(['dup', 'a', 'dup']);
+});
+
 it('hits the virtual center and fixed panes at their displayed coordinates', () => {
   const layout = layoutColumns([
     { id: 'left', width: 80, pin: 'left' },

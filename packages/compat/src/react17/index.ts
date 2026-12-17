@@ -13,7 +13,6 @@ export function createGrid<T = CompatRow>(element: HTMLElement, options: CompatG
 }
 
 export { defineOptions };
-export { emittedDiagnostics, resetDiagnostics } from '../diagnostics';
 export { manifest } from '../manifest';
 export type {
   CompatColDef, CompatGetFindTextParams, CompatGridApi, CompatGridOptions, CompatHeightParams, CompatRow, CompatRowIdParams,

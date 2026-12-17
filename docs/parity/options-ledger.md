@@ -8,7 +8,7 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 12, mapped-pending 479, excluded 0; active-or-excluded coverage 2.44%.
+Total 491 — active 13, mapped-pending 478, excluded 0; active-or-excluded coverage 2.65%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
@@ -24,6 +24,7 @@ Total 491 — active 12, mapped-pending 479, excluded 0; active-or-excluded cove
 | `pinnedTopRowData` | active | M6 | PinnedRowModule | GridProps.pinnedTopRows | — |
 | `rowData` | active | M6 | ClientSideRowModelModule | GridProps.rows (@opengrid-ui/core) | — |
 | `rowHeight` | active | M6 | — | GridProps.rowHeight | — |
+| `rowNumbers` | active | M7 | RowNumbersModule | Synthetic left-pinned row-numbers GridColumn built by createRowNumberColumn (packages/core/src/react/row-number.ts); option translation and valueGetter/valueFormatter adapters in packages/compat/src/row-numbers/row-numbers.ts, injected in normalizeOptions | — |
 | `accentedSort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `activeOverlay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `activeOverlayParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -112,7 +113,7 @@ Total 491 — active 12, mapped-pending 479, excluded 0; active-or-excluded cove
 | `enableRangeHandle` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `enableRangeSelection` | mapped-pending | M7 | CellSelectionModule | — | upstream module CellSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml; deprecated upstream |
 | `enableRowPinning` | mapped-pending | M7 | PinnedRowModule | — | upstream module PinnedRowModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `enableRtl` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
+| `enableRtl` | mapped-pending | M10 | — | — | RTL rendering (including the row-numbers right-pin) belongs to the M10 rtl-support task per docs/progress/MILESTONES.yaml and GAP-AUDIT.md; the core renderer is LTR-only until then |
 | `enableStrictPivotColumnOrder` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `ensureDomOrder` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `enterNavigatesVertically` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -388,7 +389,6 @@ Total 491 — active 12, mapped-pending 479, excluded 0; active-or-excluded cove
 | `rowGroupPanelSuppressSort` | mapped-pending | M7 | RowGroupingPanelModule | — | upstream module RowGroupingPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `rowModelType` | mapped-pending | M9 | ClientSideRowModelModule + InfiniteRowModelModule + ServerSideRowModelModule + ViewportRowModelModule | — | upstream module ClientSideRowModelModule + InfiniteRowModelModule + ServerSideRowModelModule + ViewportRowModelModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `rowMultiSelectWithClick` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
-| `rowNumbers` | mapped-pending | M7 | RowNumbersModule | — | upstream module RowNumbersModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `rowSelection` | mapped-pending | M7 | RowSelectionModule | — | upstream module RowSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `rowStyle` | mapped-pending | M7 | RowStyleModule | — | upstream module RowStyleModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `scrollGestureMode` | mapped-pending | M7 | ScrollGestureModule | — | upstream module ScrollGestureModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |

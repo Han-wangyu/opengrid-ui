@@ -172,13 +172,13 @@ model swap, user-callback counting) that stays fully rollbackable, and a
 post-commit phase (version bump, subscriber calls, `findChanged` dispatch and
 `onFindChanged`) that can only throw forward.
 
-`FindEngine.prepare` runs the pre-commit phase inside `FindNotifier.run`,
+`FindEngine.prepare` runs the pre-commit phase inside `NotifyQueue.run`,
 which parks every bump and dispatch while a run frame is active (a single
 nesting `hold` counter, shared by run frames and the flush replay, makes
 reentrant commits from inside `getFindText` share the outer hold instead of
 disarming it; parked work rides a three-level `pending` field: idle, a parked
 bump, and a parked bump plus dispatch). `FindController.commitOptions` narrows
-its try/catch to that phase and calls `FindNotifier.flush` past the boundary.
+its try/catch to that phase and calls `NotifyQueue.flush` past the boundary.
 The flush drains parked bumps under the hold in one loop — subscriber
 reentry during a tick parks into that same loop — then releases the hold
 before the single `findChanged` emit, so a reentrant commit made from inside

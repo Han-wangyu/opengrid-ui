@@ -14,9 +14,11 @@ export default defineConfig({
     coverage: {
       include: [
         'packages/*/src/engine/**/*.ts',
+        'packages/core/src/react/row-number.ts',
         'packages/pro/src/query/**/*.ts',
         'packages/compat/src/find/**/*.ts',
         'packages/compat/src/find/**/*.tsx',
+        'packages/compat/src/row-numbers/**/*.ts',
       ],
       exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts', '**/find-types.ts'],
       thresholds: { lines: 90, functions: 90, statements: 90, branches: 90 },

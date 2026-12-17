@@ -2040,11 +2040,11 @@
       "name": "enableRtl",
       "kind": "member",
       "status": "mapped-pending",
-      "milestone": "M7",
+      "milestone": "M10",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "reason": "RTL rendering (including the row-numbers right-pin) belongs to the M10 rtl-support task per docs/progress/MILESTONES.yaml and GAP-AUDIT.md; the core renderer is LTR-only until then",
       "mappedTo": null
     },
     {
@@ -3106,13 +3106,13 @@
     {
       "name": "rowNumbers",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`RowNumbersModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module RowNumbersModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Synthetic left-pinned row-numbers GridColumn built by createRowNumberColumn (packages/core/src/react/row-number.ts); option translation and valueGetter/valueFormatter adapters in packages/compat/src/row-numbers/row-numbers.ts, injected in normalizeOptions"
     },
     {
       "name": "suppressMultiRangeSelection",

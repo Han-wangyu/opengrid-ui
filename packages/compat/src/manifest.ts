@@ -5,8 +5,8 @@ import { manifest as generated } from './manifest.generated';
 // check cross-validates it against the ledger JSON and the runtime call sites.
 export const manifest = generated;
 
-export const ACTIVE_OPTION_KEYS: ReadonlySet<string> = new Set(manifest.gridOptions);
-export const ACTIVE_COL_DEF_KEYS: ReadonlySet<string> = new Set(manifest.colDef);
-export const ACTIVE_GROUP_DEF_KEYS: ReadonlySet<string> = new Set(manifest.colGroupDef);
-export const ACTIVE_API_METHODS: ReadonlySet<string> = new Set(manifest.gridApi);
+export const ACTIVE_OPTION_KEYS: readonly string[] = manifest.gridOptions;
+export const ACTIVE_COL_DEF_KEYS: readonly string[] = manifest.colDef;
+export const ACTIVE_GROUP_DEF_KEYS: readonly string[] = manifest.colGroupDef;
+export const ACTIVE_API_METHODS: readonly string[] = manifest.gridApi;
 export const KNOWN_API_METHODS: ReadonlySet<string> = new Set(manifest.gridApiKnown);

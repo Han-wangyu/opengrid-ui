@@ -3,7 +3,7 @@
 export const manifest = {
   schemaVersion: 1,
   referenceVersion: "37.0.0",
-  gridOptions: ["columnDefs","context","findOptions","findSearchValue","getRowHeight","getRowId","onFindChanged","pinnedBottomRowData","pinnedTopRowData","rowData","rowHeight"],
+  gridOptions: ["columnDefs","context","findOptions","findSearchValue","getRowHeight","getRowId","onFindChanged","pinnedBottomRowData","pinnedTopRowData","rowData","rowHeight","rowNumbers"],
   colDef: ["colId","field","getFindText","headerName","maxWidth","minWidth","pinned","sortable","width"],
   colGroupDef: ["children","headerName"],
   gridApi: ["addEventListener","destroy","dispatchEvent","ensureIndexVisible","findClearActive","findGetActiveMatch","findGetNumMatches","findGetParts","findGetTotalMatches","findGoTo","findNext","findPrevious","findRefresh","getGridId","getGridOption","isDestroyed","removeEventListener","setGridOption","updateGridOptions"],

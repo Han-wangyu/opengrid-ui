@@ -67,7 +67,39 @@ export interface CompatGridOptions<T = CompatRow> {
   findSearchValue?: string;
   findOptions?: CompatFindOptions;
   onFindChanged?: (event: CompatFindChangedEvent<T>) => void;
+  rowNumbers?: boolean | CompatRowNumbersOptions<T> | null;
   [key: string]: unknown;
+}
+
+// v37 RowNumbersOptions: the subset the core renderer can express today.
+// suppressCellSelectionIntegration and enableRowResizer are accepted so
+// option objects round-trip, but their behaviors wait on the cell-selection
+// and row-resize surfaces; remaining ColDef picks (cellRenderer, tooltips,
+// headerComponent, context menu tokens) are silently ignored, matching the
+// upstream refresh-overrides whitelist dropping keys the grid cannot host.
+export interface CompatRowNumbersOptions<T = CompatRow> {
+  minWidth?: number;
+  width?: number;
+  maxWidth?: number;
+  resizable?: boolean;
+  suppressCellSelectionIntegration?: boolean;
+  enableRowResizer?: boolean;
+  valueGetter?: (params: CompatRowNumberValueParams<T>) => string | number | null | undefined;
+  valueFormatter?: (params: CompatRowNumberFormatterParams<T>) => string | null | undefined;
+  [key: string]: unknown;
+}
+
+export interface CompatRowNumberValueParams<T = CompatRow> {
+  data: T | undefined;
+  // The compat layer has no RowNode model; null mirrors getRowHeight params.
+  node: null;
+  api: unknown;
+  context: unknown;
+}
+
+export interface CompatRowNumberFormatterParams<T = CompatRow>
+  extends CompatRowNumberValueParams<T> {
+  value: string | number | null | undefined;
 }
 
 export interface CompatGridApi {

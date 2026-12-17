@@ -1,3 +1,4 @@
+import { NotifyQueue } from '@opengrid-ui/core';
 import type { CompatRow } from '../row';
 import { isRecord } from '../guards';
 import {
@@ -13,7 +14,6 @@ import {
   type ContainerState,
 } from './find-match';
 import { FindModelState } from './find-engine-model';
-import { FindNotifier } from './find-notifier';
 import {
   findAcrossContainers,
   goToMatch,
@@ -71,7 +71,7 @@ export class FindEngine<T = CompatRow> {
 
   // Package-visible so FindController can flush past its own rollback
   // boundary without a wrapper method on the engine.
-  readonly notify = new FindNotifier(this);
+  readonly notify = new NotifyQueue(this);
   private readonly navigation: NavigationContext<T>;
 
   constructor(private readonly deps: FindEngineDeps<T>) {

@@ -28,8 +28,22 @@ interface Node {
 export function createColumnOrder<T extends Column<T>>(definitions: readonly T[], preference: readonly string[]) {
   const rank = new Map(preference.map((id, index) => [id, index]));
   const nodes = new Map<string, Node>();
-  const ordered = (columns: readonly T[]) => rank.size === 0 ? columns : [...columns].sort((a, b) =>
-    (rank.get(a.id) ?? preference.length) - (rank.get(b.id) ?? preference.length));
+  const ordered = (columns: readonly T[]) => {
+    if (rank.size === 0) return columns;
+    // Slot lock: fixed (reorderable === false) columns keep their authored
+    // slots; movable columns are ranked by the flat preference and refill the
+    // remaining slots in that order. Global preference ranks must never be
+    // compared against local sibling indices, so stale ids, nested groups and
+    // short preferences cannot dislodge a fixed anchor. Boundary: a hand-made
+    // preference that omits columns can still swap movable slots across a
+    // mid-pane fixed anchor; move() never emits one (panes stay isolated
+    // regardless), so only externally persisted/corrupt preferences are affected.
+    const movable = columns
+      .filter(column => column.reorderable !== false)
+      .sort((a, b) => (rank.get(a.id) ?? preference.length) - (rank.get(b.id) ?? preference.length));
+    let cursor = 0;
+    return columns.map(column => (column.reorderable === false ? column : movable[cursor++]!));
+  };
 
   function build(columns: readonly T[], parent?: Node, inheritedPin: Pane = null): Node[] {
     const lanes = new Map<Pane, Node[]>();

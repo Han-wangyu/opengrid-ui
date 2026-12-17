@@ -7,6 +7,7 @@ import { CsvScenario } from './csv';
 import { SsrmScenario } from './ssrm';
 import { KeyboardScenario } from './keyboard';
 import { FindScenario } from './find';
+import { RowNumbersScenario } from './row-numbers';
 
 function mount() {
   const root = document.getElementById('root');
@@ -19,6 +20,7 @@ function mount() {
       {scenario === 'ssrm' && <SsrmScenario session={session} />}
       {scenario === 'keyboard' && <KeyboardScenario />}
       {scenario === 'find' && <FindScenario />}
+      {scenario === 'row-numbers' && <RowNumbersScenario />}
     </React.StrictMode>,
   );
 }

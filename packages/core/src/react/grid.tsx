@@ -1,6 +1,7 @@
-import React, { useCallback, useImperativeHandle, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
-import { columnAt, columnWindow, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
+import { pruneSyntheticColumnWidth } from '../engine/column-width';
+import { columnAt, columnWindow, leadingColumnIndex, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowAt, variableRowOffset, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
@@ -9,6 +10,7 @@ import { useColumns } from './columns';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
 import { useRowReordering } from './row-reordering';
+import { ROW_NUMBER_COLUMN_ID } from './row-number';
 import { useSpreadsheet } from './spreadsheet';
 import { useViewport } from './viewport';
 import { useVisibleRowIds } from './visible-row-ids';
@@ -30,6 +32,10 @@ export function Grid<T>(props: GridProps<T>) {
   const [localOrder, setLocalOrder] = useState(reorder?.defaultOrder ?? EMPTY);
   const { table, headers, layout, columnsById, moves } = useColumns(columns, widths,
     props.columnReordering ? reorder?.order ?? localOrder : undefined);
+  useEffect(() => {
+    setLocalWidths(prev => pruneSyntheticColumnWidth(
+      prev, layout.boxes.some(box => box.id === ROW_NUMBER_COLUMN_ID), ROW_NUMBER_COLUMN_ID));
+  }, [layout]);
   const changeWidth = useCallback((id: string, width: number) => {
     const next = { ...widths, [id]: width };
     if (props.columnWidths === undefined) setLocalWidths(next);
@@ -123,10 +129,13 @@ export function Grid<T>(props: GridProps<T>) {
       if (next) return rowPosition(next.row);
     },
   });
-  const leadingMoveColumn = props.onRowMove && (layout.leftCount ? 0
-    : boxes.find(box => box.start >= viewport.left && box.start < viewport.left + viewport.width - layout.rightWidth)?.index
-      ?? columnAt(layout, viewport.left, viewport.width, 0)?.index);
+  const firstDataBox = layout.boxes.find(box => box.id !== ROW_NUMBER_COLUMN_ID);
+  const firstDataIndex = firstDataBox?.index ?? 0;
+  const leadingMoveColumn = props.onRowMove
+    && leadingColumnIndex(layout, boxes, viewport.left, viewport.width, ROW_NUMBER_COLUMN_ID);
 
+  // Forward constraint: entry/pointAt/canFocus must exclude the row-number
+  // column once spreadsheet ranges ship — docs/parity/row-numbers-notes.md §3.8.
   const sheet = useSpreadsheet(gridData, {
     rows: length, columns: viewColumnIds, merges, sheetRows,
     drag: {
@@ -258,7 +267,9 @@ export function Grid<T>(props: GridProps<T>) {
                     editor = <div style={{ position: 'absolute', left, top: insetTop, width, height }}>{editor}</div>;
                   }
                   return <div
-                    key={box.id} className={merge ? 'og-cell og-cell-merged' : 'og-cell'} role="gridcell" aria-colindex={rendered.index + 1}
+                    key={box.id}
+                    className={['og-cell', merge && 'og-cell-merged', !merge && column?.cellClass].filter(Boolean).join(' ')}
+                    role={!merge && column?.cellRole ? column.cellRole : 'gridcell'} aria-colindex={rendered.index + 1}
                     aria-rowindex={merge && index + dataIndex} aria-rowspan={merge?.rows} aria-colspan={merge?.columns}
                     data-og-col-id={rendered.id} data-og-pinned={rendered.pin ?? undefined} data-og-align={column?.align}
                     style={mergedBounds ?? { left: box.start, width: box.width }}
@@ -273,7 +284,7 @@ export function Grid<T>(props: GridProps<T>) {
                   >
                     {editing ? editor
                       : <>
-                        {rendered.index === 0 && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
+                        {rendered.index === firstDataIndex && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
                         {gripColumn === box.id && <button type="button" className="og-row-trigger og-row-grip"
                           {...rowMove.grip({ id: row.id, index: rowIndex })}>⋮⋮</button>}
                         {column?.value?.(cellRow.value, index, cellRow.id)}

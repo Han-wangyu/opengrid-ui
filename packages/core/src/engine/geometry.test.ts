@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { columnWindow, layoutColumns, MAX_SCROLL_HEIGHT, physicalRowOffset, revealRowOffset, rowWindow } from './geometry';
+import { columnWindow, layoutColumns, leadingColumnIndex, MAX_SCROLL_HEIGHT, physicalRowOffset, revealRowOffset, rowWindow } from './geometry';
 
 it('clips small viewports and preserves logical positions without scaling', () => {
   expect(rowWindow(30, 30, 100, 83, 1)).toEqual({ start: 1, end: 8, height: 900, top: 30 });
@@ -99,4 +99,61 @@ it('clips windows at exact edges and positions pins when their widths fill the v
   expect(columnWindow(layout, 60, 280, 0).map(({ id }) => id)).toEqual(['left', 'b', 'right']);
   expect(columnWindow(layout, 0, 200, 0).map(({ id, start }) => [id, start])).toEqual([['left', 0], ['right', 100]]);
   expect(columnWindow(layoutColumns([]), 0, 300, 0)).toEqual([]);
+});
+
+const ROW_NUMBER_ID = 'og-Grid-RowNumbersColumn';
+
+it('never hosts the row-move grip on the row-numbers column with unpinned data columns', () => {
+  const layout = layoutColumns([
+    { id: ROW_NUMBER_ID, width: 60, pin: 'left' },
+    { id: 'a', width: 150, pin: null },
+    { id: 'b', width: 150, pin: null },
+    { id: 'c', width: 150, pin: null },
+  ]);
+  const viewport = 360;
+  const atRest = columnWindow(layout, 0, viewport, 40);
+  expect(leadingColumnIndex(layout, atRest, 0, viewport, ROW_NUMBER_ID)).toBe(1);
+  const scrolled = columnWindow(layout, 200, viewport, 40);
+  // The pinned row-number box is windowed first with start === scrollLeft;
+  // it must still be skipped in favour of the first visible center column.
+  expect(scrolled[0]?.id).toBe(ROW_NUMBER_ID);
+  expect(leadingColumnIndex(layout, scrolled, 200, viewport, ROW_NUMBER_ID)).toBe(3);
+});
+
+it('falls back geometrically when the window carries no intersecting center column', () => {
+  const layout = layoutColumns([
+    { id: ROW_NUMBER_ID, width: 60, pin: 'left' },
+    { id: 'a', width: 150, pin: null },
+    { id: 'b', width: 150, pin: null },
+  ]);
+  expect(leadingColumnIndex(layout, [], 0, 360, ROW_NUMBER_ID)).toBe(1);
+});
+
+it('prefers a left-pinned data column over the viewport search', () => {
+  const layout = layoutColumns([
+    { id: ROW_NUMBER_ID, width: 60, pin: 'left' },
+    { id: 'tag', width: 80, pin: 'left' },
+    { id: 'a', width: 150, pin: null },
+  ]);
+  const windowed = columnWindow(layout, 0, 360, 40);
+  expect(leadingColumnIndex(layout, windowed, 0, 360, ROW_NUMBER_ID)).toBe(1);
+});
+
+it('keeps a stable grip host when all data columns are right-pinned', () => {
+  const layout = layoutColumns([
+    { id: ROW_NUMBER_ID, width: 60, pin: 'left' },
+    { id: 'r', width: 100, pin: 'right' },
+  ]);
+  const wide = columnWindow(layout, 0, 360, 40);
+  const narrow = columnWindow(layout, 0, 140, 40);
+  expect(leadingColumnIndex(layout, wide, 0, 360, ROW_NUMBER_ID)).toBe(1);
+  expect(leadingColumnIndex(layout, narrow, 0, 140, ROW_NUMBER_ID)).toBe(1);
+});
+
+it('returns undefined when the row-number column is the only column', () => {
+  const layout = layoutColumns([
+    { id: ROW_NUMBER_ID, width: 60, pin: 'left' },
+  ]);
+  const windowed = columnWindow(layout, 0, 360, 40);
+  expect(leadingColumnIndex(layout, windowed, 0, 360, ROW_NUMBER_ID)).toBeUndefined();
 });

@@ -30,14 +30,14 @@ export interface ApiContext {
 
 function asFindCellParams(value: unknown): CompatFindCellParams {
   if (!isRecord(value) || !('node' in value) || !('column' in value)) {
-    throw new TypeError('[opengrid/compat] findGetNumMatches params required');
+    throw new TypeError('findGetNumMatches params');
   }
   return value as unknown as CompatFindCellParams;
 }
 
 function asFindCellValueParams(value: unknown): CompatFindCellValueParams {
   if (!isRecord(value) || !('node' in value) || !('column' in value) || !('value' in value)) {
-    throw new TypeError('[opengrid/compat] findGetParts params required');
+    throw new TypeError('findGetParts params');
   }
   return value as unknown as CompatFindCellValueParams;
 }
@@ -51,7 +51,7 @@ const READ_PREFIXES = ['get', 'is', 'forEach'];
 const EMBEDDED_READ_SEGMENT = /(Get|Is)[A-Z]/;
 const EMBEDDED_BOOLEAN_SEGMENT = /Is[A-Z]/;
 // Probe names that host tooling and loggers access without intending a call.
-const PASS_THROUGH_PROPS = new Set(['then', 'toJSON']);
+const PASS_THROUGH_PROPS: readonly string[] = ['then', 'toJSON'];
 
 // Object.prototype names must behave like those of an ordinary object:
 // loggers do String(api), libraries call valueOf/hasOwnProperty, and the
@@ -83,15 +83,15 @@ function pendingHandler(name: string): (...args: unknown[]) => unknown {
   if (cached) return cached;
   const handler = (): unknown => {
     if (isExcludedKey(name)) {
-      throw new Error(`[opengrid/compat] GridApi.${name}() is categorically excluded`);
+      throw new Error(`GridApi.${name}() is categorically excluded`);
     }
     if (!KNOWN_API_METHODS.has(name)) {
-      throw new TypeError(`[opengrid/compat] GridApi.${name}() is not part of the AG Grid 37 API surface`);
+      throw new TypeError(`GridApi.${name}() is not in AG Grid 37`);
     }
-    if (!ACTIVE_API_METHODS.has(name)) emitApiDiagnostic(name);
+    if (!ACTIVE_API_METHODS.includes(name)) emitApiDiagnostic(name);
     if (isReadName(name)) return emptyReadResult(name);
     // Mapped-pending write methods must never pretend the operation happened.
-    throw new Error(`[opengrid/compat] GridApi.${name}() mapped-pending`);
+    throw new Error(`GridApi.${name}() mapped-pending`);
   };
   if (KNOWN_API_METHODS.has(name)) PENDING_HANDLERS.set(name, handler);
   return handler;
@@ -195,7 +195,7 @@ export function createGridApi(context: ApiContext): CompatGridApi {
     get(target, prop) {
       if (typeof prop === 'symbol') return undefined;
       const name = String(prop);
-      if (PASS_THROUGH_PROPS.has(name)) return undefined;
+      if (PASS_THROUGH_PROPS.includes(name)) return undefined;
       if (name === 'constructor') return Object;
       // __proto__ is an accessor on Object.prototype, not a callable value, so
       // it never enters OBJECT_PROTOCOL_FALLBACKS; mirror the ordinary object.
@@ -210,7 +210,7 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       if (typeof prop === 'symbol') return Reflect.has(target, prop);
       const name = String(prop);
       // then/toJSON must stay invisible so await/JSON.stringify pass through.
-      if (PASS_THROUGH_PROPS.has(name)) return false;
+      if (PASS_THROUGH_PROPS.includes(name)) return false;
       // Feature detection (`'destroy' in api`) must agree with the get trap:
       // every active and every known ledger name is a real member.
       if (name in active || KNOWN_API_METHODS.has(name)) return true;

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — row numbers</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 240px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="row-numbers">
+    <div id="grid-basic" class="grid"></div>
+    <div id="grid-options" class="grid"></div>
+    <div id="grid-wide" class="grid"></div>
+    <div id="grid-callback" class="grid"></div>
+    <div id="grid-grouped" class="grid"></div>
+    <div id="grid-toggle" class="grid"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script type="module">
+    const {
+      rowNumbersColumns, rowNumbersRows, rowNumbersPinnedTopRows, rowNumbersPinnedBottomRows,
+      rowNumbersWideRows, rowNumbersOptions, rowNumbersValueGetter, rowNumbersValueFormatter,
+      rowNumbersGroupedColumns,
+    } = await import('/shared/dataset.mjs');
+    const base = {
+      theme: agGrid.themeQuartz,
+      columnDefs: rowNumbersColumns,
+    };
+    agGrid.createGrid(document.getElementById('grid-basic'), {
+      ...base,
+      rowData: rowNumbersRows,
+      pinnedTopRowData: rowNumbersPinnedTopRows,
+      pinnedBottomRowData: rowNumbersPinnedBottomRows,
+      rowNumbers: true,
+    });
+    agGrid.createGrid(document.getElementById('grid-options'), {
+      ...base,
+      rowData: rowNumbersRows,
+      rowNumbers: rowNumbersOptions,
+    });
+    agGrid.createGrid(document.getElementById('grid-wide'), {
+      ...base,
+      rowData: rowNumbersWideRows,
+      rowNumbers: true,
+    });
+    agGrid.createGrid(document.getElementById('grid-callback'), {
+      ...base,
+      rowData: rowNumbersRows,
+      rowNumbers: {
+        valueGetter: rowNumbersValueGetter,
+        valueFormatter: rowNumbersValueFormatter,
+      },
+    });
+    agGrid.createGrid(document.getElementById('grid-grouped'), {
+      theme: agGrid.themeQuartz,
+      columnDefs: rowNumbersGroupedColumns,
+      rowData: rowNumbersRows,
+      rowNumbers: true,
+    });
+    window.__toggleApi = agGrid.createGrid(document.getElementById('grid-toggle'), {
+      ...base,
+      rowData: rowNumbersRows,
+      rowNumbers: { resizable: true },
+    });
+    window.__refReady = true;
+  </script>
+</body>
+</html>

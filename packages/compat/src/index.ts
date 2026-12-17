@@ -23,5 +23,4 @@ export type {
   CompatFindPart,
   CompatRowPinned,
 } from './find/find-types';
-export { emittedDiagnostics, resetDiagnostics } from './diagnostics';
 export { manifest } from './manifest';

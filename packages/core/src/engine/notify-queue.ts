@@ -1,19 +1,19 @@
-// Post-commit notification state machine, split out of FindEngine so the
-// engine stays inside the per-file line budget and the two-phase commit
-// boundary lives in one place. Outside a hold, bump/dispatch fire
-// synchronously; while a run() frame or the flush() replay itself is active
-// (hold > 0), they park in pending (1 = bump, 2 = bump plus dispatch). Nested
-// run() frames share the outermost hold, so a reentrant commit cannot disarm
-// it; the flush loop drains work parked by subscriber reentry before a single
-// emit that reads the final engine state. Notifications therefore replay only
-// after the controller's rollback catch has exited, so a throwing user
-// callback can never rewind a commit that has already landed.
-interface NotifyHost {
+// Versioned notification queue with two-phase commit parking, split out of
+// any specific engine so the commit boundary lives in one place. Outside a
+// hold, bump/dispatch fire synchronously; while a run() frame or the flush()
+// replay itself is active (hold > 0), they park in pending (1 = bump,
+// 2 = bump plus dispatch). Nested run() frames share the outermost hold, so
+// a reentrant commit cannot disarm it; the flush loop drains work parked by
+// subscriber reentry before a single emit that reads the final host state.
+// Notifications therefore replay only after the caller's rollback catch has
+// exited, so a throwing user callback can never rewind a commit that has
+// already landed.
+export interface NotifyHost {
   readonly destroyed: boolean;
   emitEvent(): void;
 }
 
-export class FindNotifier {
+export class NotifyQueue {
   private version = 0;
 
   private readonly listeners = new Set<() => void>();
@@ -73,7 +73,7 @@ export class FindNotifier {
     let shouldDispatch = false;
     try {
       // Reentrant commits from inside tick() park fresh work; drain every
-      // layer before the single emit, which reads the final engine state.
+      // layer before the single emit, which reads the final host state.
       while (this.pending) {
         if (this.pending === 2) shouldDispatch = true;
         this.pending = 0;
@@ -87,7 +87,7 @@ export class FindNotifier {
       throw error;
     } finally {
       // Release before emitting: a listener that reenters with a full commit
-      // gets its own prepare()/flush() cycle instead of parking behind a drain
+      // gets its own run()/flush() cycle instead of parking behind a drain
       // loop that has already finished.
       this.hold = 0;
     }

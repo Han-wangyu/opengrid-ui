@@ -17,6 +17,13 @@ export interface GridColumn<T> {
   sortable?: boolean;
   reorderable?: boolean;
   pin?: 'left' | 'right';
+  // Optional per-column DOM hooks; synthetic columns (e.g. the row-numbers
+  // column) use them to publish stable class/role contracts without forking
+  // the shared cell/header renderers.
+  cellClass?: string;
+  headerClass?: string;
+  cellRole?: string;
+  headerAriaLabel?: string;
   tanstack?: Partial<ColumnDef<T, unknown>>;
 }
 

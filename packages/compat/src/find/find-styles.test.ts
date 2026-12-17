@@ -99,7 +99,7 @@ function colorViolations(css: string): string[] {
 
 // The only fallback values the audited tokens may carry: the two pinned v37
 // default highlights plus the two keyword values the decoration tokens use.
-const ALLOWED_FALLBACKS = new Set(['#ffff00', '#ffa500', 'inherit', 'none']);
+const ALLOWED_FALLBACKS = new Set(['#ff0', '#ffa500', 'inherit', 'none']);
 
 function fallbackViolations(css: string): string[] {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -142,7 +142,7 @@ describe('find stylesheet', () => {
   });
 
   it('mirrors the v37 default match and active-match colors', () => {
-    expect(FIND_STYLE_CSS).toContain('var(--og-find-match-background-color,#ffff00)');
+    expect(FIND_STYLE_CSS).toContain('var(--og-find-match-background-color,#ff0)');
     expect(FIND_STYLE_CSS).toContain('var(--og-find-active-match-background-color,#ffa500)');
   });
 
@@ -156,12 +156,11 @@ describe('find stylesheet', () => {
     expect(FIND_STYLE_CSS).not.toMatch(/licen[sc]e|watermark/i);
   });
 
-  it('contains exactly the four find feature selectors', () => {
+  it('contains exactly the three find feature selectors', () => {
     for (const selector of [
       '.og-find-cell{',
       '.og-find-match{',
       '.og-find-active-match{',
-      'mark.og-find-match{',
     ]) {
       expect(FIND_STYLE_CSS).toContain(selector);
     }
@@ -245,7 +244,7 @@ describe('whitelist parser adversarial inputs', () => {
   });
 
   it('strips uppercase VAR() tokens before flagging residual color values', () => {
-    expect(colorViolations('.a{color:VAR(--og-find-match-color,#ffff00)}')).toEqual([]);
+    expect(colorViolations('.a{color:VAR(--og-find-match-color,#ff0)}')).toEqual([]);
   });
 });
 

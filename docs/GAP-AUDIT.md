@@ -118,3 +118,4 @@ Ranking weights reference-feature frequency in real applications, unblocking eff
 - Differential gates: `tests/conformance/` (added in M6) with reports under `artifacts/verification/`.
 - Per-key ledger: `docs/parity/options-ledger.md` and `docs/parity/api-ledger.md` (added in M6 alongside the generated census).
 - Find-service behavioral boundaries and deferred-divergence register: `docs/parity/find-behavior-notes.md` (M7).
+- Row-numbers column behavioral boundaries, nested-option support matrix and deferred-divergence register: `docs/parity/row-numbers-notes.md` (M7).

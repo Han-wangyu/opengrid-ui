@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FindNotifier } from './find-notifier';
+import { NotifyQueue } from './notify-queue';
 
 function harness() {
   const host = {
     destroyed: false,
     emitEvent: vi.fn(),
   };
-  const notifier = new FindNotifier(host);
+  const notifier = new NotifyQueue(host);
   return { host, notifier };
 }
 
-describe('FindNotifier synchronous mode', () => {
+describe('NotifyQueue synchronous mode', () => {
   it('fires bump and dispatch immediately outside a run() block', () => {
     const { notifier, host } = harness();
     const listener = vi.fn();
@@ -35,7 +35,7 @@ describe('FindNotifier synchronous mode', () => {
   });
 });
 
-describe('FindNotifier parked mode', () => {
+describe('NotifyQueue parked mode', () => {
   it('replays one bump and one dispatch on the outermost flush()', () => {
     const { notifier, host } = harness();
     const listener = vi.fn();
@@ -61,8 +61,8 @@ describe('FindNotifier parked mode', () => {
     notifier.subscribe(listener);
     notifier.run(() => {
       notifier.bump();
-      // Reentrant option commit from a user callback (e.g. getFindText): its
-      // own run/flush must not disarm the outer commit's parked state.
+      // Reentrant commit from a user callback: its own run/flush must not
+      // disarm the outer commit's parked state.
       notifier.run(() => undefined);
       notifier.flush();
       expect(listener).not.toHaveBeenCalled();
@@ -94,8 +94,8 @@ describe('FindNotifier parked mode', () => {
       notifier.dispatch();
     });
     notifier.flush();
-    // Two settled commits, two version increments, a single findChanged emit:
-    // the outer event must not be duplicated on the inner commit's state.
+    // Two settled commits, two version increments, a single host emit: the
+    // outer event must not be duplicated on the inner commit's state.
     expect(notifier.getVersion()).toBe(2);
     expect(order).toEqual([1, 2]);
     expect(host.emitEvent).toHaveBeenCalledOnce();
@@ -198,10 +198,10 @@ describe('FindNotifier parked mode', () => {
 
   it('drains a full reentrant commit made from inside emitEvent without stranding pending', () => {
     const { notifier, host } = harness();
-    // A findChanged listener performs another option write while the outer
-    // flush is emitting. The reentrant run/flush pair must complete normally
-    // (hold already released) instead of parking behind a flush that has
-    // already left its drain loop.
+    // A change listener performs another write while the outer flush is
+    // emitting. The reentrant run/flush pair must complete normally (hold
+    // already released) instead of parking behind a flush that has already
+    // left its drain loop.
     let emitDepth = 0;
     host.emitEvent.mockImplementation(() => {
       emitDepth += 1;

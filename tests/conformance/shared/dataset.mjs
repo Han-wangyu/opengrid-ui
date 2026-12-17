@@ -88,3 +88,58 @@ export const findNoPinnedColumns = [
     getFindText: (params) => `ctx-${params.context?.tag ?? 'none'}`,
   },
 ];
+
+// Row-numbers conformance fixture. The wide grid drives autosize off the row
+// count without rendering more than the viewport; the callback grid proves
+// valueGetter/valueFormatter overrides replace the default numbering on both
+// sides. Shared callbacks only read data/value so the v37 and compat param
+// shapes (node null on the compat side) stay interchangeable.
+export const rowNumbersColumns = [
+  { field: 'id', headerName: 'ID', width: 120 },
+  { field: 'label', headerName: 'Label', width: 160 },
+];
+
+export const rowNumbersRows = Array.from({ length: 24 }, (_, row) => ({
+  id: `r${row}`,
+  label: `Row ${row}`,
+}));
+
+export const rowNumbersPinnedTopRows = [
+  { id: 'top-1', label: 'Pinned Top 1' },
+  { id: 'top-2', label: 'Pinned Top 2' },
+  { id: 'top-3', label: 'Pinned Top 3' },
+];
+export const rowNumbersPinnedBottomRows = [
+  { id: 'bottom-1', label: 'Pinned Bottom 1' },
+  { id: 'bottom-2', label: 'Pinned Bottom 2' },
+  { id: 'bottom-3', label: 'Pinned Bottom 3' },
+];
+
+// Two-level header tree: the row-number leaf meets a grouped branch, so each
+// implementation must render a presentation-role placeholder filler on the
+// shorter branch without leaking an aria-label onto it.
+export const rowNumbersGroupedColumns = [
+  {
+    headerName: 'Details',
+    children: [
+      { field: 'id', headerName: 'ID', width: 120 },
+      { field: 'label', headerName: 'Label', width: 160 },
+    ],
+  },
+];
+
+export const rowNumbersWideCount = 100_000;
+export const rowNumbersWideRows = Array.from({ length: rowNumbersWideCount }, (_, row) => ({
+  id: row,
+  label: `W${row}`,
+}));
+
+export const rowNumbersOptions = { width: 120, minWidth: 80, maxWidth: 160, resizable: true };
+
+export function rowNumbersValueGetter(params) {
+  return params.data ? `g:${params.data.id}` : null;
+}
+
+export function rowNumbersValueFormatter(params) {
+  return `[${params.value}]`;
+}

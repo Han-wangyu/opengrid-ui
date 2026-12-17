@@ -260,7 +260,7 @@ describe('createGridApi', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
     expect(() => api.totallyMadeUpMethod?.()).toThrow(TypeError);
-    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the AG Grid 37 API surface/);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not in AG Grid 37/);
   });
 
   it('categorically rejects license and watermark calls', () => {
@@ -275,7 +275,7 @@ describe('createGridApi', () => {
 
   it('does not classify business names containing license as excluded machinery', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
-    expect(() => api.getLicenseNumber?.()).toThrow(/not part of the AG Grid 37 API surface/);
+    expect(() => api.getLicenseNumber?.()).toThrow(/not in AG Grid 37/);
   });
 
   it('answers the in-operator consistently with property access', () => {
@@ -308,7 +308,7 @@ describe('createGridApi', () => {
     // Dynamic probes get fresh ephemeral handlers, so the module cache is
     // bounded by the ledger and cannot grow without limit.
     expect(api.totallyMadeUpMethod).not.toBe(api.totallyMadeUpMethod);
-    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the AG Grid 37 API surface/);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not in AG Grid 37/);
     // Excluded machinery is outside the ledger too: ephemeral but still
     // categorically rejected on every call.
     expect(api.getLicenseInfo).not.toBe(api.getLicenseInfo);
@@ -335,7 +335,7 @@ describe('createGridApi', () => {
     for (const name of embedded) {
       // Active find reads have their own concrete empty-result contract and
       // never enter the mapped-pending handler path.
-      if (ACTIVE_API_METHODS.has(name)) continue;
+      if (ACTIVE_API_METHODS.includes(name)) continue;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
       const result = api[name]?.();

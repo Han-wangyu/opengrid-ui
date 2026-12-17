@@ -19,12 +19,12 @@ export type EmitGridEvent = (type: string, props: Record<string, unknown>) => bo
 // FindService through modelUpdated/displayedColumnsChanged/pinnedRowDataChanged.
 // The find model must be rebound synchronously in the same option commit so
 // api reads never observe stale totals and the batch still emits exactly once.
-const MODEL_OPTION_KEYS = new Set([
+const MODEL_OPTION_KEYS: readonly string[] = [
   'rowData',
   'columnDefs',
   'pinnedTopRowData',
   'pinnedBottomRowData',
-]);
+];
 
 // Mirrors GridOptionsService.updateGridOptions change detection: primitives
 // fire only when the value actually changes, while object-typed values (null
@@ -118,10 +118,10 @@ export class FindController<T = CompatRow> {
   setGridOption(name: unknown, value: unknown): void {
     if (this.destroyed) return;
     if (typeof name !== 'string') {
-      throw new TypeError('[opengrid/compat] setGridOption key must be a string');
+      throw new TypeError('key must be a string');
     }
     if (isExcludedKey(name)) {
-      throw new Error(`[opengrid/compat] option "${name}" is categorically excluded`);
+      throw new Error(`option "${name}" is categorically excluded`);
     }
     // Validate the merged snapshot before mutating anything: top-level keys,
     // columnDefs trees, default/auto-group carriers and columnTypes all walk
@@ -141,16 +141,16 @@ export class FindController<T = CompatRow> {
       search: name === 'findSearchValue'
         && searchReactionFired(this.optionsValue.findSearchValue, value),
       options: name === 'findOptions',
-      model: MODEL_OPTION_KEYS.has(name),
+      model: MODEL_OPTION_KEYS.includes(name),
     };
     this.commitOptions(candidate, fired);
-    if (!ACTIVE_OPTION_KEYS.has(name)) emitOptionDiagnostic(name);
+    if (!ACTIVE_OPTION_KEYS.includes(name)) emitOptionDiagnostic(name);
   }
 
   updateGridOptions(partial: unknown): void {
     if (this.destroyed) return;
     if (!isRecord(partial)) {
-      throw new Error('[opengrid/compat] updateGridOptions requires an object');
+      throw new Error('requires an object');
     }
     const candidate = { ...this.optionsValue, ...partial } as CompatGridOptions<T>;
     if (candidate.findSearchValue == null) delete candidate.findSearchValue;
@@ -160,11 +160,11 @@ export class FindController<T = CompatRow> {
       search: 'findSearchValue' in partial
         && searchReactionFired(this.optionsValue.findSearchValue, partial.findSearchValue),
       options: 'findOptions' in partial,
-      model: keys.some((name) => MODEL_OPTION_KEYS.has(name)),
+      model: keys.some((name) => MODEL_OPTION_KEYS.includes(name)),
     };
     this.commitOptions(candidate, fired);
     for (const name of keys) {
-      if (!ACTIVE_OPTION_KEYS.has(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
+      if (!ACTIVE_OPTION_KEYS.includes(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
     }
   }
 
