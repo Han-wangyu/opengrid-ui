@@ -1,4 +1,5 @@
-import type { CompatGridApi, CompatGridOptions } from '../types';
+import type { FindController } from '../find/find-controller';
+import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 import type { CompatGridBridge } from './compat-grid';
 
 export interface MountedRoot {
@@ -17,6 +18,7 @@ export type MountGrid = (
   bridge: CompatGridBridge,
   guard: MountGuard,
   api: CompatGridApi,
+  find?: FindController<CompatRow>,
 ) => MountResult;
 
 // The React 18/19 client path commits synchronously; its concrete signature
@@ -27,4 +29,5 @@ export type ClientMountGrid = (
   bridge: CompatGridBridge,
   guard: MountGuard,
   api: CompatGridApi,
+  find?: FindController<CompatRow>,
 ) => MountedRoot | null;

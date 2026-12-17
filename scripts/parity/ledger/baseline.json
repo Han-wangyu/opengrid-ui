@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "referenceVersion": "37.0.0",
   "interfaces": {
-    "GridOptions": { "total": 491, "active": 9, "mapped-pending": 482, "excluded": 0 },
-    "ColDef": { "total": 163, "active": 8, "mapped-pending": 155, "excluded": 0 },
+    "GridOptions": { "total": 491, "active": 12, "mapped-pending": 479, "excluded": 0 },
+    "ColDef": { "total": 163, "active": 9, "mapped-pending": 154, "excluded": 0 },
     "ColGroupDef": { "total": 29, "active": 2, "mapped-pending": 27, "excluded": 0 },
     "GridState": { "total": 27, "active": 0, "mapped-pending": 27, "excluded": 0 },
     "IRowNode": { "total": 52, "active": 0, "mapped-pending": 52, "excluded": 0 },
-    "GridApi": { "total": 272, "active": 7, "mapped-pending": 265, "excluded": 0 }
+    "GridApi": { "total": 272, "active": 19, "mapped-pending": 253, "excluded": 0 }
   }
 }

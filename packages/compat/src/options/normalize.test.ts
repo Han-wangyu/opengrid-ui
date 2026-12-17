@@ -110,7 +110,7 @@ describe('normalizeOptions', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     normalizeOptions({ gridOptions: { rowData: [] } }, api);
     expect(warn).toHaveBeenCalledOnce();
-    expect(String(warn.mock.calls[0]?.[0])).toContain('grid option "gridOptions"');
+    expect(String(warn.mock.calls[0]?.[0])).toContain('option "gridOptions"');
     warn.mockRestore();
   });
 

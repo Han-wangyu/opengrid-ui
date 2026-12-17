@@ -6,6 +6,7 @@ import '@opengrid-ui/plugin-pivot/styles.css';
 import { CsvScenario } from './csv';
 import { SsrmScenario } from './ssrm';
 import { KeyboardScenario } from './keyboard';
+import { FindScenario } from './find';
 
 function mount() {
   const root = document.getElementById('root');
@@ -17,6 +18,7 @@ function mount() {
       {scenario === 'csv' && <CsvScenario />}
       {scenario === 'ssrm' && <SsrmScenario session={session} />}
       {scenario === 'keyboard' && <KeyboardScenario />}
+      {scenario === 'find' && <FindScenario />}
     </React.StrictMode>,
   );
 }

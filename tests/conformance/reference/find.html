@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — find</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 420px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="find">
+    <div id="grid" class="grid"></div>
+    <div id="grid-no-pinned" class="grid"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script src="lib/harness.js"></script>
+  <script type="module">
+    const {
+      findRows, findColumns, findPinnedTopRows, findPinnedBottomRows, findNoteText,
+      findNoPinnedColumns,
+    } = await import('/shared/dataset.mjs');
+    const api = agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz,
+      columnDefs: findColumns.map(column => ({
+        field: column.field,
+        headerName: column.headerName,
+        width: column.width,
+        getFindText: column.field === 'note' ? findNoteText : undefined,
+      })),
+      rowData: findRows,
+      pinnedTopRowData: findPinnedTopRows,
+      pinnedBottomRowData: findPinnedBottomRows,
+    });
+    window.__findApi = api;
+
+    // Mirrors the OpenGrid no-pinned regression grid: no pinned row options.
+    const noPinnedApi = agGrid.createGrid(document.getElementById('grid-no-pinned'), {
+      theme: agGrid.themeQuartz,
+      columnDefs: findNoPinnedColumns,
+      rowData: findRows,
+    });
+    window.__findApiNoPinned = noPinnedApi;
+    window.__refReady = true;
+  </script>
+</body>
+</html>

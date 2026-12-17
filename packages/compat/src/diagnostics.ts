@@ -39,30 +39,22 @@ export function emittedDiagnostics(): readonly string[] {
   return [...emitted];
 }
 
+function warnOnce(key: string, message: string): void {
+  if (isDev() && !emitted.has(key)) {
+    emitted.add(key);
+    console.warn(message);
+  }
+}
+
 export function emitOptionDiagnostic(name: string): void {
-  if (!isDev() || emitted.has(name)) return;
-  emitted.add(name);
-  console.warn(
-    `[opengrid/compat] grid option "${name}" is recognized but not implemented yet `
-    + `(mapped-pending). It is accepted without crashing; see docs/parity/options-ledger.md.`,
-  );
+  warnOnce(name, `[opengrid/compat] option "${name}" mapped-pending`);
 }
 
 export function emitApiDiagnostic(name: string): void {
-  if (!isDev() || emitted.has(`api:${name}`)) return;
-  emitted.add(`api:${name}`);
-  console.warn(
-    `[opengrid/compat] GridApi.${name}() is recognized but not implemented yet `
-    + `(mapped-pending); see docs/parity/api-ledger.md.`,
-  );
+  warnOnce(`api:${name}`, `[opengrid/compat] GridApi.${name}() mapped-pending`);
 }
 
 export function emitColDefDiagnostic(name: string, group: boolean): void {
   const key = `${group ? 'colGroupDef' : 'colDef'}:${name}`;
-  if (!isDev() || emitted.has(key)) return;
-  emitted.add(key);
-  console.warn(
-    `[opengrid/compat] column definition "${name}" is recognized but not implemented yet `
-    + `(mapped-pending). It is accepted without crashing; see docs/parity/options-ledger.md.`,
-  );
+  warnOnce(key, `[opengrid/compat] ${group ? 'colGroupDef' : 'colDef'} "${name}" mapped-pending`);
 }

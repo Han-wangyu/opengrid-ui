@@ -928,24 +928,24 @@
     {
       "name": "findSearchValue",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine provided search value; seeded in FindController and reactive via setGridOption (packages/compat/src/find/find-controller.ts)"
     },
     {
       "name": "findOptions",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine FindOptions: caseSensitive live; currentPageOnly/searchDetail accepted as no-ops until M9 (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "quickFilterText",
@@ -4789,13 +4789,13 @@
     {
       "name": "onFindChanged",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts)"
     },
     {
       "name": "onChartCreated",

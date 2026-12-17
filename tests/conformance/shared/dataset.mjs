@@ -38,3 +38,53 @@ export const keyboardColumns = Array.from({ length: 8 }, (_, col) => ({
   headerName: `C${col}`,
   width: 100,
 }));
+
+// Find conformance fixture. Deliberately includes overlap substrings ('aaaa'
+// contains 'aa' three times), mixed casing, numeric cells and pinned rows so
+// the differential spec exercises match counting, navigation and parts without
+// either side having to compute expected values itself.
+export const findColumns = [
+  { field: 'id', headerName: 'ID', width: 90 },
+  { field: 'word', headerName: 'Word', width: 160 },
+  { field: 'score', headerName: 'Score', width: 100 },
+  { field: 'note', headerName: 'Note', width: 200 },
+];
+
+export const findRows = [
+  { id: 'r1', word: 'Banana', score: 10, note: 'alpha beta' },
+  { id: 'r2', word: 'aaaa', score: 22, note: 'Alpha' },
+  { id: 'r3', word: 'Ada Lovelace', score: 5, note: 'pal' },
+  { id: 'r4', word: 'Baltic', score: 7, note: 'gamma' },
+  { id: 'r5', word: 'aaa', score: 3, note: 'AL' },
+  { id: 'r6', word: 'Alpha', score: 9, note: 'delta alpha' },
+];
+
+export const findPinnedTopRows = [
+  { id: 'pt1', word: 'match', score: 1, note: 'top row' },
+];
+
+export const findPinnedBottomRows = [
+  { id: 'pb1', word: 'match', score: 2, note: 'bottom row' },
+];
+
+// Both conformance pages attach this identical getFindText to the note column:
+// r3's note is excluded from matching on both grids, all other cells fall back
+// to the raw display value.
+export function findNoteText(params) {
+  if (params.data.id === 'r3') return null;
+  return params.value == null ? null : String(params.value);
+}
+
+// Column set for the no-pinned regression grid. The probe column renders the
+// live context tag through getFindText, so a context-only write followed by
+// findRefresh is observable purely through match counts on both sides.
+export const findNoPinnedColumns = [
+  { field: 'id', headerName: 'ID', width: 90 },
+  { field: 'word', headerName: 'Word', width: 160 },
+  {
+    field: 'ctxProbe',
+    headerName: 'Context',
+    width: 160,
+    getFindText: (params) => `ctx-${params.context?.tag ?? 'none'}`,
+  },
+];

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createGridWith } from './create-grid';
+import { createGridWith, runTeardowns } from './create-grid';
 import type { CompatGridBridge } from './react/compat-grid';
 import type { MountGrid, MountedRoot } from './react/mount-types';
 import type { CompatGridOptions } from './types';
@@ -229,5 +229,29 @@ describe('createGridWith', () => {
     expect(() => createGridWith(mount, {} as HTMLElement, { rowData: [] })).not.toThrow();
     expect(errorSpy).toHaveBeenCalledWith('[opengrid/compat] failed to mount grid', expect.any(Error));
     errorSpy.mockRestore();
+  });
+});
+
+describe('runTeardowns', () => {
+  it('isolates a throwing teardown so later teardowns still run and the list drains', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const first = vi.fn(() => { throw new Error('teardown boom'); });
+    const second = vi.fn();
+    const third = vi.fn();
+    const teardowns: Array<() => void> = [first, second, third];
+    expect(() => runTeardowns(teardowns)).not.toThrow();
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
+    expect(third).toHaveBeenCalledOnce();
+    expect(teardowns).toHaveLength(0);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[opengrid/compat] teardown failed',
+      expect.any(Error),
+    );
+    errorSpy.mockRestore();
+  });
+
+  it('treats an empty teardown list as a non-throwing no-op', () => {
+    expect(() => runTeardowns([])).not.toThrow();
   });
 });

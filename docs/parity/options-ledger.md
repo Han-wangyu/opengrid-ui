@@ -8,15 +8,18 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 9, mapped-pending 482, excluded 0; active-or-excluded coverage 1.83%.
+Total 491 — active 12, mapped-pending 479, excluded 0; active-or-excluded coverage 2.44%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `columnDefs` | active | M6 | — | GridProps.columns via toGridColumns (@opengrid-ui/compat) | — |
 | `context` | active | M6 | — | passthrough into compat callback params (getRowId/getRowHeight contexts) | — |
+| `findOptions` | active | M7 | FindModule | FindEngine FindOptions: caseSensitive live; currentPageOnly/searchDetail accepted as no-ops until M9 (packages/compat/src/find/find-engine.ts) | — |
+| `findSearchValue` | active | M7 | FindModule | FindEngine provided search value; seeded in FindController and reactive via setGridOption (packages/compat/src/find/find-controller.ts) | — |
 | `getRowHeight` | active | M6 | — | GridProps.getRowHeight with params wrapper | — |
 | `getRowId` | active | M6 | — | GridProps.getRowId with IGetRowIdParams wrapper | — |
 | `gridOptions` | active | M6 | — | createGrid(element, options) signature (@opengrid-ui/compat) | — |
+| `onFindChanged` | active | M7 | — | FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts) | — |
 | `pinnedBottomRowData` | active | M6 | PinnedRowModule | GridProps.pinnedBottomRows | — |
 | `pinnedTopRowData` | active | M6 | PinnedRowModule | GridProps.pinnedTopRows | — |
 | `rowData` | active | M6 | ClientSideRowModelModule | GridProps.rows (@opengrid-ui/core) | — |
@@ -119,8 +122,6 @@ Total 491 — active 9, mapped-pending 482, excluded 0; active-or-excluded cover
 | `fillHandleDirection` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `fillOperation` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `filterHandlers` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `findOptions` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findSearchValue` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `floatingFiltersHeight` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `focusGridInnerElement` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `formulaDataSource` | mapped-pending | M8 | FormulaModule | — | upstream module FormulaModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -279,7 +280,6 @@ Total 491 — active 9, mapped-pending 482, excluded 0; active-or-excluded cover
 | `onFilterModified` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `onFilterOpened` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onFilterUiChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onFindChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onFirstDataRendered` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onFloatingFilterUiChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onGridColumnsChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -506,12 +506,13 @@ Total 491 — active 9, mapped-pending 482, excluded 0; active-or-excluded cover
 
 ## ColDef
 
-Total 163 — active 8, mapped-pending 155, excluded 0; active-or-excluded coverage 4.91%.
+Total 163 — active 9, mapped-pending 154, excluded 0; active-or-excluded coverage 5.52%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `colId` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `field` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `getFindText` | active | M7 | FindModule | FindColumnModel.getText in buildFindModel, v37 GetFindTextParams param shape, null excludes the cell (packages/compat/src/find/find-model.ts) | — |
 | `headerName` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `maxWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `minWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
@@ -570,7 +571,6 @@ Total 163 — active 8, mapped-pending 155, excluded 0; active-or-excluded cover
 | `floatingFilter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `floatingFilterComponent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `floatingFilterComponentParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `getFindText` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getQuickFilterText` | mapped-pending | M7 | QuickFilterModule | — | upstream module QuickFilterModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `groupHierarchy` | mapped-pending | M8 | RowGroupingModule + PivotModule | — | upstream module RowGroupingModule + PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `groupRowEditable` | mapped-pending | M7 | RowGroupingEditModule | — | upstream module RowGroupingEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -725,7 +725,7 @@ Total 27 — active 0, mapped-pending 27, excluded 0; active-or-excluded coverag
 | `columnSizing` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnVisibility` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `filter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `find` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
+| `find` | mapped-pending | M9 | — | — | FindState {searchValue, activeMatch} serialization lands with GridState support in M9 |
 | `focusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `pagination` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `partialColumnState` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

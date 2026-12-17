@@ -1,10 +1,27 @@
 import type { GridHandle } from '@opengrid-ui/core';
 import { createGridApi, type ApiContext } from './api/grid-api';
+import { FindController, type EmitGridEvent } from './find/find-controller';
 import { assertNoExcludedOptions } from './options/normalize';
 import type { MountGrid, MountedRoot } from './react/mount-types';
 import type { CompatGridApi, CompatGridOptions, CompatRow } from './types';
 
 let gridSequence = 0;
+
+// Runs every teardown even when one throws: one failed resource release must
+// not strand the remaining teardowns or block handle null-out/unmount. Each
+// failure routes through console.error, and the drained list keeps no stale
+// closures after destroy.
+export function runTeardowns(teardowns: Array<() => void>): void {
+  while (teardowns.length > 0) {
+    const teardown = teardowns.shift();
+    if (!teardown) continue;
+    try {
+      teardown();
+    } catch (error) {
+      console.error('[opengrid/compat] teardown failed', error);
+    }
+  }
+}
 
 export function createGridWith<T = CompatRow>(
   mount: MountGrid,
@@ -17,6 +34,11 @@ export function createGridWith<T = CompatRow>(
   let handle: GridHandle<CompatRow> | null = null;
   let root: { unmount(): void } | null = null;
   let destroyed = false;
+  // The api-level emitter is created inside createGridApi; the register hook
+  // hands its dispatch function back so find events can reach api listeners.
+  let emitEvent: EmitGridEvent = () => false;
+  let findController: FindController<CompatRow> | null = null;
+  const teardowns: Array<() => void> = [];
 
   const context: ApiContext = {
     gridId: `og-compat-${gridSequence += 1}`,
@@ -25,13 +47,46 @@ export function createGridWith<T = CompatRow>(
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      // Drop find state (row references, listeners) before unmount; the null
+      // controller makes every api find* bridge resolve to the same optional
+      // no-op a missing bean gives upstream after gridPreDestroyed.
+      findController?.destroy();
+      findController = null;
+      // Release api-level infrastructure (the event emitter) so post-destroy
+      // dispatch is silent and listener closures do not retain grid data.
+      runTeardowns(teardowns);
       // Synchronous null-out: a renderer that defers ref cleanup until an
       // async unmount must not leave a stale GridHandle reachable from the api.
       handle = null;
       root?.unmount();
     },
+    registerEmitter: (emit: EmitGridEvent): void => {
+      emitEvent = emit;
+    },
+    registerTeardown: (fn: () => void): void => {
+      // A teardown registered after destroy cannot wait for the next destroy
+      // (there is none): release its resource immediately, with the same
+      // failure isolation the destroy-time run gets.
+      if (destroyed) {
+        runTeardowns([fn]);
+        return;
+      }
+      teardowns.push(fn);
+    },
+    find: {
+      engine: () => findController?.engine ?? null,
+      setGridOption: (name, value) => findController?.setGridOption(name, value),
+      updateGridOptions: (partial) => findController?.updateGridOptions(partial),
+      getGridOption: (name) => findController?.getGridOption(name),
+    },
   };
   const api = createGridApi(context);
+  findController = new FindController<CompatRow>({
+    options: options as CompatGridOptions<CompatRow>,
+    api,
+    emitEvent: (type, props) => emitEvent(type, props),
+    scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
+  });
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
       // A late ref(instance) after destroy must never resurrect the handle;
@@ -50,7 +105,7 @@ export function createGridWith<T = CompatRow>(
     if (destroyed) mounted.unmount();
   };
   try {
-    const mounted = mount(element, options as CompatGridOptions, bridge, guard, api);
+    const mounted = mount(element, options as CompatGridOptions, bridge, guard, api, findController);
     if (mounted && typeof (mounted as PromiseLike<MountedRoot | null>).then === 'function') {
       // Promise.resolve adopts any .then()-bearing object, including one whose
       // own .then returns undefined or that lacks .catch, and keeps failures in

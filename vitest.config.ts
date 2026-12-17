@@ -12,8 +12,13 @@ export default defineConfig({
   test: {
     include: ['packages/**/src/**/*.test.ts', 'scripts/**/*.test.mjs'],
     coverage: {
-      include: ['packages/*/src/engine/**/*.ts', 'packages/pro/src/query/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts'],
+      include: [
+        'packages/*/src/engine/**/*.ts',
+        'packages/pro/src/query/**/*.ts',
+        'packages/compat/src/find/**/*.ts',
+        'packages/compat/src/find/**/*.tsx',
+      ],
+      exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts', '**/find-types.ts'],
       thresholds: { lines: 90, functions: 90, statements: 90, branches: 90 },
     },
   },

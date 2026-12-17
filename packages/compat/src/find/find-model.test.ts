@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import type { CompatColDef, CompatGridApi, CompatRow } from '../types';
+import type { FindModel } from './find-types';
+import { isSameFindModel } from './find-match';
+import { buildFindModel } from './find-model';
+
+const api = {} as CompatGridApi;
+
+interface Row extends CompatRow {
+  id: string;
+  a?: string;
+  b?: string;
+}
+
+const sharedRows: Row[] = [{ id: '1', a: 'x' }];
+const sharedColumns = [{ colId: 'a', getText: (row: Row) => row.a }];
+const sharedEmpty: Row[] = [];
+
+function handModel(partial: Partial<FindModel<Row>> = {}): FindModel<Row> {
+  return {
+    columns: sharedColumns,
+    center: sharedRows,
+    pinnedTop: sharedEmpty,
+    pinnedBottom: sharedEmpty,
+    ...partial,
+  };
+}
+
+describe('buildFindModel', () => {
+  it('derives columns from row keys without a columnsRef when no columnDefs exist', () => {
+    const model = buildFindModel(
+      { rowData: [{ id: '1', a: 'alpha' }, { id: '2', b: 'beta' }] },
+      api,
+    );
+    expect(model.columns.map((column) => column.colId)).toEqual(['id', 'a', 'b']);
+    expect(model.columnsRef).toBeUndefined();
+  });
+
+  it('reuses one empty-array identity for absent containers across builds', () => {
+    const defs: CompatColDef[] = [{ field: 'a' }];
+    const first = buildFindModel({ columnDefs: defs }, api);
+    const second = buildFindModel({ columnDefs: defs }, api);
+    // Fresh [] literals per render would make isSameFindModel always false for
+    // grids without pinned rows, forcing a rebind and an extra findChanged.
+    expect(first.center).toBe(second.center);
+    expect(first.pinnedTop).toBe(second.pinnedTop);
+    expect(first.pinnedBottom).toBe(second.pinnedBottom);
+    expect(isSameFindModel(first, second)).toBe(true);
+  });
+
+  it('keeps the columnDefs array identity as columnsRef and flattens group children', () => {
+    const defs: CompatColDef[] = [
+      { colId: 'g', headerName: 'G', children: [{ field: 'a' }, { field: 'b' }] },
+      { colId: 'solo' },
+    ];
+    const model = buildFindModel({ columnDefs: defs }, api);
+    expect(model.columnsRef).toBe(defs);
+    expect(model.columns.map((column) => column.colId)).toEqual(['a', 'b', 'solo']);
+  });
+
+  it('falls back from colId to field to positional id and skips non-records', () => {
+    const defs = [
+      { field: 'a' },
+      { colId: 'explicit' },
+      null,
+      { children: [{ field: 'b' }, {}] },
+    ] as unknown as CompatColDef[];
+    const model = buildFindModel({ columnDefs: defs }, api);
+    expect(model.columns.map((column) => column.colId)).toEqual(['a', 'explicit', 'b', 'og-col-3-1']);
+  });
+
+  it('skips non-record rows when discovering columns from row data', () => {
+    const model = buildFindModel(
+      { rowData: [{ id: '1', a: 'alpha' }, null, 'plain', { id: '2', b: 'beta' }] as CompatRow[] },
+      api,
+    );
+    expect(model.columns.map((column) => column.colId)).toEqual(['id', 'a', 'b']);
+  });
+
+  it('builds a getFindText accessor that reports undefined without a field', () => {
+    const model = buildFindModel({ columnDefs: [{ colId: 'solo', getFindText: (p) => String(p.value) }] }, api);
+    const node = { data: { solo: 'x' }, rowIndex: 0, rowPinned: null };
+    expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
+  });
+
+  it('treats an empty children array as a leaf instead of an empty group', () => {
+    const defs = [{ colId: 'leaf', children: [] }] as unknown as CompatColDef[];
+    const model = buildFindModel({ columnDefs: defs }, api);
+    expect(model.columns.map((column) => column.colId)).toEqual(['leaf']);
+  });
+
+  it('allocates positional ids through three levels of nested groups', () => {
+    const defs = [{ children: [{ children: [{}] }] }] as unknown as CompatColDef[];
+    const model = buildFindModel({ columnDefs: defs }, api);
+    expect(model.columns.map((column) => column.colId)).toEqual(['og-col-0-0-0']);
+  });
+
+  it('exposes getValueFormatted as a null report and threads live context', () => {
+    let seen: unknown = 'initial';
+    const model = buildFindModel(
+      {
+        columnDefs: [{ field: 'a', getFindText: (p) => { seen = p.context; return p.getValueFormatted() ?? 'fallback'; } }],
+        context: { tenant: 't1' },
+      },
+      api,
+      () => ({ tenant: 't2' }),
+    );
+    const node = { data: { a: 'alpha' }, rowIndex: 0, rowPinned: null };
+    expect(model.columns[0]?.getText({ a: 'alpha' } as Row, node)).toBe('fallback');
+    expect(seen).toEqual({ tenant: 't2' });
+  });
+});
+
+describe('isSameFindModel', () => {
+  it('accepts identical references and rejects a replaced columnsRef even with equal colIds', () => {
+    const defs: CompatColDef[] = [{ field: 'a' }];
+    const first = handModel({ columnsRef: defs });
+    const sameRefs = handModel({ columnsRef: defs });
+    expect(isSameFindModel(first, sameRefs)).toBe(true);
+    const rebuilt = handModel({ columnsRef: [...defs] });
+    expect(isSameFindModel(first, rebuilt)).toBe(false);
+  });
+
+  it('reacts to container row identity and column shape changes', () => {
+    const first = handModel();
+    const sameRows = handModel();
+    expect(isSameFindModel(first, sameRows)).toBe(true);
+    const newRows = handModel({ center: [{ id: '1', a: 'x' }] });
+    expect(isSameFindModel(first, newRows)).toBe(false);
+    const extraColumn = handModel({
+      columns: [
+        { colId: 'a', getText: (row: Row) => row.a },
+        { colId: 'b', getText: (row: Row) => row.b },
+      ],
+    });
+    expect(isSameFindModel(first, extraColumn)).toBe(false);
+  });
+});
+
+describe('buildFindModel column walk safety', () => {
+  it('throws on a cyclic children graph', () => {
+    const cyclic: CompatColDef[] = [];
+    cyclic.push({ colId: 'root', children: cyclic });
+    expect(() => buildFindModel({ columnDefs: cyclic }, api)).toThrow(/circular/);
+  });
+
+  it('allows a shared subtree (diamond DAG) across sibling branches', () => {
+    const shared: CompatColDef = { field: 'shared' };
+    const defs: CompatColDef[] = [
+      { colId: 'g1', children: [shared] },
+      { colId: 'g2', children: [shared, { field: 'own' }] },
+    ];
+    const model = buildFindModel({ columnDefs: defs }, api);
+    expect(model.columns.map((column) => column.colId)).toEqual(['shared', 'shared', 'own']);
+  });
+});

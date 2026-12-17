@@ -587,13 +587,13 @@
     {
       "name": "getFindText",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindColumnModel.getText in buildFindModel, v37 GetFindTextParams param shape, null excludes the cell (packages/compat/src/find/find-model.ts)"
     },
     {
       "name": "headerComponent",

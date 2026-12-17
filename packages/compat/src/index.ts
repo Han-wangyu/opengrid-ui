@@ -11,7 +11,17 @@ export function createGrid<T = CompatRow>(element: HTMLElement, options: CompatG
 export { defineOptions };
 
 export type {
-  CompatColDef, CompatGridApi, CompatGridOptions, CompatHeightParams, CompatRow, CompatRowIdParams,
+  CompatColDef, CompatGetFindTextParams, CompatGridApi, CompatGridOptions, CompatHeightParams,
+  CompatRow, CompatRowIdParams,
 } from './types';
+export type {
+  CompatFindChangedEvent,
+  CompatFindColumn,
+  CompatFindMatch,
+  CompatFindNode,
+  CompatFindOptions,
+  CompatFindPart,
+  CompatRowPinned,
+} from './find/find-types';
 export { emittedDiagnostics, resetDiagnostics } from './diagnostics';
 export { manifest } from './manifest';

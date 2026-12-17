@@ -6,7 +6,7 @@ Status legend and methodology: [GAP-AUDIT.md](../GAP-AUDIT.md) and [ADR 0057](..
 
 ## GridApi
 
-Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded coverage 2.57%.
+Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded coverage 6.99%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
@@ -14,9 +14,21 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `destroy` | active | M6 | — | root.unmount via compat mount handle | — |
 | `dispatchEvent` | active | M6 | — | EventTarget delegation on the compat GridApi proxy (@opengrid-ui/compat) | — |
 | `ensureIndexVisible` | active | M6 | ScrollApiModule | GridHandle.scrollToRow (@opengrid-ui/core) | — |
+| `findClearActive` | active | M7 | FindModule | FindEngine.clearActive() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
+| `findGetActiveMatch` | active | M7 | FindModule | FindEngine.activeMatch via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
+| `findGetNumMatches` | active | M7 | FindModule | FindEngine.getNumMatches(params) via find bridge, ?? 0 when unbound (packages/compat/src/find/find-engine.ts) | — |
+| `findGetParts` | active | M7 | FindModule | FindEngine.getParts(params) via find bridge, ?? [] when unbound (packages/compat/src/find/find-engine.ts) | — |
+| `findGetTotalMatches` | active | M7 | FindModule | FindEngine.totalMatches via find bridge, ?? 0 when unbound (packages/compat/src/find/find-engine.ts) | — |
+| `findGoTo` | active | M7 | FindModule | FindEngine.goTo(match, force) via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
+| `findNext` | active | M7 | FindModule | FindEngine.next() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
+| `findPrevious` | active | M7 | FindModule | FindEngine.previous() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
+| `findRefresh` | active | M7 | FindModule | FindEngine.refresh(true) via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
 | `getGridId` | active | M6 | — | generated og-compat-* grid id | — |
+| `getGridOption` | active | M7 | — | FindController live option snapshot read on compat GridApi (packages/compat/src/find/find-controller.ts) | — |
 | `isDestroyed` | active | M6 | — | internal destroyed flag | — |
 | `removeEventListener` | active | M6 | EventApiModule | EventTarget delegation on the compat GridApi proxy (@opengrid-ui/compat) | — |
+| `setGridOption` | active | M7 | — | FindController.setGridOption live option mutation with find reactions (packages/compat/src/find/find-controller.ts) | — |
+| `updateGridOptions` | active | M7 | — | FindController.updateGridOptions flat partial application (packages/compat/src/find/find-controller.ts) | — |
 | `addAggFuncs` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `addCellRange` | mapped-pending | M7 | CellSelectionModule | — | upstream module CellSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `addDetailGridInfo` | mapped-pending | M9 | MasterDetailModule | — | upstream module MasterDetailModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
@@ -65,15 +77,6 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `exportDataAsExcel` | mapped-pending | M10 | ExcelExportModule | — | upstream module ExcelExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `exportDataAsPdf` | mapped-pending | M10 | PdfExportModule | — | upstream module PdfExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `exportMultipleSheetsAsExcel` | mapped-pending | M10 | ExcelExportModule | — | upstream module ExcelExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
-| `findClearActive` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findGetActiveMatch` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findGetNumMatches` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findGetParts` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findGetTotalMatches` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findGoTo` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findNext` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findPrevious` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `findRefresh` | mapped-pending | M7 | FindModule | — | upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `flashCells` | mapped-pending | M7 | HighlightChangesModule | — | upstream module HighlightChangesModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `flushAllAnimationFrames` | mapped-pending | M7 | RenderApiModule | — | upstream module RenderApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `flushAsyncTransactions` | mapped-pending | M7 | ClientSideRowModelApiModule | — | upstream module ClientSideRowModelApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -131,7 +134,6 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `getFirstDisplayedRowIndex` | mapped-pending | M7 | RowApiModule | — | upstream module RowApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getFocusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `getGridElement` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `getGridOption` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `getHorizontalPixelRange` | mapped-pending | M7 | ScrollApiModule | — | upstream module ScrollApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getInfiniteRowCount` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `getLastDisplayedRowIndex` | mapped-pending | M7 | RowApiModule | — | upstream module RowApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -251,7 +253,6 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `setFocusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setFocusedHeader` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setGridAriaProperty` | mapped-pending | M7 | RenderApiModule | — | upstream module RenderApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `setGridOption` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `setNodesSelected` | mapped-pending | M7 | RowSelectionModule | — | upstream module RowSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `setNote` | mapped-pending | M10 | NotesModule | — | upstream module NotesModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `setPivotColumns` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -280,6 +281,5 @@ Total 272 — active 7, mapped-pending 265, excluded 0; active-or-excluded cover
 | `tabToPreviousCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `undoCellEditing` | mapped-pending | M7 | UndoRedoEditModule | — | upstream module UndoRedoEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `updateChart` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
-| `updateGridOptions` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `validateEdit` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 

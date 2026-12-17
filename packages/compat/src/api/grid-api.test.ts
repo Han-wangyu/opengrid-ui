@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createGridApi, type ApiContext } from './grid-api';
+import { createGridApi, type ApiContext, type FindApiBridge } from './grid-api';
 import { resetDiagnostics } from '../diagnostics';
-import { KNOWN_API_METHODS } from '../manifest';
+import { ACTIVE_API_METHODS, KNOWN_API_METHODS } from '../manifest';
 
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
@@ -43,6 +43,93 @@ describe('createGridApi', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('delivers registered grid events with their carrier props', () => {
+    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
+    const context: ApiContext = {
+      ...contextWith(null),
+      registerEmitter: (registered) => { emit = registered; },
+    };
+    const api = createGridApi(context);
+    const listener = vi.fn();
+    api.addEventListener?.('findChanged', listener);
+    expect(emit).toBeDefined();
+    const delivered = emit?.('findChanged', {
+      type: 'findChanged',
+      findSearchValue: 'al',
+      totalMatches: 3,
+      activeMatch: { numOverall: 1 },
+    }) as boolean;
+    expect(delivered).toBe(true);
+    const event = listener.mock.calls[0]?.[0] as Event & Record<string, unknown>;
+    expect(event.type).toBe('findChanged');
+    expect(event.findSearchValue).toBe('al');
+    expect(event.totalMatches).toBe(3);
+    expect(event.activeMatch).toEqual({ numOverall: 1 });
+  });
+
+  it('releases the emitter on teardown and stays silent afterwards', () => {
+    const teardowns: Array<() => void> = [];
+    let destroyed = false;
+    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
+    const context: ApiContext = {
+      gridId: 'grid-teardown',
+      getHandle: () => null,
+      isDestroyed: () => destroyed,
+      destroy: () => {
+        destroyed = true;
+        for (const teardown of teardowns) teardown();
+      },
+      registerEmitter: (registered) => { emit = registered; },
+      registerTeardown: (fn) => teardowns.push(fn),
+    };
+    const api = createGridApi(context);
+    const listener = vi.fn();
+    api.addEventListener?.('findChanged', listener);
+    const event = new Event('findChanged');
+    api.dispatchEvent?.(event);
+    expect(listener).toHaveBeenCalledTimes(1);
+    api.destroy?.();
+    // Direct dispatch becomes a silent no-op, late listeners are ignored, and
+    // the registered emitter refuses to deliver into the released target.
+    expect(api.dispatchEvent?.(event)).toBe(false);
+    api.addEventListener?.('findChanged', vi.fn());
+    expect(emit?.('findChanged', { type: 'findChanged' })).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('silences later listeners when an earlier listener destroys the grid mid-dispatch', () => {
+    const api = createGridApi(contextWith(null));
+    const secondListener = vi.fn();
+    const firstListener = vi.fn(() => api.destroy?.());
+    api.addEventListener?.('findChanged', firstListener);
+    api.addEventListener?.('findChanged', secondListener);
+    api.dispatchEvent?.(new Event('findChanged'));
+    expect(firstListener).toHaveBeenCalledOnce();
+    // DOM dispatch would otherwise continue into secondListener on the same
+    // stack; the guard wrapper sees the destroyed grid and drops the call.
+    expect(secondListener).not.toHaveBeenCalled();
+  });
+
+  it('stays silent when the emitter teardown runs immediately on a destroyed context', () => {
+    let destroyed = true;
+    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
+    const context: ApiContext = {
+      gridId: 'grid-late-teardown',
+      getHandle: () => null,
+      isDestroyed: () => destroyed,
+      // Mirrors create-grid: a late registration on a dead grid runs at once.
+      destroy: () => { destroyed = true; },
+      registerEmitter: (registered) => { emit = registered; },
+      registerTeardown: (fn) => { if (destroyed) fn(); },
+    };
+    const api = createGridApi(context);
+    const listener = vi.fn();
+    api.addEventListener?.('findChanged', listener);
+    expect(api.dispatchEvent?.(new Event('findChanged'))).toBe(false);
+    expect(emit?.('findChanged', { type: 'findChanged' })).toBe(false);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('returns documented empty results for mapped-pending reads', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null));
@@ -62,12 +149,71 @@ describe('createGridApi', () => {
     expect(api.paginationGetRowCount?.()).toBeUndefined();
     expect(api.paginationGetTotalPages?.()).toBeUndefined();
     expect(api.paginationIsLastPageFound?.()).toBe(false);
-    expect(api.findGetActiveMatch?.()).toBeUndefined();
-    expect(api.findGetNumMatches?.()).toBeUndefined();
-    expect(api.findGetParts?.()).toBeUndefined();
-    expect(api.findGetTotalMatches?.()).toBeUndefined();
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('returns active find empty results without a find bridge and stays silent', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const api = createGridApi(contextWith(null)) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    expect(api.findGetActiveMatch?.()).toBeUndefined();
+    expect(api.findGetTotalMatches?.()).toBe(0);
+    expect(api.findGetNumMatches?.({ node: {}, column: null })).toBe(0);
+    expect(api.findGetParts?.({ node: {}, column: null, value: '' })).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('delegates find navigation and option calls to the find bridge', () => {
+    const engine = {
+      next: vi.fn(),
+      previous: vi.fn(),
+      goTo: vi.fn(),
+      clearActive: vi.fn(),
+      refresh: vi.fn(),
+      totalMatches: 7,
+      activeMatch: { numOverall: 3 },
+      getNumMatches: vi.fn(() => 2),
+      getParts: vi.fn(() => [{ value: 'x' }]),
+    };
+    const bridge = {
+      engine: vi.fn(() => engine),
+      setGridOption: vi.fn(),
+      updateGridOptions: vi.fn(),
+      getGridOption: vi.fn(() => 'live'),
+    };
+    const context: ApiContext = { ...contextWith(null), find: bridge as unknown as FindApiBridge };
+    const api = createGridApi(context) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    api.findNext?.();
+    api.findPrevious?.();
+    api.findGoTo?.(4, true);
+    api.findClearActive?.();
+    api.findRefresh?.();
+    expect(engine.next).toHaveBeenCalledOnce();
+    expect(engine.previous).toHaveBeenCalledOnce();
+    expect(engine.goTo).toHaveBeenCalledWith(4, true);
+    expect(engine.clearActive).toHaveBeenCalledOnce();
+    expect(engine.refresh).toHaveBeenCalledWith(true);
+    expect(api.findGetTotalMatches?.()).toBe(7);
+    expect(api.findGetActiveMatch?.()).toEqual({ numOverall: 3 });
+    expect(api.findGetNumMatches?.({ node: {}, column: null })).toBe(2);
+    expect(api.findGetParts?.({ node: {}, column: null, value: 'v' })).toEqual([{ value: 'x' }]);
+    api.setGridOption?.('findSearchValue', 'a');
+    api.updateGridOptions?.({ rowData: [] });
+    expect(bridge.setGridOption).toHaveBeenCalledWith('findSearchValue', 'a');
+    expect(bridge.updateGridOptions).toHaveBeenCalledWith({ rowData: [] });
+    expect(api.getGridOption?.('rowData')).toBe('live');
+    // Non-number goTo arguments must never reach the engine.
+    api.findGoTo?.('3', true);
+    expect(engine.goTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects malformed find cell params at the api boundary', () => {
+    const engine = { getNumMatches: vi.fn(), getParts: vi.fn() };
+    const context: ApiContext = { ...contextWith(null), find: { engine: () => engine } as never };
+    const api = createGridApi(context) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    expect(() => api.findGetNumMatches?.(null)).toThrow(/findGetNumMatches/);
+    expect(() => api.findGetParts?.({ node: {} })).toThrow(/findGetParts/);
   });
 
   it('rejects mapped-pending writes instead of pretending success', () => {
@@ -187,6 +333,9 @@ describe('createGridApi', () => {
 
     const booleanSegment = /Is[A-Z]/;
     for (const name of embedded) {
+      // Active find reads have their own concrete empty-result contract and
+      // never enter the mapped-pending handler path.
+      if (ACTIVE_API_METHODS.has(name)) continue;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
       const result = api[name]?.();

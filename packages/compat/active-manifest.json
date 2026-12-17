@@ -4,8 +4,11 @@
   "gridOptions": [
     "columnDefs",
     "context",
+    "findOptions",
+    "findSearchValue",
     "getRowHeight",
     "getRowId",
+    "onFindChanged",
     "pinnedBottomRowData",
     "pinnedTopRowData",
     "rowData",
@@ -14,6 +17,7 @@
   "colDef": [
     "colId",
     "field",
+    "getFindText",
     "headerName",
     "maxWidth",
     "minWidth",
@@ -30,9 +34,21 @@
     "destroy",
     "dispatchEvent",
     "ensureIndexVisible",
+    "findClearActive",
+    "findGetActiveMatch",
+    "findGetNumMatches",
+    "findGetParts",
+    "findGetTotalMatches",
+    "findGoTo",
+    "findNext",
+    "findPrevious",
+    "findRefresh",
     "getGridId",
+    "getGridOption",
     "isDestroyed",
-    "removeEventListener"
+    "removeEventListener",
+    "setGridOption",
+    "updateGridOptions"
   ],
   "gridApiKnown": [
     "addAggFuncs",

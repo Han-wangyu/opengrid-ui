@@ -48,35 +48,35 @@
     {
       "name": "getGridOption",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindController live option snapshot read on compat GridApi (packages/compat/src/find/find-controller.ts)"
     },
     {
       "name": "setGridOption",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindController.setGridOption live option mutation with find reactions (packages/compat/src/find/find-controller.ts)"
     },
     {
       "name": "updateGridOptions",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindController.updateGridOptions flat partial application (packages/compat/src/find/find-controller.ts)"
     },
     {
       "name": "isModuleRegistered",
@@ -1522,101 +1522,101 @@
     {
       "name": "findNext",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.next() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findPrevious",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.previous() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findGetTotalMatches",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.totalMatches via find bridge, ?? 0 when unbound (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findGoTo",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.goTo(match, force) via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findClearActive",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.clearActive() via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findGetActiveMatch",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.activeMatch via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findGetNumMatches",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.getNumMatches(params) via find bridge, ?? 0 when unbound (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findGetParts",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.getParts(params) via find bridge, ?? [] when unbound (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "findRefresh",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`FindModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module FindModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "FindEngine.refresh(true) via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts)"
     },
     {
       "name": "getNote",

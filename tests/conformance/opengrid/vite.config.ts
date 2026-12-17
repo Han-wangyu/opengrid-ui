@@ -17,6 +17,7 @@ export default defineConfig({
       '@opengrid-ui/core': dist('core'),
       '@opengrid-ui/pro': dist('pro'),
       '@opengrid-ui/plugin-pivot': dist('plugin-pivot'),
+      '@opengrid-ui/compat': dist('compat'),
     },
   },
   build: {

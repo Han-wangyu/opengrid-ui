@@ -2,6 +2,9 @@ import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
 import { emitColDefDiagnostic, emitOptionDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
+import { isRecord } from '../guards';
+import { withFindHighlight } from '../find/find-cell';
+import type { FindEngine } from '../find/find-engine';
 import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '../manifest';
 import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
 import { columnsFromRows, toGridColumns } from './columns';
@@ -16,31 +19,27 @@ const COL_DEF_CARRIERS = [
   'selectionColumnDef',
 ] as const;
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function assertNoExcludedColDef(def: CompatColDef, seen: WeakSet<object> = new WeakSet()): void {
   // Fail at the synchronous createGrid boundary with a wrapped message rather
   // than a raw Object.keys(null) TypeError deep inside option processing.
-  if (!isPlainRecord(def)) {
+  if (!isRecord(def)) {
     throw new Error('[opengrid/compat] column definition must be a plain object');
   }
   // Ancestor stack, symmetric with columns.ts: true cycles fail with the same
   // wrapped message the renderer would raise; shared sibling subtrees are
   // allowed because the frame is removed on unwind.
   if (seen.has(def)) {
-    throw new Error('[opengrid/compat] circular column definition detected in column group "children"');
+    throw new Error('[opengrid/compat] circular column definition in "children"');
   }
   seen.add(def);
   try {
     for (const name of Object.keys(def)) {
       if (name !== 'children' && isExcludedKey(name)) {
-        throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded (ADR 0056/0057)`);
+        throw new Error(`[opengrid/compat] column definition "${name}" is categorically excluded`);
       }
     }
     if (def.children !== undefined && !Array.isArray(def.children)) {
-      throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
+      throw new Error('[opengrid/compat] "children" must be an array');
     }
     if (Array.isArray(def.children)) for (const child of def.children) assertNoExcludedColDef(child, seen);
   } finally {
@@ -50,7 +49,7 @@ function assertNoExcludedColDef(def: CompatColDef, seen: WeakSet<object> = new W
 
 function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
   if (defs !== undefined && !Array.isArray(defs)) {
-    throw new Error('[opengrid/compat] "columnDefs" must be an array of column definitions');
+    throw new Error('[opengrid/compat] "columnDefs" must be an array');
   }
   // One guard per root: cyclic nodes inside a tree stop the recursion, while a
   // def object legitimately reused across separate roots is still fully walked.
@@ -60,19 +59,19 @@ function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): voi
 export function assertNoExcludedOptions<T>(options: CompatGridOptions<T>): void {
   for (const name of Object.keys(options)) {
     if (isExcludedKey(name)) {
-      throw new Error(`[opengrid/compat] option "${name}" is categorically excluded (ADR 0056/0057)`);
+      throw new Error(`[opengrid/compat] option "${name}" is categorically excluded`);
     }
   }
   assertNoExcludedColDefs(options.columnDefs);
   for (const carrier of COL_DEF_CARRIERS) {
     const def = options[carrier];
-    if (isPlainRecord(def)) assertNoExcludedColDef(def as CompatColDef);
+    if (isRecord(def)) assertNoExcludedColDef(def as CompatColDef);
   }
   // columnTypes is a Record<string, ColTypeDef>: every named type is itself a
   // column-def-shaped object that needs the same enforcement.
-  if (isPlainRecord(options.columnTypes)) {
+  if (isRecord(options.columnTypes)) {
     for (const typeDef of Object.values(options.columnTypes)) {
-      if (isPlainRecord(typeDef)) assertNoExcludedColDef(typeDef as CompatColDef);
+      if (isRecord(typeDef)) assertNoExcludedColDef(typeDef as CompatColDef);
     }
   }
 }
@@ -86,7 +85,7 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
       // Diagnostics must never throw on malformed input; skip non-records and
       // ancestor cycles. Unwind the frame so a subtree shared by siblings is
       // diagnosed on every branch (the emitted-key set still dedupes).
-      if (!isPlainRecord(def) || seen.has(def)) continue;
+      if (!isRecord(def) || seen.has(def)) continue;
       seen.add(def);
       try {
         // Mirror columns.ts: an empty children array renders as a leaf column,
@@ -130,13 +129,18 @@ function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: 
   });
 }
 
-export function normalizeOptions(options: CompatGridOptions, api: CompatGridApi): GridProps<CompatRow> {
+export function normalizeOptions(
+  options: CompatGridOptions,
+  api: CompatGridApi,
+  engine: FindEngine | null = null,
+): GridProps<CompatRow> {
   reportPending(options);
 
   const rows = options.rowData ?? [];
-  const columns: GridColumn<CompatRow>[] = options.columnDefs?.length
+  const baseColumns: GridColumn<CompatRow>[] = options.columnDefs?.length
     ? toGridColumns(options.columnDefs)
     : columnsFromRows(rows);
+  const columns = engine ? withFindHighlight(baseColumns, engine) : baseColumns;
 
   const props: GridProps<CompatRow> = {
     rows,

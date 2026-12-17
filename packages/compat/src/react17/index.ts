@@ -16,5 +16,14 @@ export { defineOptions };
 export { emittedDiagnostics, resetDiagnostics } from '../diagnostics';
 export { manifest } from '../manifest';
 export type {
-  CompatColDef, CompatGridApi, CompatGridOptions, CompatHeightParams, CompatRow, CompatRowIdParams,
+  CompatColDef, CompatGetFindTextParams, CompatGridApi, CompatGridOptions, CompatHeightParams, CompatRow, CompatRowIdParams,
 } from '../types';
+export type {
+  CompatFindChangedEvent,
+  CompatFindColumn,
+  CompatFindMatch,
+  CompatFindNode,
+  CompatFindOptions,
+  CompatFindPart,
+  CompatRowPinned,
+} from '../find/find-types';

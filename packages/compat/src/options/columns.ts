@@ -1,9 +1,6 @@
 import type { GridColumn } from '@opengrid-ui/core';
+import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   if (pinned === true) return 'left';
@@ -29,7 +26,7 @@ export function toGridColumn(
   // sibling branches (a diamond DAG) re-enters after the first branch unwinds,
   // while a true ancestor cycle stays present and fails loudly.
   if (seen.has(def)) {
-    throw new Error('[opengrid/compat] circular column definition detected in column group "children"');
+    throw new Error('[opengrid/compat] circular column definition in "children"');
   }
   seen.add(def);
   try {
@@ -37,7 +34,7 @@ export function toGridColumn(
     const header = def.headerName ?? def.field ?? id;
     const children = def.children;
     if (children !== undefined && !Array.isArray(children)) {
-      throw new Error('[opengrid/compat] column group "children" must be an array of column definitions');
+      throw new Error('[opengrid/compat] "children" must be an array');
     }
     if (Array.isArray(children) && children.length > 0) {
       const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;

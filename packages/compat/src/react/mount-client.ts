@@ -20,7 +20,7 @@ const createRoot = createRootImpl as (container: Element | DocumentFragment) => 
 // Synchronous on purpose: createRoot/render commit on the current turn, so a
 // caller doing create -> destroy -> create on the same element never has a
 // late microtask unmount the second grid.
-export const mountClientGrid: ClientMountGrid = (element, options, bridge, guard, api) => {
+export const mountClientGrid: ClientMountGrid = (element, options, bridge, guard, api, find) => {
   if (guard.isDestroyed()) return null;
   const root = createRoot(element);
   if (guard.isDestroyed()) {
@@ -31,7 +31,7 @@ export const mountClientGrid: ClientMountGrid = (element, options, bridge, guard
   // otherwise the container keeps a half-initialized fiber and a later
   // createRoot on the same element hits React's double-root warning.
   try {
-    root.render(React.createElement(CompatGrid, { options, bridge, api }));
+    root.render(React.createElement(CompatGrid, { options, bridge, api, find }));
   } catch (error) {
     // A cleanup failure must not mask the render failure that triggered it.
     try {

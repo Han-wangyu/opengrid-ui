@@ -1,4 +1,12 @@
-export type CompatRow = Record<string, unknown>;
+import type {
+  CompatFindChangedEvent,
+  CompatFindColumn,
+  CompatFindNode,
+  CompatFindOptions,
+} from './find/find-types';
+import type { CompatRow } from './row';
+
+export type { CompatRow } from './row';
 
 // Mirrors AG Grid 37 GetRowIdParams (AgGridCommon + data/level/rowPinned/
 // parentKeys); the legacy pre-v31 `parent` field is intentionally absent.
@@ -18,6 +26,19 @@ export interface CompatHeightParams<T = CompatRow> {
   context: unknown;
 }
 
+// Mirrors AG Grid 37 GetFindTextParams: AgGridCommon plus the GetTextParams
+// value/node/data triple and the column-specific getValueFormatted accessor.
+export interface CompatGetFindTextParams<T = CompatRow> {
+  value: unknown;
+  node: CompatFindNode<T>;
+  data: T;
+  column: CompatFindColumn | null;
+  colDef: CompatColDef | null;
+  getValueFormatted: () => string | null;
+  api: unknown;
+  context: unknown;
+}
+
 export interface CompatColDef {
   colId?: string;
   field?: string;
@@ -30,6 +51,8 @@ export interface CompatColDef {
   // null and undefined both mean unpinned at runtime.
   pinned?: boolean | 'left' | 'right' | null;
   children?: readonly CompatColDef[];
+  // Returning null excludes the cell from find matching, mirroring v37.
+  getFindText?: (params: CompatGetFindTextParams) => string | null;
   [key: string]: unknown;
 }
 
@@ -41,6 +64,9 @@ export interface CompatGridOptions<T = CompatRow> {
   getRowHeight?: (params: CompatHeightParams<T>) => number | null | undefined;
   pinnedTopRowData?: readonly T[];
   pinnedBottomRowData?: readonly T[];
+  findSearchValue?: string;
+  findOptions?: CompatFindOptions;
+  onFindChanged?: (event: CompatFindChangedEvent<T>) => void;
   [key: string]: unknown;
 }
 
