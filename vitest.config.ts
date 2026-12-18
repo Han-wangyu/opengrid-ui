@@ -19,6 +19,7 @@ export default defineConfig({
         'packages/compat/src/find/**/*.ts',
         'packages/compat/src/find/**/*.tsx',
         'packages/compat/src/row-numbers/**/*.ts',
+        'packages/compat/src/batch/**/*.ts',
       ],
       exclude: ['**/*.test.ts', '**/protocol.ts', '**/contract.ts', '**/find-types.ts'],
       thresholds: { lines: 90, functions: 90, statements: 90, branches: 90 },

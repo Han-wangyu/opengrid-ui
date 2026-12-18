@@ -3,7 +3,7 @@ import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
 import { assertNoExcludedOptions } from '../options/normalize';
-import type { CompatGridApi, CompatGridOptions } from '../types';
+import type { CompatGridApi, CompatGridOptions, EmitGridEvent } from '../types';
 import type { CompatRow } from '../row';
 import { FindEngine } from './find-engine';
 import { buildFindModel } from './find-model';
@@ -12,8 +12,6 @@ import type {
   CompatFindChangedEvent,
   FindModel,
 } from './find-types';
-
-export type EmitGridEvent = (type: string, props: Record<string, unknown>) => boolean;
 
 // Options whose v37 reactions rebuild the row/column/pinned models and reach
 // FindService through modelUpdated/displayedColumnsChanged/pinnedRowDataChanged.

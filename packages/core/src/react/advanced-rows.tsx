@@ -4,7 +4,7 @@ import type { ColumnBox } from '../engine/geometry';
 import { offsetsFor } from '../engine/row-layout';
 import { sheetRowOrder } from '../engine/sheet-rows';
 import type { SheetRowOrder } from '../engine/sheet-rows';
-import type { GridColumn, GridProps, GridRowTree } from './types';
+import type { GridColumn, GridProps, GridRowTree, PinnedRowsBatch } from './types';
 
 interface GridNode<T> {
   id: Key;
@@ -79,25 +79,37 @@ export function TreeControls({ tree: { depth, branch }, labels }: {
   </>;
 }
 
-export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId }: {
+export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId, batch }: {
   rows: readonly T[]; side: 'top' | 'bottom'; loadIndex: number; height: number;
   boxes: readonly ColumnBox[]; columns: ReadonlyMap<string, GridColumn<T>>;
   getId(row: T, index: number): Key;
+  batch?: PinnedRowsBatch<T> | undefined;
 }) {
   if (!rows.length) return null;
   return <div className={`og-rows-pinned og-rows-${side}`} role="rowgroup">
     {rows.map((row, index) => {
       const id = getId(row, index);
       return <div key={id} className="og-row-pinned" data-og-pinned-row={side}
-        role="row" aria-rowindex={loadIndex + index} style={{ height }}>
+        role="row" aria-rowindex={loadIndex + index} data-og-pinned-row-index={index} style={{ height }}>
         {boxes.map(box => {
           const column = columns.get(box.id);
+          const pending = batch?.pendingOf(id, box.id, side);
+          const editing = batch?.editing?.rowId === id
+            && batch.editing.columnId === box.id && batch.editing.rowPinned === side;
           return <div key={box.id}
-            className={['og-cell', column?.cellClass].filter(Boolean).join(' ')}
+            className={['og-cell', column?.cellClass, pending !== undefined && 'og-cell-batch-edit'].filter(Boolean).join(' ')}
             role={column?.cellRole ?? 'gridcell'} aria-colindex={box.index + 1}
             data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined}
-            data-og-align={column?.align} style={{ left: box.start, width: box.width }}>
-            {column?.value?.(row, index, id)}
+            data-og-batch-edit={pending !== undefined ? '' : undefined}
+            data-og-align={column?.align} style={{ left: box.start, width: box.width }}
+            {...(batch && {
+              onDoubleClick: () => {
+                batch.openEditor({ row, rowId: id, rowIndex: index, rowPinned: side, columnId: box.id });
+              },
+            })}
+          >
+            {editing ? batch?.renderEditor()
+              : pending !== undefined ? pending : column?.value?.(row, index, id)}
           </div>;
         })}
       </div>;

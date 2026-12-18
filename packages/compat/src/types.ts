@@ -4,9 +4,17 @@ import type {
   CompatFindNode,
   CompatFindOptions,
 } from './find/find-types';
+import type {
+  CompatBatchEditingStartedEvent,
+  CompatBatchEditingStoppedEvent,
+} from './batch/batch-types';
 import type { CompatRow } from './row';
 
 export type { CompatRow } from './row';
+
+// Generic grid-event emitter shared by the feature controllers; kept here so
+// feature modules never need to import one another to name this contract.
+export type EmitGridEvent = (type: string, props: Record<string, unknown>) => boolean;
 
 // Mirrors AG Grid 37 GetRowIdParams (AgGridCommon + data/level/rowPinned/
 // parentKeys); the legacy pre-v31 `parent` field is intentionally absent.
@@ -39,6 +47,17 @@ export interface CompatGetFindTextParams<T = CompatRow> {
   context: unknown;
 }
 
+// Mirrors the ValueGetterParams subset the facade can supply: the v37 RowNode
+// and column beans do not exist compat-side, so node stays null like the other
+// dialect param shapes.
+export interface CompatValueGetterParams<T = CompatRow> {
+  data: T | undefined;
+  node: null;
+  colDef: CompatColDef;
+  api: unknown;
+  context: unknown;
+}
+
 export interface CompatColDef {
   colId?: string;
   field?: string;
@@ -51,9 +70,26 @@ export interface CompatColDef {
   // null and undefined both mean unpinned at runtime.
   pinned?: boolean | 'left' | 'right' | null;
   children?: readonly CompatColDef[];
+  // A getter overrides field-based display for the column, including the
+  // baseline value recorded by a staged batch edit.
+  valueGetter?: (params: CompatValueGetterParams) => unknown;
   // Returning null excludes the cell from find matching, mirroring v37.
   getFindText?: (params: CompatGetFindTextParams) => string | null;
+  // v37 editable accepts a static flag or a per-cell callback; the callback
+  // params omit node/column beans because the compat facade has neither.
+  editable?: boolean | ((params: CompatEditableParams) => boolean);
   [key: string]: unknown;
+}
+
+export interface CompatEditableParams {
+  data: CompatRow;
+  node: null;
+  colDef: CompatColDef;
+  columnId: string;
+  rowIndex: number;
+  rowPinned?: 'top' | 'bottom';
+  api: unknown;
+  context: unknown;
 }
 
 export interface CompatGridOptions<T = CompatRow> {
@@ -67,6 +103,8 @@ export interface CompatGridOptions<T = CompatRow> {
   findSearchValue?: string;
   findOptions?: CompatFindOptions;
   onFindChanged?: (event: CompatFindChangedEvent<T>) => void;
+  onBatchEditingStarted?: (event: CompatBatchEditingStartedEvent) => void;
+  onBatchEditingStopped?: (event: CompatBatchEditingStoppedEvent) => void;
   rowNumbers?: boolean | CompatRowNumbersOptions<T> | null;
   [key: string]: unknown;
 }

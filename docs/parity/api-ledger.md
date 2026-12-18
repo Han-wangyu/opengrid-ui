@@ -6,11 +6,13 @@ Status legend and methodology: [GAP-AUDIT.md](../GAP-AUDIT.md) and [ADR 0057](..
 
 ## GridApi
 
-Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded coverage 6.99%.
+Total 272 — active 25, mapped-pending 247, excluded 0; active-or-excluded coverage 9.19%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `addEventListener` | active | M6 | EventApiModule | EventTarget delegation on the compat GridApi proxy (@opengrid-ui/compat) | — |
+| `cancelBatchEdit` | active | M7 | BatchEditModule | BatchEditController.cancel() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts) | — |
+| `commitBatchEdit` | active | M7 | BatchEditModule | BatchEditController.commit() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts) | — |
 | `destroy` | active | M6 | — | root.unmount via compat mount handle | — |
 | `dispatchEvent` | active | M6 | — | EventTarget delegation on the compat GridApi proxy (@opengrid-ui/compat) | — |
 | `ensureIndexVisible` | active | M6 | ScrollApiModule | GridHandle.scrollToRow (@opengrid-ui/core) | — |
@@ -25,9 +27,13 @@ Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded cove
 | `findRefresh` | active | M7 | FindModule | FindEngine.refresh(true) via find bridge on compat GridApi (packages/compat/src/find/find-engine.ts) | — |
 | `getGridId` | active | M6 | — | generated og-compat-* grid id | — |
 | `getGridOption` | active | M7 | — | FindController live option snapshot read on compat GridApi (packages/compat/src/find/find-controller.ts) | — |
+| `isBatchEditing` | active | M7 | BatchEditModule | BatchEditController.isActive() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts) | — |
 | `isDestroyed` | active | M6 | — | internal destroyed flag | — |
 | `removeEventListener` | active | M6 | EventApiModule | EventTarget delegation on the compat GridApi proxy (@opengrid-ui/compat) | — |
 | `setGridOption` | active | M7 | — | FindController.setGridOption live option mutation with find reactions (packages/compat/src/find/find-controller.ts) | — |
+| `startBatchEdit` | active | M7 | BatchEditModule | BatchEditController.start() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts) | — |
+| `startEditingCell` | active | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | React batch handle startEditingCell({rowIndex, colKey, rowPinned?}) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts) | — |
+| `stopEditing` | active | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | React batch handle stopEditing(cancel) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts) | — |
 | `updateGridOptions` | active | M7 | — | FindController.updateGridOptions flat partial application (packages/compat/src/find/find-controller.ts) | — |
 | `addAggFuncs` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `addCellRange` | mapped-pending | M7 | CellSelectionModule | — | upstream module CellSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -46,7 +52,6 @@ Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded cove
 | `applyTransactionAsync` | mapped-pending | M7 | ClientSideRowModelApiModule | — | upstream module ClientSideRowModelApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `autoSizeAllColumns` | mapped-pending | M7 | ColumnAutoSizeModule | — | upstream module ColumnAutoSizeModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `autoSizeColumns` | mapped-pending | M7 | ColumnAutoSizeModule | — | upstream module ColumnAutoSizeModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `cancelBatchEdit` | mapped-pending | M7 | BatchEditModule | — | upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `clearAggFuncs` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `clearCellSelection` | mapped-pending | M7 | CellSelectionModule | — | upstream module CellSelectionModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `clearFocusedCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -54,7 +59,6 @@ Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded cove
 | `closeChartToolPanel` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `closeToolPanel` | mapped-pending | M7 | SideBarModule | — | upstream module SideBarModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `collapseAll` | mapped-pending | M7 | ClientSideRowModelApiModule + ServerSideRowModelApiModule | — | upstream module ClientSideRowModelApiModule + ServerSideRowModelApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `commitBatchEdit` | mapped-pending | M7 | BatchEditModule | — | upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `copySelectedRangeDown` | mapped-pending | M7 | ClipboardModule | — | upstream module ClipboardModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `copySelectedRangeToClipboard` | mapped-pending | M7 | ClipboardModule | — | upstream module ClipboardModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `copySelectedRowsToClipboard` | mapped-pending | M7 | ClipboardModule | — | upstream module ClipboardModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -177,7 +181,6 @@ Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded cove
 | `hidePopupMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `isAnimationFrameQueueEmpty` | mapped-pending | M7 | RenderApiModule | — | upstream module RenderApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `isAnyFilterPresent` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule + QuickFilterModule + ExternalFilterModule + AdvancedFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule + QuickFilterModule + ExternalFilterModule + AdvancedFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
-| `isBatchEditing` | mapped-pending | M7 | BatchEditModule | — | upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `isColumnFilterPresent` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + SetFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `isColumnHovered` | mapped-pending | M7 | ColumnHoverModule | — | upstream module ColumnHoverModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `isEditing` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -274,9 +277,6 @@ Total 272 — active 19, mapped-pending 253, excluded 0; active-or-excluded cove
 | `showLoadingOverlay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `showNoRowsOverlay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `sizeColumnsToFit` | mapped-pending | M7 | ColumnAutoSizeModule | — | upstream module ColumnAutoSizeModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `startBatchEdit` | mapped-pending | M7 | BatchEditModule | — | upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `startEditingCell` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `stopEditing` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `tabToNextCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `tabToPreviousCell` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `undoCellEditing` | mapped-pending | M7 | UndoRedoEditModule | — | upstream module UndoRedoEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |

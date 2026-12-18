@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FindModel } from './find-types';
+import type { FindTextModel } from './find-text';
 import {
   containerFor,
   containerOffset,
@@ -11,10 +11,9 @@ import {
   rebuildRowIndex,
   rowIndexOf,
   splitFindParts,
-} from './find-match';
-import type { CompatRow } from '../types';
+} from './find-text';
 
-interface Row extends CompatRow {
+interface Row {
   id: string;
 }
 
@@ -48,7 +47,7 @@ describe('containerFor and containerOffset pinned routing', () => {
 });
 
 describe('isSameFindModel shape guards', () => {
-  const base = (): FindModel<Row> => ({
+  const base = (): FindTextModel<Row> => ({
     columns: [{ colId: 'a', getText: () => null }],
     center: [{ id: '1' }],
     pinnedTop: [],

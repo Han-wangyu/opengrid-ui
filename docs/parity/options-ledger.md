@@ -8,7 +8,7 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 13, mapped-pending 478, excluded 0; active-or-excluded coverage 2.65%.
+Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded coverage 3.05%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
@@ -19,6 +19,8 @@ Total 491 — active 13, mapped-pending 478, excluded 0; active-or-excluded cove
 | `getRowHeight` | active | M6 | — | GridProps.getRowHeight with params wrapper | — |
 | `getRowId` | active | M6 | — | GridProps.getRowId with IGetRowIdParams wrapper | — |
 | `gridOptions` | active | M6 | — | createGrid(element, options) signature (@opengrid-ui/compat) | — |
+| `onBatchEditingStarted` | active | M7 | — | BatchEditController option-event token onBatchEditingStarted fired alongside the batchEditingStarted grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts) | — |
+| `onBatchEditingStopped` | active | M7 | — | BatchEditController option-event token onBatchEditingStopped fired alongside the batchEditingStopped grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts) | — |
 | `onFindChanged` | active | M7 | — | FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts) | — |
 | `pinnedBottomRowData` | active | M6 | PinnedRowModule | GridProps.pinnedBottomRows | — |
 | `pinnedTopRowData` | active | M6 | PinnedRowModule | GridProps.pinnedTopRows | — |
@@ -217,8 +219,6 @@ Total 491 — active 13, mapped-pending 478, excluded 0; active-or-excluded cove
 | `notesDataSource` | mapped-pending | M10 | NotesModule | — | upstream module NotesModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `onAdvancedFilterBuilderVisibleChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onAsyncTransactionsFlushed` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onBatchEditingStarted` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onBatchEditingStopped` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onBodyScroll` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onBodyScrollEnd` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onBulkEditingStarted` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -506,7 +506,7 @@ Total 491 — active 13, mapped-pending 478, excluded 0; active-or-excluded cove
 
 ## ColDef
 
-Total 163 — active 9, mapped-pending 154, excluded 0; active-or-excluded coverage 5.52%.
+Total 163 — active 10, mapped-pending 153, excluded 0; active-or-excluded coverage 6.13%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
@@ -518,6 +518,7 @@ Total 163 — active 9, mapped-pending 154, excluded 0; active-or-excluded cover
 | `minWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `pinned` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `sortable` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `valueGetter` | active | M7 | — | GridColumn.value accessor wrapping the v37 ValueGetterParams shape in toGridColumn valueAccessor (packages/compat/src/options/columns.ts); batch baseline resolution in packages/compat/src/batch/batch-options.ts | — |
 | `width` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `accentedSort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `aggFunc` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
@@ -667,7 +668,6 @@ Total 163 — active 9, mapped-pending 154, excluded 0; active-or-excluded cover
 | `useValueFormatterForExport` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `useValueParserForImport` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `valueFormatter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `valueGetter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `valueIndex` | mapped-pending | M8 | RowGroupingModule + PivotModule | — | upstream module RowGroupingModule + PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `valueParser` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `valueSetter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

@@ -1,6 +1,16 @@
+import type {
+  FindCaseFormat,
+  FindColumnModel as CoreFindColumnModel,
+  FindNode,
+  FindPart,
+  FindPinned,
+  FindTextModel,
+} from '@opengrid-ui/core';
 import type { CompatRow } from '../row';
 
-// Clean-room ports of the v37 FindService contracts (iFind.d.ts / findApi.d.ts).
+// Dialect-facing find contracts (iFind.d.ts / findApi.d.ts). The pure text and
+// container shapes live in @opengrid-ui/core's engine; the aliases below keep
+// the v37 names and the CompatRow generic default for every compat importer.
 // The compat facade has no Column/RowNode beans: node identity is the caller's
 // row data plus its container position, and column identity is a colId token.
 
@@ -13,20 +23,11 @@ export interface CompatFindOptions {
   searchDetail?: boolean;
 }
 
-export interface CompatFindPart {
-  value: string;
-  match?: boolean;
-  activeMatch?: boolean;
-}
+export type CompatFindPart = FindPart;
 
-export type CompatRowPinned = 'top' | 'bottom' | null;
+export type CompatRowPinned = FindPinned;
 
-export interface CompatFindNode<T = CompatRow> {
-  data: T;
-  /** 0-based index inside the row's own container, mirroring IRowNode.rowIndex. */
-  rowIndex: number;
-  rowPinned: CompatRowPinned;
-}
+export type CompatFindNode<T = CompatRow> = FindNode<T>;
 
 export interface CompatFindColumn {
   colId: string;
@@ -59,28 +60,8 @@ export interface CompatFindChangedEvent<T = CompatRow> {
   totalMatches: number;
 }
 
-export interface FindColumnModel<T = CompatRow> {
-  colId: string;
-  /**
-   * Cell text to search. Raw values are stringified inside the engine, mirroring
-   * upstream _toString; returning null excludes the cell, matching getFindText.
-   */
-  getText(row: T, node: CompatFindNode<T>): unknown;
-}
+export type FindColumnModel<T = CompatRow> = CoreFindColumnModel<T>;
 
-export interface FindModel<T = CompatRow> {
-  /** Visible leaf columns in column order. */
-  columns: readonly FindColumnModel<T>[];
-  center: readonly T[];
-  pinnedTop: readonly T[];
-  pinnedBottom: readonly T[];
-  /**
-   * Identity of the source columnDefs array. Replacing columnDefs with a new
-   * array (even one with identical colIds) must rebind, because getFindText or
-   * field accessors may have changed behind the same colId. Undefined for the
-   * rows-derived fallback model, whose identity is carried by center rows.
-   */
-  columnsRef?: readonly unknown[];
-}
+export type FindModel<T = CompatRow> = FindTextModel<T>;
 
-export type CaseFormat = (value: string | null | undefined) => string | undefined;
+export type CaseFormat = FindCaseFormat;

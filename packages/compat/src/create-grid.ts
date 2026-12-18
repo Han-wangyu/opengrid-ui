@@ -1,9 +1,11 @@
 import type { GridHandle } from '@opengrid-ui/core';
 import { createGridApi, type ApiContext } from './api/grid-api';
-import { FindController, type EmitGridEvent } from './find/find-controller';
+import { createBatchController } from './batch/batch-controller';
+import type { BatchController } from './batch/batch-controller';
+import { FindController } from './find/find-controller';
 import { assertNoExcludedOptions } from './options/normalize';
 import type { MountGrid, MountedRoot } from './react/mount-types';
-import type { CompatGridApi, CompatGridOptions, CompatRow } from './types';
+import type { CompatGridApi, CompatGridOptions, CompatRow, EmitGridEvent } from './types';
 
 let gridSequence = 0;
 
@@ -38,6 +40,7 @@ export function createGridWith<T = CompatRow>(
   // hands its dispatch function back so find events can reach api listeners.
   let emitEvent: EmitGridEvent = () => false;
   let findController: FindController<CompatRow> | null = null;
+  let batchController: BatchController | null = null;
   const teardowns: Array<() => void> = [];
 
   const context: ApiContext = {
@@ -52,6 +55,10 @@ export function createGridWith<T = CompatRow>(
       // no-op a missing bean gives upstream after gridPreDestroyed.
       findController?.destroy();
       findController = null;
+      // Mid-batch destroy is silent: no batchEditingStopped, pending edits
+      // discarded with the session before React unmounts.
+      batchController?.reset();
+      batchController = null;
       // Release api-level infrastructure (the event emitter) so post-destroy
       // dispatch is silent and listener closures do not retain grid data.
       runTeardowns(teardowns);
@@ -79,6 +86,12 @@ export function createGridWith<T = CompatRow>(
       updateGridOptions: (partial) => findController?.updateGridOptions(partial),
       getGridOption: (name) => findController?.getGridOption(name),
     },
+    batch: {
+      start: () => batchController?.start(),
+      commit: () => batchController?.commit(),
+      cancel: () => batchController?.cancel(),
+      isActive: () => batchController?.isActive() ?? false,
+    },
   };
   const api = createGridApi(context);
   findController = new FindController<CompatRow>({
@@ -87,6 +100,11 @@ export function createGridWith<T = CompatRow>(
     emitEvent: (type, props) => emitEvent(type, props),
     scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
   });
+  batchController = createBatchController({
+    api,
+    options: () => findController!.liveOptions,
+    emit: (type, props) => emitEvent(type, props),
+  });
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
       // A late ref(instance) after destroy must never resurrect the handle;
@@ -94,6 +112,7 @@ export function createGridWith<T = CompatRow>(
       if (destroyed && instance !== null) return;
       handle = instance;
     },
+    batch: batchController,
   };
   const guard = { isDestroyed: () => destroyed };
 

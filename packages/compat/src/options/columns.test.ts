@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { columnsFromRows, toGridColumn, toGridColumns } from './columns';
+import type { CompatValueGetterParams } from '../types';
 
 describe('toGridColumn', () => {
   it('maps field and header semantics', () => {
@@ -60,6 +61,35 @@ describe('toGridColumn', () => {
 
   it('maps a full definition list', () => {
     expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
+  });
+
+  it('drives a valueGetter column with v37-shaped params and no field accessor', () => {
+    const context = { trace: true };
+    const column = toGridColumn(
+      { colId: 'upper', valueGetter: params => (params.data ? String(params.data.name).toUpperCase() : null) },
+      0,
+      '',
+      new WeakSet(),
+      { api: { id: 'api' }, context },
+    );
+    expect(column.id).toBe('upper');
+    expect(column.value?.({ name: 'Ada' }, 0)).toBe('ADA');
+    expect(column.value?.(undefined as never, 0)).toBeNull();
+  });
+
+  it('lets valueGetter override field-based display and threads the dialect into groups', () => {
+    const getter = (params: CompatValueGetterParams): string => `g:${params.data?.name ?? ''}`;
+    const columns = toGridColumns(
+      [{ headerName: 'Group', children: [{ colId: 'g', field: 'name', valueGetter: getter }] }],
+      { api: 'api', context: 'ctx' },
+    );
+    const leaf = columns[0]?.columns?.[0];
+    expect(leaf?.value?.({ name: 'Ada' }, 0)).toBe('g:Ada');
+  });
+
+  it('keeps getter columns working without a dialect context', () => {
+    const column = toGridColumn({ colId: 'u', valueGetter: () => 'static' }, 0);
+    expect(column.value?.({}, 0)).toBe('static');
   });
 
   it('rejects non-object definitions and non-array children with wrapped errors', () => {

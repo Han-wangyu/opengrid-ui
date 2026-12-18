@@ -164,6 +164,23 @@ test('@m3 keeps an IME editor open and validates a whole paste before writing', 
   await expect(grid.locator('[role=gridcell][data-og-col-id=score]')).toHaveText(['99', '99', '99', '99']);
 });
 
+test('@m3 direct keyboard typing keeps the opening character instead of overwriting it', async ({ page }) => {
+  await page.goto('/react17-arco262-ts4/dist/?sheet');
+  const grid = page.getByRole('grid', { name: 'Editing fixture' });
+  const name = grid.getByRole('gridcell', { name: 'Ada' });
+  await name.click();
+  await grid.focus();
+  await page.keyboard.type('h');
+  const editor = grid.getByRole('textbox', { name: 'Edit cell' });
+  await expect(editor).toBeVisible();
+  await expect(editor).toHaveValue('h');
+  await page.keyboard.type('ello');
+  await expect(editor).toHaveValue('hello');
+  await editor.press('Enter');
+  await expect(grid.getByRole('gridcell', { name: 'hello' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('@m3 applies pending edits, pastes and undo in input order', async ({ page }) => {
   await page.goto('/react17-arco262-ts4/dist/?sheet=ordered');
   const grid = page.getByRole('grid', { name: 'Editing fixture' });

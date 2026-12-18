@@ -8,6 +8,8 @@
     "findSearchValue",
     "getRowHeight",
     "getRowId",
+    "onBatchEditingStarted",
+    "onBatchEditingStopped",
     "onFindChanged",
     "pinnedBottomRowData",
     "pinnedTopRowData",
@@ -24,6 +26,7 @@
     "minWidth",
     "pinned",
     "sortable",
+    "valueGetter",
     "width"
   ],
   "colGroupDef": [
@@ -32,6 +35,8 @@
   ],
   "gridApi": [
     "addEventListener",
+    "cancelBatchEdit",
+    "commitBatchEdit",
     "destroy",
     "dispatchEvent",
     "ensureIndexVisible",
@@ -46,9 +51,13 @@
     "findRefresh",
     "getGridId",
     "getGridOption",
+    "isBatchEditing",
     "isDestroyed",
     "removeEventListener",
     "setGridOption",
+    "startBatchEdit",
+    "startEditingCell",
+    "stopEditing",
     "updateGridOptions"
   ],
   "gridApiKnown": [

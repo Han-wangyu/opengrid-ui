@@ -1,21 +1,27 @@
-import type { GridHandle } from '@opengrid-ui/core';
+import type { BatchStartTarget, GridHandle } from '@opengrid-ui/core';
 import { emitApiDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
-import type { EmitGridEvent } from '../find/find-controller';
 import type { FindEngine } from '../find/find-engine';
 import type {
   CompatFindCellParams,
   CompatFindCellValueParams,
 } from '../find/find-types';
 import { ACTIVE_API_METHODS, KNOWN_API_METHODS } from '../manifest';
-import type { CompatGridApi, CompatRow } from '../types';
+import type { CompatGridApi, CompatRow, EmitGridEvent } from '../types';
 
 export interface FindApiBridge {
   engine(): FindEngine<CompatRow> | null;
   setGridOption(name: unknown, value: unknown): void;
   updateGridOptions(options: unknown): void;
   getGridOption(name: unknown): unknown;
+}
+
+export interface BatchApiBridge {
+  start(): void;
+  commit(): void;
+  cancel(): void;
+  isActive(): boolean;
 }
 
 export interface ApiContext {
@@ -26,6 +32,7 @@ export interface ApiContext {
   readonly registerEmitter?: (emit: EmitGridEvent) => void;
   readonly registerTeardown?: (fn: () => void) => void;
   readonly find?: FindApiBridge;
+  readonly batch?: BatchApiBridge;
 }
 
 function asFindCellParams(value: unknown): CompatFindCellParams {
@@ -40,6 +47,33 @@ function asFindCellValueParams(value: unknown): CompatFindCellValueParams {
     throw new TypeError('findGetParts params');
   }
   return value as unknown as CompatFindCellValueParams;
+}
+
+// v37 StartEditingCellParams: { rowIndex, colKey: string | Column, rowPinned?,
+// key? }. A Column instance carries its colId structurally; anything else is a
+// silent refusal so malformed probes never open an editor on the wrong cell.
+function asStartEditingTarget(value: unknown): BatchStartTarget | null {
+  if (!isRecord(value)) return null;
+  // Numeric strings coerce like the upstream runtime; empty strings, NaN,
+  // non-integers and negatives fail silently rather than opening the wrong cell.
+  const raw = value.rowIndex;
+  const rowIndex = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
+  if (typeof rowIndex !== 'number' || !Number.isInteger(rowIndex) || rowIndex < 0) return null;
+  const colKey = value.colKey;
+  const columnId = typeof colKey === 'string'
+    ? colKey
+    : isRecord(colKey)
+      ? typeof colKey.getColId === 'function'
+        ? (colKey as { getColId(): unknown }).getColId()
+        : typeof colKey.getId === 'function'
+          ? (colKey as { getId(): unknown }).getId()
+          : colKey.colId
+      : undefined;
+  if (typeof columnId !== 'string') return null;
+  const target: BatchStartTarget = { rowIndex, columnId };
+  if (value.rowPinned === 'top' || value.rowPinned === 'bottom') target.rowPinned = value.rowPinned;
+  if (typeof value.key === 'string') target.key = value.key;
+  return target;
 }
 
 const READ_PREFIXES = ['get', 'is', 'forEach'];
@@ -185,6 +219,19 @@ function createActiveApi(context: ApiContext): Record<string, (...args: unknown[
     setGridOption: (key: unknown, value: unknown) => context.find?.setGridOption(key, value),
     updateGridOptions: (options: unknown) => context.find?.updateGridOptions(options),
     getGridOption: (key: unknown) => context.find?.getGridOption(key),
+    startBatchEdit: () => context.batch?.start(),
+    commitBatchEdit: () => context.batch?.commit(),
+    cancelBatchEdit: () => context.batch?.cancel(),
+    isBatchEditing: () => context.batch?.isActive() ?? false,
+    // v37 returns void on both success and refusal; the handle's boolean is
+    // intentionally discarded so the wire contract cannot leak core internals.
+    startEditingCell: (params: unknown) => {
+      const target = asStartEditingTarget(params);
+      if (target) context.getHandle()?.batch?.startEditingCell(target);
+    },
+    stopEditing: (cancel: unknown) => {
+      context.getHandle()?.batch?.stopEditing(cancel === true);
+    },
   } satisfies Record<string, (...args: unknown[]) => unknown>);
   return active;
 }

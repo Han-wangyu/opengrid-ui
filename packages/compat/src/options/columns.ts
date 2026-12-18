@@ -13,11 +13,34 @@ function columnId(def: CompatColDef, index: number, prefix = ''): string {
   return def.colId ?? def.field ?? fallback;
 }
 
+// Dialect beans needed to build v37-shaped callback params; absent when no
+// grid context exists (standalone column translation).
+interface ColumnDialect {
+  api: unknown;
+  context: unknown;
+}
+
+function valueAccessor(def: CompatColDef, dialect: ColumnDialect | undefined): GridColumn<CompatRow>['value'] {
+  if (typeof def.valueGetter === 'function') {
+    const valueGetter = def.valueGetter;
+    return (row: CompatRow) => valueGetter({
+      data: row,
+      node: null,
+      colDef: def,
+      api: dialect?.api,
+      context: dialect?.context,
+    });
+  }
+  const field = def.field;
+  return field ? (row: CompatRow) => row[field] : undefined;
+}
+
 export function toGridColumn(
   def: CompatColDef,
   index: number,
   prefix = '',
   seen: WeakSet<object> = new WeakSet(),
+  dialect?: ColumnDialect,
 ): GridColumn<CompatRow> {
   if (!isRecord(def)) {
     throw new Error('column definition must be a plain object');
@@ -38,13 +61,17 @@ export function toGridColumn(
     }
     if (Array.isArray(children) && children.length > 0) {
       const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
-      return { id, header, columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen)) };
+      return {
+        id,
+        header,
+        columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen, dialect)),
+      };
     }
-    const field = def.field;
+    const value = valueAccessor(def, dialect);
     const column: GridColumn<CompatRow> = {
       id,
       header,
-      ...(field ? { value: (row: CompatRow) => row[field] } : {}),
+      ...(value ? { value } : {}),
       ...(def.width !== undefined ? { width: def.width } : {}),
       ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
@@ -58,14 +85,17 @@ export function toGridColumn(
   }
 }
 
-export function toGridColumns(defs: readonly CompatColDef[]): GridColumn<CompatRow>[] {
+export function toGridColumns(
+  defs: readonly CompatColDef[],
+  dialect?: ColumnDialect,
+): GridColumn<CompatRow>[] {
   // The createGrid assertion gate already rejects non-object entries; filter
   // defensively for direct mapper consumers so indices stay contiguous and no
   // raw TypeError escapes option normalization. Each root gets its own cycle
   // guard, so reusing one def object across separate roots stays a valid DAG.
   return defs
     .filter((def): def is CompatColDef => isRecord(def))
-    .map((def, index) => toGridColumn(def, index));
+    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect));
 }
 
 export function columnsFromRows(rows: readonly CompatRow[]): GridColumn<CompatRow>[] {

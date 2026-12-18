@@ -119,3 +119,4 @@ Ranking weights reference-feature frequency in real applications, unblocking eff
 - Per-key ledger: `docs/parity/options-ledger.md` and `docs/parity/api-ledger.md` (added in M6 alongside the generated census).
 - Find-service behavioral boundaries and deferred-divergence register: `docs/parity/find-behavior-notes.md` (M7).
 - Row-numbers column behavioral boundaries, nested-option support matrix and deferred-divergence register: `docs/parity/row-numbers-notes.md` (M7).
+- Batch-edit session wire contracts, deliberate divergences and deferred-boundary register: `docs/parity/batch-edit-notes.md` (M7).

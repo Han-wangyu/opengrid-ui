@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer } from 'react';
 import { Grid, type GridHandle, type GridProps } from '@opengrid-ui/core';
+import type { BatchController } from '../batch/batch-controller';
 import type { FindController } from '../find/find-controller';
 import { buildFindModel } from '../find/find-model';
 import { normalizeOptions } from '../options/normalize';
@@ -7,6 +8,8 @@ import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 
 export interface CompatGridBridge {
   setHandle(handle: GridHandle<CompatRow> | null): void;
+  // Carries the optional batch controller without a seventh mount position.
+  batch?: BatchController | undefined;
 }
 
 export function CompatGrid(
@@ -33,19 +36,25 @@ export function CompatGrid(
   // version; it is an explicit props memo dependency so highlight re-renders
   // do not rely on <Grid> staying non-memoized forever.
   const findVersion = find?.getVersion() ?? 0;
+  const batch = bridge.batch;
+  const batchVersion = batch?.session.getVersion() ?? 0;
   useLayoutEffect(() => {
-    if (!find) return;
-    const unsubscribe = find.subscribe(() => forceRender());
-    // A commit landing between the render-phase snapshot above and this
-    // subscription would be missed by the listener; re-sync in that case.
-    if (find.getVersion() !== findVersion || find.liveOptions !== liveOptions) {
+    const unsubscribeFind = find ? find.subscribe(forceRender) : null;
+    const unsubscribeBatch = batch ? batch.session.subscribe(forceRender) : null;
+    // A bump landing between the render-phase snapshots above and these
+    // subscriptions would be missed by the listeners; re-sync in that case.
+    if ((find && (find.getVersion() !== findVersion || find.liveOptions !== liveOptions))
+      || (batch && batch.session.getVersion() !== batchVersion)) {
       forceRender();
     }
-    return unsubscribe;
-  }, [find]);
+    return () => {
+      unsubscribeFind?.();
+      unsubscribeBatch?.();
+    };
+  }, [find, batch]);
   const props = useMemo(
-    () => normalizeOptions(liveOptions, api, find?.engine ?? null),
-    [liveOptions, api, find, findVersion],
+    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null),
+    [liveOptions, api, find, findVersion, batch, batchVersion],
   );
   // The model depends only on option identity, not find version: navigation
   // bumps must not rebuild columns or re-run the (sameModel-guarded) bind.

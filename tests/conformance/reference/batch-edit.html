@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — batch edit</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 320px; width: 100%; }
+    .grid-small { height: 160px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="batch-edit">
+    <div id="grid" class="grid"></div>
+    <div id="grid-options" class="grid-small"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script type="module">
+    const {
+      batchRows,
+      batchPinnedTopRows,
+      batchPinnedBottomRows,
+      batchColumns,
+      batchEventTypes,
+      normalizeBatchEvent,
+    } = await import('/shared/dataset.mjs');
+
+    window.__events = [];
+    window.__resetEvents = () => { window.__events = []; };
+    window.__optionEvents = [];
+    window.__rows = batchRows;
+    window.__pinnedTopRows = batchPinnedTopRows;
+    window.__pinnedBottomRows = batchPinnedBottomRows;
+
+    const base = {
+      theme: agGrid.themeQuartz,
+      columnDefs: batchColumns,
+      getRowId: params => params.data.id,
+      defaultColDef: { editable: true },
+      undoRedoCellEditing: true,
+      undoRedoCellEditingLimit: 20,
+    };
+
+    const api = agGrid.createGrid(document.getElementById('grid'), {
+      ...base,
+      rowData: batchRows,
+      pinnedTopRowData: batchPinnedTopRows,
+      pinnedBottomRowData: batchPinnedBottomRows,
+    });
+    for (const type of batchEventTypes) {
+      api.addEventListener(type, event => window.__events.push(normalizeBatchEvent(event)));
+    }
+    window.__api = api;
+
+    // Second grid: option-callback mirror of the batch lifecycle, also used by
+    // the silent-destroy test.
+    window.__optionApi = agGrid.createGrid(document.getElementById('grid-options'), {
+      ...base,
+      columnDefs: [{ colId: 'name', field: 'name' }],
+      rowData: [{ id: 'x', name: 'Temp' }],
+      onBatchEditingStarted: event => window.__optionEvents.push(normalizeBatchEvent(event)),
+      onBatchEditingStopped: event => window.__optionEvents.push(normalizeBatchEvent(event)),
+    });
+    window.__batchReady = true;
+  </script>
+</body>
+</html>

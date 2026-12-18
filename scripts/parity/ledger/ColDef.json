@@ -92,13 +92,13 @@
     {
       "name": "valueGetter",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "GridColumn.value accessor wrapping the v37 ValueGetterParams shape in toGridColumn valueAccessor (packages/compat/src/options/columns.ts); batch baseline resolution in packages/compat/src/batch/batch-options.ts"
     },
     {
       "name": "valueFormatter",

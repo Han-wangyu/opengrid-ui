@@ -116,3 +116,17 @@
 .og-row-drop > .og-cell { outline: 2px solid var(--og-primary, #305fd2); outline-offset: -2px; }
 @media (forced-colors: active) { .og-row-drop > .og-cell { outline-color: Highlight; } }
 .og-tree-indent { display: inline-block; flex-shrink: 0; }
+/* Batch-edit pending cells: amber pair matching the v37 Quartz tokens
+   (rgba(220,181,139,.16) background, #422f00 text, no border). Rules stay
+   after the hover and pinned-row backgrounds so equal-specificity wins. */
+.og-cell[data-og-batch-edit] {
+  background: var(--og-cell-batch-edit-background-color, rgb(220 181 139 / 16%));
+  color: var(--og-cell-batch-edit-text-color, #422f00);
+}
+/* Row hover is (0,3,0); restate the pending pair at higher specificity so a
+   staged cell keeps its amber treatment while hovered, mirroring upstream. */
+.og-row:hover .og-cell[data-og-batch-edit] {
+  background: var(--og-cell-batch-edit-background-color, rgb(220 181 139 / 16%));
+  color: var(--og-cell-batch-edit-text-color, #422f00);
+}
+.og-batch-edit-host { position: absolute; inset: 0; }

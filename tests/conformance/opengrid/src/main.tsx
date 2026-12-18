@@ -8,6 +8,7 @@ import { SsrmScenario } from './ssrm';
 import { KeyboardScenario } from './keyboard';
 import { FindScenario } from './find';
 import { RowNumbersScenario } from './row-numbers';
+import { BatchEditScenario } from './batch-edit';
 
 function mount() {
   const root = document.getElementById('root');
@@ -21,6 +22,7 @@ function mount() {
       {scenario === 'keyboard' && <KeyboardScenario />}
       {scenario === 'find' && <FindScenario />}
       {scenario === 'row-numbers' && <RowNumbersScenario />}
+      {scenario === 'batch-edit' && <BatchEditScenario />}
     </React.StrictMode>,
   );
 }

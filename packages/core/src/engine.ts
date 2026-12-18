@@ -15,3 +15,18 @@ export { rangeStats } from './engine/range-stats';
 export { reorder } from './engine/row-layout';
 export { NotifyQueue } from './engine/notify-queue';
 export type { NotifyHost } from './engine/notify-queue';
+export { BatchEditSession } from './engine/batch-edit';
+export type { BatchEditChange, BatchEditListener, BatchRowPinned } from './engine/batch-edit';
+export { BatchEditController } from './engine/batch-controller';
+export type {
+  BatchCellPlacement, BatchCellCoord, BatchCellChange, BatchEventTokens, BatchEditControllerOptions,
+} from './engine/batch-controller';
+export {
+  defaultCaseFormat, isMissing, toStringValue, countMatches, jsonEquals,
+  createContainers, containerFor, rowIndexOf, rebuildRowIndex,
+  countContainerMatches, isSameFindModel, containerOffset, splitFindParts,
+} from './engine/find-text';
+export type {
+  FindCaseFormat, FindPinned, FindPart, FindNode, FindColumnModel,
+  FindTextModel, ContainerState, ContainerMap,
+} from './engine/find-text';

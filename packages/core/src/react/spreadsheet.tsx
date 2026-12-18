@@ -133,7 +133,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
       void data.edit(row, columnId, next).catch(report);
     }
     return options?.renderEditor?.({ row: row.value, columnId, value, initialText, label: labels.editor, save, cancel: cancelEdit })
-      ?? <CellEditor label={labels.editor} value={initialText ?? String(value ?? '')} save={text => {
+      ?? <CellEditor label={labels.editor} selectOnOpen={initialText === undefined} value={initialText ?? String(value ?? '')} save={text => {
         try { save(coerceCell(text, value)); }
         catch (error) { cancelEdit(); report(error); }
       }} cancel={cancelEdit} />;

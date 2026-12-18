@@ -1,6 +1,8 @@
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import type { CSSProperties, Key, ReactNode, Ref } from 'react';
-import type { RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
+import type { BatchEditChange, BatchEditSession } from '../engine/batch-edit';
+import type { EditorStopFlavor } from '../engine/batch-controller';
+import type { CellValue, RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
 import type { CellSpan } from '../engine/cell-spans';
 import type { SpreadsheetOptions } from './sheet-types';
 
@@ -58,6 +60,84 @@ export interface GridRowSource<T> {
 export interface GridHandle<T> {
   table: Table<T>;
   scrollToRow(index: number): void;
+  batch?: GridBatchHandle;
+}
+
+export interface BatchEditLocation {
+  rowIndex: number;
+  rowPinned?: 'top' | 'bottom';
+}
+
+export interface BatchStartTarget extends BatchEditLocation {
+  columnId: string;
+  // v37 StartEditingCellParams.key: a typed character that opens the editor
+  // pre-filled instead of replacing the whole value through typing.
+  key?: string;
+}
+
+export interface BatchEditorTarget<T> extends BatchEditLocation {
+  row: T;
+  rowId: Key;
+  columnId: string;
+  // Undefined when the row has no such field (probe16), distinct from a null.
+  value: CellValue | undefined;
+  initialText?: string;
+}
+
+export interface BatchEditConfig<T, TMeta = unknown> {
+  session: BatchEditSession<TMeta>;
+  value(row: T, columnId: string): CellValue | undefined;
+  canEdit?(target: BatchEditorTarget<T>): boolean;
+  describe(target: BatchEditorTarget<T>): TMeta;
+  // Fires when the first editor of a session opens, before onEditorOpen for
+  // that same opening.
+  onEngage?(): void;
+  onEditorOpen?(target: BatchEditorTarget<T>): void;
+  // typed = the newValue candidate at close (discarded editor text on cancel);
+  // undefined on a normal cancel, an emptied retarget box, or a missing-field
+  // save that produced no edit (a parse-failed save degrades to cancel carrying
+  // the raw text, which the controller still emits as no newValue).
+  // baseline = the session-start value for a staged cell, else the cell value.
+  // displayValue = the stopped event's `value` scalar for cancel/retarget: the
+  // opened value on an emptied box, else the coerced editor text; absent on
+  // save/session-end, which derive `value` from typed or the baseline.
+  // The flavor distinguishes save, Esc-cancel, same-tick retarget and the
+  // session teardown close, each with its own stopped-event payload shape.
+  onEditorClose?(
+    target: BatchEditorTarget<T>,
+    flavor: EditorStopFlavor,
+    typed: CellValue | undefined,
+    baseline: CellValue | undefined,
+    displayValue?: CellValue | undefined,
+  ): void;
+  // Editors saved while no session is active commit immediately instead of
+  // staging, mirroring ordinary inline cell editing.
+  onImmediateCommit?(change: BatchEditChange<TMeta>): void;
+  // Subscribes a hook fired while session state is still intact, immediately
+  // before commit/cancel teardown, so an open editor can stage or discard
+  // itself through the still-live session.
+  registerBeforeEnd?(hook: (commit: boolean) => void): () => void;
+  // Parks an editor stop payload for the controller to emit at the contract
+  // position in the commit/cancel event sequence.
+  queueEditorStop?(
+    target: BatchEditorTarget<T>,
+    flavor: EditorStopFlavor,
+    typed: CellValue | undefined,
+    baseline: CellValue | undefined,
+  ): void;
+}
+
+export interface GridBatchHandle {
+  startEditingCell(target: BatchStartTarget): boolean;
+  stopEditing(cancel?: boolean): void;
+  isEditing(target?: BatchStartTarget): boolean;
+}
+
+export interface PinnedRowsBatch<T> {
+  pendingOf(rowId: Key, columnId: string, rowPinned?: 'top' | 'bottom'): CellValue | undefined;
+  editing: BatchEditorTarget<T> | undefined;
+  openEditor(target: Omit<BatchEditorTarget<T>, 'value'> & { value?: CellValue }): boolean;
+  renderEditor(): ReactNode;
 }
 
 export interface ColumnReorderingOptions {
@@ -79,6 +159,7 @@ export interface GridProps<T> {
   onVisibleRowIdsChange?(ids: readonly Key[]): void;
   label?: string;
   spreadsheet?: SpreadsheetOptions<T>;
+  batchEdit?: BatchEditConfig<T, unknown>;
   height?: number;
   rowHeight?: number;
   getRowHeight?(row: T, index: number): number;

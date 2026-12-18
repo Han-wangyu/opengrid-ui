@@ -1247,24 +1247,24 @@
     {
       "name": "stopEditing",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`TextEditorModule` / `LargeTextEditorModule` / `NumberEditorModule` / `DateEditorModule` / `CheckboxEditorModule` / `CustomEditorModule` / `SelectEditorModule` / `RichSelectModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "React batch handle stopEditing(cancel) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts)"
     },
     {
       "name": "startEditingCell",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`TextEditorModule` / `LargeTextEditorModule` / `NumberEditorModule` / `DateEditorModule` / `CheckboxEditorModule` / `CustomEditorModule` / `SelectEditorModule` / `RichSelectModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "React batch handle startEditingCell({rowIndex, colKey, rowPinned?}) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts)"
     },
     {
       "name": "isEditing",
@@ -2941,46 +2941,46 @@
     {
       "name": "startBatchEdit",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`BatchEditModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController.start() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "commitBatchEdit",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`BatchEditModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController.commit() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "cancelBatchEdit",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`BatchEditModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController.cancel() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "isBatchEditing",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`BatchEditModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module BatchEditModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController.isActive() via batch bridge on compat GridApi (packages/compat/src/batch/batch-controller.ts; engine packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "getStructuredSchema",

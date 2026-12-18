@@ -143,3 +143,127 @@ export function rowNumbersValueGetter(params) {
 export function rowNumbersValueFormatter(params) {
   return `[${params.value}]`;
 }
+
+// Batch-edit conformance fixture. Mirrors the v37 recon probe: six CSM rows,
+// one pinned row per container, a non-editable id column and a valueGetter-only
+// `upper` column whose staged intents still appear in the stopped changes.
+export const batchRows = [
+  { id: 'r1', name: 'Ada', city: 'London', score: 10 },
+  { id: 'r2', name: 'Bob', city: 'Paris', score: 20 },
+  { id: 'r3', name: 'Cyd', city: 'Rome', score: 30 },
+  { id: 'r4', name: 'Dan', city: 'Lima', score: 40 },
+  { id: 'r5', name: 'Eve', city: 'Oslo', score: 50 },
+  { id: 'r6', name: 'Finn', city: 'Kyoto', score: 60 },
+  // probe16: r7 is missing the editable `city` field (runtime value undefined),
+  // while r8 carries an explicit null. The two must stay distinct through the
+  // whole batch lifecycle even though both render an empty editor.
+  { id: 'r7', name: 'Gus', score: 70 },
+  { id: 'r8', name: 'Hank', city: null, score: 80 },
+];
+
+export const batchPinnedTopRows = [
+  { id: 'pt1', name: 'TOP', city: 'Pin', score: 1 },
+];
+
+export const batchPinnedBottomRows = [
+  { id: 'pb1', name: 'BOT', city: 'Pin', score: 99 },
+];
+
+export const batchColumns = [
+  { colId: 'id', field: 'id', editable: false },
+  { colId: 'name', field: 'name' },
+  { colId: 'city', field: 'city' },
+  { colId: 'score', field: 'score' },
+  { colId: 'upper', valueGetter: batchUpperGetter },
+];
+
+export function batchUpperGetter(params) {
+  return params.data ? String(params.data.name).toUpperCase() : null;
+}
+
+// colId and field are the same string for every batch column today, but the
+// normalizer must not rely on that: a future colId !== field column would have
+// its edited data snapshot keyed by field, so strip both names when present.
+const batchFieldByColId = new Map(
+  batchColumns
+    .filter(column => typeof column.field === 'string' && column.colId !== column.field)
+    .map(column => [column.colId, column.field]),
+);
+
+export const batchEventTypes = [
+  'batchEditingStarted',
+  'batchEditingStopped',
+  'cellValueChanged',
+  'rowValueChanged',
+  'cellEditingStarted',
+  'cellEditingStopped',
+];
+
+// Maps one v37-shaped OR opengrid-shaped grid event onto the semantic record
+// the differential spec compares. Framework carriers (node/column/colDef
+// objects on the v37 side) collapse to scalar facts; own-enumerable presence is
+// captured explicitly because normal rows carry rowPinned: undefined as an own
+// key on both implementations.
+export function normalizeBatchEvent(event) {
+  const has = key => Object.prototype.hasOwnProperty.call(event, key);
+  const record = {
+    type: event.type,
+    own: {
+      rowIndex: has('rowIndex'),
+      rowPinned: has('rowPinned'),
+      columnId: has('column') || has('columnId'),
+      value: has('value'),
+      data: has('data'),
+      oldValue: has('oldValue'),
+      newValue: has('newValue'),
+      newRawValue: has('newRawValue'),
+      valueChanged: has('valueChanged'),
+      source: has('source'),
+      changes: has('changes'),
+      api: has('api'),
+      context: has('context'),
+    },
+  };
+  if (has('rowIndex')) record.rowIndex = event.rowIndex;
+  record.hasRowPinned = has('rowPinned');
+  record.rowPinned = has('rowPinned') ? (event.rowPinned ?? null) : null;
+  const columnId = event.column && typeof event.column.getId === 'function'
+    ? event.column.getId()
+    : event.columnId;
+  if (columnId !== undefined) record.columnId = columnId;
+  if (has('value')) record.value = event.value;
+  if (has('oldValue')) record.oldValue = event.oldValue;
+  if (has('newValue')) record.newValue = event.newValue;
+  if (has('newRawValue')) record.newRawValue = event.newRawValue;
+  if (has('valueChanged')) record.valueChanged = event.valueChanged;
+  if (has('source')) record.source = event.source;
+  if (has('data')) {
+    const snapshot = JSON.parse(JSON.stringify(event.data ?? null));
+    // While a batch is open the row data is not committed yet, and whether the
+    // edited field is already visible on the editor lifecycle params is an
+    // internal construction detail (the reference write-through timing differs
+    // between first and repeat stages, on both started and stopped events).
+    // The explicit old/new value keys carry that contract, so compare every
+    // sibling field but not the edited one.
+    if ((event.type === 'cellEditingStopped' || event.type === 'cellEditingStarted')
+      && snapshot !== null && record.columnId !== undefined) {
+      delete snapshot[record.columnId];
+      const fieldName = batchFieldByColId.get(record.columnId);
+      if (fieldName !== undefined) delete snapshot[fieldName];
+    }
+    record.data = snapshot;
+  }
+  if (has('changes')) {
+    record.changes = (event.changes ?? []).map(change => ({
+      rowIndex: change.rowIndex,
+      hasRowPinned: Object.prototype.hasOwnProperty.call(change, 'rowPinned'),
+      rowPinned: Object.prototype.hasOwnProperty.call(change, 'rowPinned')
+        ? (change.rowPinned ?? null)
+        : null,
+      columnId: change.columnId,
+      oldValue: change.oldValue,
+      newValue: change.newValue,
+    }));
+  }
+  return record;
+}

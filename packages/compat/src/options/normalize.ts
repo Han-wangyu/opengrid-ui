@@ -1,5 +1,8 @@
 import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
+import type { BatchEditConfig } from '@opengrid-ui/core';
+import { buildBatchConfig } from '../batch/batch-options';
+import type { BatchController } from '../batch/batch-controller';
 import { emitColDefDiagnostic, emitOptionDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
@@ -137,12 +140,13 @@ export function normalizeOptions(
   options: CompatGridOptions,
   api: CompatGridApi,
   engine: FindEngine | null = null,
+  batch: BatchController | null = null,
 ): GridProps<CompatRow> {
   reportPending(options);
 
   const rows = options.rowData ?? [];
   const baseColumns: GridColumn<CompatRow>[] = options.columnDefs?.length
-    ? toGridColumns(options.columnDefs)
+    ? toGridColumns(options.columnDefs, { api, context: options.context })
     : columnsFromRows(rows);
   // The row-number column is appended after find wrapping: its synthetic
   // numbering is not user cell text and must never carry find marks.
@@ -164,5 +168,10 @@ export function normalizeOptions(
   }
   if (options.pinnedTopRowData?.length) props.pinnedTopRows = options.pinnedTopRowData;
   if (options.pinnedBottomRowData?.length) props.pinnedBottomRows = options.pinnedBottomRowData;
+  if (batch) {
+    // TMeta is CompatBatchMeta at runtime; GridProps erases it to unknown, and
+    // the session keeps the richer type internally for commit-time mutation.
+    props.batchEdit = buildBatchConfig(batch, options, api) as unknown as BatchEditConfig<CompatRow, unknown>;
+  }
   return props;
 }

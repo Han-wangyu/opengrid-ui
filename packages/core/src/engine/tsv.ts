@@ -48,7 +48,9 @@ export function parseTSV(input: string): string[][] {
   return result;
 }
 
-export function coerceCell(text: string, previous: CellValue): CellValue {
+// `previous` is undefined for a row missing the field (probe16); an empty edit
+// there still coerces to null and any other text falls through to a string.
+export function coerceCell(text: string, previous: CellValue | undefined): CellValue {
   if (text === '' && typeof previous !== 'string') return null;
   if (typeof previous === 'number') {
     const numeric = Number(text);

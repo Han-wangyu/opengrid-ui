@@ -4591,24 +4591,24 @@
     {
       "name": "onBatchEditingStarted",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController option-event token onBatchEditingStarted fired alongside the batchEditingStarted grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "onBatchEditingStopped",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "BatchEditController option-event token onBatchEditingStopped fired alongside the batchEditingStopped grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts)"
     },
     {
       "name": "onUndoStarted",

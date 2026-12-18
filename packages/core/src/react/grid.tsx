@@ -7,6 +7,7 @@ import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
 import { useColumns } from './columns';
+import { useGridBatch } from './grid-batch';
 import { HeaderRows, HEADER_HEIGHT } from './header';
 import { useRows } from './row-data';
 import { useRowReordering } from './row-reordering';
@@ -14,7 +15,7 @@ import { ROW_NUMBER_COLUMN_ID } from './row-number';
 import { useSpreadsheet } from './spreadsheet';
 import { useViewport } from './viewport';
 import { useVisibleRowIds } from './visible-row-ids';
-import type { GridProps } from './types';
+import type { BatchStartTarget, GridProps } from './types';
 
 const EMPTY = [] as const;
 
@@ -104,6 +105,16 @@ export function Grid<T>(props: GridProps<T>) {
     else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
   }
 
+  function ensureColumnVisible(columnId: string) {
+    if (!element) return;
+    const box = layout.boxes.find(candidate => candidate.id === columnId);
+    if (!box || box.pin) return;
+    const left = element.scrollLeft + layout.leftWidth;
+    const right = element.scrollLeft + viewport.width - layout.rightWidth;
+    if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
+    else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+  }
+
   function indexAt(y: number) {
     if (!element) return;
     const window = bodyWindow(0, element.scrollTop);
@@ -177,10 +188,26 @@ export function Grid<T>(props: GridProps<T>) {
     : visible.rows[active.row - visible.start] && !nodes?.[active.row]?.detail && boxes.some(box => box.index === active.column));
   const activeId = active && activeMounted ? sheet.cellId(active) : undefined;
 
+  const batchApi = useGridBatch(props, {
+    columnsById,
+    pinnedTop,
+    pinnedBottom,
+    mountedBodyRow: index => visible.rows[index - visible.start],
+    revealRow: ensureRow,
+    revealColumn: ensureColumnVisible,
+  });
+
   useImperativeHandle(props.handle, () => ({
     table,
     scrollToRow(index) { element?.scrollTo({ top: scrollAt(index) }); },
-  }), [table, element, length, rowHeight, availableHeight, offsets]);
+    ...(props.batchEdit ? {
+      batch: {
+        startEditingCell: batchApi.startEditingCell,
+        stopEditing: (cancel?: boolean) => batchApi.stopEditing(cancel),
+        isEditing: (target?: BatchStartTarget) => batchApi.isEditing(target),
+      },
+    } : {}),
+  }), [table, element, length, rowHeight, availableHeight, offsets, props.batchEdit, batchApi]);
 
   return (<>
     <div
@@ -206,7 +233,7 @@ export function Grid<T>(props: GridProps<T>) {
               sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth}
               reorder={headerReorder} />
             <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight}
-              boxes={boxes} columns={columnsById} getId={props.getRowId} />
+              boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} />
           </div>
           <div className="og-body" role="rowgroup" style={{ height: range.height }}>
             {visible.rows.map((row, ordinal) => {
@@ -248,6 +275,8 @@ export function Grid<T>(props: GridProps<T>) {
                   const cellRow = index === rowIndex ? row : { id: gridData.getRowId(rows[index]!, index), value: rows[index]! };
                   const selected = sheet.enabled && sheet.selected(point);
                   const editing = sheet.editing?.row.id === cellRow.id && sheet.editing.columnId === rendered.id;
+                  const batchPending = batchApi.enabled ? batchApi.pendingOf(cellRow.id, rendered.id) : undefined;
+                  const batchEditing = batchApi.isBodyCellEditing(cellRow.id, rendered.id);
                   const cellId = sheet.enabled ? sheet.cellId(point) : undefined;
                   const mergedBounds = overlay && {
                     left: overlay.left, width: overlay.merge.width, top: offsetAt(index) - offset,
@@ -268,10 +297,14 @@ export function Grid<T>(props: GridProps<T>) {
                   }
                   return <div
                     key={box.id}
-                    className={['og-cell', merge && 'og-cell-merged', !merge && column?.cellClass].filter(Boolean).join(' ')}
+                    className={['og-cell',
+                      merge && 'og-cell-merged',
+                      !merge && column?.cellClass,
+                      batchPending !== undefined && 'og-cell-batch-edit'].filter(Boolean).join(' ')}
                     role={!merge && column?.cellRole ? column.cellRole : 'gridcell'} aria-colindex={rendered.index + 1}
                     aria-rowindex={merge && index + dataIndex} aria-rowspan={merge?.rows} aria-colspan={merge?.columns}
                     data-og-col-id={rendered.id} data-og-pinned={rendered.pin ?? undefined} data-og-align={column?.align}
+                    data-og-batch-edit={batchPending !== undefined ? '' : undefined}
                     style={mergedBounds ?? { left: box.start, width: box.width }}
                     {...(sheet.enabled && {
                       id: cellId, 'aria-selected': selected, 'data-og-selected': selected || undefined,
@@ -281,14 +314,22 @@ export function Grid<T>(props: GridProps<T>) {
                       onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => sheet.doubleClick(event, point, cellRow),
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
+                    {...(!sheet.enabled && props.batchEdit && {
+                      onDoubleClick: () => {
+                        batchApi.openEditor({
+                          row: cellRow.value, rowId: cellRow.id, rowIndex: index, columnId: rendered.id,
+                        });
+                      },
+                    })}
                   >
                     {editing ? editor
-                      : <>
-                        {rendered.index === firstDataIndex && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
-                        {gripColumn === box.id && <button type="button" className="og-row-trigger og-row-grip"
-                          {...rowMove.grip({ id: row.id, index: rowIndex })}>⋮⋮</button>}
-                        {column?.value?.(cellRow.value, index, cellRow.id)}
-                      </>}
+                      : batchEditing ? batchApi.renderEditor()
+                        : <>
+                          {rendered.index === firstDataIndex && tree && <TreeControls tree={tree} labels={props.rowLabels} />}
+                          {gripColumn === box.id && <button type="button" className="og-row-trigger og-row-grip"
+                            {...rowMove.grip({ id: row.id, index: rowIndex })}>⋮⋮</button>}
+                          {batchPending !== undefined ? batchPending : column?.value?.(cellRow.value, index, cellRow.id)}
+                        </>}
                     {sheet.enabled && !editing && sheet.canFill(point) && <button type="button" className="og-fill-handle"
                       aria-label={sheet.labels.fill} tabIndex={-1} onPointerDown={event => sheet.begin(event, point, true)} />}
                   </div>;
@@ -297,7 +338,7 @@ export function Grid<T>(props: GridProps<T>) {
             })}
           </div>
           <PinnedRows rows={pinnedBottom} side="bottom" loadIndex={dataIndex + length} height={rowHeight}
-            boxes={boxes} columns={columnsById} getId={props.getRowId} />
+            boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} />
         </div>
       </div>
       {props.onRowMove && <span role="status" className="og-row-announcement">{rowMove.announcement}</span>}
