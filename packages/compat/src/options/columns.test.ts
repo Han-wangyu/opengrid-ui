@@ -136,6 +136,51 @@ describe('toGridColumn', () => {
   });
 });
 
+describe('rich select editor translation', () => {
+  const richBase = {
+    colId: 'pick',
+    field: 'pick',
+    cellEditor: 'agRichSelectCellEditor',
+  } as const;
+
+  it('enables async only for typing plus callback plus flag together', () => {
+    const values = () => ['Alpha', 'Beta'];
+    const full = toGridColumn({
+      ...richBase,
+      cellEditorParams: { values, filterListAsync: true, allowTyping: true },
+    }, 0).editor;
+    expect(full?.async).toBe(true);
+    expect(full?.allowTyping).toBe(true);
+  });
+
+  it('degrades filterListAsync without allowTyping to a one-shot sync callback', () => {
+    const values = () => ['Alpha', 'Beta'];
+    const degraded = toGridColumn({
+      ...richBase,
+      cellEditorParams: { values, filterListAsync: true },
+    }, 0).editor;
+    expect(degraded?.async).toBeUndefined();
+    expect(typeof degraded?.values).toBe('function');
+  });
+
+  it('degrades filterListAsync with a static array source to a plain sync list', () => {
+    const staticList = toGridColumn({
+      ...richBase,
+      cellEditorParams: { values: ['Alpha', 'Beta'], filterListAsync: true, allowTyping: true },
+    }, 0).editor;
+    expect(staticList?.async).toBeUndefined();
+    expect(Array.isArray(staticList?.values)).toBe(true);
+  });
+
+  it('keeps plain editors untouched when the async flag is absent', () => {
+    const plain = toGridColumn({
+      ...richBase,
+      cellEditorParams: { values: () => ['Alpha'], allowTyping: true },
+    }, 0).editor;
+    expect(plain?.async).toBeUndefined();
+  });
+});
+
 describe('columnsFromRows', () => {
   it('derives stable columns from the first sampled rows', () => {
     const columns = columnsFromRows([{ a: 1, b: 2 }, { a: 3, c: 4 }]);

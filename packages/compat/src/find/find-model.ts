@@ -6,6 +6,7 @@ import type {
 import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
+import { columnId, fallbackColumnId } from '../options/column-id';
 
 // Module-level identity for absent row containers: buildFindModel runs on
 // every CompatGrid render, and fresh [] literals would defeat isSameFindModel's
@@ -13,13 +14,6 @@ import { isRecord } from '../guards';
 // Frozen so an in-place mutation (which would cross-contaminate every grid
 // sharing the identity) fails loudly instead of corrupting another grid.
 const EMPTY_ROWS: readonly CompatRow[] = Object.freeze([]);
-
-// Keep colId generation byte-for-byte aligned with options/columns.ts so the
-// find model and the rendered grid never disagree about column identity.
-function columnId(def: CompatColDef, index: number, prefix = ''): string {
-  const fallback = prefix ? `${prefix}-${index}` : `og-col-${index}`;
-  return def.colId ?? def.field ?? fallback;
-}
 
 function makeLeaf(
   def: CompatColDef,
@@ -77,7 +71,7 @@ function walkFindDef(
   try {
     const id = columnId(def, index, prefix);
     if (Array.isArray(def.children) && def.children.length > 0) {
-      const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
+      const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
         walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext);
       });

@@ -6,6 +6,24 @@ import type { CellValue, RangeStats, SortColumn, ViewportRange } from '../engine
 import type { CellSpan } from '../engine/cell-spans';
 import type { SpreadsheetOptions } from './sheet-types';
 
+export type ColumnEditorValues<T> =
+  | readonly CellValue[]
+  | ((row: T, search: string) => CellValue[] | Promise<CellValue[]>);
+
+// Neutral picker descriptor; framework-specific column tokens are translated
+// into this shape at the compatibility seam. `select` opens collapsed with a
+// non-virtualized list, `rich-select` opens expanded with a virtualized one.
+// Async editors resolve options per keystroke through the values callback's
+// search argument instead of loading the list on open.
+export interface ColumnEditor<T> {
+  type: 'rich-select' | 'select';
+  values: ColumnEditorValues<T>;
+  allowTyping?: boolean;
+  async?: boolean;
+  cellHeight?: number;
+  valueListMaxHeight?: number;
+}
+
 export interface GridColumn<T> {
   id: string;
   header: ReactNode;
@@ -19,6 +37,7 @@ export interface GridColumn<T> {
   sortable?: boolean;
   reorderable?: boolean;
   pin?: 'left' | 'right';
+  editor?: ColumnEditor<T>;
   // Optional per-column DOM hooks; synthetic columns (e.g. the row-numbers
   // column) use them to publish stable class/role contracts without forking
   // the shared cell/header renderers.
@@ -82,6 +101,10 @@ export interface BatchEditorTarget<T> extends BatchEditLocation {
   // Undefined when the row has no such field (probe16), distinct from a null.
   value: CellValue | undefined;
   initialText?: string;
+  // A one-shot values source resolved during the open preflight; the picker
+  // seeds from this list (or the carried promise) instead of invoking the
+  // source again, keeping one source call per open.
+  prefetchedOptions?: readonly CellValue[] | Promise<readonly CellValue[]>;
 }
 
 export interface BatchEditConfig<T, TMeta = unknown> {

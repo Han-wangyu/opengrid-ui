@@ -34,7 +34,12 @@ const pinnedContainer = (rowPinned: BatchStartTarget['rowPinned']): 'top' | 'bot
 // concerns: virtualized-row parking for off-screen startEditingCell calls,
 // container-local pinned resolution, and the pinned-row editor bridge.
 export function useGridBatch<T>(props: GridProps<T>, params: GridBatchParams<T>): GridBatchApi<T> {
-  const batch = useBatchEditing(props.batchEdit);
+  const batch = useBatchEditing(props.batchEdit,
+    target => params.columnsById.get(target.columnId)?.editor,
+    (target) => {
+      const header = params.columnsById.get(target.columnId)?.header;
+      return typeof header === 'string' ? header : undefined;
+    });
   const [pendingBatchTarget, setPendingBatchTarget] = useState<BatchStartTarget>();
   const session = props.batchEdit?.session;
 

@@ -7,7 +7,7 @@ import type {
   CompatFindCellParams,
   CompatFindCellValueParams,
 } from '../find/find-types';
-import { ACTIVE_API_METHODS, KNOWN_API_METHODS } from '../manifest';
+import { KNOWN_API_METHODS } from '../manifest';
 import type { CompatGridApi, CompatRow, EmitGridEvent } from '../types';
 
 export interface FindApiBridge {
@@ -76,35 +76,15 @@ function asStartEditingTarget(value: unknown): BatchStartTarget | null {
   return target;
 }
 
-const READ_PREFIXES = ['get', 'is', 'forEach'];
-// v37 also exposes module-prefixed reads (paginationGetCurrentPage,
-// paginationIsLastPageFound, findGetActiveMatch, ...): the read segment sits
-// behind a camelCase module prefix instead of leading the name. Every embedded
-// Get/Is method on the v37 GridApi surface is a read; no write method carries
-// such a segment.
-const EMBEDDED_READ_SEGMENT = /(Get|Is)[A-Z]/;
-const EMBEDDED_BOOLEAN_SEGMENT = /Is[A-Z]/;
+// Leading read prefixes (getDisplayedRowCount, isDestroyed, forEachNode) plus
+// v37 module-prefixed reads (paginationGetCurrentPage, paginationIsLastPageFound,
+// findGetActiveMatch, ...): the read segment sits behind a camelCase module
+// prefix. Every embedded Get/Is surface member is a read; no write method
+// carries such a segment.
+const READ_NAME = /^(get|is|forEach)|(Get|Is)[A-Z]/;
+const BOOLEAN_NAME = /^is|Is[A-Z]/;
 // Probe names that host tooling and loggers access without intending a call.
 const PASS_THROUGH_PROPS: readonly string[] = ['then', 'toJSON'];
-
-// Object.prototype names must behave like those of an ordinary object:
-// loggers do String(api), libraries call valueOf/hasOwnProperty, and the
-// dynamic branch would otherwise hand back a throwing function for each.
-const OBJECT_PROTOCOL_METHODS = new Set(
-  Object.getOwnPropertyNames(Object.prototype)
-    .filter((name) => name !== 'constructor' && typeof Object.getOwnPropertyDescriptor(Object.prototype, name)?.value === 'function'),
-);
-
-// Built once so repeated reads return the same reference (api.toString ===
-// api.toString); the wrapper resolves `this` at call time, so one entry is
-// shared safely by every proxy.
-const OBJECT_PROTOCOL_FALLBACKS = new Map<string, (...args: unknown[]) => unknown>();
-for (const name of OBJECT_PROTOCOL_METHODS) {
-  const method = Object.getOwnPropertyDescriptor(Object.prototype, name)?.value as (...args: unknown[]) => unknown;
-  OBJECT_PROTOCOL_FALLBACKS.set(name, function protocolFallback(this: unknown, ...args: unknown[]) {
-    return Reflect.apply(method, this, args);
-  });
-}
 
 // Mapped-pending handlers close over nothing but the method name, so one
 // wrapper per name is shared across every proxy and repeated reads keep
@@ -122,24 +102,15 @@ function pendingHandler(name: string): (...args: unknown[]) => unknown {
     if (!KNOWN_API_METHODS.has(name)) {
       throw new TypeError(`GridApi.${name}() is not in AG Grid 37`);
     }
-    if (!ACTIVE_API_METHODS.includes(name)) emitApiDiagnostic(name);
-    if (isReadName(name)) return emptyReadResult(name);
+    // Active names resolve through the concrete api map before this handler is
+    // ever reached, so every known name here is genuinely mapped-pending.
+    emitApiDiagnostic(name);
+    if (READ_NAME.test(name)) return BOOLEAN_NAME.test(name) ? false : undefined;
     // Mapped-pending write methods must never pretend the operation happened.
     throw new Error(`GridApi.${name}() mapped-pending`);
   };
   if (KNOWN_API_METHODS.has(name)) PENDING_HANDLERS.set(name, handler);
   return handler;
-}
-
-function isReadName(name: string): boolean {
-  return READ_PREFIXES.some((prefix) => name.startsWith(prefix))
-    || EMBEDDED_READ_SEGMENT.test(name);
-}
-
-function emptyReadResult(name: string): unknown {
-  if (name.startsWith('is') || EMBEDDED_BOOLEAN_SEGMENT.test(name)) return false;
-  // forEach* reads are iteration callbacks; a no-op iteration returns nothing.
-  return undefined;
 }
 
 // Event names use the DOM EventTarget contract, which matches the
@@ -243,12 +214,12 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       if (typeof prop === 'symbol') return undefined;
       const name = String(prop);
       if (PASS_THROUGH_PROPS.includes(name)) return undefined;
-      if (name === 'constructor') return Object;
-      // __proto__ is an accessor on Object.prototype, not a callable value, so
-      // it never enters OBJECT_PROTOCOL_FALLBACKS; mirror the ordinary object.
+      // __proto__ is an accessor on Object.prototype, not a data method, so it
+      // mirrors the ordinary object directly. Other prototype names resolve to
+      // the native function itself; its reference stays stable on repeated reads.
       if (name === '__proto__') return Object.getPrototypeOf(target);
-      const protocolFallback = OBJECT_PROTOCOL_FALLBACKS.get(name);
-      if (protocolFallback) return protocolFallback;
+      const protocolMethod = Object.getOwnPropertyDescriptor(Object.prototype, name)?.value;
+      if (typeof protocolMethod === 'function') return protocolMethod;
       const mapped = active[name];
       if (mapped) return mapped;
       return pendingHandler(name);

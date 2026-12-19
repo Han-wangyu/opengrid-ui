@@ -4,34 +4,45 @@ import { coerceCell } from '../engine/tsv';
 import type { CellValue } from '../engine/protocol';
 import type { BatchRowPinned } from '../engine/batch-edit';
 import type { EditorStopFlavor } from '../engine/batch-controller';
-import { CellEditor } from './cell-editor';
-import type { BatchEditConfig, BatchEditorTarget, BatchStartTarget } from './types';
+import type { BatchEditConfig, BatchEditorTarget, BatchStartTarget, ColumnEditor } from './types';
+import { BatchEditorHost, pinnedOf } from './batch-editor-host';
+import { preflightOneShot } from './rich-select-logic';
+import { useBeforeEndFlush } from './use-before-end-flush';
 
 type OpenTarget<T> = Omit<BatchEditorTarget<T>, 'value'> & { value?: CellValue };
 
-const pinnedOf = (rowPinned: BatchRowPinned): BatchRowPinned =>
-  rowPinned === 'top' || rowPinned === 'bottom' ? rowPinned : undefined;
-
 // React state bridge over the pure BatchEditSession: one editor at a time,
-// lazy engagement on first editor open, stage-on-save while a session is
-// active and immediate-commit outside one. Session transitions (start,
-// commit, cancel, destroy) close an in-flight editor through a before-end hook
-// while the session state is still readable.
-export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | undefined) {
+// lazy engagement on first open, stage-on-save in a session, immediate commit
+// outside one. Session transitions close an in-flight editor via a before-end
+// hook while session state is still readable.
+export function useBatchEditing<T, TMeta>(
+  config: BatchEditConfig<T, TMeta> | undefined,
+  editorOf?: (target: BatchEditorTarget<T>) => ColumnEditor<T> | undefined,
+  labelOf?: (target: BatchEditorTarget<T>) => string | undefined,
+) {
   const session = config?.session;
   const configRef = useRef(config);
   configRef.current = config;
+  const editorOfRef = useRef(editorOf);
+  editorOfRef.current = editorOf;
+  const labelOfRef = useRef(labelOf);
+  labelOfRef.current = labelOf;
   const [, setTick] = useState(0);
   const [editing, setEditing] = useState<BatchEditorTarget<T>>();
   // The ref is written synchronously inside open/close handlers (never only on
   // render), so same-tick API sequences observe the editor they just opened.
   const editingRef = useRef<BatchEditorTarget<T> | undefined>(editing);
   // Baseline captured at open time: session teardown clears the pending map
-  // before subscribers run, so a session-end stop needs its own snapshot. The
-  // holder distinguishes a baseline that was captured as undefined (a row
-  // missing the field, probe16) from a baseline never captured at all.
+  // before subscribers run, so a session-end stop needs its own snapshot; the
+  // holder distinguishes undefined-as-captured (probe16) from never-captured.
   const baselineRef = useRef<{ value: CellValue | undefined } | undefined>(undefined);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  // Picker editors publish their current candidate (opened value until an
+  // actual pick) here; imperative stops read it instead of the search input,
+  // whose free text must never become the cell value.
+  const candidateRef = useRef<(() => CellValue | undefined) | undefined>(undefined);
+  const richEditor = useCallback((open: BatchEditorTarget<T>): ColumnEditor<T> | undefined =>
+    editorOfRef.current?.(open), []);
   // Target owning the DOM under hostRef: ref attachment flushes at commit, so on
   // a same-tick retarget the prior dirty host stays mounted; reads gate on it.
   const hostTargetRef = useRef<BatchEditorTarget<T> | undefined>(undefined);
@@ -39,10 +50,8 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
   // fresh editor instead of React reusing the host and its stale input (R1/R3).
   const epochRef = useRef(0);
   const activeRef = useRef(false);
-  // Render-phase version snapshot for the one-time catch-up below. It is read
-  // inside the [session]-scoped effect (which re-subscribes only when the
-  // session identity changes), so a bump only re-renders via setTick and never
-  // tears down/re-creates the subscription.
+  // Render-phase version snapshot read by the [session]-scoped effect, which
+  // re-subscribes only on session identity changes; bumps re-render via setTick.
   const sessionVersion = session?.getVersion() ?? 0;
 
   // The captured session baseline (holder), or the opened value when no
@@ -51,20 +60,19 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     (baselineRef.current !== undefined ? baselineRef.current.value : open.value), []);
 
   // The mounted input only while its host still belongs to `target`; after a
-  // same-tick retarget the old host lingers mounted and an ungated read would
-  // return the previous cell's stale input (probe23 S1-S6).
+  // same-tick retarget the old host lingers and an ungated read would return
+  // the previous cell's stale input (probe23 S1-S6).
   const liveInput = useCallback((target: BatchEditorTarget<T>): HTMLInputElement | undefined => {
     if (hostTargetRef.current !== target) return undefined;
     return hostRef.current?.querySelector<HTMLInputElement>('input') ?? undefined;
   }, []);
 
-  // SAVE-gesture value (Enter, external commit or stopEditing(false)), mirroring
-  // v37 (probe17): empty text over an absent opened value is a non-edit
-  // (undefined, so no null key is fabricated on a field-less row; an explicit
-  // null cell still flows, its opened value being null); otherwise coerce
-  // against the session BASELINE, not the possibly-staged opened value, so a
-  // staged-then-cleared cell resolves to null (the baseline's non-string
-  // origin). First and post-commit edits have baseline === opened value.
+  // SAVE-gesture value (Enter, external commit, stopEditing(false)), v37
+  // probe17: empty text over an absent opened value is a non-edit (undefined,
+  // so a field-less row fabricates no null key; an explicit null still flows);
+  // otherwise coerce against the session BASELINE, not the possibly-staged
+  // opened value, so a staged-then-cleared cell resolves to null. First and
+  // post-commit edits have baseline === opened value.
   const resolveSaveValue = useCallback((
     open: BatchEditorTarget<T>,
     text: string,
@@ -84,11 +92,12 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
       activeRef.current = active;
       const open = editingRef.current;
       if (open) {
-        // Fallback path: the registered before-end hook normally clears the
-        // editor before the teardown bump reaches this subscriber.
+        // Fallback: the registered before-end hook normally clears the editor
+        // before the teardown bump reaches this subscriber.
         const baseline = baselineOf(open);
         editingRef.current = undefined;
         hostTargetRef.current = undefined;
+        candidateRef.current = undefined;
         setEditing(undefined);
         configRef.current?.onEditorClose?.(open, 'session-end', baseline, baseline);
       }
@@ -99,57 +108,15 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     return unsubscribe;
   }, [session]);
 
-  // Flush an open editor while the session is still intact, then let the
-  // controller emit its stopped event at the contract position in the sequence.
-  useLayoutEffect(() => {
-    const register = configRef.current?.registerBeforeEnd;
-    if (!register || !session) return;
-    return register((commit: boolean) => {
-      // Re-read the live config on every invocation: option updates replace the
-      // config object without re-registering this session-scoped hook.
-      const current = configRef.current;
-      if (!current) return;
-      const open = editingRef.current;
-      if (!open) return;
-      const baseline = baselineOf(open);
-      const input = liveInput(open);
-      editingRef.current = undefined;
-      hostTargetRef.current = undefined;
-      setEditing(undefined);
-      if (!commit) {
-        current.queueEditorStop?.(open, 'session-end', baseline, baseline);
-        return;
-      }
-      let flavor: EditorStopFlavor = 'save';
-      let typed: CellValue | undefined = open.value;
-      // Prefer the mounted input; when React has not flushed it yet (a
-      // same-tick open+commit seeded via `key`), honor the seed text so it is
-      // not silently dropped on a missing-field cell.
-      const text = input ? input.value : open.initialText;
-      if (text !== undefined) {
-        try {
-          typed = resolveSaveValue(open, text, baseline);
-        } catch {
-          typed = text;
-          flavor = 'cancel';
-        }
-      }
-      // A concrete new value exists only when the editor produced one; an
-      // untouched missing-field cell resolves to undefined and stages nothing.
-      if (flavor === 'save' && typed !== undefined && session.isActive()) {
-        session.stage(String(open.rowId), open.columnId, baseline, typed, current.describe(open), pinnedOf(open.rowPinned));
-      }
-      current.queueEditorStop?.(open, flavor, typed, baseline);
-    });
-  }, [session, liveInput]);
+  useBeforeEndFlush({
+    session, configRef, editingRef, hostTargetRef, candidateRef, setEditing,
+    baselineOf, richEditor, liveInput, resolveSaveValue,
+  });
 
-  // Resolve the two reported channels for a cancel/retarget stop (v37 probe20/
-  // probe21): an emptied box reverts the displayed `value` to the opened value,
-  // while a non-empty box coerces its text against the session BASELINE (not the
-  // possibly-staged opened value) along the same path as a save, so a numeric
-  // cell staged to null then reopened still parses a typed digit as a number
-  // (a parse failure falls back to the raw string). `typed` is the retarget
-  // newValue candidate and is undefined on an empty box; cancel discards it.
+  // Cancel/retarget stop channels (v37 probe20/21): an emptied box reverts the
+  // displayed value to the opened value; a non-empty box coerces text against
+  // the session BASELINE, so a null-staged numeric cell still parses a typed
+  // digit (parse failure falls back to raw text). `typed` is undefined when empty.
   const resolveDiscard = useCallback((
     open: BatchEditorTarget<T>,
     text: string,
@@ -186,6 +153,7 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     const finalTyped = flavor === 'save' && typed === undefined ? open.value : typed;
     editingRef.current = undefined;
     hostTargetRef.current = undefined;
+    candidateRef.current = undefined;
     setEditing(undefined);
     if (flavor === 'save' && finalTyped !== undefined) {
       const meta = current.describe(open);
@@ -211,6 +179,16 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     return open.rowIndex === target.rowIndex
       && open.columnId === target.columnId
       && (open.rowPinned ?? undefined) === (target.rowPinned ?? undefined);
+  }, []);
+
+  // Stable identity so the editor's registration effect does not tear down and
+  // re-register on every host re-render; the identity guard still prevents a
+  // stale editor from clearing a newer editor's candidate.
+  const registerCandidate = useCallback((get: () => CellValue | undefined) => {
+    candidateRef.current = get;
+    return () => {
+      if (candidateRef.current === get) candidateRef.current = undefined;
+    };
   }, []);
 
   const openEditor = useCallback((target: OpenTarget<T>): boolean => {
@@ -246,12 +224,28 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     // and its draft untouched when the target is non-editable (probe14 S2/S3).
     if (current.canEdit?.(full) === false) return false;
     if (previous) {
-      // Live input only while it still belongs to this target, else a same-tick
-      // `key` seed, else the rendered initial text, so a clean no-seed retarget
-      // still reports a populated opened value as newValue (probe23b C1/C2).
-      const text = liveInput(previous)?.value ?? previous.initialText ?? String(previous.value ?? '');
-      const discard = resolveDiscard(previous, text, baselineOf(previous));
-      closeEditor('retarget', discard.typed, discard.value);
+      if (richEditor(previous)) {
+        // A picker retarget stages the current candidate (opened value when
+        // no pick happened). Presence check, not ??: null picks must survive.
+        const candidate = candidateRef.current
+          ? candidateRef.current()
+          : previous.value;
+        closeEditor('retarget', candidate, candidate);
+      } else {
+        // Live input only while it still belongs to this target, else a same-tick
+        // `key` seed, else the rendered initial text, so a clean no-seed retarget
+        // still reports a populated opened value as newValue (probe23b C1/C2).
+        const text = liveInput(previous)?.value ?? previous.initialText ?? String(previous.value ?? '');
+        const discard = resolveDiscard(previous, text, baselineOf(previous));
+        closeEditor('retarget', discard.typed, discard.value);
+      }
+    }
+    // A throwing/non-array one-shot source aborts before engagement (the
+    // reference's construction fails); resolved values are reused (one call).
+    const preflight = preflightOneShot(richEditor(full), full.row);
+    if (preflight.kind === 'refuse') return false;
+    if (preflight.kind !== 'skip') {
+      full.prefetchedOptions = preflight.kind === 'ready' ? preflight.options : preflight.source;
     }
     if (session.isActive() && session.engage()) current.onEngage?.();
     const staged = session.isActive()
@@ -263,13 +257,19 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     setEditing(full);
     current.onEditorOpen?.(full);
     return true;
-  }, [session, closeEditor, resolveDiscard, baselineOf, liveInput, isEditing]);
+  }, [session, closeEditor, resolveDiscard, baselineOf, liveInput, isEditing, richEditor]);
 
   // Imperative counterpart of the input's Enter/Escape gestures, used by the
   // api stopEditing bridge. A non-cancel stop reads the live input value.
   const stopEditing = useCallback((cancel = false): void => {
     const open = editingRef.current;
     if (!open) return;
+    if (richEditor(open)) {
+      const candidate = candidateRef.current ? candidateRef.current() : open.value;
+      if (cancel) closeEditor('cancel', undefined, candidate);
+      else closeEditor('save', candidate);
+      return;
+    }
     const input = liveInput(open);
     if (cancel) {
       // Cancel never carries a newValue; the display channel is the live input,
@@ -299,39 +299,40 @@ export function useBatchEditing<T, TMeta>(config: BatchEditConfig<T, TMeta> | un
     } catch {
       closeEditor('cancel', input.value);
     }
-  }, [closeEditor, resolveDiscard, baselineOf, resolveSaveValue, liveInput]);
+  }, [closeEditor, resolveDiscard, baselineOf, resolveSaveValue, liveInput, richEditor]);
 
   const renderEditor = useCallback(() => {
     const open = editingRef.current;
     if (!open) return null;
     return (
-      <div
-        ref={(node) => {
-          hostRef.current = node;
-          hostTargetRef.current = node ? open : undefined;
+      <BatchEditorHost
+        open={open}
+        epoch={epochRef.current}
+        descriptor={richEditor(open)}
+        label={labelOfRef.current?.(open) ?? 'Edit cell'}
+        hostRef={hostRef}
+        onHostAttach={(target, node) => { hostTargetRef.current = node ? target : undefined; }}
+        registerCandidate={registerCandidate}
+        onRichSave={(picked) => closeEditor('save', picked)}
+        onRichCancel={() => closeEditor(
+          'cancel',
+          undefined,
+          candidateRef.current ? candidateRef.current() : open.value,
+        )}
+        onTextSave={(text) => {
+          try {
+            closeEditor('save', resolveSaveValue(open, text, baselineOf(open)));
+          } catch {
+            closeEditor('cancel', text);
+          }
         }}
-        key={`${open.rowPinned ?? 'body'}-${open.rowIndex}-${open.columnId}-${epochRef.current}`}
-        className="og-batch-edit-host"
-      >
-        <CellEditor
-          label="Edit cell"
-          selectOnOpen={open.initialText === undefined}
-          value={open.initialText ?? String(open.value ?? '')}
-          save={(text) => {
-            try {
-              closeEditor('save', resolveSaveValue(open, text, baselineOf(open)));
-            } catch {
-              closeEditor('cancel', text);
-            }
-          }}
-          cancel={(text) => {
-            const { value } = resolveDiscard(open, text, baselineOf(open));
-            closeEditor('cancel', undefined, value);
-          }}
-        />
-      </div>
+        onTextCancel={(text) => {
+          const { value } = resolveDiscard(open, text, baselineOf(open));
+          closeEditor('cancel', undefined, value);
+        }}
+      />
     );
-  }, [closeEditor, resolveDiscard, baselineOf, resolveSaveValue]);
+  }, [closeEditor, resolveDiscard, baselineOf, resolveSaveValue, richEditor, registerCandidate]);
 
   const pendingOf = useCallback((rowId: Key, columnId: string, rowPinned?: BatchRowPinned): CellValue | undefined => {
     if (!session) return undefined;

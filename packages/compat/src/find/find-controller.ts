@@ -109,10 +109,6 @@ export class FindController<T = CompatRow> {
 
   getVersion = (): number => this.engine.getVersion();
 
-  bindModel(model: FindModel<T>): void {
-    this.engine.bindModel(model);
-  }
-
   setGridOption(name: unknown, value: unknown): void {
     if (this.destroyed) return;
     if (typeof name !== 'string') {

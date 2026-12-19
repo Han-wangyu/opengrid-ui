@@ -3,6 +3,7 @@ export * from './react/grid';
 export * from './react/use-store';
 export type {
   BatchEditConfig, BatchEditLocation, BatchEditorTarget, BatchStartTarget,
+  ColumnEditor, ColumnEditorValues,
   ColumnReorderingOptions, GridBatchHandle, GridColumn, GridHandle, GridProps, GridRow,
   GridRowSource, GridRowTree, GridTreeViewport, PinnedRowsBatch,
 } from './react/types';

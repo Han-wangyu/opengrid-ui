@@ -267,3 +267,111 @@ export function normalizeBatchEvent(event) {
   }
   return record;
 }
+
+// Rich-select conformance fixture. The country list is deliberately longer
+// than the picker's max-height row capacity so the option list must virtualize
+// (recycle DOM) rather than render every value. The typing column flips on
+// allowTyping, the rating column carries numeric (non-string) option values,
+// one column resolves values through a callback, and color uses the plain
+// select editor so the two editors' contracts stay distinguishable. Rows mix
+// in-list, out-of-list and null cells to pin the open-time seeding rules.
+export const richCountryValues = [
+  'Argentina', 'Australia', 'Austria', 'Belgium', 'Brazil', 'Canada', 'Chile',
+  'China', 'Colombia', 'Cuba', 'Cyprus', 'Czechia', 'Denmark', 'Egypt',
+  'Estonia', 'Ethiopia', 'Finland', 'France', 'Georgia', 'Germany', 'Ghana',
+  'Greece', 'Hungary', 'Iceland', 'India', 'Indonesia', 'Iran', 'Iraq',
+  'Ireland', 'Israel', 'Italy', 'Japan', 'Kenya', 'Mexico', 'Norway', 'Peru',
+  'Portugal', 'Spain', 'Sweden', 'Turkey', 'USA', 'Vietnam',
+];
+
+export const richFruitValues = [
+  'Apple', 'Apricot', 'Avocado', 'Banana', 'Blackberry', 'Blueberry', 'Cherry',
+  'Date', 'Fig', 'Grape', 'Kiwi', 'Lemon', 'Lime', 'Mango', 'Melon', 'Orange',
+  'Peach', 'Pear', 'Plum', 'Strawberry',
+];
+
+export const richRatingValues = [1, 2, 3, 4, 5];
+
+export const richColorValues = ['Red', 'Green', 'Blue', 'Amber', 'Violet'];
+
+// Deliberately includes an explicit null option so the keyboard commit path
+// has to distinguish a parked null pick from the absence of a highlight.
+export const richTagValues = ['Alpha', null, 'Beta'];
+
+export function richCityValues() {
+  return ['London', 'Paris', 'Rome', 'Lima', 'Oslo', 'Kyoto', 'Berlin', 'Madrid'];
+}
+
+export const richSelectRows = [
+  { id: 'r1', country: 'Germany', fruit: 'Banana', rating: 3, city: 'Rome', color: 'Red', tag: 'Alpha' },
+  { id: 'r2', country: 'Brazil', fruit: 'Apple', rating: 5, city: 'Kyoto', color: 'Green', tag: 'Beta' },
+  { id: 'r3', country: 'Canada', fruit: 'Kiwi', rating: 1, city: 'Lima', color: 'Blue', tag: 'Alpha' },
+  // Out-of-list cell: open-time seeding must fall back to the first option
+  // rather than leave the unknown value selected. The tag field is absent
+  // outright, keeping undefined distinct from the explicit null below.
+  { id: 'r4', country: 'Atlantis', fruit: 'Mango', rating: 2, city: 'Oslo', color: 'Amber' },
+  // Explicit null cell; the tag option list itself also carries a null row.
+  { id: 'r5', country: null, fruit: 'Fig', rating: 4, city: 'Paris', color: 'Violet', tag: null },
+  // In-list country but an out-of-list fruit.
+  { id: 'r6', country: 'Austria', fruit: 'Durian', rating: 5, city: 'Berlin', color: 'Red', tag: 'Beta' },
+];
+
+export const richSelectColumns = [
+  { colId: 'id', field: 'id', editable: false, width: 90 },
+  {
+    colId: 'country', field: 'country', headerName: 'Country', width: 170,
+    cellEditor: 'agRichSelectCellEditor',
+    cellEditorParams: { values: richCountryValues, cellHeight: 32, valueListMaxHeight: 160 },
+  },
+  {
+    colId: 'fruit', field: 'fruit', headerName: 'Fruit (typing)', width: 190,
+    cellEditor: 'agRichSelectCellEditor',
+    cellEditorParams: {
+      values: richFruitValues, allowTyping: true, inputPlaceholder: 'Type to filter',
+      cellHeight: 30, valueListMaxHeight: 180,
+    },
+  },
+  {
+    colId: 'rating', field: 'rating', headerName: 'Rating', width: 120,
+    cellEditor: 'agRichSelectCellEditor',
+    cellEditorParams: { values: richRatingValues, cellHeight: 30, valueListMaxHeight: 150 },
+  },
+  {
+    colId: 'city', field: 'city', headerName: 'City (callback)', width: 180,
+    cellEditor: 'agRichSelectCellEditor',
+    cellEditorParams: { values: richCityValues, cellHeight: 30, valueListMaxHeight: 170 },
+  },
+  {
+    colId: 'color', field: 'color', headerName: 'Color (plain)', width: 150,
+    cellEditor: 'agSelectCellEditor',
+    cellEditorParams: { values: richColorValues },
+  },
+  {
+    colId: 'tag', field: 'tag', headerName: 'Tag (null option)', width: 170,
+    cellEditor: 'agRichSelectCellEditor',
+    cellEditorParams: { values: richTagValues, cellHeight: 30, valueListMaxHeight: 120 },
+  },
+];
+
+export const richEventTypes = [
+  'cellValueChanged',
+  'cellEditingStarted',
+  'cellEditingStopped',
+];
+
+// Scalar projection of an editing/value event for differential comparison;
+// framework carriers collapse to the same facts the two grids can both report.
+export function normalizeRichEvent(event) {
+  const has = key => Object.prototype.hasOwnProperty.call(event, key);
+  const record = { type: event.type };
+  if (has('rowIndex')) record.rowIndex = event.rowIndex;
+  const columnId = event.column && typeof event.column.getId === 'function'
+    ? event.column.getId()
+    : event.columnId;
+  if (columnId !== undefined) record.columnId = columnId;
+  if (has('value')) record.value = event.value;
+  if (has('oldValue')) record.oldValue = event.oldValue;
+  if (has('newValue')) record.newValue = event.newValue;
+  if (has('valueChanged')) record.valueChanged = event.valueChanged;
+  return record;
+}

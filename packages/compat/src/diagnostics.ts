@@ -19,10 +19,7 @@ function warnOnce(key: string, message: string): void {
   // a literal process.env.NODE_ENV shape to "production" at library build time,
   // which would silence dev diagnostics in every non-Vite host.
   const global = globalThis as { process?: { env?: Record<string, string | undefined> } };
-  const isDev = resolveIsDev(
-    typeof viteDev === 'boolean' ? viteDev : undefined,
-    global.process?.env?.NODE_ENV,
-  );
+  const isDev = resolveIsDev(viteDev, global.process?.env?.NODE_ENV);
   if (isDev && !emitted.has(key)) {
     emitted.add(key);
     console.warn(message);
@@ -46,6 +43,6 @@ export function emitApiDiagnostic(name: string): void {
 }
 
 export function emitColDefDiagnostic(name: string, group: boolean): void {
-  const key = `${group ? 'colGroupDef' : 'colDef'}:${name}`;
-  warnOnce(key, `${group ? 'colGroupDef' : 'colDef'} "${name}" mapped-pending`);
+  const kind = group ? 'colGroupDef' : 'colDef';
+  warnOnce(`${kind}:${name}`, `${kind} "${name}" mapped-pending`);
 }

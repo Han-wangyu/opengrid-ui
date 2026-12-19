@@ -44,11 +44,11 @@ const REFERENCE_VERSION = '37.0.0';
 const RUNTIME_WIRING = [
   {
     path: join(COMPAT_DIR, 'src', 'manifest.ts'),
-    needles: ['./manifest.generated', 'ACTIVE_OPTION_KEYS', 'ACTIVE_COL_DEF_KEYS', 'ACTIVE_GROUP_DEF_KEYS', 'ACTIVE_API_METHODS', 'KNOWN_API_METHODS'],
+    needles: ['./manifest.generated', 'ACTIVE_OPTION_KEYS', 'ACTIVE_COL_DEF_KEYS', 'ACTIVE_GROUP_DEF_KEYS', 'KNOWN_API_METHODS'],
   },
   {
     path: join(COMPAT_DIR, 'src', 'api', 'grid-api.ts'),
-    needles: ['ACTIVE_API_METHODS', 'KNOWN_API_METHODS'],
+    needles: ['KNOWN_API_METHODS'],
   },
   {
     path: join(COMPAT_DIR, 'src', 'options', 'normalize.ts'),

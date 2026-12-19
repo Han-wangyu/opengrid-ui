@@ -1,6 +1,7 @@
-import type { GridColumn } from '@opengrid-ui/core';
+import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
+import { columnId, fallbackColumnId } from './column-id';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   if (pinned === true) return 'left';
@@ -8,9 +9,33 @@ function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   return undefined;
 }
 
-function columnId(def: CompatColDef, index: number, prefix = ''): string {
-  const fallback = prefix ? `${prefix}-${index}` : `og-col-${index}`;
-  return def.colId ?? def.field ?? fallback;
+// Thin token translation into the core neutral picker descriptor. Shared
+// param names (allowTyping, cellHeight, valueListMaxHeight) pass straight
+// through; only the editor token and filterListAsync need translating. A
+// function values() source receives the row plus the async search text under
+// the same `search` key observed at runtime.
+function toColumnEditor(def: CompatColDef): GridColumn<CompatRow>['editor'] {
+  const token = def.cellEditor;
+  const rich = token === 'agRichSelectCellEditor';
+  if (!rich && token !== 'agSelectCellEditor') return undefined;
+  const params = def.cellEditorParams as Record<string, unknown> | undefined;
+  const source = params?.values;
+  if (!params || source === undefined) return undefined;
+  const { values: _values, filterListAsync, ...rest } = params;
+  // The reference only runs full async searches when typing is enabled, the
+  // async flag is set and values is a callback; every other combination logs a
+  // misconfiguration warning and degrades to a one-shot synchronous source.
+  const asyncSource = filterListAsync === true
+    && params.allowTyping === true
+    && typeof source === 'function';
+  return {
+    ...rest,
+    type: rich ? 'rich-select' : 'select',
+    ...(asyncSource && { async: true }),
+    values: typeof source === 'function'
+      ? (row: CompatRow, search: string) => source({ data: row, search }) as CellValue[] | Promise<CellValue[]>
+      : source as CellValue[],
+  } as GridColumn<CompatRow>['editor'];
 }
 
 // Dialect beans needed to build v37-shaped callback params; absent when no
@@ -60,7 +85,7 @@ export function toGridColumn(
       throw new Error('"children" must be an array');
     }
     if (Array.isArray(children) && children.length > 0) {
-      const childPrefix = prefix ? `${prefix}-${index}` : `og-col-${index}`;
+      const childPrefix = fallbackColumnId(prefix, index);
       return {
         id,
         header,
@@ -77,6 +102,8 @@ export function toGridColumn(
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
       ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
     };
+    const editor = toColumnEditor(def);
+    if (editor) column.editor = editor;
     const pin = toPin(def.pinned);
     if (pin) column.pin = pin;
     return column;

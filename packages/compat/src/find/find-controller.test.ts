@@ -22,7 +22,7 @@ function controller(options: CompatGridOptions<Row> = {}) {
     { id: '1', a: 'Alpha' },
     { id: '2', a: 'Baltic', b: 'pal' },
   ];
-  find.bindModel({
+  find.engine.bindModel({
     columns: [
       { colId: 'a', getText: (row: Row) => row.a },
       { colId: 'b', getText: (row: Row) => row.b },
@@ -47,7 +47,7 @@ describe('FindController', () => {
     // dispatchFindChanged fires on every refresh, so the zero-match refresh
     // still emits once before any external bindModel call.
     expect(emitEvent).toHaveBeenCalledOnce();
-    find.bindModel({
+    find.engine.bindModel({
       columns: [{ colId: 'a', getText: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
       pinnedTop: [],
@@ -89,7 +89,7 @@ describe('FindController', () => {
 
   it('clears the search when setGridOption receives a non-string value', () => {
     const { find } = controller({ findSearchValue: 'al' });
-    find.bindModel({
+    find.engine.bindModel({
       columns: [{ colId: 'a', getText: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
       pinnedTop: [],

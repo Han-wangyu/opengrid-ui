@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ClipboardEvent, KeyboardEvent, MouseEvent, PointerEvent, SyntheticEvent } from 'react';
 import { mergeAnchor, navigateMerged } from '../engine/cell-spans';
 import { bounds, fillBounds, pointIn, selectRange } from '../engine/selection';
@@ -8,7 +8,9 @@ import type { SheetRowOrder } from '../engine/sheet-rows';
 import { coerceCell } from '../engine/tsv';
 import type { CellValue, RangeStats } from '../engine/protocol';
 import { CellEditor } from './cell-editor';
-import type { GridProps, GridRow } from './types';
+import { RichSelectEditor } from './rich-select';
+import { preflightOneShot } from './rich-select-logic';
+import type { GridColumn, GridProps, GridRow } from './types';
 import { sheetLabels } from './sheet-types';
 import type { SheetMenuItem } from './sheet-types';
 import { useSheetData } from './sheet-data';
@@ -37,12 +39,12 @@ interface Edit<T> {
   columnId: string;
   value: CellValue;
   initialText: string | undefined;
+  initialOptions?: readonly CellValue[] | Promise<readonly CellValue[]>;
 }
 
 function acceptsSheetEvent(event: SyntheticEvent<HTMLElement>, allowControl = false) {
-  const { currentTarget } = event;
   const target = event.target as Element;
-  return !event.defaultPrevented && currentTarget.contains(target) && containingGrid(target) === containingGrid(currentTarget)
+  return !event.defaultPrevented && event.currentTarget.contains(target) && containingGrid(target) === containingGrid(event.currentTarget)
     && (allowControl || !target.closest(nativeControlSelector));
 }
 
@@ -64,6 +66,17 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   const menuRead = useRef<AbortController>();
   const [ownId] = useState(() => `og-cell-${++nextGridId}`);
   const cellId = (point: CellPoint) => `${ownId}-${point.row}-${point.column}`;
+  const columnById = useMemo(() => {
+    const map = new Map<string, GridColumn<T>>();
+    const walk = (columns: readonly GridColumn<T>[]) => {
+      for (const column of columns) {
+        map.set(column.id, column);
+        if (column.columns) walk(column.columns);
+      }
+    };
+    walk(props.columns);
+    return map;
+  }, [props.columns]);
   const report = (error: unknown) => options?.onError?.(error);
   const writeClipboard = useSheetClipboard(report);
 
@@ -92,10 +105,6 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (drag.begin(event, point, base, fill && primary ? bounds(primary) : undefined) && !fill) set(base);
   }
 
-  function cancelGesture(event: PointerEvent<HTMLDivElement>) {
-    if (drag.finish(event)) setFillPreview(undefined);
-  }
-
   function end(event: PointerEvent<HTMLDivElement>) {
     const gesture = drag.finish(event);
     if (!gesture) return;
@@ -112,31 +121,52 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
   function openEditor(point: CellPoint, row: GridRow<T> | undefined, input?: string) {
     const id = viewport.columns[point.column];
     if (editing || !options || !row || !id || options.canEdit?.(row.value, id) === false) return;
+    // A custom host renders its own editor, so the descriptor source stays untouched.
+    let initialOptions: Edit<T>['initialOptions'];
+    if (!options.renderEditor) {
+      // A throwing one-shot source refuses the open: no editor state, no popup.
+      const preflight = preflightOneShot(columnById.get(id)?.editor, row.value);
+      if (preflight.kind === 'refuse') return;
+      if (preflight.kind === 'ready') initialOptions = preflight.options;
+      else if (preflight.kind === 'pending') initialOptions = preflight.source;
+    }
     const value = options.value(row.value, id);
-    setEditing({ row, columnId: id, value, initialText: input });
-  }
-
-  function doubleClick(event: MouseEvent<HTMLDivElement>, point: CellPoint, row: GridRow<T>) {
-    if (acceptsSheetEvent(event)) openEditor(point, row);
+    setEditing({
+      row, columnId: id, value, initialText: input,
+      ...(initialOptions ? { initialOptions } : {}),
+    });
   }
 
   function cancelEdit() {
     setEditing(undefined);
     root.current?.focus({ preventScroll: true });
   }
-
   function renderEditor() {
     if (!editing) return null;
-    const { row, columnId, value, initialText } = editing;
+    const { row, columnId, value, initialText, initialOptions } = editing;
     function save(next: CellValue) {
       cancelEdit();
       void data.edit(row, columnId, next).catch(report);
     }
-    return options?.renderEditor?.({ row: row.value, columnId, value, initialText, label: labels.editor, save, cancel: cancelEdit })
-      ?? <CellEditor label={labels.editor} selectOnOpen={initialText === undefined} value={initialText ?? String(value ?? '')} save={text => {
-        try { save(coerceCell(text, value)); }
-        catch (error) { cancelEdit(); report(error); }
-      }} cancel={cancelEdit} />;
+    const host = options?.renderEditor?.({ row: row.value, columnId, value, initialText, label: labels.editor, save, cancel: cancelEdit });
+    if (host) return host;
+    const descriptor = columnById.get(columnId)?.editor;
+    if (descriptor) {
+      const column = columnById.get(columnId);
+      const pickerLabel = typeof column?.header === 'string' ? column.header : labels.editor;
+      return <RichSelectEditor key={`${row.id}-${columnId}`}
+        row={row.value} value={value} label={pickerLabel}
+        editor={descriptor}
+        // Standalone sheet contract: an untouched missing-field pick closes without a write.
+        save={next => { if (next !== undefined) save(next); else cancelEdit(); }}
+        cancel={cancelEdit}
+        {...(initialText !== undefined ? { initialText } : {})}
+        {...(initialOptions ? { initialOptions } : {})}
+      />;
+    }
+    return <CellEditor label={labels.editor} selectOnOpen={initialText === undefined} value={initialText ?? String(value ?? '')}
+      save={text => { try { save(coerceCell(text, value)); } catch (error) { cancelEdit(); report(error); } }}
+      cancel={cancelEdit} />;
   }
 
   function keydown(event: KeyboardEvent<HTMLDivElement>) {
@@ -188,14 +218,10 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     if (!targetMerge || targetMerge !== currentMerge) viewport.ensure(next);
   }
 
-  function copy() {
-    writeClipboard(signal => data.clipboardText(ranges, signal));
-  }
-
   function copyCells(event: ClipboardEvent<HTMLDivElement>) {
     if (!options || editing || ranges.length === 0 || !acceptsSheetEvent(event)) return;
     event.preventDefault();
-    copy();
+    writeClipboard(signal => data.clipboardText(ranges, signal));
   }
 
   function pasteCells(event: ClipboardEvent<HTMLDivElement>) {
@@ -251,9 +277,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     const selection = new AbortController();
     void data.summarize(ranges, selection.signal).then(result => {
       if (!selection.signal.aborted) setStats(result);
-    }, error => {
-      if (!selection.signal.aborted) report(error);
-    });
+    }, error => { if (!selection.signal.aborted) report(error); });
     return () => selection.abort();
   }, [selections, props.source, props.rows, options?.value, options?.statusBar, viewport.columns, viewport.rows, sheetRows]);
 
@@ -301,7 +325,12 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
 
   return {
     enabled: !!options, active, activeMerge, focus, cellId, labels, editing,
-    selected, filled, canFill, begin, move: drag.move, end, cancelGesture, doubleClick, keydown, copyCells, pasteCells, context, renderEditor,
+    selected, filled, canFill, begin, move: drag.move, end,
+    cancelGesture: (event: PointerEvent<HTMLDivElement>) => { if (drag.finish(event)) setFillPreview(undefined); },
+    doubleClick: (event: MouseEvent<HTMLDivElement>, point: CellPoint, row: GridRow<T>) => {
+      if (acceptsSheetEvent(event)) openEditor(point, row);
+    },
+    keydown, copyCells, pasteCells, context, renderEditor,
     status: options && stats ? <div className="og-sheet-status" role="status">
       <span>{labels.count} {stats.count}</span>
       {stats.average !== null && <>
@@ -312,7 +341,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
     menu: menu && <div ref={menuElement} className="og-grid og-sheet-menu" role="menu" onKeyDown={menuKeydown}
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(undefined); }}
       style={{ left: menu.x, top: menu.y }}>
-      {item(labels.copy, copy)}
+      {item(labels.copy, () => writeClipboard(signal => data.clipboardText(ranges, signal)))}
       {item(labels.undo, () => { void data.undo().catch(report); })}
       {item(labels.redo, () => { void data.redo().catch(report); })}
       {options?.contextMenu?.map(action => item(action.label, () => runMenuAction(action, menu.point), action.id))}

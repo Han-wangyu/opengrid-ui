@@ -14,7 +14,7 @@ let gridSequence = 0;
 // failure routes through console.error, and the drained list keeps no stale
 // closures after destroy.
 export function runTeardowns(teardowns: Array<() => void>): void {
-  while (teardowns.length > 0) {
+  while (teardowns.length) {
     const teardown = teardowns.shift();
     if (!teardown) continue;
     try {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGridApi, type ApiContext, type FindApiBridge } from './grid-api';
 import { resetDiagnostics } from '../diagnostics';
-import { ACTIVE_API_METHODS, KNOWN_API_METHODS } from '../manifest';
+import { manifest, KNOWN_API_METHODS } from '../manifest';
 
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
@@ -335,7 +335,7 @@ describe('createGridApi', () => {
     for (const name of embedded) {
       // Active find reads have their own concrete empty-result contract and
       // never enter the mapped-pending handler path.
-      if (ACTIVE_API_METHODS.includes(name)) continue;
+      if (manifest.gridApi.includes(name)) continue;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
       const result = api[name]?.();

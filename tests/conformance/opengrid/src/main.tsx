@@ -9,6 +9,7 @@ import { KeyboardScenario } from './keyboard';
 import { FindScenario } from './find';
 import { RowNumbersScenario } from './row-numbers';
 import { BatchEditScenario } from './batch-edit';
+import { RichSelectScenario } from './rich-select';
 
 function mount() {
   const root = document.getElementById('root');
@@ -23,6 +24,7 @@ function mount() {
       {scenario === 'find' && <FindScenario />}
       {scenario === 'row-numbers' && <RowNumbersScenario />}
       {scenario === 'batch-edit' && <BatchEditScenario />}
+      {scenario === 'rich-select' && <RichSelectScenario />}
     </React.StrictMode>,
   );
 }

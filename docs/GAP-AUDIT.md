@@ -120,3 +120,4 @@ Ranking weights reference-feature frequency in real applications, unblocking eff
 - Find-service behavioral boundaries and deferred-divergence register: `docs/parity/find-behavior-notes.md` (M7).
 - Row-numbers column behavioral boundaries, nested-option support matrix and deferred-divergence register: `docs/parity/row-numbers-notes.md` (M7).
 - Batch-edit session wire contracts, deliberate divergences and deferred-boundary register: `docs/parity/batch-edit-notes.md` (M7).
+- Rich-select editor flavor matrix, async FSM, param-key dialect and deferred-boundary register: `docs/parity/rich-select-notes.md` (M7).
