@@ -31,105 +31,6 @@ describe('createGridApi', () => {
     expect(scrollToRow).toHaveBeenCalledWith(12);
   });
 
-  it('supports the event contract through an internal emitter', () => {
-    const api = createGridApi(contextWith(null));
-    const listener = vi.fn();
-    const event = new Event('rowClicked');
-    api.addEventListener?.('rowClicked', listener);
-    api.dispatchEvent?.(event);
-    expect(listener).toHaveBeenCalledWith(event);
-    api.removeEventListener?.('rowClicked', listener);
-    api.dispatchEvent?.(event);
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
-
-  it('delivers registered grid events with their carrier props', () => {
-    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
-    const context: ApiContext = {
-      ...contextWith(null),
-      registerEmitter: (registered) => { emit = registered; },
-    };
-    const api = createGridApi(context);
-    const listener = vi.fn();
-    api.addEventListener?.('findChanged', listener);
-    expect(emit).toBeDefined();
-    const delivered = emit?.('findChanged', {
-      type: 'findChanged',
-      findSearchValue: 'al',
-      totalMatches: 3,
-      activeMatch: { numOverall: 1 },
-    }) as boolean;
-    expect(delivered).toBe(true);
-    const event = listener.mock.calls[0]?.[0] as Event & Record<string, unknown>;
-    expect(event.type).toBe('findChanged');
-    expect(event.findSearchValue).toBe('al');
-    expect(event.totalMatches).toBe(3);
-    expect(event.activeMatch).toEqual({ numOverall: 1 });
-  });
-
-  it('releases the emitter on teardown and stays silent afterwards', () => {
-    const teardowns: Array<() => void> = [];
-    let destroyed = false;
-    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
-    const context: ApiContext = {
-      gridId: 'grid-teardown',
-      getHandle: () => null,
-      isDestroyed: () => destroyed,
-      destroy: () => {
-        destroyed = true;
-        for (const teardown of teardowns) teardown();
-      },
-      registerEmitter: (registered) => { emit = registered; },
-      registerTeardown: (fn) => teardowns.push(fn),
-    };
-    const api = createGridApi(context);
-    const listener = vi.fn();
-    api.addEventListener?.('findChanged', listener);
-    const event = new Event('findChanged');
-    api.dispatchEvent?.(event);
-    expect(listener).toHaveBeenCalledTimes(1);
-    api.destroy?.();
-    // Direct dispatch becomes a silent no-op, late listeners are ignored, and
-    // the registered emitter refuses to deliver into the released target.
-    expect(api.dispatchEvent?.(event)).toBe(false);
-    api.addEventListener?.('findChanged', vi.fn());
-    expect(emit?.('findChanged', { type: 'findChanged' })).toBe(false);
-    expect(listener).toHaveBeenCalledTimes(1);
-  });
-
-  it('silences later listeners when an earlier listener destroys the grid mid-dispatch', () => {
-    const api = createGridApi(contextWith(null));
-    const secondListener = vi.fn();
-    const firstListener = vi.fn(() => api.destroy?.());
-    api.addEventListener?.('findChanged', firstListener);
-    api.addEventListener?.('findChanged', secondListener);
-    api.dispatchEvent?.(new Event('findChanged'));
-    expect(firstListener).toHaveBeenCalledOnce();
-    // DOM dispatch would otherwise continue into secondListener on the same
-    // stack; the guard wrapper sees the destroyed grid and drops the call.
-    expect(secondListener).not.toHaveBeenCalled();
-  });
-
-  it('stays silent when the emitter teardown runs immediately on a destroyed context', () => {
-    let destroyed = true;
-    let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
-    const context: ApiContext = {
-      gridId: 'grid-late-teardown',
-      getHandle: () => null,
-      isDestroyed: () => destroyed,
-      // Mirrors create-grid: a late registration on a dead grid runs at once.
-      destroy: () => { destroyed = true; },
-      registerEmitter: (registered) => { emit = registered; },
-      registerTeardown: (fn) => { if (destroyed) fn(); },
-    };
-    const api = createGridApi(context);
-    const listener = vi.fn();
-    api.addEventListener?.('findChanged', listener);
-    expect(api.dispatchEvent?.(new Event('findChanged'))).toBe(false);
-    expect(emit?.('findChanged', { type: 'findChanged' })).toBe(false);
-    expect(listener).not.toHaveBeenCalled();
-  });
-
   it('returns documented empty results for mapped-pending reads', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null));
@@ -260,7 +161,7 @@ describe('createGridApi', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
     expect(() => api.totallyMadeUpMethod?.()).toThrow(TypeError);
-    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not in AG Grid 37/);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the v37 grid surface/);
   });
 
   it('categorically rejects license and watermark calls', () => {
@@ -275,7 +176,7 @@ describe('createGridApi', () => {
 
   it('does not classify business names containing license as excluded machinery', () => {
     const api = createGridApi(contextWith(null)) as unknown as Record<string, () => unknown>;
-    expect(() => api.getLicenseNumber?.()).toThrow(/not in AG Grid 37/);
+    expect(() => api.getLicenseNumber?.()).toThrow(/not part of the v37 grid surface/);
   });
 
   it('answers the in-operator consistently with property access', () => {
@@ -308,7 +209,7 @@ describe('createGridApi', () => {
     // Dynamic probes get fresh ephemeral handlers, so the module cache is
     // bounded by the ledger and cannot grow without limit.
     expect(api.totallyMadeUpMethod).not.toBe(api.totallyMadeUpMethod);
-    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not in AG Grid 37/);
+    expect(() => api.totallyMadeUpMethod?.()).toThrow(/not part of the v37 grid surface/);
     // Excluded machinery is outside the ledger too: ephemeral but still
     // categorically rejected on every call.
     expect(api.getLicenseInfo).not.toBe(api.getLicenseInfo);

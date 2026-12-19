@@ -1,10 +1,12 @@
-import type { GridHandle } from '@opengrid-ui/core';
+import type { GridHandle, RowEditStartTarget } from '@opengrid-ui/core';
 import { createGridApi, type ApiContext } from './api/grid-api';
 import { createBatchController } from './batch/batch-controller';
 import type { BatchController } from './batch/batch-controller';
 import { FindController } from './find/find-controller';
-import { assertNoExcludedOptions } from './options/normalize';
+import { ROW_MODEL_KEYS, assertModelIdResolution, assertNoExcludedOptions, resolveGetRowId } from './options/normalize';
 import type { MountGrid, MountedRoot } from './react/mount-types';
+import { createRowEditBridge } from './row-edit/row-edit-controller';
+import type { RowEditBridge } from './row-edit/row-edit-controller';
 import type { CompatGridApi, CompatGridOptions, CompatRow, EmitGridEvent } from './types';
 
 let gridSequence = 0;
@@ -39,9 +41,29 @@ export function createGridWith<T = CompatRow>(
   // The api-level emitter is created inside createGridApi; the register hook
   // hands its dispatch function back so find events can reach api listeners.
   let emitEvent: EmitGridEvent = () => false;
+  let queueOption: (resolve: () => unknown, payload: unknown) => void = () => {};
   let findController: FindController<CompatRow> | null = null;
   let batchController: BatchController | null = null;
+  let rowEditBridge: RowEditBridge | null = null;
   const teardowns: Array<() => void> = [];
+
+  // Core presenters mirror events onto onXxx grid-option keys through this
+  // bag. A hit queues a lazy resolver against the live option map, so at flush
+  // time the newest handler runs (or nothing, when the key was cleared first).
+  const enqueueOptionValue = (key: string) => (payload: Record<string, unknown>): void => {
+    queueOption(() => findController?.liveOptions[key], payload);
+  };
+  const optionBag = new Proxy({} as Record<string, unknown>, {
+    get: (_target, key) => {
+      if (typeof key !== 'string' || !key.startsWith('on')) return undefined;
+      return enqueueOptionValue(key);
+    },
+  });
+
+  const dispatchOption = (type: string, payload: Record<string, unknown>): void => {
+    const key = `on${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+    enqueueOptionValue(key)(payload);
+  };
 
   const context: ApiContext = {
     gridId: `og-compat-${gridSequence += 1}`,
@@ -49,7 +71,16 @@ export function createGridWith<T = CompatRow>(
     isDestroyed: () => destroyed,
     destroy: () => {
       if (destroyed) return;
+      // v37 queues the mid-session row stop before its teardown runs: enqueue
+      // while the gate is still open, then flip destroyed synchronously so the
+      // timer drains api listeners (isDestroyed already true) while the option
+      // channel stays silent and drafts are discarded without value events.
+      if (rowEditBridge?.session.isActive()) {
+        rowEditBridge.controller.notifyDestroyed(rowEditBridge.session);
+      }
       destroyed = true;
+      rowEditBridge?.session.reset();
+      rowEditBridge = null;
       // Drop find state (row references, listeners) before unmount; the null
       // controller makes every api find* bridge resolve to the same optional
       // no-op a missing bean gives upstream after gridPreDestroyed.
@@ -59,8 +90,6 @@ export function createGridWith<T = CompatRow>(
       // discarded with the session before React unmounts.
       batchController?.reset();
       batchController = null;
-      // Release api-level infrastructure (the event emitter) so post-destroy
-      // dispatch is silent and listener closures do not retain grid data.
       runTeardowns(teardowns);
       // Synchronous null-out: a renderer that defers ref cleanup until an
       // async unmount must not leave a stale GridHandle reachable from the api.
@@ -69,6 +98,9 @@ export function createGridWith<T = CompatRow>(
     },
     registerEmitter: (emit: EmitGridEvent): void => {
       emitEvent = emit;
+    },
+    registerOptionEmitter: (enqueue): void => {
+      queueOption = enqueue;
     },
     registerTeardown: (fn: () => void): void => {
       // A teardown registered after destroy cannot wait for the next destroy
@@ -92,18 +124,84 @@ export function createGridWith<T = CompatRow>(
       cancel: () => batchController?.cancel(),
       isActive: () => batchController?.isActive() ?? false,
     },
+    rowEdit: {
+      enabled: () => findController?.liveOptions.editType === 'fullRow',
+      start: target => context.getHandle()?.rowEdit?.startEditingCell(target) ?? false,
+      stop: cancel => context.getHandle()?.rowEdit?.stopEditing(cancel),
+      isActive: () => rowEditBridge?.session.isActive() ?? false,
+    },
   };
   const api = createGridApi(context);
+  // v37's initial row-model load resolves every node id synchronously inside
+  // createGrid: an invalid or throwing getRowId fails construction before any
+  // mount, while empty/null containers create no nodes and pass.
+  assertModelIdResolution(
+    options as CompatGridOptions<CompatRow>,
+    ROW_MODEL_KEYS,
+    api,
+  );
+  // v37 row-node identity rule: a rowData/pinned* commit cancels the full-row
+  // session when the edited node's identity disappears from its own container.
+  // Without a getRowId callback at either endpoint, nodes are positional and
+  // every own-container commit destroys them; the start-time presence latches
+  // because adding the callback mid-session does not retroactively save it.
+  let getRowIdAtStart = false;
+  let sessionWasActive = false;
+  const onRowModelCommit = (next: CompatGridOptions<CompatRow>, modelKeys: readonly string[]): void => {
+    const bridge = rowEditBridge;
+    if (!bridge?.session.isActive()) return;
+    const placement = bridge.session.placement;
+    if (!placement) return;
+    const containerKey: 'rowData' | 'pinnedTopRowData' | 'pinnedBottomRowData' = placement.rowPinned === 'top'
+      ? 'pinnedTopRowData'
+      : placement.rowPinned === 'bottom' ? 'pinnedBottomRowData' : 'rowData';
+    if (!modelKeys.includes(containerKey)) return;
+    if (getRowIdAtStart && typeof next.getRowId === 'function') {
+      const getId = resolveGetRowId(next, api);
+      const list = next[containerKey] ?? [];
+      const matchedIndex = list.findIndex(
+        (row, index) => String(getId(row, index)) === placement.rowId,
+      );
+      const matchedRow = list[matchedIndex];
+      if (matchedRow !== undefined) {
+        // Same-id swap or reorder: the node survives; re-anchor the open session
+        // to the live object and its current container index.
+        bridge.session.rebind(matchedRow, matchedIndex);
+        return;
+      }
+    }
+    const row = bridge.session.data;
+    const result = bridge.session.cancel();
+    if (result) bridge.controller.cancelFromRowModel(result, row);
+  };
   findController = new FindController<CompatRow>({
     options: options as CompatGridOptions<CompatRow>,
     api,
     emitEvent: (type, props) => emitEvent(type, props),
+    emitOption: (type, props) => dispatchOption(type, props),
     scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
+    onRowModelCommit,
   });
   batchController = createBatchController({
     api,
     options: () => findController!.liveOptions,
+    optionEvents: () => optionBag,
     emit: (type, props) => emitEvent(type, props),
+  });
+  rowEditBridge = createRowEditBridge({
+    api,
+    options: () => findController!.liveOptions,
+    optionEvents: () => optionBag,
+    emit: (type, props) => emitEvent(type, props),
+  });
+  // Latch getRowId presence on the inactive-to-active edge: the flag is fixed
+  // for the whole session, so a mid-session option toggle cannot rewrite history.
+  rowEditBridge.session.subscribe(() => {
+    const active = rowEditBridge?.session.isActive() ?? false;
+    if (active && !sessionWasActive) {
+      getRowIdAtStart = typeof findController?.liveOptions.getRowId === 'function';
+    }
+    sessionWasActive = active;
   });
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
@@ -113,6 +211,7 @@ export function createGridWith<T = CompatRow>(
       handle = instance;
     },
     batch: batchController,
+    rowEdit: rowEditBridge,
   };
   const guard = { isDestroyed: () => destroyed };
 

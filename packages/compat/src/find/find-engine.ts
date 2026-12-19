@@ -1,10 +1,15 @@
-import { NotifyQueue } from '@opengrid-ui/core';
-import type { CompatRow } from '../row';
-import { isRecord } from '../guards';
 import {
+  FindModelState,
+  NotifyQueue,
+  findAcrossContainers,
+  goToMatch,
   numMatchesForCell,
   partsForCell,
-} from './find-cell-query';
+  resetActiveMatch,
+  type NavigationContext,
+} from '@opengrid-ui/core';
+import type { CompatRow } from '../row';
+import { isRecord } from '../guards';
 import {
   countContainerMatches,
   createContainers,
@@ -13,13 +18,6 @@ import {
   jsonEquals,
   type ContainerState,
 } from './find-match';
-import { FindModelState } from './find-engine-model';
-import {
-  findAcrossContainers,
-  goToMatch,
-  resetActiveMatch,
-  type NavigationContext,
-} from './find-navigation';
 import type {
   CaseFormat,
   CompatFindChangedEvent,
@@ -98,8 +96,8 @@ export class FindEngine<T = CompatRow> {
     return this.notify.subscribe(listener);
   };
 
-  // Mirrors FindService.destroy: drop every row reference and listener so a
-  // destroyed grid cannot retain the dataset or notify stale subscribers.
+  // Drop every row reference and listener so a destroyed grid cannot retain
+  // the dataset or notify stale subscribers.
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -150,10 +148,10 @@ export class FindEngine<T = CompatRow> {
     }
   }
 
-  // Batched option commit mirroring FindService.applyOptions in one sync
-  // flush: model reactions first, then find reactions, one refresh and one
-  // findChanged. The model flag marks API-origin writes (v37 force-fires
-  // object-typed values), so same-reference in-place mutations still rebind.
+  // Batched option commit in one sync flush: model reactions first, then
+  // find reactions, one refresh and one findChanged. The model flag marks
+  // API-origin writes (v37 force-fires object-typed values), so same-reference
+  // in-place mutations still rebind.
   // A model-only commit keeps the active match; a fired search or differing
   // options wipe it. A throwing compute phase restores every swapped input
   // and the bound model before rethrowing, leaving the last good commit.
@@ -226,8 +224,8 @@ export class FindEngine<T = CompatRow> {
     if (this.activeMatchValue) this.setActive(undefined);
   }
 
-  // Port of FindService.refresh(maintainActive): user callbacks run while
-  // counting into fresh locals, so a throw leaves committed state untouched.
+  // Refresh with active-match retention: user callbacks run while counting
+  // into fresh locals, so a throw leaves committed state untouched.
   refresh(maintainActive: boolean): void {
     if (this.destroyed) return;
     const epoch = ++this.refreshEpoch;

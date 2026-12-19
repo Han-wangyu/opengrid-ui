@@ -14,13 +14,14 @@ const api = { gridId: 'api' } as unknown as CompatGridApi;
 function makeController(options: CompatGridOptions<Row>) {
   const events: Array<Record<string, unknown>> = [];
   const emitEvent = vi.fn((type: string, props: Record<string, unknown>) => {
-    events.push({ type, ...props });
-    return true;
+    events.push({ type, ...props }); return true;
   });
   const find = new FindController<Row>({
     options,
     api,
     emitEvent,
+    // Test shim mirroring the production bus seam at flush time.
+    emitOption: (_t, props) => (options as { onFindChanged?: (event: unknown) => void }).onFindChanged?.(props),
     scrollToRow: vi.fn(),
   });
   return { find, events, emitEvent };

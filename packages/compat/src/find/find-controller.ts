@@ -2,7 +2,7 @@ import { emitOptionDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
-import { assertNoExcludedOptions } from '../options/normalize';
+import { assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
 import type { CompatGridApi, CompatGridOptions, EmitGridEvent } from '../types';
 import type { CompatRow } from '../row';
 import { FindEngine } from './find-engine';
@@ -14,7 +14,7 @@ import type {
 } from './find-types';
 
 // Options whose v37 reactions rebuild the row/column/pinned models and reach
-// FindService through modelUpdated/displayedColumnsChanged/pinnedRowDataChanged.
+// the find engine through its model/column/pinned-data change signals.
 // The find model must be rebound synchronously in the same option commit so
 // api reads never observe stale totals and the batch still emits exactly once.
 const MODEL_OPTION_KEYS: readonly string[] = [
@@ -24,7 +24,7 @@ const MODEL_OPTION_KEYS: readonly string[] = [
   'pinnedBottomRowData',
 ];
 
-// Mirrors GridOptionsService.updateGridOptions change detection: primitives
+// Mirrors the v37 option-update change detection: primitives
 // fire only when the value actually changes, while object-typed values (null
 // included: typeof null === 'object') are force-fired on every api call.
 function searchReactionFired(previous: string | undefined, next: unknown): boolean {
@@ -37,7 +37,14 @@ interface FindControllerParams<T> {
   options: CompatGridOptions<T>;
   api: CompatGridApi;
   emitEvent: EmitGridEvent;
+  // Option-callback seam: production wiring routes onto the deferred event
+  // bus, whose flush re-checks liveness; unit tests may pass a direct shim.
+  emitOption?: (type: string, payload: Record<string, unknown>) => void;
   scrollToRow: (rowIndex: number) => void;
+  // Fires synchronously inside a committed rowData/pinned* option change,
+  // before notifications: hosts tear down an editing session whose row node
+  // disappeared (v37 cancels when getRowId identity is lost).
+  onRowModelCommit?: (next: CompatGridOptions<T>, modelKeys: readonly string[]) => void;
 }
 
 interface FiredFlags {
@@ -137,7 +144,7 @@ export class FindController<T = CompatRow> {
       options: name === 'findOptions',
       model: MODEL_OPTION_KEYS.includes(name),
     };
-    this.commitOptions(candidate, fired);
+    this.commitOptions(candidate, fired, fired.model ? [name] : []);
     if (!ACTIVE_OPTION_KEYS.includes(name)) emitOptionDiagnostic(name);
   }
 
@@ -156,7 +163,8 @@ export class FindController<T = CompatRow> {
       options: 'findOptions' in partial,
       model: keys.some((name) => MODEL_OPTION_KEYS.includes(name)),
     };
-    this.commitOptions(candidate, fired);
+    const modelKeys = keys.filter((name) => MODEL_OPTION_KEYS.includes(name));
+    this.commitOptions(candidate, fired, modelKeys);
     for (const name of keys) {
       if (!ACTIVE_OPTION_KEYS.includes(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
     }
@@ -167,8 +175,8 @@ export class FindController<T = CompatRow> {
     return this.optionsValue[name];
   }
 
-  // Tear down mirrors FindService.destroy: drop row references and listeners
-  // so a destroyed grid retains nothing and cannot notify after api.destroy().
+  // Tear down drops option listeners and engine state so a destroyed grid
+  // retains nothing and cannot notify after api.destroy().
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -186,11 +194,16 @@ export class FindController<T = CompatRow> {
   // snapshot back while the engine restores its own inputs. Notifications flush
   // past the boundary, so a throwing listener or onFindChanged can never rewind
   // a commit that has already landed.
-  private commitOptions(next: CompatGridOptions<T>, fired: FiredFlags): void {
+  private commitOptions(next: CompatGridOptions<T>, fired: FiredFlags, modelKeys: readonly string[]): void {
     const previous = this.optionsValue;
     this.optionsValue = next;
     const versionBefore = this.engine.getVersion();
     try {
+      // v37 resolves row ids while the row-model reaction runs: a non-function
+      // getRowId or a throwing callback fails here (deferred until a model
+      // commit that actually creates nodes), and the snapshot rolls back like
+      // any other failed prepare.
+      assertModelIdResolution(next, modelKeys, this.params.api);
       const model = fired.model
         ? buildFindModel(
           next as CompatGridOptions<CompatRow>,
@@ -203,6 +216,7 @@ export class FindController<T = CompatRow> {
       this.optionsValue = previous;
       throw error;
     }
+    if (modelKeys.length > 0) this.params.onRowModelCommit?.(next, modelKeys);
     // A reentrant commit from inside a user callback parks behind the outer
     // flush, so the version cannot move here but work is still pending: the
     // option-channel fallback must not double-notify what the drain will emit.
@@ -219,13 +233,9 @@ export class FindController<T = CompatRow> {
       api: this.params.api,
       context: this.optionsValue.context,
     };
+    // Both channels are snapshot-at-dispatch, flush-later deliveries: the bus
+    // owns listener invocation and every destroy-time liveness gate.
     this.params.emitEvent('findChanged', payload);
-    // A synchronous api event listener may call api.destroy() during emit;
-    // the onFindChanged callback must not resurrect a destroyed grid.
-    if (this.destroyed) return;
-    const callback = this.optionsValue.onFindChanged;
-    if (typeof callback === 'function') {
-      (callback as (event: unknown) => void)(payload);
-    }
+    this.params.emitOption?.('findChanged', payload);
   }
 }

@@ -4,7 +4,7 @@ import type { ColumnBox } from '../engine/geometry';
 import { offsetsFor } from '../engine/row-layout';
 import { sheetRowOrder } from '../engine/sheet-rows';
 import type { SheetRowOrder } from '../engine/sheet-rows';
-import type { GridColumn, GridProps, GridRowTree, PinnedRowsBatch } from './types';
+import type { GridColumn, GridProps, GridRowTree, PinnedRowsBatch, PinnedRowsRowEdit } from './types';
 
 interface GridNode<T> {
   id: Key;
@@ -71,19 +71,20 @@ export function TreeControls({ tree: { depth, branch }, labels }: {
   const toggle = useRef<HTMLButtonElement>(null);
   return <>
     <span className="og-tree-indent" style={{ width: depth * 14 }} />
-    {branch && <button ref={toggle} type="button" className="og-row-trigger"
+    {branch && <button ref={toggle} type="button" tabIndex={-1} className="og-row-trigger"
       aria-label={branch.expanded ? labels?.collapse ?? 'Collapse row' : labels?.expand ?? 'Expand row'}
       aria-expanded={branch.expanded} onClick={branch.toggle}>{branch.pending ? '…' : branch.expanded ? '▾' : '▸'}</button>}
-    {branch?.retry && <button type="button" className="og-row-trigger" aria-label={labels?.retry ?? 'Retry loading row'}
+    {branch?.retry && <button type="button" tabIndex={-1} className="og-row-trigger" aria-label={labels?.retry ?? 'Retry loading row'}
       onClick={() => { toggle.current?.focus({ preventScroll: true }); branch.retry?.(); }}>↻</button>}
   </>;
 }
 
-export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId, batch }: {
+export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId, batch, rowEdit }: {
   rows: readonly T[]; side: 'top' | 'bottom'; loadIndex: number; height: number;
   boxes: readonly ColumnBox[]; columns: ReadonlyMap<string, GridColumn<T>>;
   getId(row: T, index: number): Key;
   batch?: PinnedRowsBatch<T> | undefined;
+  rowEdit?: PinnedRowsRowEdit<T> | undefined;
 }) {
   if (!rows.length) return null;
   return <div className={`og-rows-pinned og-rows-${side}`} role="rowgroup">
@@ -96,20 +97,31 @@ export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, g
           const pending = batch?.pendingOf(id, box.id, side);
           const editing = batch?.editing?.rowId === id
             && batch.editing.columnId === box.id && batch.editing.rowPinned === side;
+          const cellRef = { row, rowId: id, rowIndex: index, rowPinned: side, columnId: box.id };
+          const rowHandlers = rowEdit?.cellHandlers(cellRef);
+          const rowEditor = rowEdit?.renderCellEditor(cellRef);
           return <div key={box.id}
+            ref={rowHandlers?.focusRef}
             className={['og-cell', column?.cellClass, pending !== undefined && 'og-cell-batch-edit'].filter(Boolean).join(' ')}
             role={column?.cellRole ?? 'gridcell'} aria-colindex={box.index + 1}
             data-og-col-id={box.id} data-og-pinned={box.pin ?? undefined}
             data-og-batch-edit={pending !== undefined ? '' : undefined}
+            data-og-row-editing={rowEdit?.isRowEditing(id, side) && rowEditor ? '' : undefined}
             data-og-align={column?.align} style={{ left: box.start, width: box.width }}
-            {...(batch && {
+            {...(batch && !rowEdit && {
               onDoubleClick: () => {
                 batch.openEditor({ row, rowId: id, rowIndex: index, rowPinned: side, columnId: box.id });
               },
             })}
+            {...(rowHandlers && {
+              onPointerDown: rowHandlers.onPointerDown, onDoubleClick: rowHandlers.onDoubleClick,
+              ...(rowHandlers.tabIndex !== undefined && { tabIndex: rowHandlers.tabIndex }),
+              ...(rowHandlers.onKeyDown && { onKeyDown: rowHandlers.onKeyDown }),
+            })}
           >
-            {editing ? batch?.renderEditor()
-              : pending !== undefined ? pending : column?.value?.(row, index, id)}
+            {rowEditor ? rowEditor
+              : editing ? batch?.renderEditor()
+                : pending !== undefined ? pending : column?.value?.(row, index, id)}
           </div>;
         })}
       </div>;

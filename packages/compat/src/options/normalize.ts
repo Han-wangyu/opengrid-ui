@@ -1,8 +1,10 @@
 import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
-import type { BatchEditConfig } from '@opengrid-ui/core';
+import type { BatchEditConfig, RowEditConfig } from '@opengrid-ui/core';
 import { buildBatchConfig } from '../batch/batch-options';
 import type { BatchController } from '../batch/batch-controller';
+import { buildRowEditConfig } from '../row-edit/row-edit-options';
+import type { RowEditBridge } from '../row-edit/row-edit-controller';
 import { emitColDefDiagnostic, emitOptionDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
@@ -114,17 +116,21 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
   for (const def of options.columnDefs ?? []) walkDefs([def]);
 }
 
-function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {
+export function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {
   const upstream = options.getRowId;
-  if (!upstream) return (_row: CompatRow, index: number) => index;
+  // v37 never resolves node ids during render: an invalid option leaves the
+  // existing nodes mounted until the next model load, where
+  // assertModelIdResolution throws. The presenter therefore falls back to
+  // positional keys instead of crashing the React tree.
+  if (typeof upstream !== 'function') return (_row: CompatRow, index: number) => index;
   // Pinned rows flow through the same engine getRowId(row, index) call, so the
   // compat layer recovers their side by object identity, matching the v37
   // runtime which passes rowPinned 'top'/'bottom' on those callbacks.
-  const pinnedTop = options.pinnedTopRowData?.length ? new Set(options.pinnedTopRowData) : null;
-  const pinnedBottom = options.pinnedBottomRowData?.length ? new Set(options.pinnedBottomRowData) : null;
+  const pinnedTop = options.pinnedTopRowData;
+  const pinnedBottom = options.pinnedBottomRowData;
   const rowPinnedOf = (row: CompatRow): 'top' | 'bottom' | undefined => {
-    if (pinnedTop?.has(row)) return 'top';
-    if (pinnedBottom?.has(row)) return 'bottom';
+    if (pinnedTop?.includes(row)) return 'top';
+    if (pinnedBottom?.includes(row)) return 'bottom';
     return undefined;
   };
   return (row: CompatRow, _index: number) => upstream({
@@ -136,11 +142,55 @@ function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: 
   });
 }
 
+const pinnedSideOf = (key: string): 'top' | 'bottom' | undefined =>
+  (key === 'pinnedTopRowData' ? 'top' : key === 'pinnedBottomRowData' ? 'bottom' : undefined);
+
+// Containers whose commits create row nodes. columnDefs commits rebuild columns
+// but never nodes, so id resolution must ignore them even when a caller passes
+// the broader find-model key set into assertModelIdResolution.
+export const ROW_MODEL_KEYS = ['rowData', 'pinnedTopRowData', 'pinnedBottomRowData'] as const;
+
+// v37 invokes getRowId only while creating row nodes inside a model reaction.
+// A commit whose committed containers are all empty/null creates no nodes and
+// stays silent; otherwise a non-function option fails the reaction (every
+// falsy value except undefined hits the explicit not-a-function message, even
+// 0/''/false/NaN, while truthy values hit the generic callback guard), and a
+// throwing user callback propagates verbatim. Callers wrap the reaction in
+// try/catch so a throw here rolls the option snapshot back.
+export function assertModelIdResolution<T = CompatRow>(
+  options: CompatGridOptions<T>,
+  modelKeys: readonly string[],
+  api: CompatGridApi,
+): void {
+  const upstream = options.getRowId;
+  if (upstream === undefined) return;
+  const rowKeys = modelKeys.filter((key) => (ROW_MODEL_KEYS as readonly string[]).includes(key));
+  const readContainer = (key: string): readonly T[] | undefined => {
+    const container = (options as Record<string, unknown>)[key];
+    return Array.isArray(container) && container.length > 0 ? container as readonly T[] : undefined;
+  };
+  if (typeof upstream !== 'function') {
+    if (rowKeys.some((key) => readContainer(key) !== undefined)) {
+      throw new TypeError(!upstream ? 'getRowId is not a function' : 'callback is not a function');
+    }
+    return;
+  }
+  for (const key of rowKeys) {
+    const container = readContainer(key);
+    if (!container) continue;
+    const rowPinned = pinnedSideOf(key);
+    for (const row of container) {
+      upstream({ data: row, level: 0, rowPinned, parentKeys: undefined, api, context: options.context });
+    }
+  }
+}
+
 export function normalizeOptions(
   options: CompatGridOptions,
   api: CompatGridApi,
   engine: FindEngine | null = null,
   batch: BatchController | null = null,
+  rowEdit: RowEditBridge | null = null,
 ): GridProps<CompatRow> {
   reportPending(options);
 
@@ -172,6 +222,9 @@ export function normalizeOptions(
     // TMeta is CompatBatchMeta at runtime; GridProps erases it to unknown, and
     // the session keeps the richer type internally for commit-time mutation.
     props.batchEdit = buildBatchConfig(batch, options, api) as unknown as BatchEditConfig<CompatRow, unknown>;
+  }
+  if (options.editType === 'fullRow' && rowEdit) {
+    props.rowEdit = buildRowEditConfig(rowEdit, options, api) as RowEditConfig<CompatRow>;
   }
   return props;
 }

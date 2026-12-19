@@ -4,7 +4,7 @@ const splitNames = (packed: string): readonly string[] => (packed === "" ? [] : 
 export const manifest = {
   schemaVersion: 1,
   referenceVersion: "37.0.0",
-  gridOptions: splitNames("columnDefs,context,findOptions,findSearchValue,getRowHeight,getRowId,onBatchEditingStarted,onBatchEditingStopped,onFindChanged,pinnedBottomRowData,pinnedTopRowData,rowData,rowHeight,rowNumbers"),
+  gridOptions: splitNames("columnDefs,context,editType,findOptions,findSearchValue,getRowHeight,getRowId,onBatchEditingStarted,onBatchEditingStopped,onCellEditingStarted,onCellEditingStopped,onCellValueChanged,onFindChanged,onRowEditingStarted,onRowEditingStopped,onRowValueChanged,pinnedBottomRowData,pinnedTopRowData,rowData,rowHeight,rowNumbers"),
   colDef: splitNames("colId,field,getFindText,headerName,maxWidth,minWidth,pinned,sortable,valueGetter,width"),
   colGroupDef: splitNames("children,headerName"),
   gridApi: splitNames("addEventListener,cancelBatchEdit,commitBatchEdit,destroy,dispatchEvent,ensureIndexVisible,findClearActive,findGetActiveMatch,findGetNumMatches,findGetParts,findGetTotalMatches,findGoTo,findNext,findPrevious,findRefresh,getGridId,getGridOption,isBatchEditing,isDestroyed,removeEventListener,setGridOption,startBatchEdit,startEditingCell,stopEditing,updateGridOptions"),

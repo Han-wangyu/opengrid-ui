@@ -2,6 +2,7 @@ import type { ColumnDef, Table } from '@tanstack/table-core';
 import type { CSSProperties, Key, ReactNode, Ref } from 'react';
 import type { BatchEditChange, BatchEditSession } from '../engine/batch-edit';
 import type { EditorStopFlavor } from '../engine/batch-controller';
+import type { RowEditColumnSpec, RowEditResult, RowEditSession } from '../engine/row-edit';
 import type { CellValue, RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
 import type { CellSpan } from '../engine/cell-spans';
 import type { SpreadsheetOptions } from './sheet-types';
@@ -80,6 +81,7 @@ export interface GridHandle<T> {
   table: Table<T>;
   scrollToRow(index: number): void;
   batch?: GridBatchHandle;
+  rowEdit?: GridRowEditHandle;
 }
 
 export interface BatchEditLocation {
@@ -163,6 +165,66 @@ export interface PinnedRowsBatch<T> {
   renderEditor(): ReactNode;
 }
 
+export interface RowEditStartTarget extends BatchEditLocation {
+  // Focus column when the session opens. A non-editable id still starts the
+  // row session; focus simply stays on that cell's DIV.
+  columnId: string;
+  // Printable-character seed for the focused editor.
+  key?: string;
+}
+
+export interface RowEditOpenTarget<T> extends RowEditStartTarget {
+  row: T;
+  rowId: Key;
+  // Survives only as the same-row restart discriminator (F22/F25): an API call
+  // on the active row restarts the whole session while a gesture only moves
+  // focus. Pointer teardown follows the unified numeric-index rule, not origin.
+  origin?: 'api' | 'gesture';
+  // Selection treatment when focus lands: 'end' parks the caret at the text
+  // end (F2), 'keep' only focuses and leaves the input's existing selection
+  // untouched (keyboard arrows retargeting the active row); absent selects all.
+  selection?: 'end' | 'keep';
+}
+
+export interface RowEditCellRef<T> {
+  row: T;
+  rowId: Key;
+  rowIndex: number;
+  rowPinned?: 'top' | 'bottom';
+  columnId: string;
+}
+
+export interface RowEditConfig<T> {
+  session: RowEditSession;
+  // Editable column specs in column order for the concrete row; valueGetter-only
+  // columns appear here without a field.
+  columnsFor(target: RowEditOpenTarget<T>): RowEditColumnSpec[];
+  // Dialect lifecycle wiring; the core hook owns session state and ordering.
+  onStart?(target: RowEditOpenTarget<T>, columns: readonly RowEditColumnSpec[]): void;
+  onCommit?(result: RowEditResult, target: RowEditOpenTarget<T>): void;
+  onCancel?(result: RowEditResult, target: RowEditOpenTarget<T>): void;
+}
+
+export interface GridRowEditHandle {
+  startEditingCell(target: RowEditStartTarget): boolean;
+  stopEditing(cancel?: boolean): void;
+  isEditing(target?: RowEditStartTarget): boolean;
+}
+
+// Cell-level bridge consumed by both body and pinned row renderers.
+export interface PinnedRowsRowEdit<T> {
+  isRowEditing(rowId: Key, side: 'top' | 'bottom'): boolean;
+  openRow(target: RowEditOpenTarget<T>): boolean;
+  renderCellEditor(ref: RowEditCellRef<T>): ReactNode;
+  cellHandlers(ref: RowEditCellRef<T>): {
+    onDoubleClick(): void;
+    onPointerDown(): void;
+    tabIndex?: number;
+    onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+    focusRef?: (node: HTMLDivElement | null) => void;
+  };
+}
+
 export interface ColumnReorderingOptions {
   order?: readonly string[];
   defaultOrder?: readonly string[];
@@ -183,6 +245,7 @@ export interface GridProps<T> {
   label?: string;
   spreadsheet?: SpreadsheetOptions<T>;
   batchEdit?: BatchEditConfig<T, unknown>;
+  rowEdit?: RowEditConfig<T>;
   height?: number;
   rowHeight?: number;
   getRowHeight?(row: T, index: number): number;

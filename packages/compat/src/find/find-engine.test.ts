@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { countMatches } from '@opengrid-ui/core';
 import { FindEngine } from './find-engine';
-import { countMatches } from './find-match';
 import type {
   CompatFindChangedEvent,
   CompatFindOptions,

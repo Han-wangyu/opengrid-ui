@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "referenceVersion": "37.0.0",
   "interfaces": {
-    "GridOptions": { "total": 491, "active": 15, "mapped-pending": 476, "excluded": 0 },
+    "GridOptions": { "total": 491, "active": 22, "mapped-pending": 469, "excluded": 0 },
     "ColDef": { "total": 163, "active": 10, "mapped-pending": 153, "excluded": 0 },
     "ColGroupDef": { "total": 29, "active": 2, "mapped-pending": 27, "excluded": 0 },
     "GridState": { "total": 27, "active": 0, "mapped-pending": 27, "excluded": 0 },

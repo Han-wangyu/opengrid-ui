@@ -708,13 +708,13 @@
     {
       "name": "editType",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`TextEditorModule` / `LargeTextEditorModule` / `NumberEditorModule` / `DateEditorModule` / `CheckboxEditorModule` / `CustomEditorModule` / `SelectEditorModule` / `RichSelectModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "editType 'fullRow' branch in options/normalize.ts attaches the RowEditConfig from row-edit/row-edit-options.ts onto the core RowEditSession; 'single' keeps single-cell editing (packages/compat/src/row-edit/; packages/core/src/react/row-editing.tsx)"
     },
     {
       "name": "suppressStartEditOnTab",
@@ -4492,13 +4492,13 @@
     {
       "name": "onCellValueChanged",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onCellValueChanged fired per changed field-backed column on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onCellEditRequest",
@@ -4514,57 +4514,57 @@
     {
       "name": "onRowValueChanged",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onRowValueChanged fired once when any editor changed on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onCellEditingStarted",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onCellEditingStarted fired once per editable column alongside the cellEditingStarted grid events (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onCellEditingStopped",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onCellEditingStopped fired once per editable column alongside the cellEditingStopped grid events, including missing-field key omission (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onRowEditingStarted",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onRowEditingStarted fired alongside the rowEditingStarted grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onRowEditingStopped",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "RowEditController option-event token onRowEditingStopped fired alongside the rowEditingStopped grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts)"
     },
     {
       "name": "onBulkEditingStarted",

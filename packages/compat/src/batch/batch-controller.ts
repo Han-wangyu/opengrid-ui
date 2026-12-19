@@ -5,6 +5,9 @@ import type { CompatBatchMeta } from './batch-types';
 interface BatchControllerDeps {
   api: CompatGridApi;
   options(): CompatGridOptions;
+  // Production wiring supplies the deferred-bus proxy bag; direct construction
+  // falls back to reading the option keys off the live options object.
+  optionEvents?(): Record<string, unknown>;
   emit: EmitGridEvent;
 }
 
@@ -27,7 +30,7 @@ export function createBatchController(deps: BatchControllerDeps): BatchControlle
       stoppedOption: 'onBatchEditingStopped',
     },
     emit: deps.emit,
-    optionEvents: () => deps.options(),
+    optionEvents: deps.optionEvents ?? (() => deps.options()),
     api: deps.api,
     context: () => deps.options().context,
   });

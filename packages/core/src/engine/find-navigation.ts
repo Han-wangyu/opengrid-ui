@@ -1,27 +1,37 @@
-import { containerFor, containerOffset, type ContainerState } from './find-match';
-import type {
-  CompatFindColumn,
-  CompatFindMatch,
-  CompatRowPinned,
-} from './find-types';
-import type { CompatRow } from '../row';
+import { containerFor, containerOffset, type ContainerMap, type ContainerState, type FindNode, type FindPinned } from './find-text';
+
+// Column identity inside the find engine: the dialect has no Column bean, so a
+// match carries only the colId token.
+export interface FindColumnToken {
+  colId: string;
+}
+
+export interface FindMatch<T> {
+  node: FindNode<T>;
+  // Null only for full-width/detail rows, which the engine gains later.
+  column: FindColumnToken | null;
+  // 1-based match number within the cell.
+  numInMatch: number;
+  // 1-based match number across the whole grid.
+  numOverall: number;
+}
 
 // Everything the pure navigation ports need from the engine state. The
 // algorithms own match traversal; the engine owns state, scrolling and events.
 export interface NavigationContext<T> {
-  containers: Record<'top' | 'center' | 'bottom', ContainerState<T>>;
+  containers: ContainerMap<T>;
   totalMatches: number;
-  activeMatch: CompatFindMatch<T> | undefined;
-  tokenFor(colId: string): CompatFindColumn;
+  activeMatch: FindMatch<T> | undefined;
+  tokenFor(colId: string): FindColumnToken;
   rowIndexOf(container: ContainerState<T>, row: T): number;
-  setActive(match: CompatFindMatch<T> | undefined): void;
+  setActive(match: FindMatch<T> | undefined): void;
 }
 
-// Port of FindService.findAcrossContainers.
+// Traverses matches across the pinned-top / center / pinned-bottom containers.
 export function findAcrossContainers<T>(
   ctx: NavigationContext<T>,
   backwards: boolean,
-  containers: CompatRowPinned[],
+  containers: FindPinned[],
   startNum: number,
   increment: number,
 ): void {
@@ -42,14 +52,14 @@ export function findAcrossContainers<T>(
   containersToFind.some((pinned) => findInContainer(ctx, pinned, backwards, startNum));
 }
 
-// Port of FindService.findInContainer. `nodes` only holds rows with matches,
-// so the adjacent node is the next matching row, same as upstream.
+// `nodes` only holds rows with matches, so the adjacent node is the next
+// matching row.
 function findInContainer<T>(
   ctx: NavigationContext<T>,
-  rowPinned: CompatRowPinned,
+  rowPinned: FindPinned,
   backwards: boolean,
   nextOverallNum: number,
-  current?: CompatFindMatch<T>,
+  current?: FindMatch<T>,
 ): boolean {
   const container = containerFor(ctx.containers, rowPinned);
   const direction = backwards ? -1 : 1;
@@ -153,14 +163,13 @@ function goToInContainer<T>(
   }
 }
 
-// Re-anchors a preserved active match after a same-search refresh. Mirrors
-// upstream resetActiveMatch: it only computes the restored match — no event,
-// no bump, no scroll. The caller assigns state and dispatches once at refresh
-// end, exactly like FindService.resetActiveMatch followed by dispatchFindChanged.
+// Re-anchors a preserved active match after a same-search refresh: it only
+// computes the restored match — no event, no bump, no scroll. The caller
+// assigns state and dispatches once at refresh end.
 export function resetActiveMatch<T>(
   ctx: NavigationContext<T>,
-  oldMatch: CompatFindMatch<T>,
-): CompatFindMatch<T> | undefined {
+  oldMatch: FindMatch<T>,
+): FindMatch<T> | undefined {
   const container = containerFor(ctx.containers, oldMatch.node.rowPinned);
   const rowEntries = container.matches.get(oldMatch.node.data);
   const colId = oldMatch.column?.colId ?? null;

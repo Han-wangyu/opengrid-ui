@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { CompatRow } from '../types';
+import { containerFor, createContainers, defaultCaseFormat, type FindNode } from './find-text';
 import {
   activeMatchNum,
   numMatchesForCell,
   partsForCell,
   resolveNodeByRow,
 } from './find-cell-query';
-import { containerFor, createContainers, defaultCaseFormat } from './find-match';
-import type { CompatFindMatch, CompatFindNode } from './find-types';
+import type { FindMatch } from './find-navigation';
 
-interface Row extends CompatRow {
+interface Row {
   id: string;
 }
 
@@ -35,8 +34,8 @@ describe('resolveNodeByRow', () => {
 });
 
 describe('activeMatchNum', () => {
-  const node: CompatFindNode<Row> = { data: centerRow, rowIndex: 7, rowPinned: null };
-  const match: CompatFindMatch<Row> = {
+  const node: FindNode<Row> = { data: centerRow, rowIndex: 7, rowPinned: null };
+  const match: FindMatch<Row> = {
     node,
     column: { colId: 'a' },
     numInMatch: 2,
@@ -79,7 +78,7 @@ describe('numMatchesForCell', () => {
 });
 
 describe('partsForCell', () => {
-  const node: CompatFindNode<Row> = { data: centerRow, rowIndex: 7, rowPinned: null };
+  const node: FindNode<Row> = { data: centerRow, rowIndex: 7, rowPinned: null };
 
   it('stringifies nullish values to an empty string instead of "null"', () => {
     expect(partsForCell(undefined, defaultCaseFormat, undefined, {
@@ -90,7 +89,7 @@ describe('partsForCell', () => {
   });
 
   it('splits matching strings with the active match marker', () => {
-    const match: CompatFindMatch<Row> = {
+    const match: FindMatch<Row> = {
       node,
       column: { colId: 'a' },
       numInMatch: 1,
@@ -109,7 +108,7 @@ describe('partsForCell', () => {
 
   it('uses the same double-toString stringification as the counting path', () => {
     // String(value) throws on a toString that returns a non-string primitive
-    // object, while the upstream _toString contract applies toString twice.
+    // object, while the double-toString contract applies toString twice.
     const nested = { toString() { return { toString() { return 'nested-hit'; } }; } };
     expect(partsForCell('nested-hit', defaultCaseFormat, undefined, {
       value: nested as unknown as string,

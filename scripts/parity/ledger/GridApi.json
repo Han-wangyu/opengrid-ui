@@ -1253,7 +1253,7 @@
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
       "reason": null,
-      "mappedTo": "React batch handle stopEditing(cancel) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts)"
+      "mappedTo": "Routed by editType in compat GridApi: fullRow drives stopEditing(cancel) on the core row-edit handle (row session commit vs cancel); otherwise the batch/single-cell handle (packages/compat/src/api/grid-api.ts; packages/core/src/react/grid-row-edit.ts, grid-batch.ts)"
     },
     {
       "name": "startEditingCell",
@@ -1264,7 +1264,7 @@
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
       "reason": null,
-      "mappedTo": "React batch handle startEditingCell({rowIndex, colKey, rowPinned?}) via compat GridApi (packages/compat/src/api/grid-api.ts; packages/core/src/react/batch-editing.tsx, grid-batch.ts)"
+      "mappedTo": "Routed by editType in compat GridApi: fullRow drives the core row-edit handle startEditingCell({rowIndex, colKey, rowPinned?, key?}) via grid-row-edit.ts; otherwise the batch/single-cell handle (packages/compat/src/api/grid-api.ts; packages/core/src/react/grid-row-edit.ts, grid-batch.ts)"
     },
     {
       "name": "isEditing",

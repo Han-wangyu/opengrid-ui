@@ -18,6 +18,10 @@ interface HeaderProps<T> {
   sorting: readonly SortColumn[];
   onSort?: ((sort: readonly SortColumn[]) => void) | undefined;
   reorder?: HeaderReordering | undefined;
+  headerRowEdit?: ((id: string) => {
+    focusRef(node: HTMLElement | null): void;
+    onKeyDown?(event: React.KeyboardEvent<HTMLElement>): void;
+  } | undefined) | undefined;
 }
 
 function SizeHandle({ id, label, width, min, max, change }: {
@@ -38,7 +42,7 @@ function SizeHandle({ id, label, width, min, max, change }: {
     target.addEventListener('lostpointercapture', () => abort.abort(), { ...options, once: true });
   }
   return <button
-    className="og-resizer" type="button" role="separator" aria-orientation="vertical"
+    className="og-resizer" type="button" role="separator" tabIndex={-1} aria-orientation="vertical"
     aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={width}
     onPointerDown={resize}
     onKeyDown={event => {
@@ -49,7 +53,7 @@ function SizeHandle({ id, label, width, min, max, change }: {
   />;
 }
 
-function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, reorder }: HeaderProps<T>) {
+function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, reorder, headerRowEdit }: HeaderProps<T>) {
   const rows = useMemo(() => windowHeaders(headers, boxes), [headers, boxes]);
   const headerName = useCallback((id: string) => {
     const label = columns.get(id)?.header;
@@ -75,8 +79,10 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           const target = move.drag?.placement;
           const scope = target?.target === definition.id && reorder?.model.bounds(definition.id);
           const atEdge = scope && (target?.side === 'before' ? first.id === scope.first : last.id === scope.last);
+          const headerEdit = !header.isPlaceholder ? headerRowEdit?.(definition.id) : undefined;
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
+            tabIndex={header.isPlaceholder ? undefined : -1}
             aria-label={header.isPlaceholder ? undefined : definition.headerAriaLabel}
             aria-colindex={columnIndex + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
@@ -84,10 +90,12 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             data-og-movable={movable || undefined}
             data-og-col-dragging={movable && move.drag?.id === definition.id ? true : undefined}
             data-og-col-drop={movable && atEdge ? target?.side : undefined}
+            ref={headerEdit?.focusRef}
+            onKeyDown={headerEdit?.onKeyDown}
             className={['og-cell', 'og-header-cell', definition.headerClass].filter(Boolean).join(' ')}
             style={{ left: first.start, width: last.start + last.width - first.start }}
           >
-            {movable && <button type="button" className="og-column-grip" data-og-move-column={definition.id}
+            {movable && <button type="button" tabIndex={-1} className="og-column-grip" data-og-move-column={definition.id}
               aria-label={move.label(definition.id)} aria-pressed={move.picked === definition.id}
               aria-keyshortcuts="ArrowLeft ArrowRight"
               data-og-col-pick-target={move.picked && reorder?.model.placement(move.picked, definition.id) ? true : undefined}
@@ -96,7 +104,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
               onClick={() => move.pick(definition.id)} onKeyDown={event => move.keydown(definition.id, event)}
             />}
             {!header.isPlaceholder && (sortable
-              ? <button type="button" className="og-sort" onClick={event => {
+              ? <button type="button" tabIndex={-1} className="og-sort" onClick={event => {
                 const rest = event.shiftKey ? sorting.filter(item => item.id !== definition.id) : [];
                 onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }]);
               }}>{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></button>

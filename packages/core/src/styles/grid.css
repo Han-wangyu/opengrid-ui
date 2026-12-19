@@ -87,6 +87,9 @@
 .og-grid .og-cell[data-og-pinned=right]:last-child > .og-fill-handle { right: min(16px, 50%); }
 .og-grid .og-cell[data-og-editing] { padding: 0; }
 .og-cell-editor { width: 100%; height: 100%; border: 1px solid var(--og-primary, #305fd2); background: var(--og-bg, white); color: inherit; padding: 0 8px; font: inherit; }
+.og-cell[data-og-row-editing] { padding: 0; }
+.og-cell[data-og-row-editing]:focus-visible { outline: 2px solid var(--og-primary, #305fd2); outline-offset: -2px; }
+.og-row-cell-editor:focus-visible { outline: 2px solid var(--og-primary, #305fd2); outline-offset: -2px; }
 .og-sheet-status { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; padding: 6px 8px; font: var(--og-font, 12px/1.5 system-ui); color: var(--og-text, #172534); }
 .og-sheet-menu { position: fixed; z-index: 130; display: grid; min-width: 150px; padding: 4px; box-shadow: 0 6px 24px #0002; }
 .og-sheet-menu button { border: 0; color: inherit; background: transparent; text-align: start; padding: 6px 8px; font: inherit; cursor: pointer; }

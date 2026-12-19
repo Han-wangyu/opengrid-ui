@@ -8,12 +8,13 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded coverage 3.05%.
+Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded coverage 4.48%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `columnDefs` | active | M6 | — | GridProps.columns via toGridColumns (@opengrid-ui/compat) | — |
 | `context` | active | M6 | — | passthrough into compat callback params (getRowId/getRowHeight contexts) | — |
+| `editType` | active | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | editType 'fullRow' branch in options/normalize.ts attaches the RowEditConfig from row-edit/row-edit-options.ts onto the core RowEditSession; 'single' keeps single-cell editing (packages/compat/src/row-edit/; packages/core/src/react/row-editing.tsx) | — |
 | `findOptions` | active | M7 | FindModule | FindEngine FindOptions: caseSensitive live; currentPageOnly/searchDetail accepted as no-ops until M9 (packages/compat/src/find/find-engine.ts) | — |
 | `findSearchValue` | active | M7 | FindModule | FindEngine provided search value; seeded in FindController and reactive via setGridOption (packages/compat/src/find/find-controller.ts) | — |
 | `getRowHeight` | active | M6 | — | GridProps.getRowHeight with params wrapper | — |
@@ -21,7 +22,13 @@ Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded cove
 | `gridOptions` | active | M6 | — | createGrid(element, options) signature (@opengrid-ui/compat) | — |
 | `onBatchEditingStarted` | active | M7 | — | BatchEditController option-event token onBatchEditingStarted fired alongside the batchEditingStarted grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts) | — |
 | `onBatchEditingStopped` | active | M7 | — | BatchEditController option-event token onBatchEditingStopped fired alongside the batchEditingStopped grid event (packages/compat/src/batch/batch-controller.ts; packages/core/src/engine/batch-controller.ts) | — |
+| `onCellEditingStarted` | active | M7 | — | RowEditController option-event token onCellEditingStarted fired once per editable column alongside the cellEditingStarted grid events (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onCellEditingStopped` | active | M7 | — | RowEditController option-event token onCellEditingStopped fired once per editable column alongside the cellEditingStopped grid events, including missing-field key omission (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onCellValueChanged` | active | M7 | — | RowEditController option-event token onCellValueChanged fired per changed field-backed column on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onFindChanged` | active | M7 | — | FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts) | — |
+| `onRowEditingStarted` | active | M7 | — | RowEditController option-event token onRowEditingStarted fired alongside the rowEditingStarted grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onRowEditingStopped` | active | M7 | — | RowEditController option-event token onRowEditingStopped fired alongside the rowEditingStopped grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onRowValueChanged` | active | M7 | — | RowEditController option-event token onRowValueChanged fired once when any editor changed on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `pinnedBottomRowData` | active | M6 | PinnedRowModule | GridProps.pinnedBottomRows | — |
 | `pinnedTopRowData` | active | M6 | PinnedRowModule | GridProps.pinnedTopRows | — |
 | `rowData` | active | M6 | ClientSideRowModelModule | GridProps.rows (@opengrid-ui/core) | — |
@@ -97,7 +104,6 @@ Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded cove
 | `domLayout` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `dragAndDropImageComponent` | mapped-pending | M7 | RowDragModule | — | upstream module RowDragModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `dragAndDropImageComponentParams` | mapped-pending | M7 | RowDragModule | — | upstream module RowDragModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `editType` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `embedFullWidthRows` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `enableAdvancedFilter` | mapped-pending | M8 | AdvancedFilterModule | — | upstream module AdvancedFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `enableBrowserTooltips` | mapped-pending | M7 | TooltipModule | — | upstream module TooltipModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -232,8 +238,6 @@ Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded cove
 | `onCellContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellDoubleClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellEditRequest` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onCellEditingStarted` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onCellEditingStopped` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellFocused` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellKeyDown` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellMouseDown` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -242,7 +246,6 @@ Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded cove
 | `onCellSelectionChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellSelectionDeleteEnd` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellSelectionDeleteStart` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onCellValueChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onChartCreated` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onChartDestroyed` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onChartOptionsChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -310,13 +313,10 @@ Total 491 — active 15, mapped-pending 476, excluded 0; active-or-excluded cove
 | `onRowDragEnter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowDragLeave` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowDragMove` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onRowEditingStarted` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onRowEditingStopped` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowGroupOpened` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowResizeEnded` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowResizeStarted` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onRowSelected` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onRowValueChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onSelectionChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onSortChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onStateUpdated` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

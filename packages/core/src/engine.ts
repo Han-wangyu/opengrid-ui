@@ -15,12 +15,20 @@ export { rangeStats } from './engine/range-stats';
 export { reorder } from './engine/row-layout';
 export { NotifyQueue } from './engine/notify-queue';
 export type { NotifyHost } from './engine/notify-queue';
+export { DeferredEventBus } from './engine/deferred-event-bus';
+export type { DeferredQueuedCall } from './engine/deferred-event-bus';
 export { BatchEditSession } from './engine/batch-edit';
 export type { BatchEditChange, BatchEditListener, BatchRowPinned } from './engine/batch-edit';
 export { BatchEditController } from './engine/batch-controller';
 export type {
   BatchCellPlacement, BatchCellCoord, BatchCellChange, BatchEventTokens, BatchEditControllerOptions,
 } from './engine/batch-controller';
+export { RowEditSession, coerceRowEditValue } from './engine/row-edit';
+export type {
+  RowEditPinned, RowEditPlacement, RowEditColumnSpec, RowEditCommitColumn, RowEditResult, RowEditListener,
+} from './engine/row-edit';
+export { RowEditController } from './engine/row-edit-controller';
+export type { RowEditEventTokens, RowEditControllerOptions } from './engine/row-edit-controller';
 export {
   defaultCaseFormat, isMissing, toStringValue, countMatches, jsonEquals,
   createContainers, containerFor, rowIndexOf, rebuildRowIndex,
@@ -30,3 +38,12 @@ export type {
   FindCaseFormat, FindPinned, FindPart, FindNode, FindColumnModel,
   FindTextModel, ContainerState, ContainerMap,
 } from './engine/find-text';
+export {
+  findAcrossContainers, goToMatch, resetActiveMatch,
+} from './engine/find-navigation';
+export type { FindColumnToken, FindMatch, NavigationContext } from './engine/find-navigation';
+export {
+  activeMatchNum, numMatchesForCell, partsForCell, resolveNodeByRow,
+} from './engine/find-cell-query';
+export type { FindCellParams, FindCellValueParams } from './engine/find-cell-query';
+export { FindModelState } from './engine/find-model-state';

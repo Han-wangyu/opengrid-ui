@@ -1,4 +1,4 @@
-import type { BatchStartTarget, GridHandle } from '@opengrid-ui/core';
+import { DeferredEventBus, type BatchStartTarget, type GridHandle } from '@opengrid-ui/core';
 import { emitApiDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
@@ -24,27 +24,42 @@ export interface BatchApiBridge {
   isActive(): boolean;
 }
 
+export interface RowEditApiBridge {
+  enabled(): boolean;
+  start(target: BatchStartTarget): boolean;
+  stop(cancel?: boolean): void;
+  isActive(): boolean;
+}
+
 export interface ApiContext {
   readonly gridId: string;
   getHandle(): GridHandle<Record<string, unknown>> | null;
   destroy(): void;
   isDestroyed(): boolean;
   readonly registerEmitter?: (emit: EmitGridEvent) => void;
+  // Receives the bus's option-channel enqueue: the resolver runs at flush time
+  // against the live option map, so replacing or clearing an onXxx handler
+  // before the timer fires changes what actually runs, and a destroy before
+  // the timer drops the entry while already-queued api listeners still drain.
+  readonly registerOptionEmitter?: (
+    enqueue: (resolve: () => unknown, payload: unknown) => void,
+  ) => void;
   readonly registerTeardown?: (fn: () => void) => void;
   readonly find?: FindApiBridge;
   readonly batch?: BatchApiBridge;
+  readonly rowEdit?: RowEditApiBridge;
 }
 
 function asFindCellParams(value: unknown): CompatFindCellParams {
   if (!isRecord(value) || !('node' in value) || !('column' in value)) {
-    throw new TypeError('findGetNumMatches params');
+    throw new TypeError('findGetNumMatches');
   }
   return value as unknown as CompatFindCellParams;
 }
 
 function asFindCellValueParams(value: unknown): CompatFindCellValueParams {
   if (!isRecord(value) || !('node' in value) || !('column' in value) || !('value' in value)) {
-    throw new TypeError('findGetParts params');
+    throw new TypeError('findGetParts');
   }
   return value as unknown as CompatFindCellValueParams;
 }
@@ -100,7 +115,7 @@ function pendingHandler(name: string): (...args: unknown[]) => unknown {
       throw new Error(`GridApi.${name}() is categorically excluded`);
     }
     if (!KNOWN_API_METHODS.has(name)) {
-      throw new TypeError(`GridApi.${name}() is not in AG Grid 37`);
+      throw new TypeError(`GridApi.${name}() is not part of the v37 grid surface`);
     }
     // Active names resolve through the concrete api map before this handler is
     // ever reached, so every known name here is genuinely mapped-pending.
@@ -113,40 +128,43 @@ function pendingHandler(name: string): (...args: unknown[]) => unknown {
   return handler;
 }
 
+// Public events other than these six lifecycle boundaries are delivered on a
+// per-turn macrotask queue: a dispatch snapshots every current listener into
+// one batch and a single timer flushes it, so listeners never run on the
+// dispatching stack, removeEventListener after dispatch cannot unqueue a
+// snapshot, and entries queued before destroy still drain afterwards.
+const SYNC_EVENT_TYPES = new Set([
+  'gridPreDestroyed',
+  'fillStart',
+  'pasteStart',
+  'exportStart',
+  'exportEnd',
+  'issueRaised',
+]);
+
 // Event names use the DOM EventTarget contract, which matches the
 // addEventListener/removeEventListener/dispatchEvent shape of the upstream api.
-function createActiveApi(context: ApiContext): Record<string, (...args: unknown[]) => unknown> {
-  // Released on destroy so post-destroy add/dispatch are silent and the
-  // listener closures (which capture grid rows through callbacks) can be GC'd.
-  let emitter: EventTarget | null = new EventTarget();
-  context.registerTeardown?.(() => { emitter = null; });
-  // Each user listener gets one guard wrapper, shared across event types. The
-  // guard matters for an in-dispatch destroy: DOM dispatch continues through
-  // the remaining listeners of the current event after listener N calls
-  // api.destroy(), and upstream ApiEventService would have torn its bus down,
-  // so listeners N+1 must observe the destroyed grid and stay silent.
-  const wrappers = new WeakMap<EventListener, EventListener>();
-  const wrapListener = (listener: EventListener): EventListener => {
-    const existing = wrappers.get(listener);
-    if (existing) return existing;
-    const wrapper: EventListener = (domEvent: Event) => {
-      if (context.isDestroyed() || !emitter) return;
-      listener(domEvent);
-    };
-    wrappers.set(listener, wrapper);
-    return wrapper;
-  };
+function createActiveApi(
+  context: ApiContext,
+  self: () => CompatGridApi,
+): Record<string, (...args: unknown[]) => unknown> {
+  // The generic macrotask queue ships from core; the v37 lifecycle event set
+  // and the dialect error label stay in this facade.
+  const bus = new DeferredEventBus(
+    () => context.isDestroyed(),
+    SYNC_EVENT_TYPES,
+    (error) => console.error('[opengrid/compat] event listener failed', error),
+  );
   context.registerEmitter?.((type: string, props: Record<string, unknown>): boolean => {
-    // A destroyed grid keeps no listener contract: upstream ApiEventService
-    // tears its listeners down on destroy, so late events must not resurrect.
-    if (context.isDestroyed() || !emitter) return false;
+    if (context.isDestroyed()) return false;
     const event = new Event(type);
     // Event.type is a read-only accessor; assigning it via Object.assign throws
     // in strict mode, so the carrier props exclude the type tag.
     const { type: _type, ...rest } = props;
     Object.assign(event, rest);
-    return emitter.dispatchEvent(event);
+    return bus.dispatch(type, event);
   });
+  context.registerOptionEmitter?.((resolve, payload) => bus.enqueueOption(resolve, payload));
   // Null prototype so Object.prototype names never shadow ledger methods.
   const active = Object.create(null) as Record<string, (...args: unknown[]) => unknown>;
   Object.assign(active, {
@@ -157,17 +175,27 @@ function createActiveApi(context: ApiContext): Record<string, (...args: unknown[
       if (typeof index === 'number') context.getHandle()?.scrollToRow(index);
     },
     addEventListener: (event: unknown, listener: unknown) => {
-      if (typeof event !== 'string' || typeof listener !== 'function' || !emitter) return;
-      emitter.addEventListener(event, wrapListener(listener as EventListener));
+      if (typeof event !== 'string' || typeof listener !== 'function') return;
+      bus.add(event, listener as (payload: unknown) => void);
     },
     removeEventListener: (event: unknown, listener: unknown) => {
-      if (typeof event !== 'string' || typeof listener !== 'function' || !emitter) return;
-      const wrapper = wrappers.get(listener as EventListener);
-      if (wrapper) emitter.removeEventListener(event, wrapper);
+      if (typeof event !== 'string' || typeof listener !== 'function') return;
+      bus.remove(event, listener as (payload: unknown) => void);
     },
-    dispatchEvent: (event: unknown) => (
-      event instanceof Event && emitter ? emitter.dispatchEvent(event) : false
-    ),
+    // v37 GridApi.dispatchEvent is a void contract: the boolean bus result is
+    // an internal seam of the registered emitter, not a public return value.
+    dispatchEvent: (event: unknown) => {
+      // Post-destroy the upstream api is replaced by inert defaults: no stamp,
+      // no dispatch, and primitives must not throw.
+      if (context.isDestroyed()) return;
+      // Every carrier is stamped in place before queueing, even with no
+      // listeners. The raw assignments reproduce the native TypeErrors on
+      // null/primitive/frozen receivers without hand-written message mapping.
+      const carrier = event as { api?: unknown; context?: unknown; type?: string };
+      carrier.api = self();
+      carrier.context = context.find?.getGridOption('context');
+      bus.dispatch(carrier.type as string, event);
+    },
     findNext: () => context.find?.engine()?.next(),
     findPrevious: () => context.find?.engine()?.previous(),
     findGoTo: (match: unknown, force: unknown) => {
@@ -198,18 +226,22 @@ function createActiveApi(context: ApiContext): Record<string, (...args: unknown[
     // intentionally discarded so the wire contract cannot leak core internals.
     startEditingCell: (params: unknown) => {
       const target = asStartEditingTarget(params);
-      if (target) context.getHandle()?.batch?.startEditingCell(target);
+      if (!target) return;
+      if (context.rowEdit?.enabled()) context.rowEdit.start(target);
+      else context.getHandle()?.batch?.startEditingCell(target);
     },
     stopEditing: (cancel: unknown) => {
-      context.getHandle()?.batch?.stopEditing(cancel === true);
+      if (context.rowEdit?.enabled()) context.rowEdit.stop(cancel === true);
+      else context.getHandle()?.batch?.stopEditing(cancel === true);
     },
   } satisfies Record<string, (...args: unknown[]) => unknown>);
   return active;
 }
 
 export function createGridApi(context: ApiContext): CompatGridApi {
-  const active = createActiveApi(context);
-  return new Proxy({} as CompatGridApi, {
+  let self!: CompatGridApi;
+  const active = createActiveApi(context, () => self);
+  self = new Proxy({} as CompatGridApi, {
     get(target, prop) {
       if (typeof prop === 'symbol') return undefined;
       const name = String(prop);
@@ -235,4 +267,5 @@ export function createGridApi(context: ApiContext): CompatGridApi {
       return Reflect.has(target, prop);
     },
   });
+  return self;
 }

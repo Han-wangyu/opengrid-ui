@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — full-row editing</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 320px; width: 100%; }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="full-row">
+    <div id="grid" class="grid"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script type="module">
+    const {
+      batchRows,
+      batchPinnedTopRows,
+      batchPinnedBottomRows,
+      batchColumns,
+      normalizeBatchEvent,
+    } = await import('/shared/dataset.mjs');
+
+    window.__events = [];
+    window.__resetEvents = () => { window.__events = []; };
+    window.__rows = batchRows;
+
+    const eventTypes = [
+      'rowEditingStarted',
+      'rowEditingStopped',
+      'cellEditingStarted',
+      'cellEditingStopped',
+      'cellValueChanged',
+      'rowValueChanged',
+    ];
+
+    const api = agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz,
+      columnDefs: batchColumns,
+      getRowId: params => params.data.id,
+      defaultColDef: { editable: true },
+      editType: 'fullRow',
+      rowData: batchRows,
+      pinnedTopRowData: batchPinnedTopRows,
+      pinnedBottomRowData: batchPinnedBottomRows,
+    });
+    for (const type of eventTypes) {
+      api.addEventListener(type, event => window.__events.push(normalizeBatchEvent(event)));
+    }
+    window.__api = api;
+    window.__fullRowReady = true;
+  </script>
+</body>
+</html>

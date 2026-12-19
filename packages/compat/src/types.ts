@@ -8,6 +8,13 @@ import type {
   CompatBatchEditingStartedEvent,
   CompatBatchEditingStoppedEvent,
 } from './batch/batch-types';
+import type {
+  CompatCellEditingStartedEvent,
+  CompatCellEditingStoppedEvent,
+  CompatCellValueChangedEvent,
+  CompatRowEditingEvent,
+  CompatRowValueChangedEvent,
+} from './row-edit/row-edit-types';
 import type { CompatRow } from './row';
 
 export type { CompatRow } from './row';
@@ -16,8 +23,8 @@ export type { CompatRow } from './row';
 // feature modules never need to import one another to name this contract.
 export type EmitGridEvent = (type: string, props: Record<string, unknown>) => boolean;
 
-// Mirrors AG Grid 37 GetRowIdParams (AgGridCommon + data/level/rowPinned/
-// parentKeys); the legacy pre-v31 `parent` field is intentionally absent.
+// Mirrors the v37 GetRowIdParams shape (common grid params plus data/level/
+// rowPinned/parentKeys); the legacy pre-v31 `parent` field is intentionally absent.
 export interface CompatRowIdParams<T = CompatRow> {
   data: T;
   level: number;
@@ -34,8 +41,8 @@ export interface CompatHeightParams<T = CompatRow> {
   context: unknown;
 }
 
-// Mirrors AG Grid 37 GetFindTextParams: AgGridCommon plus the GetTextParams
-// value/node/data triple and the column-specific getValueFormatted accessor.
+// Mirrors the v37 GetFindTextParams shape: common grid params plus the
+// GetTextParams value/node/data triple and the column-specific getValueFormatted accessor.
 export interface CompatGetFindTextParams<T = CompatRow> {
   value: unknown;
   node: CompatFindNode<T>;
@@ -66,7 +73,7 @@ export interface CompatColDef {
   minWidth?: number;
   maxWidth?: number;
   sortable?: boolean;
-  // Mirrors AG Grid 37 ColDef.pinned (boolean | 'left' | 'right' | null);
+  // Mirrors the v37 ColDef.pinned contract (boolean | 'left' | 'right' | null);
   // null and undefined both mean unpinned at runtime.
   pinned?: boolean | 'left' | 'right' | null;
   children?: readonly CompatColDef[];
@@ -105,6 +112,14 @@ export interface CompatGridOptions<T = CompatRow> {
   onFindChanged?: (event: CompatFindChangedEvent<T>) => void;
   onBatchEditingStarted?: (event: CompatBatchEditingStartedEvent) => void;
   onBatchEditingStopped?: (event: CompatBatchEditingStoppedEvent) => void;
+  // v37 editType; 'single' keeps the default single-cell behavior.
+  editType?: 'single' | 'fullRow';
+  onRowEditingStarted?: (event: CompatRowEditingEvent) => void;
+  onRowEditingStopped?: (event: CompatRowEditingEvent) => void;
+  onCellEditingStarted?: (event: CompatCellEditingStartedEvent) => void;
+  onCellEditingStopped?: (event: CompatCellEditingStoppedEvent) => void;
+  onCellValueChanged?: (event: CompatCellValueChangedEvent) => void;
+  onRowValueChanged?: (event: CompatRowValueChangedEvent) => void;
   rowNumbers?: boolean | CompatRowNumbersOptions<T> | null;
   [key: string]: unknown;
 }

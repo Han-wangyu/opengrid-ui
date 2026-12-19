@@ -232,6 +232,83 @@ describe('createGridWith', () => {
   });
 });
 
+describe('row-model option commits and full-row session identity', () => {
+  const fullRowOptions = (): CompatGridOptions => ({
+    editType: 'fullRow',
+    getRowId: params => params.data.id as string,
+    rowData: [
+      { id: 'r1', name: 'Ada' },
+      { id: 'r2', name: 'Bob' },
+    ],
+    columnDefs: [{ field: 'name' }],
+  });
+
+  function activeSession(controlled: ControlledMount) {
+    const bridge = controlled.bridge!;
+    const session = bridge.rowEdit!.session;
+    session.start(
+      { rowId: 'r1', rowIndex: 0 },
+      [{ columnId: 'name', field: 'name', baseline: 'Ada', numeric: false }],
+      { id: 'r1', name: 'Ada' },
+    );
+    return { session, controller: bridge.rowEdit!.controller };
+  }
+
+  it('cancels the session when a rowData commit removes the edited row id', () => {
+    const controlled = controlledMount();
+    const api = createGridWith(controlled.mount, {} as HTMLElement, fullRowOptions());
+    const { session, controller } = activeSession(controlled);
+    const seamSpy = vi.spyOn(controller, 'cancelFromRowModel');
+    api.updateGridOptions?.({ rowData: [{ id: 'gone', name: 'X' }] });
+    expect(seamSpy).toHaveBeenCalledOnce();
+    expect(session.isActive()).toBe(false);
+  });
+
+  it('keeps the session across same-id swaps, reorders and other-container commits', () => {
+    const controlled = controlledMount();
+    const options = fullRowOptions();
+    options.pinnedTopRowData = [{ id: 'pt1', name: 'TOP' }];
+    const api = createGridWith(controlled.mount, {} as HTMLElement, options);
+    const { session, controller } = activeSession(controlled);
+    const seamSpy = vi.spyOn(controller, 'cancelFromRowModel');
+
+    api.updateGridOptions?.({ rowData: [{ id: 'r2', name: 'Bob' }, { id: 'r1', name: 'Ada' }] });
+    expect(seamSpy).not.toHaveBeenCalled();
+    expect(session.isActive()).toBe(true);
+
+    api.updateGridOptions?.({ pinnedTopRowData: [{ id: 'pt1', name: 'MUT' }] });
+    expect(seamSpy).not.toHaveBeenCalled();
+    expect(session.isActive()).toBe(true);
+
+    api.setGridOption?.('rowHeight', 40);
+    expect(seamSpy).not.toHaveBeenCalled();
+    expect(session.isActive()).toBe(true);
+  });
+
+  it('cancels a pinned-top session when its pinned container loses the row id', () => {
+    const controlled = controlledMount();
+    const options: CompatGridOptions = {
+      editType: 'fullRow',
+      getRowId: params => params.data.id as string,
+      rowData: [{ id: 'r1', name: 'Ada' }],
+      pinnedTopRowData: [{ id: 'pt1', name: 'TOP' }],
+      columnDefs: [{ field: 'name' }],
+    };
+    const api = createGridWith(controlled.mount, {} as HTMLElement, options);
+    const bridge = controlled.bridge!;
+    const session = bridge.rowEdit!.session;
+    session.start(
+      { rowId: 'pt1', rowIndex: 0, rowPinned: 'top' },
+      [{ columnId: 'name', field: 'name', baseline: 'TOP', numeric: false }],
+      { id: 'pt1', name: 'TOP' },
+    );
+    const seamSpy = vi.spyOn(bridge.rowEdit!.controller, 'cancelFromRowModel');
+    api.updateGridOptions?.({ pinnedTopRowData: [{ id: 'brand-new', name: 'N1' }] });
+    expect(seamSpy).toHaveBeenCalledOnce();
+    expect(session.isActive()).toBe(false);
+  });
+});
+
 describe('runTeardowns', () => {
   it('isolates a throwing teardown so later teardowns still run and the list drains', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createContainers } from './find-text';
 import {
   findAcrossContainers,
   goToMatch,
   resetActiveMatch,
+  type FindMatch,
   type NavigationContext,
 } from './find-navigation';
-import { createContainers } from './find-match';
-import type { CompatFindMatch } from './find-types';
-import type { CompatRow } from '../types';
 
-interface Row extends CompatRow {
+interface Row {
   id: string;
   a?: string;
   b?: string;
@@ -35,7 +34,7 @@ describe('pure navigation ports on hand-built contexts', () => {
     return { ctx, setActive };
   }
 
-  const match = (data: Row, colId = 'a', numInMatch = 1): CompatFindMatch<Row> => ({
+  const match = (data: Row, colId = 'a', numInMatch = 1): FindMatch<Row> => ({
     node: { data, rowIndex: 0, rowPinned: null },
     column: { colId },
     numInMatch,

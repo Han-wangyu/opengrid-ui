@@ -1,6 +1,10 @@
 import type {
   FindCaseFormat,
+  FindCellParams,
+  FindCellValueParams,
   FindColumnModel as CoreFindColumnModel,
+  FindColumnToken,
+  FindMatch,
   FindNode,
   FindPart,
   FindPinned,
@@ -8,11 +12,12 @@ import type {
 } from '@opengrid-ui/core';
 import type { CompatRow } from '../row';
 
-// Dialect-facing find contracts (iFind.d.ts / findApi.d.ts). The pure text and
-// container shapes live in @opengrid-ui/core's engine; the aliases below keep
-// the v37 names and the CompatRow generic default for every compat importer.
-// The compat facade has no Column/RowNode beans: node identity is the caller's
-// row data plus its container position, and column identity is a colId token.
+// Dialect-facing find contracts (iFind.d.ts / findApi.d.ts). The pure text,
+// container, navigation and model-state shapes all live in @opengrid-ui/core's
+// engine; the aliases below keep the v37 names and the CompatRow generic
+// default for every compat importer. The compat facade has no Column/RowNode
+// beans: node identity is the caller's row data plus its container position,
+// and column identity is a colId token.
 
 export interface CompatFindOptions {
   /** Match values in the current page only (when pagination enabled). */
@@ -29,29 +34,13 @@ export type CompatRowPinned = FindPinned;
 
 export type CompatFindNode<T = CompatRow> = FindNode<T>;
 
-export interface CompatFindColumn {
-  colId: string;
-}
+export type CompatFindColumn = FindColumnToken;
 
-export interface CompatFindMatch<T = CompatRow> {
-  node: CompatFindNode<T>;
-  /** Null only for full-width/detail rows, which the compat engine gains in M9. */
-  column: CompatFindColumn | null;
-  /** 1-based match number within the cell. */
-  numInMatch: number;
-  /** 1-based match number across the whole grid. */
-  numOverall: number;
-}
+export type CompatFindMatch<T = CompatRow> = FindMatch<T>;
 
-export interface CompatFindCellParams<T = CompatRow> {
-  node: CompatFindNode<T>;
-  column: CompatFindColumn | null;
-}
+export type CompatFindCellParams<T = CompatRow> = FindCellParams<T>;
 
-export interface CompatFindCellValueParams<T = CompatRow> extends CompatFindCellParams<T> {
-  value: string;
-  precedingNumMatches?: number;
-}
+export type CompatFindCellValueParams<T = CompatRow> = FindCellValueParams<T>;
 
 export interface CompatFindChangedEvent<T = CompatRow> {
   type: 'findChanged';

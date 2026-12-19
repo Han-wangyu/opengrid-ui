@@ -6,9 +6,13 @@ export type {
   ColumnEditor, ColumnEditorValues,
   ColumnReorderingOptions, GridBatchHandle, GridColumn, GridHandle, GridProps, GridRow,
   GridRowSource, GridRowTree, GridTreeViewport, PinnedRowsBatch,
+  GridRowEditHandle, PinnedRowsRowEdit, RowEditCellRef, RowEditConfig,
+  RowEditOpenTarget, RowEditStartTarget,
 } from './react/types';
 export { createBatchEditConfig, findBatchColumnDef } from './react/batch-config';
 export type { BatchColumnDef, BatchConfigFactoryOptions, BatchDefaultMeta } from './react/batch-config';
+export { createRowEditConfig } from './react/row-edit-config';
+export type { RowEditColumnDef, RowEditConfigFactory } from './react/row-edit-config';
 export { createDefaultEngine, createWorkerEngine } from './worker/client';
 export type { WorkerEngineOptions } from './worker/client';
 export { computedSource } from './react/computed-source';

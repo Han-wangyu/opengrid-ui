@@ -16,8 +16,9 @@ function controller(options: CompatGridOptions<Row> = {}) {
     events.push({ type, ...props });
     return true;
   });
+  const emitOption = vi.fn();
   const scrollToRow = vi.fn();
-  const find = new FindController<Row>({ options, api, emitEvent, scrollToRow });
+  const find = new FindController<Row>({ options, api, emitEvent, emitOption, scrollToRow });
   const rows: Row[] = [
     { id: '1', a: 'Alpha' },
     { id: '2', a: 'Baltic', b: 'pal' },
@@ -31,7 +32,7 @@ function controller(options: CompatGridOptions<Row> = {}) {
     pinnedTop: [],
     pinnedBottom: [],
   });
-  return { find, events, emitEvent, scrollToRow, rows };
+  return { find, events, emitEvent, emitOption, scrollToRow, rows };
 }
 
 describe('FindController', () => {
@@ -137,12 +138,11 @@ describe('FindController', () => {
     expect(() => find.setGridOption(42, 'x')).toThrow(/key must be a string/);
   });
 
-  it('fans engine events out to both the grid emitter and onFindChanged', () => {
-    const onFindChanged = vi.fn();
-    const { find, events } = controller({ onFindChanged, context: { tenant: 't1' } });
+  it('hands engine events to both the grid emitter and the option-callback seam', () => {
+    const { find, events, emitOption } = controller({ context: { tenant: 't1' } });
     find.setGridOption('findSearchValue', 'al');
-    expect(onFindChanged).toHaveBeenCalledOnce();
-    const payload = onFindChanged.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(emitOption).toHaveBeenCalledOnce();
+    const payload = emitOption.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(payload.type).toBe('findChanged');
     expect(payload.api).toBe(api);
     expect(payload.context).toEqual({ tenant: 't1' });
@@ -322,24 +322,25 @@ describe('FindController', () => {
     expect(() => unsubscribe()).not.toThrow();
   });
 
-  it('stops the onFindChanged callback when emit destroys the grid mid-dispatch', () => {
-    const onFindChanged = vi.fn();
+  it('still routes the option seam when the emitter destroys the grid mid-dispatch', () => {
+    const emitOption = vi.fn();
     let find: FindController<Row>;
     const emitEvent = vi.fn(() => {
       find.destroy();
       return true;
     });
     find = new FindController<Row>({
-      options: { onFindChanged },
+      options: {},
       api,
       emitEvent,
+      emitOption,
       scrollToRow: vi.fn(),
     });
     find.setGridOption('findSearchValue', 'al');
     expect(emitEvent).toHaveBeenCalledOnce();
-    // The reentrancy guard runs after emit: the callback must not resurrect
-    // the destroyed grid.
-    expect(onFindChanged).not.toHaveBeenCalled();
+    // Destroy-time liveness is the bus's responsibility: the controller still
+    // hands both channels over instead of gating the option one itself.
+    expect(emitOption).toHaveBeenCalledOnce();
     expect(find.engine.isActive).toBe(false);
   });
 });

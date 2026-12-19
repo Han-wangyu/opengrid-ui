@@ -4,12 +4,15 @@ import type { BatchController } from '../batch/batch-controller';
 import type { FindController } from '../find/find-controller';
 import { buildFindModel } from '../find/find-model';
 import { normalizeOptions } from '../options/normalize';
+import type { RowEditBridge } from '../row-edit/row-edit-controller';
 import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 
 export interface CompatGridBridge {
   setHandle(handle: GridHandle<CompatRow> | null): void;
   // Carries the optional batch controller without a seventh mount position.
   batch?: BatchController | undefined;
+  // Full-row editing session/presenter, attached only under editType:'fullRow'.
+  rowEdit?: RowEditBridge | undefined;
 }
 
 export function CompatGrid(
@@ -38,23 +41,28 @@ export function CompatGrid(
   const findVersion = find?.getVersion() ?? 0;
   const batch = bridge.batch;
   const batchVersion = batch?.session.getVersion() ?? 0;
+  const rowEdit = bridge.rowEdit ?? null;
+  const rowEditVersion = rowEdit?.session.getVersion() ?? 0;
   useLayoutEffect(() => {
     const unsubscribeFind = find ? find.subscribe(forceRender) : null;
     const unsubscribeBatch = batch ? batch.session.subscribe(forceRender) : null;
+    const unsubscribeRowEdit = rowEdit ? rowEdit.session.subscribe(forceRender) : null;
     // A bump landing between the render-phase snapshots above and these
     // subscriptions would be missed by the listeners; re-sync in that case.
     if ((find && (find.getVersion() !== findVersion || find.liveOptions !== liveOptions))
-      || (batch && batch.session.getVersion() !== batchVersion)) {
+      || (batch && batch.session.getVersion() !== batchVersion)
+      || (rowEdit && rowEdit.session.getVersion() !== rowEditVersion)) {
       forceRender();
     }
     return () => {
       unsubscribeFind?.();
       unsubscribeBatch?.();
+      unsubscribeRowEdit?.();
     };
-  }, [find, batch]);
+  }, [find, batch, rowEdit]);
   const props = useMemo(
-    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null),
-    [liveOptions, api, find, findVersion, batch, batchVersion],
+    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit),
+    [liveOptions, api, find, findVersion, batch, batchVersion, rowEdit, rowEditVersion],
   );
   // The model depends only on option identity, not find version: navigation
   // bumps must not rebuild columns or re-run the (sameModel-guarded) bind.
