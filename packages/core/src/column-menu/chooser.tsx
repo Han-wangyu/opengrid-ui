@@ -255,6 +255,25 @@ export function OgColumnChooser({
                 aria-checked={checkedAttr}
                 aria-expanded={row.group ? row.expanded : undefined}
                 aria-label={`${row.label}${row.group ? labels.groupSuffix : labels.columnSuffix}`}
+                tabIndex={-1}
+                onKeyDown={event => {
+                  if (event.target !== event.currentTarget) return;
+                  if (row.group && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+                    event.preventDefault();
+                    const shouldExpand = event.key === 'ArrowRight';
+                    if (row.expanded !== shouldExpand) {
+                      const next = new Set(expanded);
+                      if (shouldExpand) next.add(row.id); else next.delete(row.id);
+                      changeExpansion(next);
+                    }
+                    return;
+                  }
+                  if (event.key !== ' ') return;
+                  event.preventDefault();
+                  if (row.visibilityLocked === true) return;
+                  if (row.group) request.onToggleGroup(row.id, search);
+                  else request.onToggleLeaf(row.id, !row.checked);
+                }}
               >
                 {row.group && (
                   <span
@@ -272,6 +291,7 @@ export function OgColumnChooser({
                   }}
                   checked={row.checked}
                   disabled={row.visibilityLocked === true}
+                  tabIndex={-1}
                   onChange={() => {
                     if (row.visibilityLocked === true) return;
                     if (row.group) request.onToggleGroup(row.id, search);

@@ -44,6 +44,44 @@ describe('applyCompatMenu', () => {
     expect(feature.getStore().visibleOrder()).toEqual(['b', 'a']);
   });
 
+  it('removes the definition pin from projection after live unpinning', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({ columnDefs: [{ colId: 'a', pinned: 'left' }], context: {} }),
+      emit: vi.fn(),
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions = [{ ...column('a'), pin: 'left' as const }];
+    expect(applyCompatMenu(definitions, feature).columns[0]?.pin).toBe('left');
+    feature.getStore().setColumnsPinned(['a'], null);
+    const projected = applyCompatMenu(definitions, feature).columns[0];
+    expect(projected).not.toHaveProperty('pin');
+  });
+
+  it('resolves a group drag source to its leaf columns in the moved event', () => {
+    const emit = vi.fn();
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [{ headerName: 'G', children: [{ colId: 'a' }, { colId: 'b' }] }], context: {},
+      }),
+      emit,
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [{
+      id: 'g', header: 'G', columns: [column('a'), column('b')],
+    }];
+    const { props } = applyCompatMenu(definitions, feature);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)?.onOrderChange?.(['b', 'a'], 'g');
+    expect(feature.getStore().visibleOrder()).toEqual(['b', 'a']);
+    expect(emit.mock.calls[0]?.[0]).toBe('columnMoved');
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({
+      source: 'uiColumnMoved', finished: true, toIndex: 1,
+    });
+    const moved = emit.mock.calls[0]?.[1] as { columns: Array<{ getColId(): string }> };
+    expect(moved.columns.map(column => column.getColId())).toEqual(['a', 'b']);
+  });
+
   it('projects store width changes back onto the matching column', () => {
     const feature = createCompatColumnMenu({
       api,

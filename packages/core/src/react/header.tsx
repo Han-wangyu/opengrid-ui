@@ -136,7 +136,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             data-og-compact-header={compact || undefined}
             data-og-tiny-header={headerWidth < 44 || undefined}
             data-og-col-dragging={movable && move.drag?.id === definition.id ? true : undefined}
-            data-og-col-drop={movable && atEdge ? target?.side : undefined}
+            data-og-col-drop={!header.isPlaceholder && atEdge ? target?.side : undefined}
             ref={headerEdit?.focusRef}
             onKeyDown={event => {
               headerEdit?.onKeyDown?.(event);

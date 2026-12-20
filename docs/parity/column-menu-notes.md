@@ -1084,8 +1084,8 @@ Chooser details:
   `columnOrder`, `columnVisibility` and `columnPinning` fields are ignored by
   v37 even when `state` is non-empty; only `state`, `defaultState` and
   `applyOrder` drive this API. None of those ignored fields reorders, hides,
-  pins or emits a move. Controlled UI `onOrderChange` updates store order
-  without synthesizing this API event.
+  pins or emits a move. Controlled UI order changes are distinct from this API
+  path and now emit the final `uiColumnMoved` event described in §35.
 - `column-menu-round22.spec.ts` covers creation → identical sync → reset →
   post-reset sync, mixed explicit/omitted sort indexes and dirty reset,
   duplicate/applyOrder event ordering, ignored order/visibility/pinning
@@ -1195,3 +1195,40 @@ Chooser details:
   all-locked-group activation. Order, compatibility projection and chooser
   units additionally cover peer drops, API order persistence and nested
   ancestor-label searches.
+
+## 35. Round-27 projection cleanup, visible slots and drag completion
+
+- Live pin projection starts from a column definition with its initial `pin`
+  removed, then reapplies the current store pin. This prevents an unpin from
+  leaving the creation-time pin in the rendered definition and re-creating a
+  stale pinned order lane even though public column state is already unpinned.
+- A group's drag capability is the conjunction of its own setting and every
+  descendant's capability. A locked leaf therefore disables its immediate
+  group and all ancestor groups, including nested groups, without changing
+  pin lanes, `reorderable`, or the group's eligibility as a peer drop target.
+- User header moves submit the complete visible leaf order. The store merges
+  that sequence into only the currently visible slots of the previous order,
+  leaving hidden ids at their original absolute positions. This UI merge is
+  separate from `applyColumnState({ applyOrder: true })`, whose request-order
+  `reorderToFront` semantics are unchanged.
+- A real UI order change emits one final `columnMoved` with
+  `source:'uiColumnMoved'` and `finished:true`. `column` and `columns` name
+  the dragged leaf, or all leaves when a group was dragged; `toIndex` is the
+  first moved leaf's final visible index. No move event is emitted when the
+  complete order is unchanged. Intermediate `finished:false` preview events,
+  Escape/cancel behavior and full positional `lockPosition` enforcement
+  remain residual.
+- Drop-indicator eligibility follows the validated placement target, not the
+  target column's own drag capability. A movable source can therefore show
+  the insertion indicator over a `suppressMovable` target and complete the
+  move.
+- Chooser tree rows and their checkboxes are keyboard-focusable with roving
+  `tabIndex={-1}`. On the row itself, Left/Right collapse/expand a group and
+  Space toggles the row's leaf visibility or unlocked group leaves. Events
+  originating on the checkbox retain native input handling and do not toggle
+  twice.
+- `column-menu-round27.spec.ts` covers initial-pin cleanup and visual order,
+  ordinary versus nested-locked group drags, hidden-column slot preservation
+  before and after unhide, drop indication and the single final move event,
+  and chooser row keyboard transitions. Focused store, projection, compatibility
+  and order tests retain the corresponding edge cases.

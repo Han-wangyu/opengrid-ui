@@ -266,3 +266,24 @@ describe('round 7 ordering and column membership', () => {
     ]);
   });
 });
+
+describe('round-27 UI column order', () => {
+  it('keeps hidden slots in place and reports only the dragged source', () => {
+    const { store, emit } = setup(['a', 'b', 'h', 'c'].map(seed));
+    store.setColumnsVisible(['h'], false);
+    emit.mockClear();
+    store.applyUiOrder(['c', 'a', 'b'], ['c']);
+    expect(store.getOrder()).toEqual(['c', 'a', 'h', 'b']);
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls[0]?.[0]).toBe('moved');
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({
+      source: 'uiColumnMoved', finished: true, toIndex: 0,
+    });
+    const payload = emit.mock.calls[0]?.[1] as {
+      column: { getId(): string };
+      columns: Array<{ getId(): string }>;
+    };
+    expect(payload.column.getId()).toBe('c');
+    expect(payload.columns.map(column => column.getId())).toEqual(['c']);
+  });
+});

@@ -111,6 +111,18 @@ export function reorderToFront(order: readonly string[], known: readonly string[
   return [...moving, ...order.filter(id => !moving.has(id))];
 }
 
+// Header moves submit the complete visible leaf order. Hidden leaves keep
+// their original slots so later unhide does not move them to the tail.
+export function reorderVisible(
+  order: readonly string[], visible: readonly string[], hidden: ReadonlySet<string>,
+): string[] {
+  const next = [...new Set(visible)];
+  const slots = order.filter(id => !hidden.has(id));
+  if (next.length !== slots.length) return [...order];
+  let cursor = 0;
+  return order.map(id => hidden.has(id) ? id : next[cursor++]!);
+}
+
 export function movedColumnIds(previous: readonly string[], next: readonly string[]): string[] {
   const nextRank = new Map(next.map((id, index) => [id, index]));
   return previous.filter((id, index) => nextRank.get(id) !== index);

@@ -45,9 +45,9 @@ export function Grid<T>(props: GridProps<T>) {
   const { element, ref, viewport, onScroll } = useViewport(height);
   const headerReorder = useMemo(() => moves && {
     model: moves, layout, scroller: element, labels: reorder?.labels,
-    change(next: readonly string[]) {
+    change(next: readonly string[], sourceId: string) {
       if (!orderControlled) setLocalOrder(next);
-      changeOrder?.(next);
+      changeOrder?.(next, sourceId);
     },
   }, [moves, layout, element, reorder?.labels, orderControlled, changeOrder]);
   const viewColumnIds = useMemo(() => layout.boxes.map(box => box.id), [layout]); const headerCount = headers.rowCount;

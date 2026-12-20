@@ -179,6 +179,21 @@ it('ignores preference ranks for fixed anchors and stays stable for duplicate fi
   expect(duplicateModel.ordered(duplicated).map(column => column.id)).toEqual(['dup', 'a', 'dup']);
 });
 
+it('propagates locked descendants to nested group drag eligibility without fixing their slots', () => {
+  const definitions = [
+    { id: 'mixed', columns: [{ id: 'a' }, { id: 'locked', draggable: false }] },
+    { id: 'free', columns: [{ id: 'c' }, { id: 'd' }] },
+    {
+      id: 'outer',
+      columns: [{ id: 'inner', columns: [{ id: 'deep', draggable: false }] }, { id: 'e' }],
+    },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(definitions, []);
+  expect(['mixed', 'inner', 'outer', 'free', 'locked', 'deep'].map(id => [id, model.canMove(id)]))
+    .toEqual([['mixed', false], ['inner', false], ['outer', false], ['free', true], ['locked', false], ['deep', false]]);
+  expect(model.canPlace('free', { target: 'mixed', side: 'before' })).toBe(true);
+});
+
 it('hits the virtual center and fixed panes at their displayed coordinates', () => {
   const layout = layoutColumns([
     { id: 'left', width: 80, pin: 'left' },

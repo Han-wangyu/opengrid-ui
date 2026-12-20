@@ -3,7 +3,7 @@ import {
   applyStateRule, definitionPinUpdates, type OgPinUpdate, type OgStateApplier,
 } from './column-state-apply';
 import {
-  buildBaseline, buildStateSnapshot, movedColumnIds, reorderToFront,
+  buildBaseline, buildStateSnapshot, movedColumnIds, reorderToFront, reorderVisible,
   type OgApplyStateRequest, type OgBaseline, type OgStateEntry,
 } from './column-state-baseline';
 import { effectiveWidth, normalizeAutoSizeWidths, reconcileDefinitionWidths, resolveWidthChanges } from './column-width-changes';
@@ -130,18 +130,14 @@ export class OgColumnStateStore implements OgStateApplier {
     const affected = [...new Set(ids)];
     this.params.sink.emit('sort', { source, columns: affected.map(id => this.getRef(id)) });
   }
-
   getRefs(visibleOnly: boolean): OgColumnRef[] {
     return (visibleOnly ? this.visibleOrder() : this.order)
       .map(id => this.getRef(id)).filter((ref): ref is OgColumnRef => ref !== null);
   }
-
   getPinnedRefs(side: 'left' | 'right' | null): OgColumnRef[] { return this.getRefs(true).filter(ref => ref.getPin() === side); }
-
   hasPinning(side?: 'left' | 'right'): boolean {
     return this.getRefs(true).some(ref => side === undefined || ref.getPin() === side);
   }
-
   setColumnsVisible(keys: unknown, visible: boolean, source = 'api'): void {
     this.setVisibility(resolveKeys(this.params.seeder, keys).map(id => ({ id, visible })), source);
   }
@@ -334,14 +330,18 @@ export class OgColumnStateStore implements OgStateApplier {
     const previous = this.order; this.order = reorderToFront(previous, ids.filter(id => this.seedById.has(id)));
     const movedIds = movedColumnIds(previous, this.order);
     this.orderDirty ||= movedIds.length > 0;
-    if (emitMoved && movedIds.length) this.params.sink.emit('moved', {
-      finished: true, source: 'api', column: null,
-      columns: movedIds.map(id => this.getRef(id)),
-    });
+    if (emitMoved && movedIds.length) this.params.sink.emit('moved', { finished: true, source: 'api', column: null,
+      columns: movedIds.map(id => this.getRef(id)) });
     this.bump();
   }
   applyOrder(ids: readonly string[]): void { this.applyExternalOrder(ids, true); }
-
+  applyUiOrder(ids: readonly string[], sourceIds: readonly string[]): void {
+    const previous = this.order; const order = reorderVisible(previous, ids.filter(id => this.seedById.has(id)), this.hidden);
+    if (order.every((id, index) => id === previous[index])) return;
+    this.order = order; this.orderDirty = true;
+    const moved = [...new Set(sourceIds)].filter(id => this.seedById.has(id)); const toIndex = this.visibleOrder().indexOf(moved[0] ?? '');
+    this.commitMoved(moved, toIndex >= 0 ? toIndex : undefined, 'uiColumnMoved');
+  }
   setVisible(updates: readonly OgVisibilityUpdate[]): void { this.setVisibility(updates, 'api'); }
   // Scrolling belongs to the viewport; ensuring visibility never unhides a column.
   ensureVisible(_id: string): void {}

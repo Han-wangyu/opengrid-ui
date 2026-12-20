@@ -61,6 +61,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
         node.first = node.children[0]!.first;
         node.last = node.children[node.children.length - 1]!.last;
         node.panes = new Set(node.children.flatMap(child => [...child.panes]));
+        if (node.children.some(child => !child.draggable)) node.draggable = false;
       }
       if (column.reorderable === false || node.panes.size > 1) {
         // Fixed headings split the reorder lane in each pane they occupy.

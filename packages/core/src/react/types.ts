@@ -232,7 +232,7 @@ export interface PinnedRowsRowEdit<T> {
 export interface ColumnReorderingOptions {
   order?: readonly string[];
   defaultOrder?: readonly string[];
-  onOrderChange?(order: readonly string[]): void;
+  onOrderChange?(order: readonly string[], sourceId?: string): void;
   labels?: {
     move?(header: string): string;
     picked?(header: string): string;

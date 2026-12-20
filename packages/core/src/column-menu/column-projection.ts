@@ -33,8 +33,9 @@ export function projectStateToColumns<T>(
     if (state.getHidden().has(column.id)) return undefined;
     const pin = state.getPinnedOf(column.id);
     const width = state.getWidths()[column.id];
+    const { pin: _initialPin, ...withoutInitialPin } = column;
     return {
-      ...column,
+      ...withoutInitialPin,
       ...(pin ? { pin } : {}),
       ...(width !== undefined ? { width } : {}),
     };

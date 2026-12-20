@@ -9,6 +9,18 @@ export interface CompatMenuProjection<T> {
   props: Pick<GridProps<T>, 'sorting' | 'onSortChange' | 'columnReordering' | 'headerMenu'> | null;
 }
 
+function findColumn<T>(columns: readonly GridColumn<T>[], id: string): GridColumn<T> | undefined {
+  for (const column of columns) {
+    if (column.id === id) return column;
+    const child = column.columns && findColumn(column.columns, id);
+    if (child) return child;
+  }
+}
+
+function leafIds<T>(column: GridColumn<T>): string[] {
+  return column.columns?.length ? column.columns.flatMap(leafIds) : [column.id];
+}
+
 // Single seam for normalizeOptions: applies hide/prune/pin/width/order state
 // to the host-rendered columns and builds the controlled grid-props fragment.
 export function applyCompatMenu<T>(
@@ -22,8 +34,10 @@ export function applyCompatMenu<T>(
     onSortChange: next => store.applyUserSort(next),
     columnReordering: {
       order: store.visibleOrder(),
-      onOrderChange: next =>
-        store.applyExternalOrder(next.filter(id => store.getSeed(id) !== undefined)),
+      onOrderChange: (next, sourceId) => store.applyUiOrder(
+        next.filter(id => store.getSeed(id) !== undefined),
+        sourceId === undefined ? [] : leafIds(findColumn(columns, sourceId) ?? { id: sourceId, header: sourceId }),
+      ),
     },
     headerMenu: feature.headerSeam,
   };
