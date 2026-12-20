@@ -1250,11 +1250,32 @@ Chooser details:
   drag capability propagates to all ancestor groups. Thus hidden
   `suppressMovable` or position-locked leaves still remove the group grip and
   block group drag.
-- With chooser search focused, Tab moves to the first treeitem. Up/Down on the
-  tree moves focus among rendered rows. Left/Right expand or collapse a group
-  even when its checkbox is the event target, while Space handling remains
+- Chooser Tab entry from the header preserves the Clear button and works with
+  suppressed header widgets as detailed in §37. Up/Down on the tree moves
+  focus among rendered rows, and Left/Right expand or collapse a group even
+  when its checkbox is the event target, while Space handling remains
   restricted to the row itself to preserve native checkbox activation.
 - Round-28 browser coverage exercises interior hidden columns in both
   directions, hidden group leaves and events, reordered group payloads,
   hidden locked descendants, and search/row/checkbox keyboard transitions.
   Definition-sync default order remains the residual recorded in §24.
+
+## 37. Round-29 chooser header-to-tree Tab order
+
+- Forward Tab is handled at the dialog boundary rather than by the search
+  input alone. The last visible enabled header control becomes the tree-entry
+  predecessor: Search when its Clear button is absent, Clear when a non-empty
+  search renders it, Select All when the filter is suppressed, Expand All
+  when filter and select-all are suppressed, and Close when all three header
+  widgets are suppressed. Tab from that control focuses the first rendered
+  treeitem without changing any row or checkbox `tabindex` attribute.
+- With zero search matches, the same predecessor keeps native forward Tab
+  behavior to the bottom focus guard instead of forcing a nonexistent row.
+  A tree row's forward Tab also reaches the bottom guard. The guard is a
+  single focusable, `aria-hidden` sentinel after the tree; it does not trap
+  focus, and a further Tab can leave the dialog as in v37.
+- Browser coverage now checks Search → Clear → treeitem for non-empty search,
+  suppressed-filter and fully suppressed-header entry, and the bottom guard
+  after a tree row. The round29 splice/event/lock probes found no new
+  full-order differences across hidden target edges, multiple hidden leaves,
+  nested groups, pinned lanes, reactive overrides or keyboard grip moves.

@@ -146,7 +146,16 @@ export function OgColumnChooser({
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
+      return;
     }
+    if (event.key !== 'Tab' || event.shiftKey || !rows.length) return;
+    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      '.og-chooser-header button:not([disabled]), .og-chooser-header input:not([disabled])',
+    )).filter(control => control.closest('[hidden]') === null);
+    const entry = controls.at(-1) ?? event.currentTarget.querySelector<HTMLElement>('.og-chooser-close');
+    if (event.target !== entry) return;
+    event.preventDefault();
+    event.currentTarget.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
   };
 
   const refForFirst = (node: HTMLButtonElement | HTMLInputElement | null, hiddenWidget: boolean): void => {
@@ -226,11 +235,6 @@ export function OgColumnChooser({
                 placeholder={labels.searchPlaceholder}
                 value={search}
                 onChange={event => setSearch(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key !== 'Tab' || event.shiftKey || !rows.length) return;
-                  event.preventDefault();
-                  dialogRef.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
-                }}
               />
               {search !== '' && (
                 <button
@@ -329,6 +333,7 @@ export function OgColumnChooser({
             );
           })}
         </div>
+        <div className="og-chooser-tab-guard" aria-hidden="true" tabIndex={0} />
       </div>
     </div>,
     parent,

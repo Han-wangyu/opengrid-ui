@@ -21,7 +21,7 @@ interface Api {
   setGridOption(key: string, value: unknown): void;
   setColumnsPinned(ids: string[], pin: null): void;
   setColumnsVisible(ids: string[], visible: boolean): void;
-  showColumnChooser(): void;
+  showColumnChooser(options?: Record<string, boolean>): void; hideColumnChooser(): void;
   addEventListener(type: string, listener: (event: MovedEvent) => void): void;
 }
 interface R27Window extends Window { __api: Api; __moves: FinalMove[] }
@@ -278,7 +278,8 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
     expect(tabIndexes.every(pair => pair[0] === '-1' && pair[1] === '-1'), side).toBe(true);
 
     const group = page.locator('[role="dialog"] [role="treeitem"][aria-label^="Grp"]');
-    await page.locator('[role="dialog"] input[aria-label="Search columns"]').focus();
+    const search = page.locator('[role="dialog"] input[aria-label="Search columns"]');
+    await search.focus();
     await page.keyboard.press('Tab');
     await expect(group, `${side} Tab enters tree`).toBeFocused();
     await page.keyboard.press('ArrowDown');
@@ -294,6 +295,16 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
     expect(await hiddenA(), `${side} checkbox restore`).toBe(false);
+
+    await search.focus();
+    await page.keyboard.type('Free');
+    await page.waitForTimeout(350);
+    await page.keyboard.press('Tab');
+    const clear = page.locator('[role="dialog"] button[aria-label="Clear"]');
+    await expect(clear, `${side} search Tab preserves Clear`).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(group, `${side} Clear Tab enters tree`).toBeFocused();
+    await clear.click();
 
     await group.focus();
     await page.keyboard.press('ArrowLeft');
@@ -314,5 +325,26 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(150);
     expect(await group.getAttribute('aria-expanded'), `${side} checkbox ArrowRight`).toBe('true');
+    await group.focus();
+    await page.keyboard.press('Tab');
+    const guard = side === 'opengrid' ? '.og-chooser-tab-guard' : '.ag-tab-guard-bottom';
+    await expect(page.locator(`[role="dialog"] ${guard}`).last(), `${side} tree Tab reaches bottom guard`).toBeFocused();
+
+    await page.evaluate(() => { const api = (window as unknown as R27Window).__api; api.hideColumnChooser(); api.showColumnChooser({ suppressColumnFilter: true }); });
+    await page.waitForTimeout(250);
+    const selectAll = page.locator('[role="dialog"] input[aria-label="Toggle All Columns Visibility"]');
+    await selectAll.focus();
+    await page.keyboard.press('Tab');
+    await expect(group, `${side} suppressed filter Tab enters tree`).toBeFocused();
+
+    await page.evaluate(() => {
+      const api = (window as unknown as R27Window).__api; api.hideColumnChooser();
+      api.showColumnChooser({ suppressColumnFilter: true, suppressColumnSelectAll: true, suppressColumnExpandAll: true });
+    });
+    await page.waitForTimeout(250);
+    const close = page.locator('[role="dialog"] button[aria-label="Close"]');
+    await close.focus();
+    await page.keyboard.press('Tab');
+    await expect(group, `${side} suppressed header Close Tab enters tree`).toBeFocused();
   }
 });
