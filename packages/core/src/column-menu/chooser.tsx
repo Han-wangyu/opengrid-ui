@@ -8,6 +8,7 @@ import {
 } from '../engine/column-chooser';
 import type { OgChooserRequest } from './popup-controller';
 import { ensurePopupStyles } from './popup-style';
+import { routeChooserTab } from './chooser-keyboard';
 import { useFixedViewportPosition } from './viewport-position';
 
 export interface OgChooserLabels {
@@ -81,6 +82,7 @@ export function OgColumnChooser({
   const [positionVersion, setPositionVersion] = useState(0);
   const [expanded, setExpandedState] = useState<Set<string>>(() => new Set(request.expanded));
   const firstWidgetRef = useRef<HTMLButtonElement | HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   useFixedViewportPosition(layerRef, 0, 0, true, positionVersion);
@@ -148,14 +150,7 @@ export function OgColumnChooser({
       close();
       return;
     }
-    if (event.key !== 'Tab' || event.shiftKey || !rows.length) return;
-    const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-      '.og-chooser-header button:not([disabled]), .og-chooser-header input:not([disabled])',
-    )).filter(control => control.closest('[hidden]') === null);
-    const entry = controls.at(-1) ?? event.currentTarget.querySelector<HTMLElement>('.og-chooser-close');
-    if (event.target !== entry) return;
-    event.preventDefault();
-    event.currentTarget.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
+    if (event.key === 'Tab') routeChooserTab(event, rows.length);
   };
 
   const refForFirst = (node: HTMLButtonElement | HTMLInputElement | null, hiddenWidget: boolean): void => {
@@ -229,7 +224,10 @@ export function OgColumnChooser({
             <div className="og-chooser-search-wrap">
               <input
                 type="text"
-                ref={node => refForFirst(node, params.suppressColumnFilter === true)}
+                ref={node => {
+                  refForFirst(node, params.suppressColumnFilter === true);
+                  searchInputRef.current = node;
+                }}
                 className="og-chooser-search"
                 aria-label={labels.searchColumns}
                 placeholder={labels.searchPlaceholder}
@@ -241,7 +239,10 @@ export function OgColumnChooser({
                   type="button"
                   className="og-chooser-clear"
                   aria-label={labels.clear}
-                  onClick={() => setSearch('')}
+                  onClick={() => {
+                    setSearch('');
+                    searchInputRef.current?.focus();
+                  }}
                 >
                   <span aria-hidden="true">✕</span>
                 </button>
@@ -333,7 +334,7 @@ export function OgColumnChooser({
             );
           })}
         </div>
-        <div className="og-chooser-tab-guard" aria-hidden="true" tabIndex={0} />
+        {tree.length > 0 && <div className="og-chooser-tab-guard" aria-hidden="true" tabIndex={0} />}
       </div>
     </div>,
     parent,

@@ -252,7 +252,7 @@ export class OgColumnStateStore implements OgStateApplier {
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(replaceSort(this.sortState, id, dir));
-    const eventIds = menuSortEventIds(before, this.sortState, id, dir);
+    const eventIds = menuSortEventIds(before, this.sortState, id, this.order);
     this.emitSort(source, [...eventIds, ...memoryIds]);
     this.bump();
   }

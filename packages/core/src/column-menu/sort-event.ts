@@ -1,5 +1,4 @@
 import type { SortColumn } from '../engine/protocol';
-import type { OgSortDir } from './sort-cycle';
 
 function sameItem(a: SortColumn | undefined, b: SortColumn | undefined): boolean {
   return a?.id === b?.id && a?.desc === b?.desc
@@ -46,17 +45,14 @@ export function userSortEventIds(
 }
 
 export function menuSortEventIds(
-  before: readonly SortColumn[],
-  after: readonly SortColumn[],
-  id: string,
-  dir: OgSortDir,
+  before: readonly SortColumn[], after: readonly SortColumn[], id: string, order: readonly string[],
 ): string[] {
   const ids = userSortEventIds(before, after);
-  if (dir === null && before.some(item => item.id === id) && ids.includes(id)) {
-    ids.splice(ids.indexOf(id), 1);
-    ids.push(id);
-  }
-  return ids;
+  if (!ids.includes(id)) return ids;
+  const rank = new Map(order.map((column, index) => [column, index]));
+  const others = ids.filter(column => column !== id)
+    .sort((a, b) => (rank.get(a) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b) ?? Number.MAX_SAFE_INTEGER));
+  return [...others, id];
 }
 
 export function applySortEventIds(

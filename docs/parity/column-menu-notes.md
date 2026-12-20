@@ -1279,3 +1279,29 @@ Chooser details:
   after a tree row. The round29 splice/event/lock probes found no new
   full-order differences across hidden target edges, multiple hidden leaves,
   nested groups, pinned lanes, reactive overrides or keyboard grip moves.
+
+## 38. Round-30 chooser reverse Tab and menu sort event order
+
+- Activating Clear with Enter, Space or pointer click clears the filter and
+  returns focus to Search, including when the Clear button itself unmounts.
+  Escape therefore continues to close the dialog immediately after clearing.
+- Shift+Tab from the bottom guard focuses the last currently rendered
+  treeitem, which is a group when the final group is collapsed. Shift+Tab
+  from the tree returns to the last visible enabled header control, or Close
+  when all header widgets are suppressed. With zero search matches the guard
+  keeps native reverse navigation to Clear. Forward Tab beyond the guard is
+  still allowed to leave the dialog.
+- An empty column-definition model omits the OpenGrid guard sentinel and Tab
+  from Close leaves the dialog, matching the observable v37 focus transition;
+  the reference may retain a differently configured empty-grid guard element.
+- Column-menu sorting still replaces the active multi-column model, but its
+  affected column ids are now ordered by the current complete column order
+  and the clicked column is appended last. For model order `[a,b,c]` and
+  previous priority `[c,a,b]`, clicking a/b/c emits respectively
+  `[b,c,a]`, `[a,c,b]` and `[a,b,c]`.
+- `column-menu-round30.spec.ts` covers all Clear activation modes, forward and
+  reverse guard boundaries, collapsed groups, zero matches, all-suppressed
+  headers, runtime empty definitions and the three menu-sort targets. The
+  original AGY focus and sort probes now agree on these observable paths;
+  remaining printed differences are tag/attribute representations and the
+  separately registered drag/definition-order residuals.

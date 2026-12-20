@@ -1,0 +1,36 @@
+interface ChooserTabEvent {
+  currentTarget: HTMLElement;
+  target: EventTarget;
+  shiftKey: boolean;
+  preventDefault(): void;
+}
+
+function headerEntry(dialog: HTMLElement): HTMLElement | null {
+  const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+    '.og-chooser-header button:not([disabled]), .og-chooser-header input:not([disabled])',
+  )).filter(control => control.closest('[hidden]') === null);
+  return controls.at(-1) ?? dialog.querySelector<HTMLElement>('.og-chooser-close');
+}
+
+export function routeChooserTab(event: ChooserTabEvent, rowCount: number): void {
+  const dialog = event.currentTarget;
+  if (event.shiftKey) {
+    const guard = dialog.querySelector<HTMLElement>('.og-chooser-tab-guard');
+    if (event.target === guard && rowCount) {
+      event.preventDefault();
+      dialog.querySelectorAll<HTMLElement>('[role="treeitem"]').item(rowCount - 1)?.focus();
+      return;
+    }
+    const tree = dialog.querySelector('.og-chooser-tree');
+    if (event.target instanceof Node && tree?.contains(event.target)) {
+      event.preventDefault();
+      headerEntry(dialog)?.focus();
+    }
+    return;
+  }
+  if (!rowCount) return;
+  const entry = headerEntry(dialog);
+  if (event.target !== entry) return;
+  event.preventDefault();
+  dialog.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
+}

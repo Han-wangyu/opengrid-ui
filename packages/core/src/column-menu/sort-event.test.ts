@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applySortEventIds,
   changedSortEventIds,
+  menuSortEventIds,
   userSortEventIds,
 } from './sort-event';
 
@@ -59,6 +60,21 @@ describe('userSortEventIds', () => {
       [{ id: 'a', desc: false }, { id: 'b', desc: false }],
       [{ id: 'b', desc: true }, { id: 'c', desc: false }],
     )).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('menuSortEventIds', () => {
+  const before = [
+    { id: 'c', desc: true }, { id: 'a', desc: true }, { id: 'b', desc: true },
+  ];
+
+  it.each([
+    ['a', ['b', 'c', 'a']],
+    ['b', ['a', 'c', 'b']],
+    ['c', ['a', 'b', 'c']],
+  ])('uses current column order before the clicked %s column', (id, expected) => {
+    const after = [{ id, desc: false }];
+    expect(menuSortEventIds(before, after, id, ['a', 'b', 'c'])).toEqual(expected);
   });
 });
 
