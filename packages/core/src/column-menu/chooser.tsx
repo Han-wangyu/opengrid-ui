@@ -8,7 +8,7 @@ import {
 } from '../engine/column-chooser';
 import type { OgChooserRequest } from './popup-controller';
 import { ensurePopupStyles } from './popup-style';
-import { routeChooserTab } from './chooser-keyboard';
+import { routeChooserTab, useChooserRowFocus } from './chooser-keyboard';
 import { useFixedViewportPosition } from './viewport-position';
 
 export interface OgChooserLabels {
@@ -128,6 +128,7 @@ export function OgColumnChooser({
     () => buildOgChooserRows(tree, { hidden, expanded, search }),
     [tree, hidden, expanded, search],
   );
+  const rowFocus = useChooserRowFocus(rows);
   const global = triState(tree, hidden, search);
   const groupIds = useMemo(() => allGroupIds(tree), [tree]);
   const hasGroups = groupIds.length > 0;
@@ -166,6 +167,7 @@ export function OgColumnChooser({
         className="og-chooser-dialog"
         style={placement}
         onKeyDown={onDialogKeyDown}
+        onFocus={rowFocus.onFocus}
       >
         <div className="og-chooser-title-bar">
           <span className="og-chooser-title">{labels.chooseColumns}</span>
@@ -251,6 +253,7 @@ export function OgColumnChooser({
           </div>
         </div>
         <div
+          ref={rowFocus.treeRef}
           className="og-chooser-tree"
           role="tree"
           onKeyDown={event => {

@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from 'react';
+
 interface ChooserTabEvent {
   currentTarget: HTMLElement;
   target: EventTarget;
@@ -33,4 +35,34 @@ export function routeChooserTab(event: ChooserTabEvent, rowCount: number): void 
   if (event.target !== entry) return;
   event.preventDefault();
   dialog.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
+}
+
+export function useChooserRowFocus(rows: readonly unknown[]) {
+  const treeRef = useRef<HTMLDivElement | null>(null);
+  const indexRef = useRef<number>();
+
+  useLayoutEffect(() => {
+    const tree = treeRef.current;
+    const index = indexRef.current;
+    if (!tree || index === undefined) return;
+    const doc = tree.ownerDocument;
+    if (doc.activeElement && doc.activeElement !== doc.body) return;
+    const item = tree.querySelectorAll<HTMLElement>('[role="treeitem"]').item(index);
+    if (item) item.focus();
+    else indexRef.current = undefined;
+  }, [rows]);
+
+  return {
+    treeRef,
+    onFocus(event: { target: EventTarget }): void {
+      const tree = treeRef.current;
+      const target = event.target instanceof Element ? event.target.closest('[role="treeitem"]') : null;
+      if (!tree || !(event.target instanceof Node) || !tree.contains(event.target) || !(target instanceof HTMLElement)) {
+        indexRef.current = undefined;
+        return;
+      }
+      const items = Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+      indexRef.current = items.indexOf(target);
+    },
+  };
 }

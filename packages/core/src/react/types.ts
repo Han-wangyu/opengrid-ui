@@ -304,7 +304,7 @@ export interface GridProps<T> {
   columnReordering?: boolean | ColumnReorderingOptions;
   headerMenu?: HeaderMenuSeam;
   sorting?: readonly SortColumn[];
-  onSortChange?(sorting: readonly SortColumn[]): void;
+  onSortChange?(sorting: readonly SortColumn[], sourceId?: string): void;
   onViewportError?(error: unknown): void;
   handle?: Ref<GridHandle<T>>;
   className?: string;

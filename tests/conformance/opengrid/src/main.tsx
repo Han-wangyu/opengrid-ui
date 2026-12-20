@@ -12,6 +12,7 @@ import { BatchEditScenario } from './batch-edit';
 import { RichSelectScenario } from './rich-select';
 import { FullRowScenario } from './full-row';
 import { ColumnMenuScenario } from './column-menu';
+import { CoreOrderScenario } from './core-order';
 
 function mount() {
   const root = document.getElementById('root');
@@ -29,6 +30,7 @@ function mount() {
       {scenario === 'rich-select' && <RichSelectScenario />}
       {scenario === 'full-row' && <FullRowScenario />}
       {scenario === 'column-menu' && <ColumnMenuScenario />}
+      {scenario === 'core-order' && <CoreOrderScenario />}
     </React.StrictMode>,
   );
 }

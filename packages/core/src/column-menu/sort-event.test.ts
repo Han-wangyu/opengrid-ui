@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applySortEventIds,
   changedSortEventIds,
-  menuSortEventIds,
+  interactiveSortEventIds,
   userSortEventIds,
 } from './sort-event';
 
@@ -63,7 +63,7 @@ describe('userSortEventIds', () => {
   });
 });
 
-describe('menuSortEventIds', () => {
+describe('interactiveSortEventIds', () => {
   const before = [
     { id: 'c', desc: true }, { id: 'a', desc: true }, { id: 'b', desc: true },
   ];
@@ -74,7 +74,20 @@ describe('menuSortEventIds', () => {
     ['c', ['a', 'b', 'c']],
   ])('uses current column order before the clicked %s column', (id, expected) => {
     const after = [{ id, desc: false }];
-    expect(menuSortEventIds(before, after, id, ['a', 'b', 'c'])).toEqual(expected);
+    expect(interactiveSortEventIds(before, after, id, ['a', 'b', 'c'])).toEqual(expected);
+  });
+
+  it('keeps a repeatedly applied active sort as the last clicked id', () => {
+    expect(interactiveSortEventIds(
+      [{ id: 'a', desc: false }], [{ id: 'a', desc: false }], 'a', ['a', 'b', 'c'],
+    )).toEqual(['a']);
+  });
+
+  it('ranks cleared inactive index memories by column order after active ids', () => {
+    expect(interactiveSortEventIds(
+      [{ id: 'c', desc: true }], [{ id: 'b', desc: false }], 'b',
+      ['d', 'h', 'c', 'a', 'b'], ['a', 'h', 'c'],
+    )).toEqual(['c', 'b', 'h', 'a']);
   });
 });
 

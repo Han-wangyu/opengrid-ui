@@ -179,6 +179,15 @@ it('ignores preference ranks for fixed anchors and stays stable for duplicate fi
   expect(duplicateModel.ordered(duplicated).map(column => column.id)).toEqual(['dup', 'a', 'dup']);
 });
 
+it('uses the first occurrence of duplicate preference ids', () => {
+  const model = createColumnOrder<TestColumn>(
+    [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+    ['c', 'a', 'b', 'c'],
+  );
+  expect(model.ordered([{ id: 'a' }, { id: 'b' }, { id: 'c' }]).map(column => column.id))
+    .toEqual(['c', 'a', 'b']);
+});
+
 it('propagates locked descendants to nested group drag eligibility without fixing their slots', () => {
   const definitions = [
     { id: 'mixed', columns: [{ id: 'a' }, { id: 'locked', draggable: false }] },

@@ -300,15 +300,18 @@ export function advanceSorting(
   next: readonly SortColumn[],
   seedById: ReadonlyMap<string, OgLeafSeed>,
   gridOrder: Array<'asc' | 'desc' | null> | undefined,
+  sourceId?: string,
 ): OgSortAdvance | null {
   if (next.length === current.length
     && next.every(item => current.find(s => s.id === item.id)?.desc === item.desc)) {
     return null;
   }
-  const toggled = next.find(item => {
-    const active = current.find(s => s.id === item.id);
-    return !active || active.desc !== item.desc;
-  }) ?? current.find(item => !next.some(n => n.id === item.id));
+  const toggled = (sourceId
+    ? current.find(item => item.id === sourceId) ?? next.find(item => item.id === sourceId)
+    : undefined) ?? next.find(item => {
+      const active = current.find(s => s.id === item.id);
+      return !active || active.desc !== item.desc;
+    }) ?? current.find(item => !next.some(n => n.id === item.id));
   if (!toggled) return null;
   const seed = seedById.get(toggled.id);
   const cycle = resolveSortingOrder(seed, gridOrder);

@@ -1305,3 +1305,34 @@ Chooser details:
   original AGY focus and sort probes now agree on these observable paths;
   remaining printed differences are tag/attribute representations and the
   separately registered drag/definition-order residuals.
+
+## 39. Round-31 interactive sort attribution and controlled-order intent
+
+- Both menu and header user sorts use the same affected-column ordering:
+  other active ids follow complete column order, the actually clicked id is
+  last even when its sort direction and model are unchanged, and cleared
+  inactive `sortIndex` memories follow in column order after dedupe. Hidden
+  and pinned leaves therefore retain the same ranking rules as visible ones.
+- Header callbacks carry the clicked column id through Core and compat into
+  sort advancement. This is required when a multi-sort click on a `desc`
+  column produces an empty proposed model: inferring the source from the
+  first removed entry would otherwise misattribute every target. With prior
+  priority `[c,a,b]`, clicking a/b/c emits `[b,c,a]`, `[a,c,b]` and
+  `[a,b,c]` for `uiColumnSorted`.
+- A runtime definition update that removes or replaces the focused chooser
+  row restores focus to the new treeitem at the same rendered row index when
+  one exists. If that index no longer exists or the tree is empty, focus is
+  allowed to remain on `body`; this preserves Escape and arrow-key operation
+  without forcing a nonexistent row.
+- A rejected Core controlled move clears its pending announcement intent on
+  the next layout commit. A later external order update equal to the rejected
+  proposal therefore cannot announce the old gesture or steal focus. Duplicate
+  ids in `columnReordering.order` use their first occurrence, matching the
+  other order-state paths.
+- `column-menu-round31.spec.ts` covers the three header-clear sources,
+  reordered hidden inactive memories, unchanged same-direction menu sorts,
+  row removal/replacement and Escape, plus the standalone Core rejection and
+  duplicate-order seam. The original round-31 probes match these behaviors.
+  The mixed-autosize probe still observes v37 close the menu before its async
+  resize event while OpenGrid currently emits resize before menu close; this
+  is registered as a minor lifecycle-order residual.

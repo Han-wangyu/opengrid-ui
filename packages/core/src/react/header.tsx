@@ -18,7 +18,7 @@ interface HeaderProps<T> {
   columns: ReadonlyMap<string, GridColumn<T>>;
   onWidth(id: string, width: number, finished: boolean): void;
   sorting: readonly SortColumn[];
-  onSort?: ((sort: readonly SortColumn[]) => void) | undefined;
+  onSort?: ((sort: readonly SortColumn[], sourceId?: string) => void) | undefined;
   reorder?: HeaderReordering | undefined;
   headerMenu?: HeaderMenuSeam | undefined;
   headerRowEdit?: ((id: string) => {
@@ -170,7 +170,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             {!header.isPlaceholder && (sortable
               ? <button type="button" tabIndex={-1} className="og-sort" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }} onClick={event => {
                 const rest = event.shiftKey ? sorting.filter(item => item.id !== definition.id) : [];
-                onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }]);
+                onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }], definition.id);
               }}>{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></button>
               : <span className="og-header-label" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }}>{definition.header}</span>)}
             {!header.isPlaceholder && definition.headerActions}

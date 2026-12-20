@@ -19,7 +19,7 @@ import {
   advanceSorting, existingSortChanged, mergeSorts, reconcileDefinitionSorts,
   replaceSort, sameSorts, sequentialSortIndexes, type OgSortUpdate,
 } from './sort-cycle';
-import { applySortEventIds, menuSortEventIds, userSortEventIds } from './sort-event';
+import { applySortEventIds, interactiveSortEventIds } from './sort-event';
 import { rememberDefinitionSortIndexes, rememberInactiveSortIndexes } from './sort-index-memory';
 import type { OgStateStoreParams } from './state-store-params';
 
@@ -252,8 +252,8 @@ export class OgColumnStateStore implements OgStateApplier {
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(replaceSort(this.sortState, id, dir));
-    const eventIds = menuSortEventIds(before, this.sortState, id, this.order);
-    this.emitSort(source, [...eventIds, ...memoryIds]);
+    const eventIds = interactiveSortEventIds(before, this.sortState, id, this.order, memoryIds);
+    this.emitSort(source, eventIds);
     this.bump();
   }
 
@@ -275,16 +275,17 @@ export class OgColumnStateStore implements OgStateApplier {
     if (!unchanged || memoryChanged) this.bump();
   }
 
-  applyUserSort(next: readonly SortColumn[]): void {
+  applyUserSort(next: readonly SortColumn[], sourceId?: string): void {
     const advanced = advanceSorting(
-      this.sortState, next, this.seedById, this.params.gridSortingOrder?.(),
+      this.sortState, next, this.seedById, this.params.gridSortingOrder?.(), sourceId,
     );
     if (!advanced) return;
     const before = this.sortState;
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(advanced.sorting);
-    this.emitSort('uiColumnSorted', [...userSortEventIds(before, this.sortState), ...memoryIds]);
+    const eventIds = interactiveSortEventIds(before, this.sortState, advanced.id, this.order, memoryIds);
+    this.emitSort('uiColumnSorted', eventIds);
     this.bump();
   }
 

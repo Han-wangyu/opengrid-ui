@@ -44,15 +44,19 @@ export function userSortEventIds(
   return result;
 }
 
-export function menuSortEventIds(
+export function interactiveSortEventIds(
   before: readonly SortColumn[], after: readonly SortColumn[], id: string, order: readonly string[],
+  memoryIds: Iterable<string> = [],
 ): string[] {
   const ids = userSortEventIds(before, after);
-  if (!ids.includes(id)) return ids;
+  if (!ids.includes(id)) ids.push(id);
   const rank = new Map(order.map((column, index) => [column, index]));
-  const others = ids.filter(column => column !== id)
-    .sort((a, b) => (rank.get(a) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b) ?? Number.MAX_SAFE_INTEGER));
-  return [...others, id];
+  const byOrder = (a: string, b: string): number =>
+    (rank.get(a) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b) ?? Number.MAX_SAFE_INTEGER);
+  const others = ids.filter(column => column !== id).sort(byOrder);
+  const result = [...others, id];
+  const remembered = [...new Set(memoryIds)].filter(column => !result.includes(column)).sort(byOrder);
+  return [...result, ...remembered];
 }
 
 export function applySortEventIds(

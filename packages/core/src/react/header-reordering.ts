@@ -47,6 +47,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
   const [drag, setDrag] = useState<{ id: string; placement: ColumnPlacement | undefined }>();
   const [picked, setPicked] = useState<string>();
   const [announcement, setAnnouncement] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const layout = config?.layout;
   const columns = useMemo(() => new Map(layout?.boxes.map(box => [box.id, box])), [layout]);
   const current = useRef({ config, columns });
@@ -84,6 +85,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     if (!next || !config) return;
     setAnnouncement('');
     pending.current = { id, placement, ...(button && { button }) };
+    setAttempt(value => value + 1);
     config.change(next, id, placement);
   }
 
@@ -93,7 +95,10 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     const { id, placement, button } = intent;
     const { model, scroller } = config;
     const direction = placement.side === 'after' ? -1 : 1;
-    if (model.neighbor(id, direction) !== placement.target) return;
+    if (model.neighbor(id, direction) !== placement.target) {
+      pending.current = undefined;
+      return;
+    }
 
     const completed = () => {
       const side = placement.side;
@@ -114,11 +119,10 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
       }
       const handle = [...root.current!.querySelectorAll<HTMLButtonElement>('.og-column-grip')]
         .find(element => element.dataset.ogMoveColumn === id);
-      if (!handle) return;
-      handle.focus({ preventScroll: true });
+      handle?.focus({ preventScroll: true });
     }
     completed();
-  }, [config, columns, visible, name]);
+  }, [config, columns, visible, name, attempt]);
 
   function pick(id: string) {
     if (!config) return;

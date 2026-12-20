@@ -28,7 +28,8 @@ interface Node {
 }
 
 export function createColumnOrder<T extends Column<T>>(definitions: readonly T[], preference: readonly string[]) {
-  const rank = new Map(preference.map((id, index) => [id, index]));
+  const rank = new Map<string, number>();
+  for (const [index, id] of preference.entries()) if (!rank.has(id)) rank.set(id, index);
   const nodes = new Map<string, Node>();
   const ordered = (columns: readonly T[]) => {
     if (rank.size === 0) return columns;
