@@ -5,6 +5,7 @@ import type { EditorStopFlavor } from '../engine/batch-controller';
 import type { RowEditColumnSpec, RowEditResult, RowEditSession } from '../engine/row-edit';
 import type { CellValue, RangeStats, SortColumn, ViewportRange } from '../engine/protocol';
 import type { CellSpan } from '../engine/cell-spans';
+import type { ColumnPlacement } from '../engine/column-order';
 import type { SpreadsheetOptions } from './sheet-types';
 
 export type ColumnEditorValues<T> =
@@ -232,7 +233,7 @@ export interface PinnedRowsRowEdit<T> {
 export interface ColumnReorderingOptions {
   order?: readonly string[];
   defaultOrder?: readonly string[];
-  onOrderChange?(order: readonly string[], sourceId?: string): void;
+  onOrderChange?(order: readonly string[], sourceId?: string, placement?: ColumnPlacement): void;
   labels?: {
     move?(header: string): string;
     picked?(header: string): string;

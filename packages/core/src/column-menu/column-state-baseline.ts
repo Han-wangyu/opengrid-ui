@@ -111,16 +111,22 @@ export function reorderToFront(order: readonly string[], known: readonly string[
   return [...moving, ...order.filter(id => !moving.has(id))];
 }
 
-// Header moves submit the complete visible leaf order. Hidden leaves keep
-// their original slots so later unhide does not move them to the tail.
-export function reorderVisible(
-  order: readonly string[], visible: readonly string[], hidden: ReadonlySet<string>,
+// A UI move carries the whole source subtree, including hidden leaves, and
+// splices it around the target subtree's current first or last full-order leaf.
+export function reorderUi(
+  order: readonly string[], source: readonly string[], target: readonly string[], side: 'before' | 'after',
 ): string[] {
-  const next = [...new Set(visible)];
-  const slots = order.filter(id => !hidden.has(id));
-  if (next.length !== slots.length) return [...order];
-  let cursor = 0;
-  return order.map(id => hidden.has(id) ? id : next[cursor++]!);
+  const moving = new Set(source);
+  const moved = order.filter(id => moving.has(id));
+  if (!moved.length) return [...order];
+  const remaining = order.filter(id => !moving.has(id));
+  const anchors = new Set(target);
+  const targets = remaining.filter(id => anchors.has(id));
+  const anchor = side === 'before' ? targets[0] : targets[targets.length - 1];
+  const anchorIndex = anchor === undefined ? -1 : remaining.indexOf(anchor);
+  if (anchorIndex < 0) return [...order];
+  const index = anchorIndex + Number(side === 'after');
+  return [...remaining.slice(0, index), ...moved, ...remaining.slice(index)];
 }
 
 export function movedColumnIds(previous: readonly string[], next: readonly string[]): string[] {

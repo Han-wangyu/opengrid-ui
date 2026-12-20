@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
 import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
+import type { ColumnPlacement } from '../engine/column-order';
 import { pruneSyntheticColumnWidth } from '../engine/column-width';
 import { columnAt, columnWindow, leadingColumnIndex, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
 import { variableRowAt, variableRowOffset, variableRowWindow } from '../engine/row-layout';
@@ -41,13 +42,12 @@ export function Grid<T>(props: GridProps<T>) {
     if (props.columnWidths === undefined) setLocalWidths(next);
     props.onColumnWidthsChange?.(next, { id, width, finished });
   }, [widths, props.columnWidths, props.onColumnWidthsChange]);
-
   const { element, ref, viewport, onScroll } = useViewport(height);
   const headerReorder = useMemo(() => moves && {
     model: moves, layout, scroller: element, labels: reorder?.labels,
-    change(next: readonly string[], sourceId: string) {
+    change(next: readonly string[], sourceId: string, placement: ColumnPlacement) {
       if (!orderControlled) setLocalOrder(next);
-      changeOrder?.(next, sourceId);
+      changeOrder?.(next, sourceId, placement);
     },
   }, [moves, layout, element, reorder?.labels, orderControlled, changeOrder]);
   const viewColumnIds = useMemo(() => layout.boxes.map(box => box.id), [layout]); const headerCount = headers.rowCount;

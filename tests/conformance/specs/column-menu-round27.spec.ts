@@ -154,13 +154,38 @@ test.describe('M7 round-27 column order parity', () => {
       if (side === 'opengrid') expect(await page.locator(normalGrip).count(), 'nested grip').toBe(0);
       await drag(page, g1, g2);
       expect(await order(page), `${side} nested`).toEqual(['a', 'b', 'c']);
+
+      const hiddenLocked = [
+        {
+          headerName: 'G1',
+          children: [
+            { colId: 'h', hide: true, suppressMovable: true },
+            { colId: 'a' },
+          ],
+        },
+        { headerName: 'G2', children: [{ colId: 'b' }, { colId: 'c' }] },
+      ];
+      await load(page, side, hiddenLocked);
+      if (side === 'opengrid') expect(await page.locator(normalGrip).count(), 'hidden locked grip').toBe(0);
+      await drag(page, g1, g2);
+      expect(await order(page), `${side} hidden locked`).toEqual(['h', 'a', 'b', 'c']);
+      expect(await page.evaluate(() => (window as unknown as R27Window).__moves), `${side} locked moves`).toEqual([]);
+
+      await load(page, side, hiddenLocked.map(group => ({
+        ...group,
+        children: group.children.map(column => ({ ...column, suppressMovable: false })),
+      })));
+      await drag(page, from, g2);
+      expect(await order(page), `${side} hidden group leaf`).toEqual(['b', 'c', 'h', 'a']);
+      expect(await page.evaluate(() => (window as unknown as R27Window).__moves), `${side} group move`)
+        .toEqual([{ source: 'uiColumnMoved', finished: true, toIndex: 2, column: null, columns: ['h', 'a'] }]);
     }
   });
 
-  test('keeps hidden columns in their original slots during UI moves', async ({ page }) => {
+  test('splices full order around interior hidden columns during UI moves', async ({ page }) => {
     const defs = [
-      { colId: 'h', headerName: 'Hidden', hide: true },
       { colId: 'a', headerName: 'A' },
+      { colId: 'h', headerName: 'Hidden', hide: true },
       { colId: 'b', headerName: 'B', suppressMovable: true },
       { colId: 'c', headerName: 'C' },
     ];
@@ -168,13 +193,20 @@ test.describe('M7 round-27 column order parity', () => {
       await load(page, side, defs);
       await drag(page, await handle(page, side, 'a'), header(side, 'c'));
       expect(await order(page), `${side} dragged`).toEqual(['h', 'b', 'c', 'a']);
+      expect(await page.evaluate(() => (window as unknown as R27Window).__moves), `${side} first move`)
+        .toEqual([{ source: 'uiColumnMoved', finished: true, toIndex: 3, column: 'a', columns: ['a'] }]);
       await expect.poll(() => visualHeaderOrder(page, side), { message: `${side} visible`, timeout: 3000 })
         .toEqual(['b', 'c', 'a']);
+      await page.evaluate(() => { (window as unknown as R27Window).__moves = []; });
+      await drag(page, await handle(page, side, 'c'), header(side, 'b'), 0.2);
+      expect(await order(page), `${side} second drag`).toEqual(['h', 'c', 'b', 'a']);
+      expect(await page.evaluate(() => (window as unknown as R27Window).__moves), `${side} second move`)
+        .toEqual([{ source: 'uiColumnMoved', finished: true, toIndex: 1, column: 'c', columns: ['c'] }]);
       await page.evaluate(() => (window as unknown as R27Window).__api.setColumnsVisible(['h'], true));
       await page.waitForTimeout(200);
-      expect(await order(page), `${side} unhidden`).toEqual(['h', 'b', 'c', 'a']);
+      expect(await order(page), `${side} unhidden`).toEqual(['h', 'c', 'b', 'a']);
       await expect.poll(() => visualHeaderOrder(page, side), { message: `${side} DOM`, timeout: 3000 })
-        .toEqual(['h', 'b', 'c', 'a']);
+        .toEqual(['h', 'c', 'b', 'a']);
     }
   });
 
@@ -198,6 +230,34 @@ test.describe('M7 round-27 column order parity', () => {
   });
 });
 
+test('M7 round-28 group move events use current leaf order', async ({ page }) => {
+  const defs = [
+    { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+    { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+  ];
+  for (const side of ['reference', 'opengrid'] as Side[]) {
+    await load(page, side, defs);
+    const g1 = side === 'opengrid'
+      ? '.og-header-row:first-child [role="columnheader"]:has-text("G1")'
+      : '.ag-header-group-cell:has-text("G1")';
+    const g2 = side === 'opengrid'
+      ? '.og-header-row:first-child [role="columnheader"]:has-text("G2")'
+      : '.ag-header-group-cell:has-text("G2")';
+    const grip = `${g1} .og-column-grip`;
+    const from = side === 'opengrid' && await page.locator(grip).count() ? grip : g1;
+    await drag(page, from, g2);
+    await page.evaluate(() => { (window as unknown as R27Window).__moves = []; });
+    await drag(page, await handle(page, side, 'b'), header(side, 'a'), 0.2);
+    expect(await order(page), `${side} leaf reorder`).toEqual(['c', 'd', 'b', 'a']);
+    await page.evaluate(() => { (window as unknown as R27Window).__moves = []; });
+    await drag(page, from, g2, 0.2);
+    expect(await order(page), `${side} group before`).toEqual(['b', 'a', 'c', 'd']);
+    expect(await page.evaluate(() => (window as unknown as R27Window).__moves), side).toEqual([{
+      source: 'uiColumnMoved', finished: true, toIndex: 0, column: null, columns: ['b', 'a'],
+    }]);
+  }
+});
+
 test('M7 round-27 chooser tree items support focus and row keyboard toggles', async ({ page }) => {
   const defs = [
     {
@@ -217,6 +277,14 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
       .map(row => [row.getAttribute('tabindex'), row.querySelector('input[type="checkbox"]')?.getAttribute('tabindex')]));
     expect(tabIndexes.every(pair => pair[0] === '-1' && pair[1] === '-1'), side).toBe(true);
 
+    const group = page.locator('[role="dialog"] [role="treeitem"][aria-label^="Grp"]');
+    await page.locator('[role="dialog"] input[aria-label="Search columns"]').focus();
+    await page.keyboard.press('Tab');
+    await expect(group, `${side} Tab enters tree`).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('[role="dialog"] [role="treeitem"][aria-label^="FreeA"]'),
+      `${side} ArrowDown enters first leaf`).toBeFocused();
+
     const checkbox = page.locator('[role="dialog"] [role="treeitem"][aria-label^="FreeA"] input[type="checkbox"]');
     await checkbox.focus();
     await page.keyboard.press('Space');
@@ -227,7 +295,6 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
     await page.waitForTimeout(150);
     expect(await hiddenA(), `${side} checkbox restore`).toBe(false);
 
-    const group = page.locator('[role="dialog"] [role="treeitem"][aria-label^="Grp"]');
     await group.focus();
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(150);
@@ -238,5 +305,14 @@ test('M7 round-27 chooser tree items support focus and row keyboard toggles', as
     await page.keyboard.press('Space');
     await page.waitForTimeout(150);
     expect(await hiddenA(), `${side} row Space`).toBe(true);
+
+    const groupCheckbox = group.locator('input[type="checkbox"]');
+    await groupCheckbox.focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForTimeout(150);
+    expect(await group.getAttribute('aria-expanded'), `${side} checkbox ArrowLeft`).toBe('false');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(150);
+    expect(await group.getAttribute('aria-expanded'), `${side} checkbox ArrowRight`).toBe('true');
   }
 });

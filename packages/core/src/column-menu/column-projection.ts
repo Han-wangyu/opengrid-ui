@@ -21,6 +21,8 @@ export function projectStateToColumns<T>(
     if (!column.columns?.length) return rank.get(column.id) ?? Number.MAX_SAFE_INTEGER;
     return Math.min(...column.columns.map(child => leafRank(child)));
   };
+  const hasLockedDescendant = (column: GridColumn<T>): boolean =>
+    column.draggable === false || (column.columns?.some(hasLockedDescendant) ?? false);
   const project = (column: GridColumn<T>): GridColumn<T> | undefined => {
     if (column.columns?.length) {
       const children = column.columns
@@ -28,7 +30,10 @@ export function projectStateToColumns<T>(
         .filter((child): child is GridColumn<T> => child !== undefined)
         .sort((a, b) => leafRank(a) - leafRank(b));
       if (!children.length) return undefined;
-      return { ...column, columns: children };
+      return {
+        ...column, columns: children,
+        ...(hasLockedDescendant(column) ? { draggable: false } : {}),
+      };
     }
     if (state.getHidden().has(column.id)) return undefined;
     const pin = state.getPinnedOf(column.id);

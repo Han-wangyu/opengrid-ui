@@ -10,7 +10,7 @@ export interface HeaderReordering {
   layout: ReturnType<typeof layoutColumns>;
   scroller: HTMLDivElement | null;
   labels: ColumnReorderingOptions['labels'];
-  change(order: readonly string[], sourceId: string): void;
+  change(order: readonly string[], sourceId: string, placement: ColumnPlacement): void;
 }
 
 interface Gesture {
@@ -84,7 +84,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     if (!next || !config) return;
     setAnnouncement('');
     pending.current = { id, placement, ...(button && { button }) };
-    config.change(next, id);
+    config.change(next, id, placement);
   }
 
   useLayoutEffect(() => {

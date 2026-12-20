@@ -226,6 +226,11 @@ export function OgColumnChooser({
                 placeholder={labels.searchPlaceholder}
                 value={search}
                 onChange={event => setSearch(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key !== 'Tab' || event.shiftKey || !rows.length) return;
+                  event.preventDefault();
+                  dialogRef.current?.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
+                }}
               />
               {search !== '' && (
                 <button
@@ -240,7 +245,20 @@ export function OgColumnChooser({
             </div>
           </div>
         </div>
-        <div className="og-chooser-tree" role="tree">
+        <div
+          className="og-chooser-tree"
+          role="tree"
+          onKeyDown={event => {
+            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+            const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+            const current = (event.target as Element).closest('[role="treeitem"]');
+            const index = items.findIndex(item => item === current);
+            const next = items[index + (event.key === 'ArrowDown' ? 1 : -1)];
+            if (!next) return;
+            event.preventDefault();
+            next.focus();
+          }}
+        >
           <div className="og-chooser-empty" hidden={rows.length > 0 || undefined}>{labels.noMatches}</div>
           {rows.map((row) => {
             const indent = { paddingLeft: 8 + row.level * 16 };
@@ -257,7 +275,6 @@ export function OgColumnChooser({
                 aria-label={`${row.label}${row.group ? labels.groupSuffix : labels.columnSuffix}`}
                 tabIndex={-1}
                 onKeyDown={event => {
-                  if (event.target !== event.currentTarget) return;
                   if (row.group && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
                     event.preventDefault();
                     const shouldExpand = event.key === 'ArrowRight';
@@ -268,7 +285,7 @@ export function OgColumnChooser({
                     }
                     return;
                   }
-                  if (event.key !== ' ') return;
+                  if (event.target !== event.currentTarget || event.key !== ' ') return;
                   event.preventDefault();
                   if (row.visibilityLocked === true) return;
                   if (row.group) request.onToggleGroup(row.id, search);

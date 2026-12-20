@@ -32,7 +32,7 @@ describe('applyCompatMenu', () => {
     expect((props?.columnReordering as ColumnReorderingOptions | undefined)?.order).toEqual(['a']);
   });
 
-  it('routes external order changes through the store and drops unknown ids', () => {
+  it('routes UI placement changes through the store', () => {
     const feature = createCompatColumnMenu({
       api,
       liveOptions: () => ({ columnDefs: [{ colId: 'a' }, { colId: 'b' }], context: {} }),
@@ -40,7 +40,8 @@ describe('applyCompatMenu', () => {
       emitOption: vi.fn(),
     }).feature;
     const { props } = applyCompatMenu([column('a'), column('b')], feature);
-    (props?.columnReordering as ColumnReorderingOptions | undefined)?.onOrderChange?.(['b', 'a', 'ghost']);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)
+      ?.onOrderChange?.(['b', 'a'], 'a', { target: 'b', side: 'after' });
     expect(feature.getStore().visibleOrder()).toEqual(['b', 'a']);
   });
 
@@ -58,28 +59,58 @@ describe('applyCompatMenu', () => {
     expect(projected).not.toHaveProperty('pin');
   });
 
-  it('resolves a group drag source to its leaf columns in the moved event', () => {
+  it('resolves group drag leaves in current order around the target group', () => {
     const emit = vi.fn();
     const feature = createCompatColumnMenu({
       api,
       liveOptions: () => ({
-        columnDefs: [{ headerName: 'G', children: [{ colId: 'a' }, { colId: 'b' }] }], context: {},
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+          { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+        ], context: {},
       }),
       emit,
       emitOption: vi.fn(),
     }).feature;
-    const definitions: GridColumn<CompatRow>[] = [{
-      id: 'g', header: 'G', columns: [column('a'), column('b')],
-    }];
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b')] },
+      { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    feature.getStore().applyOrder(['c', 'd', 'b', 'a']);
+    emit.mockClear();
     const { props } = applyCompatMenu(definitions, feature);
-    (props?.columnReordering as ColumnReorderingOptions | undefined)?.onOrderChange?.(['b', 'a'], 'g');
-    expect(feature.getStore().visibleOrder()).toEqual(['b', 'a']);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)
+      ?.onOrderChange?.(['b', 'a', 'c', 'd'], 'g1', { target: 'g2', side: 'before' });
+    expect(feature.getStore().getOrder()).toEqual(['b', 'a', 'c', 'd']);
     expect(emit.mock.calls[0]?.[0]).toBe('columnMoved');
     expect(emit.mock.calls[0]?.[1]).toMatchObject({
-      source: 'uiColumnMoved', finished: true, toIndex: 1,
+      source: 'uiColumnMoved', finished: true, toIndex: 0, column: null,
     });
     const moved = emit.mock.calls[0]?.[1] as { columns: Array<{ getColId(): string }> };
-    expect(moved.columns.map(column => column.getColId())).toEqual(['a', 'b']);
+    expect(moved.columns.map(column => column.getColId())).toEqual(['b', 'a']);
+  });
+
+  it('locks a projected group for a hidden drag-disabled descendant', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [{ headerName: 'G', children: [{ colId: 'h', hide: true }, { colId: 'a' }] }],
+        context: {},
+      }),
+      emit: vi.fn(),
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [{
+      id: 'g', header: 'G',
+      columns: [{ ...column('h'), draggable: false }, column('a')],
+    }];
+    const projected = applyCompatMenu(definitions, feature).columns[0];
+    expect(projected?.columns?.map(item => item.id)).toEqual(['a']);
+    expect(projected?.draggable).toBe(false);
+    const unlocked = applyCompatMenu([{
+      id: 'g', header: 'G', columns: [column('h'), column('a')],
+    }], feature).columns[0];
+    expect(unlocked?.draggable).toBeUndefined();
   });
 
   it('projects store width changes back onto the matching column', () => {

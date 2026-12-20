@@ -1206,18 +1206,16 @@ Chooser details:
   descendant's capability. A locked leaf therefore disables its immediate
   group and all ancestor groups, including nested groups, without changing
   pin lanes, `reorderable`, or the group's eligibility as a peer drop target.
-- User header moves submit the complete visible leaf order. The store merges
-  that sequence into only the currently visible slots of the previous order,
-  leaving hidden ids at their original absolute positions. This UI merge is
-  separate from `applyColumnState({ applyOrder: true })`, whose request-order
-  `reorderToFront` semantics are unchanged.
+- User header moves use the full-order splice semantics documented in §36;
+  the API-order `reorderToFront` path in `applyColumnState({applyOrder:true})`
+  remains separate.
 - A real UI order change emits one final `columnMoved` with
   `source:'uiColumnMoved'` and `finished:true`. `column` and `columns` name
   the dragged leaf, or all leaves when a group was dragged; `toIndex` is the
-  first moved leaf's final visible index. No move event is emitted when the
-  complete order is unchanged. Intermediate `finished:false` preview events,
-  Escape/cancel behavior and full positional `lockPosition` enforcement
-  remain residual.
+  first moved leaf's final index in the complete order, including hidden
+  leaves. No move event is emitted when the complete order is unchanged.
+  Intermediate `finished:false` preview events, Escape/cancel behavior and
+  full positional `lockPosition` enforcement remain residual.
 - Drop-indicator eligibility follows the validated placement target, not the
   target column's own drag capability. A movable source can therefore show
   the insertion indicator over a `suppressMovable` target and complete the
@@ -1225,10 +1223,38 @@ Chooser details:
 - Chooser tree rows and their checkboxes are keyboard-focusable with roving
   `tabIndex={-1}`. On the row itself, Left/Right collapse/expand a group and
   Space toggles the row's leaf visibility or unlocked group leaves. Events
-  originating on the checkbox retain native input handling and do not toggle
-  twice.
+  originating on the checkbox retain native Space handling and do not toggle
+  twice; §36 covers checkbox-originated Left/Right and search-to-tree focus.
 - `column-menu-round27.spec.ts` covers initial-pin cleanup and visual order,
-  ordinary versus nested-locked group drags, hidden-column slot preservation
-  before and after unhide, drop indication and the single final move event,
-  and chooser row keyboard transitions. Focused store, projection, compatibility
-  and order tests retain the corresponding edge cases.
+  ordinary versus nested-locked group drags, interior hidden columns before
+  and after unhide, drop indication and the single final move event, and
+  chooser keyboard transitions. Focused store, projection, compatibility and
+  order tests retain the corresponding edge cases.
+
+## 36. Round-28 full-order UI moves and chooser focus handoff
+
+- Hidden leaves are not fixed absolute slots during a user move. The source
+  column or group contributes all of its leaves, including hidden leaves, to
+  one move. Those ids are removed from the current complete order and inserted
+  before the placement target subtree's first remaining leaf for `before`, or
+  after its last remaining leaf for `after`. This applies to pointer drops,
+  grip selection and keyboard moves; hidden leaves subsequently appear at the
+  same relative position when revealed.
+- `uiColumnMoved.toIndex` is the first moved leaf's index in that complete
+  order, not its visible index. Group `columns` are also filtered from the
+  current complete order, so reordering leaves inside a group changes the ids
+  in a later group-drag payload. `applyColumnState({applyOrder:true})` keeps
+  its distinct request-order behavior.
+- A hidden `suppressMovable:true` leaf does not get discarded from the drag
+  capability check: before hidden-leaf projection, any false own/descendant
+  drag capability propagates to all ancestor groups. Thus hidden
+  `suppressMovable` or position-locked leaves still remove the group grip and
+  block group drag.
+- With chooser search focused, Tab moves to the first treeitem. Up/Down on the
+  tree moves focus among rendered rows. Left/Right expand or collapse a group
+  even when its checkbox is the event target, while Space handling remains
+  restricted to the row itself to preserve native checkbox activation.
+- Round-28 browser coverage exercises interior hidden columns in both
+  directions, hidden group leaves and events, reordered group payloads,
+  hidden locked descendants, and search/row/checkbox keyboard transitions.
+  Definition-sync default order remains the residual recorded in §24.

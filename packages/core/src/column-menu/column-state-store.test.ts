@@ -267,12 +267,12 @@ describe('round 7 ordering and column membership', () => {
   });
 });
 
-describe('round-27 UI column order', () => {
-  it('keeps hidden slots in place and reports only the dragged source', () => {
-    const { store, emit } = setup(['a', 'b', 'h', 'c'].map(seed));
+describe('round-27/28 UI column order', () => {
+  it('splices around an interior hidden column and reports the full-order index', () => {
+    const { store, emit } = setup(['a', 'h', 'b', 'c'].map(seed));
     store.setColumnsVisible(['h'], false);
     emit.mockClear();
-    store.applyUiOrder(['c', 'a', 'b'], ['c']);
+    store.applyUiOrder(['c'], ['a'], 'before');
     expect(store.getOrder()).toEqual(['c', 'a', 'h', 'b']);
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit.mock.calls[0]?.[0]).toBe('moved');
@@ -285,5 +285,25 @@ describe('round-27 UI column order', () => {
     };
     expect(payload.column.getId()).toBe('c');
     expect(payload.columns.map(column => column.getId())).toEqual(['c']);
+  });
+
+  it('uses the full-order destination index after a leading hidden column', () => {
+    const { store, emit } = setup(['h', 'a', 'b', 'c'].map(seed));
+    store.setColumnsVisible(['h'], false);
+    emit.mockClear();
+    store.applyUiOrder(['a'], ['c'], 'after');
+    expect(store.getOrder()).toEqual(['h', 'b', 'c', 'a']);
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({ toIndex: 3 });
+  });
+
+  it('moves hidden leaves with their dragged group and orders event leaves by current order', () => {
+    const { store, emit } = setup(['h', 'a', 'b', 'c', 'd'].map(seed));
+    store.setColumnsVisible(['h'], false);
+    emit.mockClear();
+    store.applyUiOrder(['b', 'a', 'h'], ['c', 'd'], 'after');
+    expect(store.getOrder()).toEqual(['c', 'd', 'h', 'a', 'b']);
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({ toIndex: 2, column: null });
+    const payload = emit.mock.calls[0]?.[1] as { columns: Array<{ getId(): string }> };
+    expect(payload.columns.map(column => column.getId())).toEqual(['h', 'a', 'b']);
   });
 });

@@ -3,7 +3,7 @@ import {
   applyStateRule, definitionPinUpdates, type OgPinUpdate, type OgStateApplier,
 } from './column-state-apply';
 import {
-  buildBaseline, buildStateSnapshot, movedColumnIds, reorderToFront, reorderVisible,
+  buildBaseline, buildStateSnapshot, movedColumnIds, reorderToFront, reorderUi,
   type OgApplyStateRequest, type OgBaseline, type OgStateEntry,
 } from './column-state-baseline';
 import { effectiveWidth, normalizeAutoSizeWidths, reconcileDefinitionWidths, resolveWidthChanges } from './column-width-changes';
@@ -335,12 +335,12 @@ export class OgColumnStateStore implements OgStateApplier {
     this.bump();
   }
   applyOrder(ids: readonly string[]): void { this.applyExternalOrder(ids, true); }
-  applyUiOrder(ids: readonly string[], sourceIds: readonly string[]): void {
-    const previous = this.order; const order = reorderVisible(previous, ids.filter(id => this.seedById.has(id)), this.hidden);
+  applyUiOrder(sourceIds: readonly string[], targetIds: readonly string[], side: 'before' | 'after'): void {
+    const previous = this.order; const moving = new Set(sourceIds); const moved = previous.filter(id => moving.has(id));
+    const order = reorderUi(previous, moved, targetIds, side);
     if (order.every((id, index) => id === previous[index])) return;
     this.order = order; this.orderDirty = true;
-    const moved = [...new Set(sourceIds)].filter(id => this.seedById.has(id)); const toIndex = this.visibleOrder().indexOf(moved[0] ?? '');
-    this.commitMoved(moved, toIndex >= 0 ? toIndex : undefined, 'uiColumnMoved');
+    const toIndex = this.order.indexOf(moved[0] ?? ''); this.commitMoved(moved, toIndex >= 0 ? toIndex : undefined, 'uiColumnMoved');
   }
   setVisible(updates: readonly OgVisibilityUpdate[]): void { this.setVisibility(updates, 'api'); }
   // Scrolling belongs to the viewport; ensuring visibility never unhides a column.

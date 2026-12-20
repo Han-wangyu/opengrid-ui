@@ -34,10 +34,14 @@ export function applyCompatMenu<T>(
     onSortChange: next => store.applyUserSort(next),
     columnReordering: {
       order: store.visibleOrder(),
-      onOrderChange: (next, sourceId) => store.applyUiOrder(
-        next.filter(id => store.getSeed(id) !== undefined),
-        sourceId === undefined ? [] : leafIds(findColumn(columns, sourceId) ?? { id: sourceId, header: sourceId }),
-      ),
+      onOrderChange: (_next, sourceId, placement) => {
+        if (sourceId === undefined || placement === undefined) return;
+        store.applyUiOrder(
+          leafIds(findColumn(columns, sourceId) ?? { id: sourceId, header: sourceId }),
+          leafIds(findColumn(columns, placement.target) ?? { id: placement.target, header: placement.target }),
+          placement.side,
+        );
+      },
     },
     headerMenu: feature.headerSeam,
   };
