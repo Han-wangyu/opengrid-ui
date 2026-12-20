@@ -6,6 +6,7 @@ type Side = 'before' | 'after';
 interface Column<T> {
   id: string;
   reorderable?: boolean;
+  draggable?: boolean;
   pin?: Exclude<Pane, null>;
   columns?: readonly T[];
 }
@@ -23,6 +24,7 @@ interface Node {
   first: string;
   last: string;
   lane: Node[];
+  draggable: boolean;
 }
 
 export function createColumnOrder<T extends Column<T>>(definitions: readonly T[], preference: readonly string[]) {
@@ -51,6 +53,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
       const pin = column.pin ?? inheritedPin;
       const node: Node = {
         id: column.id, parent, children: [], panes: new Set([pin]), first: column.id, last: column.id, lane: [],
+        draggable: column.draggable !== false,
       };
       nodes.set(node.id, node);
       if (column.columns?.length) {
@@ -100,7 +103,10 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
 
   return {
     ordered, sibling, neighbor,
-    canMove: (id: string) => (nodes.get(id)?.lane.length ?? 0) > 1,
+    canMove: (id: string) => {
+      const node = nodes.get(id);
+      return node?.draggable === true && node.lane.length > 1;
+    },
     bounds(id: string) {
       const node = nodes.get(id);
       return node && { first: node.first, last: node.last };

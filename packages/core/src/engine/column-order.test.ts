@@ -5,6 +5,7 @@ import { columnAt, layoutColumns } from './geometry';
 interface TestColumn {
   id: string;
   reorderable?: boolean;
+  draggable?: boolean;
   pin?: 'left' | 'right';
   columns?: readonly TestColumn[];
 }
@@ -76,6 +77,22 @@ it('keeps a stationary column in its place without blocking its peers in other p
   expect(model.move('tenant', { target: 'owner', side: 'before' }))
     .toEqual(['leading', 'selection', 'tenant', 'owner', 'name', 'amount']);
   expect(model.neighbor('amount', -1)).toBe('name');
+});
+
+it('keeps a drag-disabled column in the lane as a drop target and order participant', () => {
+  const stationary = [
+    { id: 'a', draggable: false },
+    { id: 'b' },
+    { id: 'c' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(stationary, []);
+  expect(model.canMove('a')).toBe(false);
+  expect(model.canMove('b')).toBe(true);
+  expect(model.placement('b', 'a')).toEqual({ target: 'a', side: 'before' });
+  const moved = model.move('b', { target: 'a', side: 'before' });
+  expect(moved).toEqual(['b', 'a', 'c']);
+  const reordered = createColumnOrder<TestColumn>(stationary, moved!);
+  expect(reordered.ordered(stationary).map(column => column.id)).toEqual(['b', 'a', 'c']);
 });
 
 it('keeps a non-reorderable anchor missing from a persisted preference in its authored slot', () => {

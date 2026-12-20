@@ -38,6 +38,19 @@ describe('toGridColumn', () => {
     expect(toGridColumn({ field: 'c' }, 2).resizable).toBeUndefined();
   });
 
+  it('maps active move locks to header drag capability without fixing API order', () => {
+    expect(toGridColumn({ suppressMovable: true }, 0).draggable).toBe(false);
+    for (const lockPosition of [true, 'left', 'right'] as const) {
+      const locked = toGridColumn({ lockPosition }, 0);
+      expect(locked.draggable).toBe(false);
+      expect(locked.reorderable).toBeUndefined();
+    }
+    expect(toGridColumn({ suppressMovable: false }, 0).draggable).toBeUndefined();
+    expect(toGridColumn({ lockPosition: false }, 0).draggable).toBeUndefined();
+    expect(toGridColumn({ lockPosition: null as never }, 0).draggable).toBeUndefined();
+    expect(toGridColumn({}, 0).draggable).toBeUndefined();
+  });
+
   it('recurses into column groups', () => {
     const group = toGridColumn({ headerName: 'Group', children: [{ field: 'a' }, { field: 'b' }] }, 0);
     expect(group.columns).toHaveLength(2);

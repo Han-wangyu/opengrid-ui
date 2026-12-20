@@ -62,7 +62,7 @@ function allLeavesHidden(
   checked: boolean;
   indeterminate: boolean;
 } {
-  const leaves = wholeSubtree ? collectLeafIds([node]) : matchingLeafIds([node], search);
+  const leaves = wholeSubtree ? actionableLeafIds([node]) : matchingLeafIds([node], search);
   const visibleCount = leaves.filter(id => !hidden.has(id)).length;
   return {
     checked: leaves.length > 0 && visibleCount === leaves.length,
@@ -136,10 +136,13 @@ export function buildOgChooserRows(
         checked: !state.hidden.has(node.id),
         indeterminate: false,
       };
+      const visibilityLocked = !group
+        ? node.lockVisible === true
+        : actionableLeafIds([node]).length === 0;
       rows.push({
         id: node.id, label: node.label, level, group, expanded,
         checked: flags.checked, indeterminate: flags.indeterminate,
-        ...(!group && node.lockVisible === true ? { visibilityLocked: true as const } : {}),
+        ...(visibilityLocked ? { visibilityLocked: true as const } : {}),
       });
       if (group && expanded) walk(node.children!, level + 1, query ? bypass : false);
     }

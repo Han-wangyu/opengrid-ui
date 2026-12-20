@@ -94,6 +94,10 @@ export function toGridColumn(
       };
     }
     const value = valueAccessor(def, dialect);
+    const dragLocked = def.suppressMovable === true
+      || def.lockPosition === true
+      || def.lockPosition === 'left'
+      || def.lockPosition === 'right';
     const column: GridColumn<CompatRow> = {
       id,
       header,
@@ -103,6 +107,7 @@ export function toGridColumn(
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
       ...(def.resizable !== undefined ? { resizable: def.resizable } : {}),
       ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
+      ...(dragLocked ? { draggable: false } : {}),
     };
     const editor = toColumnEditor(def);
     if (editor) column.editor = editor;

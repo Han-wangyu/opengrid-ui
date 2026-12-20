@@ -273,15 +273,17 @@ export function OgColumnChooser({
                   checked={row.checked}
                   disabled={row.visibilityLocked === true}
                   onChange={() => {
+                    if (row.visibilityLocked === true) return;
                     if (row.group) request.onToggleGroup(row.id, search);
-                    else if (row.visibilityLocked !== true) request.onToggleLeaf(row.id, !row.checked);
+                    else request.onToggleLeaf(row.id, !row.checked);
                   }}
                 />
                 <span
                   className="og-chooser-row-label"
                   onClick={() => {
+                    if (row.visibilityLocked === true) return;
                     if (row.group) request.onToggleGroup(row.id, search);
-                    else if (row.visibilityLocked !== true) request.onToggleLeaf(row.id, !row.checked);
+                    else request.onToggleLeaf(row.id, !row.checked);
                   }}
                 >
                   {row.label}

@@ -301,8 +301,44 @@ it('treats a search with only locked matches as having no actionable leaves', ()
   const rows = buildOgChooserRows(lockedTree, state({ search: 'score', expanded: new Set(['metrics']) }));
   expect(rows.map(row => row.id)).toEqual(['metrics', 'score']);
   expect(rows[0]).toMatchObject({ checked: false, indeterminate: false });
+  expect(rows[0]?.visibilityLocked).toBeUndefined();
   expect(toggleAllVisibility(lockedTree, new Set(), 'score').size).toBe(0);
   expect(toggleGroupVisibility(lockedTree, new Set(), 'metrics', 'score').size).toBe(0);
+
+  const groupMatch = buildOgChooserRows(lockedTree, state({
+    hidden: new Set(['rank']), expanded: new Set(['metrics']), search: 'metrics',
+  }));
+  expect(groupMatch.find(row => row.id === 'metrics')).toMatchObject({
+    checked: false, indeterminate: false,
+  });
+  expect(groupMatch.find(row => row.id === 'metrics')?.visibilityLocked).toBeUndefined();
+});
+
+it('disables only groups whose full subtree has no actionable leaves', () => {
+  const tree: OgChooserNode[] = [{
+    id: 'locked', label: 'Locked',
+    children: [{ id: 'score', label: 'Score', lockVisible: true }],
+  }, { id: 'free', label: 'Free' }];
+  const rows = buildOgChooserRows(tree, state({ expanded: new Set(['locked']) }));
+  expect(rows.find(row => row.id === 'locked')).toMatchObject({
+    checked: false, indeterminate: false, visibilityLocked: true,
+  });
+  expect(rows.find(row => row.id === 'free')?.visibilityLocked).toBeUndefined();
+  expect(toggleGroupVisibility(tree, new Set(), 'locked').size).toBe(0);
+});
+
+it('excludes locked leaves through ancestor group-label search', () => {
+  const tree: OgChooserNode[] = [{ id: 'outer', label: 'Outer', children: [{
+    id: 'inner', label: 'Inner', children: [
+      { id: 'locked', label: 'Locked', lockVisible: true },
+      { id: 'free', label: 'Free' },
+    ],
+  }] }];
+  const rows = buildOgChooserRows(tree, state({
+    hidden: new Set(['locked']), expanded: new Set(['outer', 'inner']), search: 'outer',
+  }));
+  for (const id of ['outer', 'inner']) expect(rows.find(row => row.id === id))
+    .toMatchObject({ checked: true, indeterminate: false });
 });
 
 it('expansion toggles are immutable set operations', () => {

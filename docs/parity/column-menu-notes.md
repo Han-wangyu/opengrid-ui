@@ -1148,8 +1148,9 @@ Chooser details:
 
 - Only active `lockPosition` values suppress movability. Nullish/false values
   are explicit overrides after `defaultColDef` merging, not locks. This fixes
-  menu move capabilities and header drag eligibility without implementing the
-  separate positional placement constraints for `'left'` and `'right'`.
+  menu move capabilities; header drag eligibility is covered in §34. The
+  separate positional placement constraints for `'left'` and `'right'` remain
+  residual.
 - `lockPinned: true` removes `Pin Column` and its adjacent separator from the
   default menu. `false` and runtime `null` leave it available and override an
   inherited true. Programmatic pin/state APIs remain unchanged.
@@ -1168,3 +1169,29 @@ Chooser details:
   hidden locked state, and `lockVisible:false|null` overrides. Full positional
   locking for `lockPosition:'left'|'right'` remains a registered residual;
   these notes do not mark the entire `lockPosition` option complete.
+
+## 34. Round-26 header drag capability and searched group tri-state
+
+- `suppressMovable:true` and active `lockPosition` values now also set the
+  column's header drag capability to false, removing its move grip and blocking
+  user drags. Nullish/false `lockPosition` overrides remain draggable.
+- This drag capability is separate from `reorderable:false`. A drag-disabled
+  column stays in its order lane and remains a drop target. For
+  `suppressMovable:true`, v37 still accepts programmatic `moveColumns` and lets
+  other movable columns cross it; the new representation preserves both.
+- Full `lockPosition` behavior is still not implemented: v37 rejects
+  programmatic moves of locked columns, constrains initial and subsequent edge
+  placement, and prevents peers from crossing a position-locked column. The
+  round-26 change covers only the locked column's own user-drag eligibility;
+  it does not activate the complete position-lock ledger entry.
+- When a group or ancestor label matches chooser search, whole-subtree tri-state
+  calculation uses only unlocked leaves, just like leaf-match searches and
+  group toggles. A group whose complete subtree has no unlocked leaf gets a
+  disabled checkbox and ignores label/checkbox activation. A mixed group stays
+  enabled even if the current search shows only its locked leaf. Select All is
+  not disabled merely because every leaf is locked.
+- `column-menu-round26.spec.ts` covers drag suppression and nullish overrides,
+  programmatic movement with `suppressMovable`, group-label tri-state and
+  all-locked-group activation. Order, compatibility projection and chooser
+  units additionally cover peer drops, API order persistence and nested
+  ancestor-label searches.

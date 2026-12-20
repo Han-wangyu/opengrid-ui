@@ -37,6 +37,8 @@ export interface GridColumn<T> {
   maxWidth?: number;
   sortable?: boolean;
   reorderable?: boolean;
+  // False hides header move affordances without fixing the column's order slot.
+  draggable?: boolean;
   // Defaults to resizable; an explicit false removes the header size handle.
   resizable?: boolean;
   pin?: 'left' | 'right';
