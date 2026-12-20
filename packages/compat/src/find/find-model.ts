@@ -7,6 +7,7 @@ import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
 import { columnId, fallbackColumnId } from '../options/column-id';
+import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 
 // Module-level identity for absent row containers: buildFindModel runs on
 // every CompatGrid render, and fresh [] literals would defeat isSameFindModel's
@@ -117,8 +118,9 @@ export function buildFindModel(
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
   const hasColumnDefs = options.columnDefs?.length;
+  const effectiveDefs = resolveEffectiveColumnDefs(options);
   const columns = hasColumnDefs
-    ? toFindColumns(options.columnDefs as readonly CompatColDef[], api, readContext)
+    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext)
     : findColumnsFromRows(rows);
   return {
     columns,

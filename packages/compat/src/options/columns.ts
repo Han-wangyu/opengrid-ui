@@ -2,6 +2,7 @@ import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
 import { columnId, fallbackColumnId } from './column-id';
+import { humanizeFieldName, resolveHeaderName } from './header-name';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   if (pinned === true) return 'left';
@@ -79,7 +80,7 @@ export function toGridColumn(
   seen.add(def);
   try {
     const id = columnId(def, index, prefix);
-    const header = def.headerName ?? def.field ?? id;
+    const header = resolveHeaderName(def);
     const children = def.children;
     if (children !== undefined && !Array.isArray(children)) {
       throw new Error('"children" must be an array');
@@ -100,6 +101,7 @@ export function toGridColumn(
       ...(def.width !== undefined ? { width: def.width } : {}),
       ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
+      ...(def.resizable !== undefined ? { resizable: def.resizable } : {}),
       ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
     };
     const editor = toColumnEditor(def);
@@ -135,7 +137,7 @@ export function columnsFromRows(rows: readonly CompatRow[]): GridColumn<CompatRo
   }
   return fields.map((field) => ({
     id: field,
-    header: field,
+    header: humanizeFieldName(field),
     value: (row: CompatRow) => row[field],
   }));
 }

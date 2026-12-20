@@ -1,0 +1,315 @@
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { OgResolvedMenuItem } from '../engine/column-menu';
+import type { OgMenuRequest } from './popup-controller';
+import { ensurePopupStyles } from './popup-style';
+import { useFixedViewportPosition } from './viewport-position';
+
+interface MenuLayerProps {
+  items: readonly OgResolvedMenuItem[];
+  parentRect?: DOMRect;
+  depth: number;
+  // Closes just this layer: Escape / ArrowLeft inside a submenu collapse it
+  // without dismissing the root menu.
+  onCloseSelf(): void;
+  // Dismisses the whole menu tree after a selectable item activates.
+  onCloseAll(): void;
+  onActivate(item: OgResolvedMenuItem): void;
+  register(node: HTMLElement | null, previous?: HTMLElement | null): void;
+  focusOnMount?: boolean;
+  // Depth-0 only: hands over the connected root menu element once mounted.
+  onRootNode?(node: HTMLElement | null): void;
+}
+interface Placement {
+  top: number;
+  left: number;
+}
+
+function anchorPlacement(rect: DOMRect): Placement {
+  const estimatedWidth = 240;
+  const estimatedHeight = 360;
+  const gap = 2;
+  const below = rect.bottom + gap + estimatedHeight < window.innerHeight;
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - estimatedWidth - 8);
+  return {
+    top: below ? rect.bottom + gap : Math.max(8, rect.top - gap - estimatedHeight),
+    left,
+  };
+}
+
+function childPlacement(parentRect: DOMRect): Placement {
+  const width = 220;
+  const left = parentRect.right + 2 < window.innerWidth - width
+    ? parentRect.right + 2
+    : Math.max(8, parentRect.left - width - 2);
+  return { top: Math.min(parentRect.top, window.innerHeight - 200), left };
+}
+
+function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActivate, register, onRootNode, focusOnMount = true }: MenuLayerProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [active, setActive] = useState(focusOnMount ? 0 : -1);
+  const [openSub, setOpenSub] = useState<number | null>(null);
+  const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
+  const optionRefs = useRef(new Map<string, HTMLDivElement>());
+  const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
+  const childPosition = parentRect ? childPlacement(parentRect) : null;
+  useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
+
+  const focusAt = useCallback((index: number) => {
+    if (!focusable.length) return;
+    setActive((index + focusable.length) % focusable.length);
+    setOpenSub(null);
+  }, [focusable.length]);
+
+  // Real DOM focus must follow the roving index, otherwise keyboard users see
+  // the highlight move while activeElement stays on the first option.
+  useLayoutEffect(() => {
+    if (active < 0) return;
+    if (!focusable.length && depth > 0) return;
+    const current = focusable[active];
+    const node = current ? optionRefs.current.get(current.key) : undefined;
+    (node ?? ref.current)?.focus();
+  }, [focusable, active, depth]);
+
+  const activate = useCallback((item: OgResolvedMenuItem, pointer = false) => {
+    if (item.disabled) return;
+    if (item.custom?.action === undefined && item.subMenu !== undefined) {
+      const index = items.indexOf(item);
+      setOpenSub(pointer ? index : openSub === index ? null : index);
+      return;
+    }
+    onActivate(item);
+    if (!item.suppressCloseOnSelect) onCloseAll();
+  }, [items, onActivate, onCloseAll, openSub]);
+
+  const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    // Nested layers own every key that reaches them; otherwise ArrowDown or
+    // Enter also activates the parent layer and closes the submenu.
+    if (depth > 0) event.stopPropagation();
+    const current = focusable[active];
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusAt(active + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusAt(active - 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      focusAt(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      focusAt(focusable.length - 1);
+    } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined) {
+      event.preventDefault();
+      const index = items.indexOf(current);
+      setOpenWithKeyboard(true);
+      if (openSub === index) {
+        event.currentTarget.querySelector<HTMLElement>(
+          ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])',
+        )?.focus();
+      } else setOpenSub(index);
+    } else if (event.key === 'ArrowLeft' && depth > 0) {
+      // Stop propagation so the root layer does not dismiss too.
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseSelf();
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (current) activate(current);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onCloseSelf();
+    } else if (event.key === 'Tab') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, [active, focusable, focusAt, activate, items, openSub, depth, onCloseSelf, onCloseAll]);
+
+  const subItem = openSub !== null ? items[openSub] : undefined;
+  const closeSubmenu = useCallback(() => {
+    const parentItem = openSub !== null ? items[openSub] : undefined;
+    setOpenSub(null);
+    if (parentItem) optionRefs.current.get(parentItem.key)?.focus();
+  }, [items, openSub]);
+
+  return (
+    <div
+      ref={(node) => {
+        const previous = ref.current;
+        ref.current = node;
+        register(node, previous);
+        if (depth === 0) onRootNode?.(node);
+      }}
+      role="menu"
+      aria-label="Column Menu"
+      tabIndex={-1}
+      className="og-column-menu"
+      style={childPosition ? { ...childPosition, position: 'fixed' } : undefined}
+      onKeyDown={onKeyDown}
+    >
+      {items.map((item) => {
+        if (item.role === 'separator') {
+          return <div key={item.key} className="og-menu-separator" aria-hidden="true" />;
+        }
+        const activeIndex = focusable.findIndex(focused => focused.key === item.key);
+        const isActive = activeIndex === active;
+        const checked = item.role === 'menuitemradio' || item.role === 'menuitemcheckbox'
+          ? item.checked === true
+          : undefined;
+        return (
+          <div
+            key={item.key}
+            ref={(node) => {
+              if (node) optionRefs.current.set(item.key, node);
+              else optionRefs.current.delete(item.key);
+            }}
+            role={item.role}
+            tabIndex={-1}
+            aria-haspopup={item.subMenu !== undefined ? 'menu' : undefined}
+            aria-expanded={item.subMenu !== undefined
+              ? openSub === items.indexOf(item)
+              : undefined}
+            className={[
+              'og-menu-option',
+              isActive && 'og-menu-option-focus',
+              item.disabled && 'og-menu-option-disabled',
+              ...(item.cssClasses ?? []),
+            ].filter(Boolean).join(' ')}
+            aria-disabled={item.disabled || undefined}
+            aria-checked={checked}
+            aria-label={item.ariaLabel}
+            title={item.tooltip}
+            onFocus={() => setActive(activeIndex)}
+            onPointerEnter={(event) => {
+              if (!item.disabled) event.currentTarget.focus();
+              setOpenWithKeyboard(false);
+              if (item.disabled) {
+                if (openSub !== null) closeSubmenu();
+                else setOpenSub(null);
+                return;
+              }
+              setActive(activeIndex);
+              setOpenSub(item.subMenu !== undefined ? items.indexOf(item) : null);
+            }}
+            onPointerUp={(event) => {
+              if (event.button === 0) activate(item, true);
+            }}
+          >
+            <span className="og-menu-option-text">{item.text}</span>
+            {item.shortcut && <span className="og-menu-option-shortcut">{item.shortcut}</span>}
+            {Boolean(item.subMenu?.length) && <span className="og-menu-option-subicon" aria-hidden="true">▶</span>}
+          </div>
+        );
+      })}
+      {subItem?.subMenu !== undefined && optionRefs.current.get(subItem.key) && (
+        <MenuLayer
+          key={subItem.key}
+          items={subItem.subMenu}
+          parentRect={optionRefs.current.get(subItem.key)!.getBoundingClientRect()}
+          depth={depth + 1}
+          onCloseSelf={closeSubmenu}
+          onCloseAll={onCloseAll}
+          onActivate={onActivate}
+          register={register}
+          focusOnMount={openWithKeyboard}
+        />
+      )}
+    </div>
+  );
+}
+
+export interface OgMenuPopupProps {
+  request: OgMenuRequest;
+  parent: HTMLElement;
+  close(): void;
+  onOutsideClose(): void;
+  getCloseSurfaces?: (() => readonly HTMLElement[]) | undefined;
+}
+
+// Positions against the request anchor, portals into the popup parent and owns
+// the outside-pointerdown close gesture. Every menu layer registers its node
+// so submenu popups count as inside surface, and an outside gesture only
+// dismisses inside a managed surface (grid root or popup parent).
+export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSurfaces }: OgMenuPopupProps) {
+  const nodes = useRef(new Set<HTMLElement>());
+  const rootNodeRef = useRef<HTMLElement | null>(null);
+  const layerRef = useRef<HTMLDivElement | null>(null);
+
+  // postProcessPopup waits for the connected menu DOM so host callbacks can
+  // inspect or mutate the live popup element.
+  useLayoutEffect(() => {
+    if (rootNodeRef.current) request.onPopupMount?.(rootNodeRef.current);
+  }, [request]);
+
+  useEffect(() => {
+    ensurePopupStyles();
+    // A pointerdown that dismisses the menu must not also fire a header menu
+    // button's open gesture on the way back up: the reference grid closes with
+    // no reopen even when another column's button is the press target. Other
+    // background controls keep their full gesture, so only menu-button
+    // pointerups are swallowed, and only for this one gesture.
+    const pointerCleanups = new Set<() => void>();
+    const blockMenuButtonPointerUp = (): void => {
+      const cleanup = (): void => {
+        document.removeEventListener('pointerup', finish, true);
+        document.removeEventListener('pointercancel', finish, true);
+        pointerCleanups.delete(cleanup);
+      };
+      const finish = (up: PointerEvent): void => {
+        cleanup();
+        const el = up.target as Element | null;
+        if (el?.closest?.('.og-header-menu-button')) {
+          up.stopPropagation();
+          up.preventDefault();
+        }
+      };
+      pointerCleanups.add(cleanup);
+      document.addEventListener('pointerup', finish, true);
+      document.addEventListener('pointercancel', finish, true);
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target as Node;
+      for (const node of nodes.current) {
+        if (node.contains(target)) return;
+      }
+      for (const surface of getCloseSurfaces?.() ?? []) {
+        if (surface.contains(target)) {
+          blockMenuButtonPointerUp();
+          onOutsideClose();
+          return;
+        }
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      for (const cleanup of pointerCleanups) cleanup();
+      pointerCleanups.clear();
+      nodes.current.clear();
+    };
+  }, [onOutsideClose, getCloseSurfaces]);
+
+  const placement = useMemo(() => anchorPlacement(request.anchor.getBoundingClientRect()), [request.anchor]);
+  useFixedViewportPosition(layerRef, placement.left, placement.top);
+
+  const register = useCallback((node: HTMLElement | null, previous?: HTMLElement | null): void => {
+    if (node) nodes.current.add(node);
+    else if (previous) nodes.current.delete(previous);
+  }, []);
+
+  return createPortal(
+    <div className="og-popup-layer" ref={layerRef} style={placement}>
+      <MenuLayer
+        items={request.items}
+        depth={0}
+        onCloseSelf={close}
+        onCloseAll={close}
+        onActivate={item => request.onActivate(item)}
+        register={register}
+        onRootNode={node => { rootNodeRef.current = node; }}
+      />
+    </div>,
+    parent,
+  );
+}

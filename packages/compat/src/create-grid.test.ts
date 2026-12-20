@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createGridWith, runTeardowns } from './create-grid';
-import type { CompatGridBridge } from './react/compat-grid';
-import type { MountGrid, MountedRoot } from './react/mount-types';
+import type { CompatGridBridge } from './react-host/compat-grid';
+import type { MountGrid, MountedRoot } from './react-host/mount-types';
 import type { CompatGridOptions } from './types';
 
 interface ControlledMount {

@@ -625,30 +625,30 @@
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "reason": "Legacy tabbed menu only (columnMenu: \"legacy\"); the new v37 menu has no tabs, so menuTabs stays out of scope per docs/parity/column-menu-notes.md section 7",
       "mappedTo": null
     },
     {
       "name": "columnChooserParams",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "compatColumnSeeder copies columnChooserParams into the leaf seed chooserParams consumed by the chooser popup contract (packages/compat/src/column-menu/column-seeder.ts; packages/core/src/column-menu/column-seed.ts)"
     },
     {
       "name": "suppressHeaderMenuButton",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "compatColumnSeeder maps it to menuButtonSuppressed on the leaf seed; OgColumnMenuFeature buttonState hides the header button (packages/compat/src/column-menu/column-seeder.ts; packages/core/src/column-menu/menu-feature.ts)"
     },
     {
       "name": "suppressHeaderFilterButton",
@@ -664,24 +664,24 @@
     {
       "name": "mainMenuItems",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Retained on the leaf seed and used by createMenuDialect.resolveRawItems as the third-precedence per-column token list (packages/compat/src/column-menu/column-seeder.ts; packages/compat/src/column-menu/column-menu-dialect.ts)"
     },
     {
       "name": "columnMenuItems",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule` / `ColumnsToolPanelModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Retained on the leaf seed and used by createMenuDialect.resolveRawItems as the highest-precedence per-column token list (packages/compat/src/column-menu/column-seeder.ts; packages/compat/src/column-menu/column-menu-dialect.ts)"
     },
     {
       "name": "contextMenuItems",

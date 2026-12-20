@@ -1,0 +1,216 @@
+// Framework-agnostic column chooser tree engine. Turns the neutral column
+// tree plus visibility/search/expansion state into render-ready rows, and
+// offers pure set operations for the visibility and expansion toggles.
+
+export interface OgChooserNode {
+  id: string;
+  label: string;
+  children?: readonly OgChooserNode[];
+}
+
+export interface OgChooserRow {
+  id: string;
+  label: string;
+  level: number;
+  group: boolean;
+  expanded: boolean;
+  // Leaf: its own visibility. Group: true only when every leaf is visible.
+  checked: boolean;
+  indeterminate: boolean;
+}
+
+export interface OgChooserState {
+  hidden: ReadonlySet<string>;
+  expanded: ReadonlySet<string>;
+  search: string;
+}
+
+export type OgChooserTriState = 'all' | 'none' | 'mixed';
+
+export function collectLeafIds(nodes: readonly OgChooserNode[]): string[] {
+  const ids: string[] = [];
+  const walk = (list: readonly OgChooserNode[]): void => {
+    for (const node of list) {
+      if (node.children?.length) walk(node.children);
+      else ids.push(node.id);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+function allLeavesHidden(
+  node: OgChooserNode,
+  hidden: ReadonlySet<string>,
+  search: string,
+  wholeSubtree: boolean,
+): {
+  checked: boolean;
+  indeterminate: boolean;
+} {
+  const leaves = wholeSubtree ? collectLeafIds([node]) : matchingLeafIds([node], search);
+  const visibleCount = leaves.filter(id => !hidden.has(id)).length;
+  return {
+    checked: leaves.length > 0 && visibleCount === leaves.length,
+    indeterminate: visibleCount > 0 && visibleCount < leaves.length,
+  };
+}
+
+function matchingLeafIds(nodes: readonly OgChooserNode[], search: string): string[] {
+  const query = search.toLowerCase();
+  if (!query) return collectLeafIds(nodes);
+  const ids: string[] = [];
+  for (const node of nodes) {
+    if (node.label.toLowerCase().includes(query)) {
+      ids.push(...collectLeafIds([node]));
+    } else if (node.children?.length) {
+      ids.push(...matchingLeafIds(node.children, query));
+    }
+  }
+  return ids;
+}
+
+export function triState(
+  nodes: readonly OgChooserNode[],
+  hidden: ReadonlySet<string>,
+  search = '',
+): OgChooserTriState {
+  const leaves = matchingLeafIds(nodes, search);
+  const visible = leaves.filter(id => !hidden.has(id)).length;
+  if (visible === 0) return 'none';
+  return visible === leaves.length ? 'all' : 'mixed';
+}
+
+interface FilterResult {
+  keep: boolean;
+  selfMatch: boolean;
+}
+
+// A row survives the search when its own label matches or a descendant does.
+// Self-matched groups keep their whole subtree when expanded; search never
+// changes the expansion state itself.
+function filterNode(node: OgChooserNode, query: string): FilterResult {
+  const selfMatch = node.label.toLowerCase().includes(query);
+  if (!node.children?.length) return { keep: selfMatch, selfMatch };
+  let childMatch = false;
+  for (const child of node.children) {
+    if (filterNode(child, query).keep) childMatch = true;
+  }
+  return { keep: selfMatch || childMatch, selfMatch };
+}
+
+export function buildOgChooserRows(
+  tree: readonly OgChooserNode[],
+  state: OgChooserState,
+): OgChooserRow[] {
+  const query = state.search.toLowerCase();
+  const rows: OgChooserRow[] = [];
+  // ancestorBypass only ever flips true while a search is active: a group
+  // whose own label matched keeps its whole subtree. At rest every group's
+  // expansion is decided solely by state.expanded, so collapsed nested groups
+  // stay collapsed even when an ancestor group is open.
+  const walk = (nodes: readonly OgChooserNode[], level: number, ancestorBypass: boolean): void => {
+    for (const node of nodes) {
+      const group = !!node.children?.length;
+      const result = query
+        ? filterNode(node, query)
+        : { keep: true, selfMatch: false };
+      if (!result.keep && !ancestorBypass) continue;
+      const bypass = ancestorBypass || result.selfMatch;
+      const expanded = group && state.expanded.has(node.id);
+      const flags = group ? allLeavesHidden(node, state.hidden, state.search, bypass) : {
+        checked: !state.hidden.has(node.id),
+        indeterminate: false,
+      };
+      rows.push({
+        id: node.id, label: node.label, level, group, expanded,
+        checked: flags.checked, indeterminate: flags.indeterminate,
+      });
+      if (group && expanded) walk(node.children!, level + 1, query ? bypass : false);
+    }
+  };
+  walk(tree, 0, false);
+  return rows;
+}
+
+export function toggleLeafVisibility(
+  hidden: ReadonlySet<string>,
+  id: string,
+  visible: boolean,
+): Set<string> {
+  const next = new Set(hidden);
+  if (visible) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+// Group toggles act on every leaf under the group. A mixed/checked group
+// hides all leaves; an all-hidden group reveals them.
+export function toggleGroupVisibility(
+  tree: readonly OgChooserNode[],
+  hidden: ReadonlySet<string>,
+  groupId: string,
+  search = '',
+): Set<string> {
+  const query = search.toLowerCase();
+  const find = (
+    nodes: readonly OgChooserNode[],
+    ancestorMatched: boolean,
+  ): { node: OgChooserNode; wholeSubtree: boolean } | undefined => {
+    for (const node of nodes) {
+      const matched = ancestorMatched || node.label.toLowerCase().includes(query);
+      if (node.id === groupId) return { node, wholeSubtree: matched };
+      if (node.children) {
+        const hit = find(node.children, matched);
+        if (hit) return hit;
+      }
+    }
+    return undefined;
+  };
+  const found = find(tree, false);
+  if (!found?.node.children?.length) return new Set(hidden);
+  const { node: group, wholeSubtree } = found;
+  const leaves = wholeSubtree ? collectLeafIds([group]) : matchingLeafIds([group], search);
+  // Native tri-state checkbox semantics: a checked group (all leaves visible)
+  // unchecks to hide everything; an unchecked or indeterminate group checks
+  // and reveals every leaf.
+  const reveal = !leaves.every(id => !hidden.has(id));
+  const next = new Set(hidden);
+  for (const id of leaves) {
+    if (reveal) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+export function toggleAllVisibility(
+  tree: readonly OgChooserNode[],
+  hidden: ReadonlySet<string>,
+  search = '',
+): Set<string> {
+  const next = new Set(hidden);
+  const reveal = triState(tree, hidden, search) !== 'all';
+  for (const id of matchingLeafIds(tree, search)) {
+    if (reveal) next.delete(id);
+    else next.add(id);
+  }
+  return next;
+}
+
+export function toggleExpansion(expanded: ReadonlySet<string>, id: string): Set<string> {
+  const next = new Set(expanded);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+export function allGroupIds(tree: readonly OgChooserNode[]): string[] {
+  const ids: string[] = [];
+  for (const node of tree) {
+    if (node.children?.length) {
+      ids.push(node.id);
+      ids.push(...allGroupIds(node.children));
+    }
+  }
+  return ids;
+}

@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer } from 'react';
 import { Grid, type GridHandle, type GridProps } from '@opengrid-ui/core';
+import {
+  useCompatMenuBridge,
+  type CompatMenuBridge,
+} from '@opengrid-ui/compat/column-menu';
 import type { BatchController } from '../batch/batch-controller';
 import type { FindController } from '../find/find-controller';
 import { buildFindModel } from '../find/find-model';
@@ -7,7 +11,7 @@ import { normalizeOptions } from '../options/normalize';
 import type { RowEditBridge } from '../row-edit/row-edit-controller';
 import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 
-export interface CompatGridBridge {
+export interface CompatGridBridge extends CompatMenuBridge {
   setHandle(handle: GridHandle<CompatRow> | null): void;
   // Carries the optional batch controller without a seventh mount position.
   batch?: BatchController | undefined;
@@ -43,6 +47,8 @@ export function CompatGrid(
   const batchVersion = batch?.session.getVersion() ?? 0;
   const rowEdit = bridge.rowEdit ?? null;
   const rowEditVersion = rowEdit?.session.getVersion() ?? 0;
+  const hook = useCompatMenuBridge(bridge, forceRender, Boolean(liveOptions.rowNumbers));
+  const { project, version } = hook;
   useLayoutEffect(() => {
     const unsubscribeFind = find ? find.subscribe(forceRender) : null;
     const unsubscribeBatch = batch ? batch.session.subscribe(forceRender) : null;
@@ -61,9 +67,11 @@ export function CompatGrid(
     };
   }, [find, batch, rowEdit]);
   const props = useMemo(
-    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit),
-    [liveOptions, api, find, findVersion, batch, batchVersion, rowEdit, rowEditVersion],
+    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit, project),
+    [liveOptions, api, find, findVersion, batch, batchVersion, rowEdit, rowEditVersion,
+      project, version],
   );
+  hook.applyWidths(props);
   // The model depends only on option identity, not find version: navigation
   // bumps must not rebuild columns or re-run the (sameModel-guarded) bind.
   // The live context accessor mirrors FindController's own builds so a render
@@ -86,5 +94,7 @@ export function CompatGrid(
     (instance: GridHandle<CompatRow> | null) => bridge.setHandle(instance),
     [bridge],
   );
-  return <Grid {...(props as GridProps<CompatRow>)} handle={handle} />;
+  return hook.render(
+    <Grid {...(props as GridProps<CompatRow>)} handle={handle} />,
+  );
 }

@@ -54,6 +54,65 @@ export interface CompatGetFindTextParams<T = CompatRow> {
   context: unknown;
 }
 
+// Neutral menu item definition; string tokens are accepted alongside objects
+// in the columnMenuItems/mainMenuItems arrays. Tokens without a backing module
+// are silently dropped at resolution time.
+export interface CompatMenuItemDef {
+  name: string;
+  ariaLabel?: string;
+  disabled?: boolean;
+  shortcut?: string;
+  checked?: boolean;
+  menuItemRole?: 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
+  cssClasses?: string[];
+  tooltip?: string;
+  suppressCloseOnSelect?: boolean;
+  subMenu?: Array<string | CompatMenuItemDef>;
+  action?(params: CompatMenuItemActionParams): void;
+  icon?: string;
+  [key: string]: unknown;
+}
+
+interface CompatMenuItemActionParams {
+  column: unknown;
+  colDef: CompatColDef;
+  api: unknown;
+  context: unknown;
+}
+
+export interface CompatMenuItemsParams extends CompatMenuItemActionParams {
+  defaultItems: string[];
+  source: 'columnMenu' | 'columnsToolPanel' | 'columnChooser';
+}
+
+export interface CompatColumnChooserParams {
+  suppressColumnFilter?: boolean;
+  suppressColumnSelectAll?: boolean;
+  suppressColumnExpandAll?: boolean;
+  contractColumnSelection?: boolean;
+  suppressSyncLayoutWithGrid?: boolean;
+  columnLayout?: unknown;
+  [key: string]: unknown;
+}
+
+// Mirrors the 37.0.0 PostProcessPopupParams key set for column surfaces.
+// rowNode/tooltipLocation/tooltipPosition are always present as keys but
+// undefined for columnMenu/columnChooser; the chooser also leaves mouseEvent
+// undefined, while a menu opened without a pointer gesture passes null.
+export interface CompatPostProcessPopupParams {
+  type: 'columnMenu' | 'columnChooser' | 'contextMenu';
+  ePopup: HTMLElement;
+  eventSource: HTMLElement | null;
+  mouseEvent?: MouseEvent | null | undefined;
+  rowNode?: unknown;
+  tooltipLocation?: unknown;
+  tooltipPosition?: unknown;
+  column: unknown;
+  api: unknown;
+  context: unknown;
+  [key: string]: unknown;
+}
+
 // Mirrors the ValueGetterParams subset the facade can supply: the v37 RowNode
 // and column beans do not exist compat-side, so node stays null like the other
 // dialect param shapes.
@@ -70,6 +129,7 @@ export interface CompatColDef {
   field?: string;
   headerName?: string;
   width?: number;
+  initialWidth?: number;
   minWidth?: number;
   maxWidth?: number;
   sortable?: boolean;
@@ -85,6 +145,29 @@ export interface CompatColDef {
   // v37 editable accepts a static flag or a per-cell callback; the callback
   // params omit node/column beans because the compat facade has neither.
   editable?: boolean | ((params: CompatEditableParams) => boolean);
+  // Column menu and chooser surface (M7).
+  // null falls back to initialHide during initialization but explicitly shows
+  // an existing column during reactive definition synchronization.
+  hide?: boolean | null;
+  initialHide?: boolean;
+  lockVisible?: boolean;
+  lockPosition?: boolean | 'left' | 'right';
+  lockPinned?: boolean;
+  suppressMovable?: boolean;
+  suppressAutoSize?: boolean;
+  suppressHeaderMenuButton?: boolean;
+  suppressHeaderContextMenu?: boolean;
+  initialPinned?: boolean | 'left' | 'right' | null;
+  sort?: 'asc' | 'desc' | null;
+  initialSort?: 'asc' | 'desc';
+  sortIndex?: number | null;
+  initialSortIndex?: number | null;
+  sortingOrder?: Array<'asc' | 'desc' | null>;
+  unSortIcon?: boolean;
+  resizable?: boolean;
+  columnMenuItems?: Array<string | CompatMenuItemDef>;
+  mainMenuItems?: Array<string | CompatMenuItemDef>;
+  columnChooserParams?: CompatColumnChooserParams;
   [key: string]: unknown;
 }
 
@@ -121,6 +204,26 @@ export interface CompatGridOptions<T = CompatRow> {
   onCellValueChanged?: (event: CompatCellValueChangedEvent) => void;
   onRowValueChanged?: (event: CompatRowValueChangedEvent) => void;
   rowNumbers?: boolean | CompatRowNumbersOptions<T> | null;
+  // Column menu and chooser surface (M7).
+  columnMenu?: 'new' | 'legacy';
+  suppressMenuHide?: boolean;
+  suppressHeaderContextMenu?: boolean;
+  suppressScrollWhenPopupsAreOpen?: boolean;
+  popupParent?: HTMLElement | null;
+  autoSizePadding?: number;
+  skipHeaderOnAutoSize?: boolean;
+  sortingOrder?: Array<'asc' | 'desc' | null>;
+  getColumnMenuItems?: (params: CompatMenuItemsParams) => Array<string | CompatMenuItemDef> | undefined;
+  getMainMenuItems?: (params: CompatMenuItemsParams) => Array<string | CompatMenuItemDef> | undefined;
+  postProcessPopup?: (params: CompatPostProcessPopupParams) => void;
+  onColumnMenuVisibleChanged?: (event: Record<string, unknown>) => void;
+  onColumnVisible?: (event: Record<string, unknown>) => void;
+  onColumnPinned?: (event: Record<string, unknown>) => void;
+  onColumnMoved?: (event: Record<string, unknown>) => void;
+  onColumnResized?: (event: Record<string, unknown>) => void;
+  onSortChanged?: (event: Record<string, unknown>) => void;
+  onColumnHeaderContextMenu?: (event: Record<string, unknown>) => void;
+  onColumnsReset?: (event: Record<string, unknown>) => void;
   [key: string]: unknown;
 }
 

@@ -1,0 +1,95 @@
+import React, { useCallback, useEffect, useReducer, useRef } from 'react';
+import { OgColumnChooser } from './chooser';
+import type { OgPopupController } from './popup-controller';
+import { OgMenuPopup } from './menu-popup';
+
+export interface OgPopupLayerProps {
+  controller: OgPopupController;
+  // When omitted/undefined the popups portal into document.body, matching the
+  // default popup-parent resolution.
+  popupParent?: HTMLElement | undefined;
+  // UI-gesture dismissal seam; defaults to the controller's bare close.
+  onClose?: (() => void) | undefined;
+  // Getter for surfaces whose outside-pointerdown dismisses the menu. Read at
+  // event time (not render time) so a root element attached after first render
+  // still enters the surface set.
+  getCloseSurfaces?: (() => readonly HTMLElement[]) | undefined;
+  // Chooser centering container, resolved at open/render time.
+  getPositionParent?: (() => HTMLElement) | undefined;
+}
+
+// React 17-safe external-store shim: a number-only reducer mirrors the
+// subscription pattern used by the compatibility grid bridge.
+export function OgPopupLayer({
+  controller, popupParent, onClose, getCloseSurfaces, getPositionParent,
+}: OgPopupLayerProps) {
+  const [, forceRender] = useReducer((n: number) => n + 1, 0);
+  const restoreTarget = useRef<HTMLElement | null>(null);
+  // Imperative API closes (hidePopupMenu/hideColumnChooser) must leave focus
+  // where it was; only in-popup gestures (Escape, activation, outside press)
+  // restore focus to the anchor element.
+  const gestureClose = useRef(false);
+  const outsideClose = useRef(false);
+  const previousKind = useRef<'menu' | 'chooser' | null>(null);
+
+  useEffect(() => controller.subscribe(forceRender), [controller]);
+
+  const request = controller.getRequest();
+  useEffect(() => {
+    if (request) {
+      previousKind.current = request.kind;
+      restoreTarget.current = request.kind === 'menu'
+        ? request.restoreTarget
+        : request.restoreTarget ?? null;
+      return;
+    }
+    const focusFellToBody = document.activeElement === null || document.activeElement === document.body;
+    const restoreChooser = previousKind.current === 'chooser' && !outsideClose.current && focusFellToBody;
+    const target = gestureClose.current || restoreChooser ? restoreTarget.current : null;
+    gestureClose.current = false;
+    outsideClose.current = false;
+    previousKind.current = null;
+    restoreTarget.current = null;
+    // Focus restoration happens after the popup unmounts so the header cell
+    // receives it without a competing autofocus.
+    target?.focus?.();
+  }, [request]);
+
+  // Stable identity so the menu popup's document-level effect does not
+  // re-bind its pointerdown listener on every layer render.
+  const handleGestureClose = useCallback((): void => {
+    gestureClose.current = true;
+    if (onClose) onClose();
+    else controller.close();
+  }, [controller, onClose]);
+
+  // A pointer press elsewhere must leave focus to the browser's default
+  // pointer action instead of pulling it back to the old header cell.
+  const handleOutsideClose = useCallback((): void => {
+    outsideClose.current = true;
+    if (onClose) onClose();
+    else controller.close();
+  }, [controller, onClose]);
+
+  if (!request) return null;
+  const parent = popupParent ?? document.body;
+  const openSequence = controller.getOpenSequence();
+  return request.kind === 'menu' ? (
+    <OgMenuPopup
+      key={`menu-${openSequence}`}
+      request={request}
+      parent={parent}
+      close={handleGestureClose}
+      onOutsideClose={handleOutsideClose}
+      getCloseSurfaces={getCloseSurfaces}
+    />
+  ) : (
+    <OgColumnChooser
+      key={`chooser-${openSequence}`}
+      request={request}
+      parent={parent}
+      positionParent={getPositionParent?.()}
+      close={handleGestureClose}
+    />
+  );
+}

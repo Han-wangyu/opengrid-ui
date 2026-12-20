@@ -4,7 +4,16 @@
     "rootDir": "src",
     "outDir": "dist",
     "declaration": true,
-    "emitDeclarationOnly": true
+    "emitDeclarationOnly": true,
+    "baseUrl": ".",
+    "paths": {
+      "@opengrid-ui/compat/column-menu": [
+        "src/column-menu/index.ts"
+      ],
+      "@opengrid-ui/compat/react-host": [
+        "src/react-host/index.ts"
+      ]
+    }
   },
   "include": [
     "src"

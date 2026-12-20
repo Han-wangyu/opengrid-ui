@@ -30,6 +30,11 @@
       "types": "./dist/worker/host.d.ts",
       "import": "./dist/worker/host.js",
       "default": "./dist/worker/host.js"
+    },
+    "./column-menu": {
+      "types": "./dist/column-menu/index.d.ts",
+      "import": "./dist/column-menu/index.js",
+      "default": "./dist/column-menu/index.js"
     }
   },
   "sideEffects": [
@@ -42,7 +47,8 @@
     "build": "node ../../scripts/build-package.mjs"
   },
   "peerDependencies": {
-    "react": "^17.0.2 || ^18.0.0 || ^19.0.0"
+    "react": "^17.0.2 || ^18.0.0 || ^19.0.0",
+    "react-dom": "^17.0.2 || ^18.0.0 || ^19.0.0"
   },
   "dependencies": {
     "@tanstack/table-core": "8.21.3",
@@ -58,6 +64,9 @@
       ],
       "worker-host": [
         "dist/worker/host.d.ts"
+      ],
+      "column-menu": [
+        "dist/column-menu/index.d.ts"
       ]
     }
   }

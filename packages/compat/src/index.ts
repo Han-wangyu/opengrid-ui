@@ -1,5 +1,5 @@
 import { createGridWith, defineOptions } from './create-grid';
-import { mountClientGrid } from './react/mount-client';
+import { mountClientGrid } from '@opengrid-ui/compat/react-host';
 import type { CompatGridOptions, CompatGridApi, CompatRow } from './types';
 
 // Default entry: React 18/19 host. React 17 hosts use

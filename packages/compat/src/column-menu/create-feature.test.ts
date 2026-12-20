@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompatGridApi, CompatGridOptions } from '../types';
+import {
+  createColumnMenuHarness,
+  createCompatColumnMenu,
+} from './create-feature';
+import type { CompatColumn } from './column-ref-v37';
+
+const api = { getGridId: () => 'grid-1' } as CompatGridApi;
+
+function columnsOf(bag: Record<string, (...args: unknown[]) => unknown>): CompatColumn[] {
+  return bag.getColumns?.() as CompatColumn[];
+}
+
+beforeEach(() => {
+  vi.stubGlobal('HTMLElement', class {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function liveOptionsOf(columnDefs: unknown): () => CompatGridOptions {
+  return () => ({ columnDefs, context: {} }) as CompatGridOptions;
+}
+
+describe('createCompatColumnMenu', () => {
+  it('seeds the store from live defs and exposes the feature seam', () => {
+    const emit = vi.fn();
+    const { store, feature } = createCompatColumnMenu({
+      api,
+      liveOptions: liveOptionsOf([{ colId: 'a' }, { colId: 'b', hide: true }]),
+      emit,
+      emitOption: vi.fn(),
+    });
+    expect(store.getLeafIds()).toEqual(['a', 'b']);
+    expect([...store.getHidden()]).toEqual(['b']);
+    expect(feature.getStore()).toBe(store);
+    expect(feature.getPopupParent()).toBeUndefined();
+  });
+
+  it('opens and closes the chooser through the pure popup state with translated events', () => {
+    const emit = vi.fn();
+    const emitOption = vi.fn();
+    const { feature } = createCompatColumnMenu({
+      api, liveOptions: liveOptionsOf([{ colId: 'a' }]), emit, emitOption,
+    });
+    feature.showChooser();
+    const request = feature.popup.getRequest();
+    expect(request?.kind).toBe('chooser');
+    request?.onPopupMount?.({} as HTMLElement);
+    expect(emit).toHaveBeenLastCalledWith(
+      'columnMenuVisibleChanged',
+      expect.objectContaining({ visible: true, type: 'columnMenuVisibleChanged' }),
+    );
+    expect(emitOption).toHaveBeenCalledTimes(1);
+    feature.hideChooser();
+    expect(feature.popup.getRequest()).toBeNull();
+    expect(emit).toHaveBeenLastCalledWith(
+      'columnMenuVisibleChanged',
+      expect.objectContaining({ visible: false }),
+    );
+  });
+
+  it('silently no-ops showMenu before a root element is attached', () => {
+    const emit = vi.fn();
+    const { feature, teardown } = createCompatColumnMenu({
+      api, liveOptions: liveOptionsOf([{ colId: 'a' }]), emit, emitOption: vi.fn(),
+    });
+    feature.showMenu('a');
+    expect(feature.popup.getRequest()).toBeNull();
+    expect(emit).not.toHaveBeenCalled();
+    expect(() => teardown()).not.toThrow();
+  });
+});
+
+describe('createColumnMenuHarness', () => {
+  it('keeps the api bag inert before install and bound afterwards', () => {
+    const harness = createColumnMenuHarness(liveOptionsOf([{ colId: 'a' }]));
+    const bus = { add: vi.fn() };
+    const before = harness.apiMethods(bus);
+    expect(before.getColumnState?.()).toEqual([]);
+    expect(before.getColumns?.()).toEqual([]);
+
+    const teardowns: Array<() => void> = [];
+    const fields = harness.install(api, liveOptionsOf([{ colId: 'a' }]), vi.fn(), vi.fn(), fn => teardowns.push(fn));
+    expect(fields.state.getLeafIds()).toEqual(['a']);
+    expect(fields.menu.popup.getRequest()).toBeNull();
+    expect(teardowns).toHaveLength(1);
+
+    const after = harness.apiMethods(bus);
+    expect(after.getColumnState?.()).toEqual([{
+      colId: 'a', width: 160, pinned: null, hide: false, sort: null, sortIndex: null,
+    }]);
+    expect(columnsOf(after).map(column => column.colId)).toEqual(['a']);
+    teardowns.forEach(fn => fn());
+  });
+
+  it('wrapCommit syncs column definitions for columnDefs and defaultColDef changes', () => {
+    const harness = createColumnMenuHarness(liveOptionsOf([{ colId: 'a' }, { colId: 'b' }]));
+    harness.install(api, liveOptionsOf([{ colId: 'a' }, { colId: 'b' }]), vi.fn(), vi.fn(), vi.fn());
+    const handler = vi.fn();
+    const wrapped = harness.wrapCommit(handler);
+
+    wrapped({ columnDefs: [{ colId: 'c' }] }, ['columnDefs']);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(columnsOf(harness.apiMethods({ add: vi.fn() })).map(column => column.colId)).toEqual(['c']);
+
+    wrapped({ columnDefs: [{ colId: 'd' }] }, ['rowData']);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(columnsOf(harness.apiMethods({ add: vi.fn() })).map(column => column.colId)).toEqual(['c']);
+
+    wrapped({
+      columnDefs: [{ colId: 'e' }, { colId: 'f', width: 140 }],
+      defaultColDef: { width: 190 },
+    }, ['defaultColDef']);
+    expect(handler).toHaveBeenCalledTimes(3);
+    expect(columnsOf(harness.apiMethods({ add: vi.fn() })).map(column => [
+      column.colId, column.getWidth(),
+    ])).toEqual([['e', 190], ['f', 140]]);
+  });
+});

@@ -1,0 +1,122 @@
+import type { OgChooserNode } from '@opengrid-ui/core';
+import type { OgColumnSeeder, OgLeafSeed } from '@opengrid-ui/core/column-menu';
+import { isRecord, resolveKeys } from '@opengrid-ui/core/column-menu';
+import { columnId, fallbackColumnId } from '../options/column-id';
+import { resolveHeaderName } from '../options/header-name';
+import type { CompatColDef } from '../types';
+
+function pinOf(value: CompatColDef['pinned']): 'left' | 'right' | undefined {
+  if (value === true) return 'left';
+  if (value === 'left' || value === 'right') return value;
+  return undefined;
+}
+
+function sortDirection(value: unknown): 'asc' | 'desc' | undefined {
+  if (value === 'asc' || value === 'desc') return value;
+  return undefined;
+}
+
+// Maps the dialect column-definition tree onto the neutral leaf descriptors
+// the core column-menu feature consumes. DFS id resolution mirrors
+// options/column-id so the state store, chooser tree and rendered grid never
+// disagree on ids.
+export function createCompatColumnSeeder(): OgColumnSeeder {
+  function collectLeaves(
+    defs: unknown,
+    prefix = '',
+  ): OgLeafSeed[] {
+    const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+    const out: OgLeafSeed[] = [];
+    list.forEach((def, index) => {
+      const children = Array.isArray(def.children) ? def.children : undefined;
+      if (children && children.length > 0) {
+        out.push(...collectLeaves(children, fallbackColumnId(prefix, index)));
+        return;
+      }
+      const id = columnId(def, index, prefix);
+      const pin = pinOf((def.pinned !== undefined ? def.pinned : def.initialPinned) as CompatColDef['pinned']);
+      const resetPin = pinOf(def.pinned ?? def.initialPinned);
+      const sort = def.sort !== undefined
+        ? sortDirection(def.sort)
+        : sortDirection(def.initialSort);
+      const resetSort = sortDirection(def.sort ?? def.initialSort);
+      const resetHidden = (def.hide ?? def.initialHide) === true;
+      const sortIndex = def.sortIndex !== undefined ? def.sortIndex : def.initialSortIndex;
+      const definitionSort = def.sort === null ? null : sortDirection(def.sort);
+      const definitionPin = def.pinned === undefined ? undefined : pinOf(def.pinned) ?? null;
+      out.push({
+        id,
+        label: resolveHeaderName(def),
+        def,
+        hidden: def.hide === undefined ? def.initialHide === true : def.hide === true,
+        resetHidden,
+        ...(typeof def.hide === 'boolean' || def.hide === null
+          ? { definitionHidden: def.hide === true }
+          : {}),
+        ...(definitionPin !== undefined ? { definitionPin } : {}),
+        ...(typeof def.width === 'number' ? { width: def.width } : {}),
+        ...(typeof def.initialWidth === 'number' ? { initialWidth: def.initialWidth } : {}),
+        ...(typeof def.minWidth === 'number' ? { minWidth: def.minWidth } : {}),
+        ...(typeof def.maxWidth === 'number' ? { maxWidth: def.maxWidth } : {}),
+        ...(pin ? { pin } : {}),
+        ...(resetPin ? { resetPin } : {}),
+        ...(sort ? { sort } : {}),
+        ...(resetSort ? { resetSort } : {}),
+        ...(typeof sortIndex === 'number' || sortIndex === null ? { sortIndex } : {}),
+        ...(definitionSort !== undefined ? { definitionSort } : {}),
+        ...(typeof def.sortIndex === 'number' || def.sortIndex === null
+          ? { definitionSortIndex: def.sortIndex }
+          : {}),
+        ...(Array.isArray(def.sortingOrder) ? { sortingOrder: def.sortingOrder } : {}),
+        sortable: def.sortable !== false,
+        movable: def.suppressMovable !== true && def.lockPosition === undefined,
+        autoSize: def.suppressAutoSize !== true,
+        menuButtonSuppressed: def.suppressHeaderMenuButton === true,
+        contextMenuSuppressed: def.suppressHeaderContextMenu === true,
+        ...(def.columnChooserParams !== undefined
+          ? { chooserParams: def.columnChooserParams }
+          : {}),
+      });
+    });
+    return out;
+  }
+
+  function toChooserTree(defs: unknown, prefix = ''): OgChooserNode[] {
+    const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+    return list.map((def, index) => {
+      const id = columnId(def, index, prefix);
+      const label = resolveHeaderName(def);
+      const children = Array.isArray(def.children) && def.children.length > 0
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index))
+        : undefined;
+      return children ? { id, label, children } : { id, label };
+    });
+  }
+
+  return {
+    collectLeaves,
+    toChooserTree,
+    // colKey accepts a string id or a column-shaped object; anything else is
+    // an unresolvable key rather than a thrown contract error.
+    resolveKey(value: unknown): string | undefined {
+      if (typeof value === 'string') return value;
+      if (isRecord(value)) {
+        if (typeof value.getColId === 'function') return String(value.getColId());
+        if (typeof value.getId === 'function') return String(value.getId());
+        if (typeof value.colId === 'string') return value.colId;
+      }
+      return undefined;
+    },
+  };
+}
+
+// Stateless: a single shared instance serves every grid and the api layer.
+export const compatColumnSeeder = createCompatColumnSeeder();
+
+export function resolveCompatColKey(value: unknown): string | undefined {
+  return compatColumnSeeder.resolveKey(value);
+}
+
+export function resolveCompatColKeys(values: unknown): string[] {
+  return resolveKeys(compatColumnSeeder, values);
+}

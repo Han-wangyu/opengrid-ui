@@ -1,12 +1,14 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { PointerEvent } from 'react';
 import type { ColumnBox } from '../engine/geometry';
+import { DEFAULT_MAX_WIDTH } from '../engine/column-width';
 import { windowHeaders } from '../engine/header-window';
 import type { HeaderIndex } from '../engine/header-window';
 import type { SortColumn } from '../engine/protocol';
 import { useHeaderReordering } from './header-reordering';
 import type { HeaderReordering } from './header-reordering';
-import type { GridColumn } from './types';
+import type { GridColumn, HeaderMenuSeam } from './types';
+import { OgHeaderMenuButton } from './header-menu-button';
 
 export const HEADER_HEIGHT = 36;
 
@@ -14,46 +16,85 @@ interface HeaderProps<T> {
   headers: HeaderIndex<T>;
   boxes: readonly ColumnBox[];
   columns: ReadonlyMap<string, GridColumn<T>>;
-  onWidth(id: string, width: number): void;
+  onWidth(id: string, width: number, finished: boolean): void;
   sorting: readonly SortColumn[];
   onSort?: ((sort: readonly SortColumn[]) => void) | undefined;
   reorder?: HeaderReordering | undefined;
+  headerMenu?: HeaderMenuSeam | undefined;
   headerRowEdit?: ((id: string) => {
     focusRef(node: HTMLElement | null): void;
     onKeyDown?(event: React.KeyboardEvent<HTMLElement>): void;
   } | undefined) | undefined;
 }
 
-function SizeHandle({ id, label, width, min, max, change }: {
-  id: string; label: string; width: number; min: number; max: number; change(id: string, value: number): void;
+function SizeHandle({ id, label, width, min, max, reverse, change, autoSize }: {
+  id: string; label: string; width: number; min: number; max: number; reverse: boolean;
+  change(id: string, value: number, finished: boolean): void;
+  autoSize?: ((id: string) => void) | undefined;
 }) {
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    active.current?.abort();
+    active.current = null;
+  }, []);
   function resize(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
+    if (active.current) return;
     const target = event.currentTarget;
     const start = event.clientX;
+    const pointerId = event.pointerId;
+    try { target.setPointerCapture(pointerId); } catch { return; }
     const abort = new AbortController();
+    active.current = abort;
     const options = { signal: abort.signal };
-    target.setPointerCapture(event.pointerId);
+    let current = width;
+    let closed = false;
     const move = (moveEvent: globalThis.PointerEvent) => {
-      change(id, Math.max(min, Math.min(max, width + moveEvent.clientX - start)));
+      if (moveEvent.pointerId !== pointerId) return;
+      const delta = moveEvent.clientX - start;
+      const next = Math.max(min, Math.min(max, width + (reverse ? -delta : delta)));
+      if (next === current) return;
+      current = next;
+      change(id, current, false);
+    };
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      active.current = null;
+      change(id, current, true);
+      abort.abort();
+      if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
+    };
+    const end = (endEvent: globalThis.PointerEvent) => {
+      if (endEvent.pointerId === pointerId) finish();
+    };
+    const escape = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== 'Escape') return;
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      finish();
     };
     target.addEventListener('pointermove', move, options);
-    target.addEventListener('lostpointercapture', () => abort.abort(), { ...options, once: true });
+    target.addEventListener('pointerup', end, options);
+    target.addEventListener('lostpointercapture', end, { ...options, once: true });
+    target.ownerDocument.addEventListener('keydown', escape, options);
   }
   return <button
     className="og-resizer" type="button" role="separator" tabIndex={-1} aria-orientation="vertical"
     aria-label={label} aria-valuemin={min} aria-valuemax={max} aria-valuenow={width}
     onPointerDown={resize}
+    onDoubleClick={() => autoSize?.(id)}
     onKeyDown={event => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
-      change(id, Math.max(min, Math.min(max, width + (event.key === 'ArrowRight' ? 8 : -8))));
+      const delta = event.key === 'ArrowRight' ? 8 : -8;
+      change(id, Math.max(min, Math.min(max, width + (reverse ? -delta : delta))), true);
     }}
   />;
 }
 
-function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, reorder, headerRowEdit }: HeaderProps<T>) {
+function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, reorder, headerMenu, headerRowEdit }: HeaderProps<T>) {
   const rows = useMemo(() => windowHeaders(headers, boxes), [headers, boxes]);
   const headerName = useCallback((id: string) => {
     const label = columns.get(id)?.header;
@@ -79,7 +120,11 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           const target = move.drag?.placement;
           const scope = target?.target === definition.id && reorder?.model.bounds(definition.id);
           const atEdge = scope && (target?.side === 'before' ? first.id === scope.first : last.id === scope.last);
+          const headerWidth = last.start + last.width - first.start;
+          const compact = headerWidth <= 65;
+          const sortGap = movable ? Math.max(0, Math.min(12, headerWidth - 62)) : undefined;
           const headerEdit = !header.isPlaceholder ? headerRowEdit?.(definition.id) : undefined;
+          const menuState = leaf ? headerMenu?.buttonState?.(definition.id) : undefined;
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
             tabIndex={header.isPlaceholder ? undefined : -1}
@@ -88,12 +133,31 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
             data-og-col-id={definition.id} data-og-pinned={first.pin ?? undefined} data-og-align={definition.align}
             data-og-movable={movable || undefined}
+            data-og-compact-header={compact || undefined}
+            data-og-tiny-header={headerWidth < 44 || undefined}
             data-og-col-dragging={movable && move.drag?.id === definition.id ? true : undefined}
             data-og-col-drop={movable && atEdge ? target?.side : undefined}
             ref={headerEdit?.focusRef}
-            onKeyDown={headerEdit?.onKeyDown}
+            onKeyDown={event => {
+              headerEdit?.onKeyDown?.(event);
+              if (event.defaultPrevented || event.target !== event.currentTarget || !event.altKey
+                || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                || !leaf || definition.resizable === false || !header.column.getCanResize()) return;
+              event.preventDefault();
+              const delta = event.key === 'ArrowRight' ? 2 : -2;
+              const next = first.width + (first.pin === 'right' ? -delta : delta);
+              onWidth(
+                definition.id,
+                Math.max(definition.minWidth ?? 36, Math.min(definition.maxWidth ?? DEFAULT_MAX_WIDTH, next)),
+                true,
+              );
+            }}
+            {...(leaf && headerMenu?.onContextMenu ? {
+              onContextMenu: (event: React.MouseEvent<HTMLDivElement>) =>
+                headerMenu.onContextMenu?.(definition.id, event, event.currentTarget),
+            } : {})}
             className={['og-cell', 'og-header-cell', definition.headerClass].filter(Boolean).join(' ')}
-            style={{ left: first.start, width: last.start + last.width - first.start }}
+            style={{ left: first.start, width: headerWidth }}
           >
             {movable && <button type="button" tabIndex={-1} className="og-column-grip" data-og-move-column={definition.id}
               aria-label={move.label(definition.id)} aria-pressed={move.picked === definition.id}
@@ -104,19 +168,30 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
               onClick={() => move.pick(definition.id)} onKeyDown={event => move.keydown(definition.id, event)}
             />}
             {!header.isPlaceholder && (sortable
-              ? <button type="button" tabIndex={-1} className="og-sort" onClick={event => {
+              ? <button type="button" tabIndex={-1} className="og-sort" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }} onClick={event => {
                 const rest = event.shiftKey ? sorting.filter(item => item.id !== definition.id) : [];
                 onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }]);
               }}>{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></button>
-              : definition.header)}
+              : <span className="og-header-label" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }}>{definition.header}</span>)}
             {!header.isPlaceholder && definition.headerActions}
-            {leaf && header.column.getCanResize() && <SizeHandle
+            {leaf && menuState && <OgHeaderMenuButton
+              alwaysVisible={menuState.alwaysVisible}
+              suppressed={menuState.suppressed}
+              open={menuState.open}
+              onOpen={(anchor) => {
+                if (move.isDragging()) return;
+                const cell = anchor.closest('[role="columnheader"]') as HTMLElement | null;
+                headerMenu?.onOpen?.(definition.id, anchor, cell ?? anchor);
+              }}
+              onPointerDown={compact && movable ? event => move.begin(definition.id, event) : undefined}
+            />}
+            {leaf && definition.resizable !== false && header.column.getCanResize() && <SizeHandle
               id={definition.id}
               label={`Resize ${typeof definition.header === 'string' && definition.header
                 ? definition.header
                 : definition.headerAriaLabel ?? definition.id}`}
-              width={first.width} min={definition.minWidth ?? 48} max={definition.maxWidth ?? 960}
-              change={onWidth}
+              width={first.width} min={definition.minWidth ?? 36} max={definition.maxWidth ?? DEFAULT_MAX_WIDTH}
+              reverse={first.pin === 'right'} change={onWidth} autoSize={headerMenu?.autoSize}
             />}
           </div>;
         })}

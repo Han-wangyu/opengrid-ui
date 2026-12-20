@@ -1,0 +1,350 @@
+import {
+  allGroupIds,
+  toggleAllVisibility,
+  toggleGroupVisibility,
+} from '../engine/column-chooser';
+import { flushSync } from 'react-dom';
+import type { HeaderMenuSeam } from '../react/types';
+import { measureColumnWidths } from './canvas-measure';
+import type { OgColumnRef } from './column-facade';
+import { type OgColumnSeeder, type OgLeafSeed } from './column-seed';
+import {
+  buildMenuRequest,
+  type OgMenuDialect,
+} from './menu-assembly';
+import type { OgEventSink } from './menu-events';
+import {
+  OgPopupController,
+  type OgChooserRequest,
+  type OgPopupRequest,
+} from './popup-controller';
+import {
+  headerSelector,
+  resolveChooserParams,
+  resolvePopupRestoreTarget,
+  toNativeMouseEvent,
+} from './popup-open-utils';
+import type { OgColumnStateStore } from './column-state-store';
+import { ChooserTreeState } from './chooser-tree-state';
+
+export type PopupKind = 'menu' | 'chooser';
+
+export interface OgPopupOptions {
+  popupParent?: HTMLElement;
+  // Host default keeps the button visible; hiding it on mouse-leave opts out.
+  buttonAlwaysVisible: boolean;
+  headerContextMenuSuppressed: boolean;
+  scrollLockWhenOpen: boolean;
+  autoSizePadding: number;
+  skipHeaderOnAutoSize: boolean;
+}
+
+export interface OgPostProcessInput {
+  kind: PopupKind;
+  column: OgColumnRef | null;
+  // The connected root popup element (role=menu / role=dialog), supplied after
+  // mount so host callbacks can mutate the live DOM.
+  element: HTMLElement;
+  // Header button span for a button/API menu or a menu-launched chooser;
+  // null for a contextmenu gesture; document.body for a direct API chooser.
+  eventSource: HTMLElement | null;
+  // Present only for the contextmenu open path; the native pointer event.
+  mouseEvent?: MouseEvent;
+}
+
+export interface OgMenuFeatureParams {
+  store: OgColumnStateStore;
+  seeder: OgColumnSeeder;
+  readDefs(): unknown;
+  readOptions(): OgPopupOptions;
+  menuDialect: OgMenuDialect;
+  sink: OgEventSink;
+  postProcess?(input: OgPostProcessInput): void;
+}
+
+// Hosts the popup controller and orchestrates the popup APIs, the header
+// gesture seam, chooser visibility toggles, scroll locking and popup events.
+export class OgColumnMenuFeature {
+  readonly popup = new OgPopupController();
+
+  readonly headerSeam: HeaderMenuSeam;
+
+  private rootEl: HTMLElement | null = null;
+
+  private openKind: PopupKind | null = null;
+
+  private stopChooserSync: (() => void) | null = null;
+
+  private popupMountDepth = 0;
+
+  private announced = new Map<PopupKind, OgColumnRef | null>();
+
+  constructor(private readonly params: OgMenuFeatureParams) {
+    this.headerSeam = {
+      buttonState: id => {
+        const seed = this.params.store.getSeed(id);
+        if (!seed) return undefined;
+        const request = this.popup.getRequest();
+        return {
+          suppressed: seed.menuButtonSuppressed,
+          alwaysVisible: this.params.readOptions().buttonAlwaysVisible,
+          open: request?.kind === 'menu' && request.columnId === id,
+        };
+      },
+      onOpen: (id, anchor, restoreTarget) => this.openMenu(id, anchor, restoreTarget),
+      autoSize: id => { if (this.params.store.getSeed(id)?.autoSize) this.params.store.autoSize([id], this.params.readOptions().skipHeaderOnAutoSize); },
+      onContextMenu: (id, event, restoreTarget) => {
+        const seed = this.params.store.getSeed(id);
+        if (!seed) return;
+        const column = this.params.store.getRef(id);
+        const suppressed = seed.contextMenuSuppressed
+          || this.params.readOptions().headerContextMenuSuppressed;
+        if (!suppressed) {
+          event.preventDefault();
+          this.openMenu(id, restoreTarget, restoreTarget, event);
+        }
+        this.params.sink.emit('header-context', { id, event, column });
+      },
+    };
+  }
+
+  attachRoot(element: HTMLElement | null): void {
+    this.rootEl = element;
+  }
+
+  getStore(): OgColumnStateStore {
+    return this.params.store;
+  }
+
+  getPopupParent(): HTMLElement | undefined {
+    return this.params.readOptions().popupParent;
+  }
+
+  // Chooser centering container: an explicit popupParent, else the rendered
+  // grid surface inside the display:contents root wrapper, else body.
+  getPositionParent = (): HTMLElement => {
+    const explicit = this.params.readOptions().popupParent;
+    if (explicit) return explicit;
+    const grid = this.rootEl?.querySelector<HTMLElement>('.og-grid');
+    return grid ?? this.rootEl ?? document.body;
+  };
+
+  showMenu(key: unknown): void {
+    const id = this.params.seeder.resolveKey(key);
+    if (!id || !this.params.store.has(id)) return;
+    // Hidden columns have no header cell and cannot be opened by API.
+    if (this.params.store.getHidden().has(id)) return;
+    // Group placeholders with the same attribute are not the focusable leaf header.
+    const header = this.rootEl?.querySelector(
+      `${headerSelector(id)}[role="columnheader"]`,
+    ) as HTMLElement | null;
+    if (!header) return;
+    // Programmatic menu opens report the header button without a DOM event.
+    const menuButton = header.querySelector<HTMLElement>('.og-header-menu-button');
+    this.openMenu(id, header, header, undefined, menuButton);
+  }
+
+  hideMenu(): void {
+    if (this.openKind !== 'menu') return;
+    this.dismissPopup();
+  }
+
+  hideChooser(): void {
+    if (this.openKind !== 'chooser') return;
+    this.dismissPopup();
+  }
+
+  // UI gestures close through here so openKind, scroll lock and events stay consistent.
+  dismissPopup = (): void => {
+    if (!this.openKind) return;
+    const kind = this.openKind;
+    this.popup.close();
+    this.openKind = null;
+    this.stopChooserSync?.(); this.stopChooserSync = null;
+    this.teardownScrollLock();
+    this.emitVisible(false, kind);
+  };
+
+  // An outside pointerdown dismisses the menu only inside a managed surface
+  // (the grid root or the popup parent); clicks on unrelated document areas
+  // leave the menu open, matching the 37.0.0 popup service.
+  getCloseSurfaces(): HTMLElement[] {
+    const surfaces: HTMLElement[] = [];
+    if (this.rootEl) surfaces.push(this.rootEl);
+    surfaces.push(this.params.readOptions().popupParent ?? document.body);
+    return surfaces;
+  }
+
+  showChooser(apiParams?: unknown, launcherId?: string): void {
+    const { store, seeder, readDefs } = this.params;
+    // Chooser visible:true precedes the replaced menu's visible:false.
+    const hadMenuOpen = this.openKind === 'menu';
+    const activeRequest = this.popup.getRequest();
+    const body = typeof document === 'undefined' ? null : document.body;
+    // Repeated choosers must not capture their own search input as restore target.
+    const restoreTarget = resolvePopupRestoreTarget(activeRequest);
+    const handoffAnchor = hadMenuOpen && activeRequest?.kind === 'menu'
+      ? (activeRequest.eventSource === undefined
+        ? activeRequest.anchor
+        : activeRequest.eventSource)
+      : undefined;
+    const tree = seeder.toChooserTree(readDefs());
+    const launcherSeed = launcherId ? store.getSeed(launcherId) : undefined;
+    const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
+    const expanded = chooserParams.contractColumnSelection === true
+      ? new Set<string>()
+      : new Set(allGroupIds(tree));
+    const chooser = new ChooserTreeState(tree, expanded, chooserParams.contractColumnSelection === true);
+    const column = launcherId ? store.getRef(launcherId) : null;
+    let chooserMounted = false;
+    let handoffPending = hadMenuOpen;
+    const request: OgChooserRequest = {
+      kind: 'chooser',
+      ...(restoreTarget ? { restoreTarget } : {}),
+      tree,
+      hidden: new Set(store.getHidden()),
+      expanded,
+      params: chooserParams,
+      onToggleLeaf: (id, visible) => {
+        store.setColumnsVisible([id], visible, 'chooser');
+      },
+      onToggleGroup: (groupId, search) => {
+        const next = toggleGroupVisibility(chooser.tree, store.getHidden(), groupId, search);
+        chooser.applyHidden(store, next);
+      },
+      onToggleAll: search => {
+        const next = toggleAllVisibility(chooser.tree, store.getHidden(), search);
+        chooser.applyHidden(store, next);
+      },
+      onExpansionChange: next => {
+        chooser.expanded = next;
+        this.popup.updateChooser({ expanded: next });
+      },
+      onPopupMount: element => {
+        if (chooserMounted) return;
+        chooserMounted = true;
+        this.popupMountDepth += 1;
+        try {
+          this.params.postProcess?.({
+            kind: 'chooser',
+            column,
+            element,
+            // A menu-launched chooser keeps the menu button as its source; a
+            // direct API chooser falls back to the body, matching the host.
+            eventSource: handoffAnchor === undefined ? body : handoffAnchor,
+          });
+          if (this.popup.getRequest() === request) this.emitVisible(true, 'chooser', column);
+          if (handoffPending) {
+            handoffPending = false;
+            this.emitVisible(false, 'menu');
+          }
+        } finally {
+          this.popupMountDepth -= 1;
+        }
+      },
+    };
+    if (this.openKind === 'chooser') this.emitVisible(false, 'chooser');
+    this.openKind = 'chooser';
+    this.stopChooserSync?.(); this.stopChooserSync = null;
+    this.stopChooserSync = store.subscribe(() => {
+      if (this.openKind !== 'chooser') return;
+      const treeChanged = chooser.sync(seeder.toChooserTree(readDefs()));
+      this.popup.updateChooser({
+        hidden: new Set(store.getHidden()),
+        ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),
+      });
+    });
+    this.setupScrollLock();
+    this.commitPopup(request);
+  }
+
+  measure(ids: readonly string[], skipHeader: boolean): Record<string, number> | undefined {
+    if (!this.rootEl) return undefined;
+    return measureColumnWidths({
+      root: this.rootEl,
+      ids,
+      getSeed: id => this.params.store.getSeed(id),
+      padding: this.params.readOptions().autoSizePadding,
+      skipHeader,
+    });
+  }
+
+  private openMenu(
+    id: string,
+    anchor: HTMLElement,
+    restoreTarget: HTMLElement,
+    event?: unknown,
+    eventSource?: HTMLElement | null,
+  ): void {
+    const { store, menuDialect, readOptions } = this.params;
+    const column = store.getRef(id);
+    if (!column) return;
+    const request = buildMenuRequest(id, anchor, restoreTarget, {
+      store,
+      dialect: menuDialect,
+      skipHeaderOnAutoSize: readOptions().skipHeaderOnAutoSize,
+      openChooser: launcherId => this.showChooser(undefined, launcherId),
+    });
+    if (!request) return;
+    const mouseEvent = toNativeMouseEvent(event);
+    const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
+    request.eventSource = popupEventSource;
+    // Fires after the menu DOM is connected: the contextmenu path carries the
+    // native pointer event and no event source; button/API opens carry the
+    // header menu button instead, matching the host envelope.
+    let menuMounted = false;
+    request.onPopupMount = element => {
+      if (menuMounted) return;
+      menuMounted = true;
+      this.popupMountDepth += 1;
+      try {
+        this.params.postProcess?.({
+          kind: 'menu',
+          column,
+          element,
+          eventSource: popupEventSource,
+          ...(mouseEvent ? { mouseEvent } : {}),
+        });
+        // postProcessPopup may have hidden or replaced this request; a stale
+        // mount must not announce visible:true after its visible:false.
+        if (this.popup.getRequest() === request) this.emitVisible(true, 'menu', column);
+      } finally {
+        this.popupMountDepth -= 1;
+      }
+    };
+    if (this.openKind === 'chooser') this.emitVisible(false, 'chooser');
+    this.stopChooserSync?.(); this.stopChooserSync = null;
+    this.openKind = 'menu';
+    this.setupScrollLock();
+    this.commitPopup(request);
+  }
+
+  private commitPopup(request: OgPopupRequest): void {
+    // Calling flushSync from inside another popup's layout-effect mount is a
+    // React lifecycle violation. The nested controller update is picked up by
+    // the current commit; only top-level API opens need a synchronous flush.
+    if (this.popupMountDepth > 0) this.popup.open(request);
+    else flushSync(() => this.popup.open(request));
+  }
+
+  private emitVisible(visible: boolean, key: PopupKind, column: OgColumnRef | null = null): void {
+    const active = this.announced.get(key);
+    if (visible) this.announced.set(key, column);
+    else if (this.announced.delete(key)) column = active ?? null;
+    else return;
+    this.params.sink.emit('menu-visible', { visible, switchingTab: false, key, column });
+  }
+
+  private setupScrollLock(): void {
+    if (!this.params.readOptions().scrollLockWhenOpen || !this.rootEl) return;
+    this.rootEl.addEventListener('wheel', this.blockScroll, { passive: false });
+  }
+
+  private teardownScrollLock(): void {
+    this.rootEl?.removeEventListener('wheel', this.blockScroll);
+  }
+
+  private blockScroll = (event: WheelEvent): void => {
+    event.preventDefault();
+  };
+}

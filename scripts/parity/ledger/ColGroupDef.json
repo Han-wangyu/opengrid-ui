@@ -86,7 +86,7 @@
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
+      "reason": "Column group headers render no per-column menu in the new v37 menu; no runtime consumer exists for group-level menu item lists per docs/parity/column-menu-notes.md section 2",
       "mappedTo": null
     },
     {
@@ -97,7 +97,7 @@
       "agModule": "`ColumnMenuModule` / `ColumnsToolPanelModule`",
       "deprecated": false,
       "source": "/src/entities/colDef.d.ts",
-      "reason": "upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
+      "reason": "Column group headers render no per-column menu in the new v37 menu; no runtime consumer exists for group-level menu item lists per docs/parity/column-menu-notes.md section 2",
       "mappedTo": null
     },
     {

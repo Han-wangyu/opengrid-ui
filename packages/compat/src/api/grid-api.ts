@@ -1,54 +1,20 @@
 import { DeferredEventBus, type BatchStartTarget, type GridHandle } from '@opengrid-ui/core';
+import type { ColumnMenuHarness } from '@opengrid-ui/compat/column-menu';
 import { emitApiDiagnostic } from '../diagnostics';
 import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
-import type { FindEngine } from '../find/find-engine';
 import type {
   CompatFindCellParams,
   CompatFindCellValueParams,
 } from '../find/find-types';
 import { KNOWN_API_METHODS } from '../manifest';
 import type { CompatGridApi, CompatRow, EmitGridEvent } from '../types';
+import type { ApiContext } from './api-context';
 
-export interface FindApiBridge {
-  engine(): FindEngine<CompatRow> | null;
-  setGridOption(name: unknown, value: unknown): void;
-  updateGridOptions(options: unknown): void;
-  getGridOption(name: unknown): unknown;
-}
-
-export interface BatchApiBridge {
-  start(): void;
-  commit(): void;
-  cancel(): void;
-  isActive(): boolean;
-}
-
-export interface RowEditApiBridge {
-  enabled(): boolean;
-  start(target: BatchStartTarget): boolean;
-  stop(cancel?: boolean): void;
-  isActive(): boolean;
-}
-
-export interface ApiContext {
-  readonly gridId: string;
-  getHandle(): GridHandle<Record<string, unknown>> | null;
-  destroy(): void;
-  isDestroyed(): boolean;
-  readonly registerEmitter?: (emit: EmitGridEvent) => void;
-  // Receives the bus's option-channel enqueue: the resolver runs at flush time
-  // against the live option map, so replacing or clearing an onXxx handler
-  // before the timer fires changes what actually runs, and a destroy before
-  // the timer drops the entry while already-queued api listeners still drain.
-  readonly registerOptionEmitter?: (
-    enqueue: (resolve: () => unknown, payload: unknown) => void,
-  ) => void;
-  readonly registerTeardown?: (fn: () => void) => void;
-  readonly find?: FindApiBridge;
-  readonly batch?: BatchApiBridge;
-  readonly rowEdit?: RowEditApiBridge;
-}
+export type {
+  ApiContext,
+  FindApiBridge,
+} from './api-context';
 
 function asFindCellParams(value: unknown): CompatFindCellParams {
   if (!isRecord(value) || !('node' in value) || !('column' in value)) {
@@ -147,6 +113,7 @@ const SYNC_EVENT_TYPES = new Set([
 function createActiveApi(
   context: ApiContext,
   self: () => CompatGridApi,
+  menu?: ColumnMenuHarness,
 ): Record<string, (...args: unknown[]) => unknown> {
   // The generic macrotask queue ships from core; the v37 lifecycle event set
   // and the dialect error label stay in this facade.
@@ -234,13 +201,17 @@ function createActiveApi(
       if (context.rowEdit?.enabled()) context.rowEdit.stop(cancel === true);
       else context.getHandle()?.batch?.stopEditing(cancel === true);
     },
+    ...menu?.apiMethods(bus),
   } satisfies Record<string, (...args: unknown[]) => unknown>);
   return active;
 }
 
-export function createGridApi(context: ApiContext): CompatGridApi {
+export function createGridApi(
+  context: ApiContext,
+  menu?: ColumnMenuHarness,
+): CompatGridApi {
   let self!: CompatGridApi;
-  const active = createActiveApi(context, () => self);
+  const active = createActiveApi(context, () => self, menu);
   self = new Proxy({} as CompatGridApi, {
     get(target, prop) {
       if (typeof prop === 'symbol') return undefined;

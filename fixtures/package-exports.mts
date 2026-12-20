@@ -2,6 +2,10 @@ import { ProGrid as AntdGrid, fromAntdColumns } from '@opengrid-ui/antd';
 import { ProGrid as ArcoGrid, fromArcoColumns } from '@opengrid-ui/arco';
 import { createGrid, defineOptions } from '@opengrid-ui/compat';
 import { createGrid as createGridLegacy } from '@opengrid-ui/compat/react17';
+import { createColumnMenuHarness, compatColumnSeeder } from '@opengrid-ui/compat/column-menu';
+import type { CompatColumnMenu } from '@opengrid-ui/compat/column-menu';
+import { mountClientGrid, mountLegacyGrid } from '@opengrid-ui/compat/react-host';
+import type { MountResult } from '@opengrid-ui/compat/react-host';
 import { Grid, patchCommit } from '@opengrid-ui/core';
 import type { ComputeEngine, Dataset } from '@opengrid-ui/core';
 import { createColumnEngine } from '@opengrid-ui/core/engine';
@@ -43,10 +47,13 @@ export async function checkPublishedImports(bytes: ArrayBuffer) {
     antd: fromAntdColumns<Invoice>([{ title: 'Total', dataIndex: 'total' }]),
     arco: fromArcoColumns<Invoice>([{ title: 'Total', dataIndex: 'total' }]),
   };
+  const mountResult: MountResult = null;
+  const menuDialect: CompatColumnMenu | null = null;
   return {
     core: { Grid: Grid<Invoice>, engine, commit, summary, startComputeWorker },
     pro: { ProGrid: ProGrid<Invoice>, options },
     compat: { createGrid, createGridLegacy, compatOptions: defineOptions({ rowData: rows }) },
+    subpaths: { mountClientGrid, mountLegacyGrid, createColumnMenuHarness, compatColumnSeeder, mountResult, menuDialect },
     adapters: { AntdGrid: AntdGrid<Invoice>, ArcoGrid: ArcoGrid<Invoice>, migration },
     worksheet: { createFormulaSheet, readCSV, writeWorkbook },
     analytics: { report, PivotSidebar, Sparkline, chartMenuItem },

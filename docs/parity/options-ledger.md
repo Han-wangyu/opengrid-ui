@@ -8,15 +8,18 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded coverage 4.48%.
+Total 491 — active 30, mapped-pending 461, excluded 0; active-or-excluded coverage 6.11%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `columnDefs` | active | M6 | — | GridProps.columns via toGridColumns (@opengrid-ui/compat) | — |
 | `context` | active | M6 | — | passthrough into compat callback params (getRowId/getRowHeight contexts) | — |
+| `defaultColDef` | active | M7 | — | resolveEffectiveColumnDefs in options/effective-defs.ts (@opengrid-ui/compat) | — |
 | `editType` | active | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | editType 'fullRow' branch in options/normalize.ts attaches the RowEditConfig from row-edit/row-edit-options.ts onto the core RowEditSession; 'single' keeps single-cell editing (packages/compat/src/row-edit/; packages/core/src/react/row-editing.tsx) | — |
 | `findOptions` | active | M7 | FindModule | FindEngine FindOptions: caseSensitive live; currentPageOnly/searchDetail accepted as no-ops until M9 (packages/compat/src/find/find-engine.ts) | — |
 | `findSearchValue` | active | M7 | FindModule | FindEngine provided search value; seeded in FindController and reactive via setGridOption (packages/compat/src/find/find-controller.ts) | — |
+| `getColumnMenuItems` | active | M7 | ColumnMenuModule + ColumnsToolPanelModule | createMenuDialect.resolveRawItems second-precedence callback receiving wrapped column, colDef, defaultItems and context (packages/compat/src/column-menu/column-menu-dialect.ts) | — |
+| `getMainMenuItems` | active | M7 | ColumnMenuModule | createMenuDialect.resolveRawItems final fallback before built-in tokens in the per-column columnMenuItems -> getColumnMenuItems -> def.mainMenuItems -> getMainMenuItems chain (packages/compat/src/column-menu/column-menu-dialect.ts) | — |
 | `getRowHeight` | active | M6 | — | GridProps.getRowHeight with params wrapper | — |
 | `getRowId` | active | M6 | — | GridProps.getRowId with IGetRowIdParams wrapper | — |
 | `gridOptions` | active | M6 | — | createGrid(element, options) signature (@opengrid-ui/compat) | — |
@@ -25,15 +28,20 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `onCellEditingStarted` | active | M7 | — | RowEditController option-event token onCellEditingStarted fired once per editable column alongside the cellEditingStarted grid events (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onCellEditingStopped` | active | M7 | — | RowEditController option-event token onCellEditingStopped fired once per editable column alongside the cellEditingStopped grid events, including missing-field key omission (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onCellValueChanged` | active | M7 | — | RowEditController option-event token onCellValueChanged fired per changed field-backed column on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onColumnMenuVisibleChanged` | active | M7 | — | Column event sink re-emits menu-visible payloads on the onXxx option channel as columnMenuVisibleChanged alongside the api event bus (packages/compat/src/column-menu/column-event-sink.ts) | — |
 | `onFindChanged` | active | M7 | — | FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts) | — |
 | `onRowEditingStarted` | active | M7 | — | RowEditController option-event token onRowEditingStarted fired alongside the rowEditingStarted grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onRowEditingStopped` | active | M7 | — | RowEditController option-event token onRowEditingStopped fired alongside the rowEditingStopped grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onRowValueChanged` | active | M7 | — | RowEditController option-event token onRowValueChanged fired once when any editor changed on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `pinnedBottomRowData` | active | M6 | PinnedRowModule | GridProps.pinnedBottomRows | — |
 | `pinnedTopRowData` | active | M6 | PinnedRowModule | GridProps.pinnedTopRows | — |
+| `popupParent` | active | M7 | — | readPopupOptions passes popupParent through only when it is an HTMLElement instance; non-element values are ignored (packages/compat/src/column-menu/column-menu-dialect.ts; popup mount in packages/core/src/column-menu/popup-controller.ts) | — |
+| `postProcessPopup` | active | M7 | — | createPostProcess invokes the callback for every popup request with type columnMenu or columnChooser, the wrapped column, event, api and context (packages/compat/src/column-menu/column-menu-dialect.ts; packages/core/src/column-menu/menu-feature.ts) | — |
 | `rowData` | active | M6 | ClientSideRowModelModule | GridProps.rows (@opengrid-ui/core) | — |
 | `rowHeight` | active | M6 | — | GridProps.rowHeight | — |
 | `rowNumbers` | active | M7 | RowNumbersModule | Synthetic left-pinned row-numbers GridColumn built by createRowNumberColumn (packages/core/src/react/row-number.ts); option translation and valueGetter/valueFormatter adapters in packages/compat/src/row-numbers/row-numbers.ts, injected in normalizeOptions | — |
+| `suppressMenuHide` | active | M7 | — | readPopupOptions maps it to buttonAlwaysVisible on the popup config, keeping the header menu button visible without hover (packages/compat/src/column-menu/column-menu-dialect.ts; consumed in packages/core/src/column-menu/menu-feature.ts and packages/core/src/react/header.tsx) | — |
+| `suppressScrollWhenPopupsAreOpen` | active | M7 | — | readPopupOptions maps it to scrollLockWhenOpen; the menu feature locks grid scrolling while a popup is open (packages/compat/src/column-menu/column-menu-dialect.ts; packages/core/src/column-menu/menu-feature.ts) | — |
 | `accentedSort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `activeOverlay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `activeOverlayParams` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -78,7 +86,7 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `colResizeDefault` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnHeaderEdit` | mapped-pending | M10 | ColumnHeaderEditModule | — | upstream module ColumnHeaderEditModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `columnHoverHighlight` | mapped-pending | M7 | ColumnHoverModule | — | upstream module ColumnHoverModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `columnMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
+| `columnMenu` | mapped-pending | M7 | — | — | Legacy/new menu mode switch; no runtime reader consumes it and the legacy tabbed menu framework is a documented non-goal (docs/parity/column-menu-notes.md section 7), so it intentionally keeps its dev diagnostic instead of being silenced through activation |
 | `columnTypes` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `components` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `contentVisibilityAutoDelay` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -90,7 +98,6 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `datasource` | mapped-pending | M9 | InfiniteRowModelModule | — | upstream module InfiniteRowModelModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `debounceVerticalScrollbar` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `debug` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
-| `defaultColDef` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `defaultColGroupDef` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `defaultCsvExportParams` | mapped-pending | M6 | CsvExportModule | — | upstream module CsvExportModule; compat facade mapping scheduled for M6 per MILESTONES.yaml |
 | `defaultExcelExportParams` | mapped-pending | M10 | ExcelExportModule | — | upstream module ExcelExportModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
@@ -142,14 +149,12 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `getChartToolbarItems` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `getChildCount` | mapped-pending | M9 | ServerSideRowModelModule | — | upstream module ServerSideRowModelModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `getColumnDropZoneMenuItems` | mapped-pending | M7 | RowGroupingPanelModule + ColumnsToolPanelModule | — | upstream module RowGroupingPanelModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `getColumnMenuItems` | mapped-pending | M7 | ColumnMenuModule + ColumnsToolPanelModule | — | upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getContextMenuItems` | mapped-pending | M7 | ContextMenuModule | — | upstream module ContextMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getDataPath` | mapped-pending | M9 | TreeDataModule | — | upstream module TreeDataModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `getDocument` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `getFullRowEditValidationErrors` | mapped-pending | M7 | TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule | — | upstream module TextEditorModule + LargeTextEditorModule + NumberEditorModule + DateEditorModule + CheckboxEditorModule + CustomEditorModule + SelectEditorModule + RichSelectModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getGroupRowAgg` | mapped-pending | M8 | RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule | — | upstream module RowGroupingModule + PivotModule + TreeDataModule + ServerSideRowModelModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `getLocaleText` | mapped-pending | M7 | LocaleModule | — | upstream module LocaleModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `getMainMenuItems` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getRowClass` | mapped-pending | M7 | RowStyleModule | — | upstream module RowStyleModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getRowStyle` | mapped-pending | M7 | RowStyleModule | — | upstream module RowStyleModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `getServerSideGroupKey` | mapped-pending | M9 | ServerSideRowModelModule | — | upstream module ServerSideRowModelModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
@@ -257,7 +262,6 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `onColumnHeaderMouseLeave` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnHeaderMouseOver` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnHeaderNameChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onColumnMenuVisibleChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnMoved` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnPinned` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnPivotChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -352,8 +356,6 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `pivotPanelSuppressSort` | mapped-pending | M7 | RowGroupingPanelModule | — | upstream module RowGroupingPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `pivotRowTotals` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `pivotSuppressAutoColumn` | mapped-pending | M8 | PivotModule | — | upstream module PivotModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
-| `popupParent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `postProcessPopup` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `postSortRows` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `preventDefaultOnContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `processAutoGeneratedColumnDefs` | mapped-pending | M7 | AutoGenerateColumnsModule | — | upstream module AutoGenerateColumnsModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -444,7 +446,6 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `suppressMaintainUnsortedOrder` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressMakeColumnVisibleAfterUnGroup` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `suppressMaxRenderedRowRestriction` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `suppressMenuHide` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressMiddleClickScrolls` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressModelUpdateAfterUpdateTransaction` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressMovableColumns` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -465,7 +466,6 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 | `suppressRowTransform` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressRowVirtualisation` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressScrollOnNewData` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `suppressScrollWhenPopupsAreOpen` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressServerSideFullWidthLoadingRow` | mapped-pending | M9 | ServerSideRowModelModule | — | upstream module ServerSideRowModelModule; compat facade mapping scheduled for M9 per MILESTONES.yaml |
 | `suppressSetFilterByDefault` | mapped-pending | M8 | TextFilterModule + NumberFilterModule + DateFilterModule + MultiFilterModule + CustomFilterModule | — | upstream module TextFilterModule + NumberFilterModule + DateFilterModule + MultiFilterModule + CustomFilterModule; compat facade mapping scheduled for M8 per MILESTONES.yaml |
 | `suppressStartEditOnTab` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -506,18 +506,22 @@ Total 491 — active 22, mapped-pending 469, excluded 0; active-or-excluded cove
 
 ## ColDef
 
-Total 163 — active 10, mapped-pending 153, excluded 0; active-or-excluded coverage 6.13%.
+Total 163 — active 14, mapped-pending 149, excluded 0; active-or-excluded coverage 8.59%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
 | `colId` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `columnChooserParams` | active | M7 | ColumnMenuModule | compatColumnSeeder copies columnChooserParams into the leaf seed chooserParams consumed by the chooser popup contract (packages/compat/src/column-menu/column-seeder.ts; packages/core/src/column-menu/column-seed.ts) | — |
+| `columnMenuItems` | active | M7 | ColumnMenuModule + ColumnsToolPanelModule | Retained on the leaf seed and used by createMenuDialect.resolveRawItems as the highest-precedence per-column token list (packages/compat/src/column-menu/column-seeder.ts; packages/compat/src/column-menu/column-menu-dialect.ts) | — |
 | `field` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `getFindText` | active | M7 | FindModule | FindColumnModel.getText in buildFindModel, v37 GetFindTextParams param shape, null excludes the cell (packages/compat/src/find/find-model.ts) | — |
 | `headerName` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `mainMenuItems` | active | M7 | ColumnMenuModule | Retained on the leaf seed and used by createMenuDialect.resolveRawItems as the third-precedence per-column token list (packages/compat/src/column-menu/column-seeder.ts; packages/compat/src/column-menu/column-menu-dialect.ts) | — |
 | `maxWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `minWidth` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `pinned` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `sortable` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
+| `suppressHeaderMenuButton` | active | M7 | — | compatColumnSeeder maps it to menuButtonSuppressed on the leaf seed; OgColumnMenuFeature buttonState hides the header button (packages/compat/src/column-menu/column-seeder.ts; packages/core/src/column-menu/menu-feature.ts) | — |
 | `valueGetter` | active | M7 | — | GridColumn.value accessor wrapping the v37 ValueGetterParams shape in toGridColumn valueAccessor (packages/compat/src/options/columns.ts); batch baseline resolution in packages/compat/src/batch/batch-options.ts | — |
 | `width` | active | M6 | — | CompatColDef translation in @opengrid-ui/compat options/columns.ts | — |
 | `accentedSort` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -546,9 +550,7 @@ Total 163 — active 10, mapped-pending 153, excluded 0; active-or-excluded cove
 | `chartDataType` | mapped-pending | M10 | IntegratedChartsModule | — | upstream module IntegratedChartsModule; compat facade mapping scheduled for M10 per MILESTONES.yaml |
 | `checkboxSelection` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `colSpan` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `columnChooserParams` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `columnGroupShow` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `columnMenuItems` | mapped-pending | M7 | ColumnMenuModule + ColumnsToolPanelModule | — | upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `comparator` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `context` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `contextMenuItems` | mapped-pending | M7 | ContextMenuModule | — | upstream module ContextMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
@@ -610,8 +612,7 @@ Total 163 — active 10, mapped-pending 153, excluded 0; active-or-excluded cove
 | `lockPinned` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `lockPosition` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `lockVisible` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `mainMenuItems` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
-| `menuTabs` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
+| `menuTabs` | mapped-pending | M7 | — | — | Legacy tabbed menu only (columnMenu: "legacy"); the new v37 menu has no tabs, so menuTabs stays out of scope per docs/parity/column-menu-notes.md section 7 |
 | `onCellClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onCellDoubleClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -648,7 +649,6 @@ Total 163 — active 10, mapped-pending 153, excluded 0; active-or-excluded cove
 | `suppressHeaderContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressHeaderFilterButton` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressHeaderKeyboardEvent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `suppressHeaderMenuButton` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressKeyboardEvent` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressMovable` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `suppressNavigable` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -685,7 +685,7 @@ Total 29 — active 2, mapped-pending 27, excluded 0; active-or-excluded coverag
 | `autoHeaderHeight` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `cellAriaRole` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `columnGroupShow` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `columnMenuItems` | mapped-pending | M7 | ColumnMenuModule + ColumnsToolPanelModule | — | upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `columnMenuItems` | mapped-pending | M7 | ColumnMenuModule + ColumnsToolPanelModule | — | Column group headers render no per-column menu in the new v37 menu; no runtime consumer exists for group-level menu item lists per docs/parity/column-menu-notes.md section 2 |
 | `context` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `groupId` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `headerClass` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
@@ -696,7 +696,7 @@ Total 29 — active 2, mapped-pending 27, excluded 0; active-or-excluded coverag
 | `headerTooltip` | mapped-pending | M7 | TooltipModule | — | upstream module TooltipModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
 | `headerTooltipValueGetter` | mapped-pending | M7 | TooltipModule | — | upstream module TooltipModule; compat facade mapping scheduled for M7 per MILESTONES.yaml; deprecated upstream |
 | `headerValueGetter` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `mainMenuItems` | mapped-pending | M7 | ColumnMenuModule | — | upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml |
+| `mainMenuItems` | mapped-pending | M7 | ColumnMenuModule | — | Column group headers render no per-column menu in the new v37 menu; no runtime consumer exists for group-level menu item lists per docs/parity/column-menu-notes.md section 2 |
 | `marryChildren` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `openByDefault` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `pivotKeys` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

@@ -47,3 +47,34 @@ export {
 } from './engine/find-cell-query';
 export type { FindCellParams, FindCellValueParams } from './engine/find-cell-query';
 export { FindModelState } from './engine/find-model-state';
+export {
+  applyMovePreference,
+  buildDefaultTokens,
+  neighborMove,
+  resolveOgColumnMenu,
+  OG_DEFAULT_MENU_LABELS,
+} from './engine/column-menu';
+export type {
+  OgColumnMenuState,
+  OgColumnMenuToken,
+  OgMenuItemDef,
+  OgMenuItemInput,
+  OgMenuItemRole,
+  OgResolvedMenuItem,
+} from './engine/column-menu';
+export {
+  allGroupIds,
+  buildOgChooserRows,
+  collectLeafIds,
+  toggleAllVisibility,
+  toggleExpansion,
+  toggleGroupVisibility,
+  toggleLeafVisibility,
+  triState,
+} from './engine/column-chooser';
+export type {
+  OgChooserNode,
+  OgChooserRow,
+  OgChooserState,
+  OgChooserTriState,
+} from './engine/column-chooser';

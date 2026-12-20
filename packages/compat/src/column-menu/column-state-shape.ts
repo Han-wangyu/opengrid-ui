@@ -1,0 +1,61 @@
+import {
+  isRecord,
+  type OgApplyStateRequest,
+  type OgStateEntry,
+} from '@opengrid-ui/core/column-menu';
+
+// v37 getColumnState entry shape. The neutral store uses id/hidden; the host
+// contract uses colId/hide, so translation lives entirely at this boundary.
+export interface CompatColumnStateEntry {
+  colId: string;
+  width?: number;
+  hide: boolean;
+  pinned?: boolean | 'left' | 'right' | null;
+  sort: 'asc' | 'desc' | null;
+  sortIndex: number | null;
+}
+
+export function toCompatState(entries: readonly OgStateEntry[]): CompatColumnStateEntry[] {
+  return entries.map((entry) => {
+    const out: CompatColumnStateEntry = {
+      colId: entry.id,
+      pinned: entry.pin ?? null,
+      hide: entry.hidden === true,
+      sort: entry.sort ?? null,
+      sortIndex: entry.sortIndex ?? null,
+    };
+    if (entry.width !== undefined) out.width = entry.width;
+    return out;
+  });
+}
+
+function readStateFields(entry: Record<string, unknown>): Omit<OgStateEntry, 'id'> {
+  const out: Omit<OgStateEntry, 'id'> = {};
+  if (typeof entry.width === 'number') out.width = entry.width;
+  if (entry.hide !== undefined) out.hidden = entry.hide === true;
+  const pin = entry.pinned;
+  if (pin === true) out.pin = 'left';
+  else if (pin === false || pin === null) out.pin = null;
+  else if (pin === 'left' || pin === 'right') out.pin = pin;
+  if (entry.sort === 'asc' || entry.sort === 'desc' || entry.sort === null) {
+    out.sort = entry.sort;
+  }
+  if (typeof entry.sortIndex === 'number' || entry.sortIndex === null) {
+    out.sortIndex = entry.sortIndex;
+  }
+  return out;
+}
+
+export function toApplyRequest(value: unknown): OgApplyStateRequest {
+  if (!isRecord(value)) return {};
+  const state = Array.isArray(value.state) ? value.state : undefined;
+  if (!state && !isRecord(value.defaultState)) return {};
+  const entries: OgStateEntry[] = (state ?? []).map((raw) => {
+    const entry = isRecord(raw) ? raw : {};
+    return { id: String(entry.colId), ...readStateFields(entry) };
+  });
+  const request: OgApplyStateRequest = { entries };
+  if (isRecord(value.defaultState)) request.defaultState = readStateFields(value.defaultState);
+  if (value.applyOrder === true) request.applyOrder = true;
+  return request;
+}

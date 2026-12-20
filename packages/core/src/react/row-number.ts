@@ -4,7 +4,6 @@ import type { GridColumn } from './types';
 export const ROW_NUMBER_COLUMN_ID = 'og-Grid-RowNumbersColumn';
 export const DEFAULT_ROW_NUMBER_WIDTH = 60;
 const ROW_NUMBER_HEADER_LABEL = 'Row Number';
-const TANSTACK_DEFAULT_MAX_SIZE = 960;
 const TEXT_BASE_PX = 35.75;
 const DIGIT_ADVANCE_PX = 8.75;
 const BRACKET_ADVANCE_PX = 5.75;
@@ -68,12 +67,6 @@ export function createRowNumberColumn<T>(config: RowNumberColumnConfig<T> = {}):
     { minWidth, width: config.width, maxWidth: config.maxWidth },
     config.fitText,
   );
-  // The table-wide TanStack default maxSize (960) would silently clamp wider
-  // fitted widths and cap SizeHandle drags; v37's default column maxWidth is
-  // MAX_SAFE_INTEGER, so mirror it whenever the 960 default could bind.
-  const maxWidth = config.maxWidth !== undefined
-    ? config.maxWidth
-    : width > TANSTACK_DEFAULT_MAX_SIZE || resizable ? Number.MAX_SAFE_INTEGER : undefined;
   return {
     id: ROW_NUMBER_COLUMN_ID,
     header: config.header ?? '',
@@ -83,7 +76,7 @@ export function createRowNumberColumn<T>(config: RowNumberColumnConfig<T> = {}):
     reorderable: false,
     width,
     minWidth,
-    ...(maxWidth !== undefined && { maxWidth }),
+    ...(config.maxWidth !== undefined && { maxWidth: config.maxWidth }),
     cellClass: config.cellClass ?? 'og-row-number-cell',
     headerClass: config.headerClass ?? 'og-row-number-header',
     cellRole: 'rowheader',

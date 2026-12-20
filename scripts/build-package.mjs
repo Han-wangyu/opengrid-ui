@@ -54,7 +54,7 @@ await writeEsmDeclarations('dist');
 const entries = ['src/index.ts'];
 const alias = {};
 if (manifest.name === '@opengrid-ui/core') {
-  entries.push('src/worker.ts', 'src/engine.ts', 'src/worker/host.ts');
+  entries.push('src/worker.ts', 'src/engine.ts', 'src/worker/host.ts', 'src/column-menu/index.ts');
   await cp('src/styles/grid.css', 'dist/styles.css');
 }
 if (manifest.name === '@opengrid-ui/pro') {
@@ -62,7 +62,8 @@ if (manifest.name === '@opengrid-ui/pro') {
   await cp('src/styles/pro.css', 'dist/styles.css');
 }
 if (manifest.name === '@opengrid-ui/plugin-pivot' || manifest.name === '@opengrid-ui/engine-wasm') entries.push('src/worker.ts');
-if (manifest.name === '@opengrid-ui/compat') entries.push('src/react17/index.ts');
+if (manifest.name === '@opengrid-ui/compat')
+  entries.push('src/react17/index.ts', 'src/column-menu/index.ts', 'src/react-host/index.ts');
 if (manifest.name === '@opengrid-ui/plugin-pivot') {
   alias['@opengrid-ui/engine-wasm'] = resolve('../engine-wasm/dist/index.js');
   await cp('../engine-wasm/dist/opengrid.wasm', 'dist/opengrid.wasm');
@@ -74,12 +75,32 @@ if (manifest.name === '@opengrid-ui/engine-wasm') {
   if (rust.status !== 0) process.exit(rust.status ?? 1);
   await cp('rust/target/wasm32-unknown-unknown/release/opengrid_wasm.wasm', 'dist/opengrid.wasm');
 }
+// Package self-references (e.g. @opengrid-ui/compat/column-menu) must stay
+// external even though tsconfig paths map the same specifier to source for
+// tsc/vitest: the onResolve shortcut runs before tsconfig path resolution.
+function selfSubpathExternal(packageName) {
+  const escaped = packageName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return {
+    name: 'self-subpath-external',
+    setup(build) {
+      build.onResolve({ filter: new RegExp(`^${escaped}/`) }, args => ({
+        path: args.path,
+        external: true,
+      }));
+    },
+  };
+}
+
+const plugins = manifest.name === '@opengrid-ui/compat'
+  ? [selfSubpathExternal(manifest.name)]
+  : [];
 await build({
   entryPoints: entries,
   outdir: 'dist',
   bundle: true,
   packages: 'external',
   alias,
+  plugins,
   format: 'esm',
   target: 'es2020',
   sourcemap: true,

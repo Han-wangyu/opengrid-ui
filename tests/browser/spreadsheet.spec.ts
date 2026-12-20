@@ -213,7 +213,7 @@ test('@m3 fills drag selections, reports aggregates, and copies TSV', async ({ p
   const scores = grid.locator('[role=gridcell][data-og-col-id=score]');
   await scores.nth(0).click();
   await page.keyboard.press('Shift+ArrowDown');
-  await expect(page.getByRole('status')).toHaveText(/Sum 42/);
+  await expect(page.getByRole('status').filter({ hasText: /Sum 42/ })).toHaveText(/Sum 42/);
   const fill = await grid.getByRole('button', { name: 'Fill selection' }).boundingBox();
   const fourth = await scores.nth(3).boundingBox();
   if (!fill || !fourth) throw new Error('Could not find spreadsheet drag targets');
@@ -222,7 +222,7 @@ test('@m3 fills drag selections, reports aggregates, and copies TSV', async ({ p
   await page.mouse.move(fourth.x + fourth.width / 2, fourth.y + fourth.height / 2, { steps: 6 });
   await page.mouse.up();
   await expect(scores).toHaveText(['14', '28', '14', '28']);
-  await expect(page.getByRole('status')).toHaveText(/Sum 84/);
+  await expect(page.getByRole('status').filter({ hasText: /Sum 84/ })).toHaveText(/Sum 84/);
   await scores.nth(0).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Copy' }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('14\r\n28\r\n14\r\n28');

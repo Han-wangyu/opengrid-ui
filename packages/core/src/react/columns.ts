@@ -2,6 +2,7 @@ import { createTable, getCoreRowModel } from '@tanstack/table-core';
 import type { ColumnDef, Table } from '@tanstack/table-core';
 import { useMemo } from 'react';
 import { createColumnOrder } from '../engine/column-order';
+import { DEFAULT_MAX_WIDTH } from '../engine/column-width';
 import { layoutColumns } from '../engine/geometry';
 import { indexHeaders } from '../engine/header-window';
 import type { GridColumn } from './types';
@@ -44,7 +45,7 @@ function buildTable<T>(definitions: Compiled<T>, sizing: Readonly<Record<string,
     onStateChange: () => {},
     renderFallbackValue: null,
     getCoreRowModel: getCoreRowModel(),
-    defaultColumn: { size: 160, minSize: 48, maxSize: 960 },
+    defaultColumn: { size: 160, minSize: 36, maxSize: DEFAULT_MAX_WIDTH },
   });
   table.setOptions(options => ({
     ...options,

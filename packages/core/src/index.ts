@@ -3,9 +3,10 @@ export * from './react/grid';
 export * from './react/use-store';
 export type {
   BatchEditConfig, BatchEditLocation, BatchEditorTarget, BatchStartTarget,
-  ColumnEditor, ColumnEditorValues,
+  ColumnEditor, ColumnEditorValues, ColumnWidthInteraction,
   ColumnReorderingOptions, GridBatchHandle, GridColumn, GridHandle, GridProps, GridRow,
-  GridRowSource, GridRowTree, GridTreeViewport, PinnedRowsBatch,
+  GridRowSource, GridRowTree, GridTreeViewport, HeaderMenuButtonState, HeaderMenuSeam,
+  PinnedRowsBatch,
   GridRowEditHandle, PinnedRowsRowEdit, RowEditCellRef, RowEditConfig,
   RowEditOpenTarget, RowEditStartTarget,
 } from './react/types';
@@ -24,4 +25,6 @@ export type { RecoveringEngine, RecoveringWorkerOptions } from './worker/recover
 export type { CellEditorContext, CellPasteContext, CellSelectionSnapshot, SheetLabels, SheetMenuContext, SheetMenuItem, SpreadsheetOptions } from './react/sheet-types';
 export { startComputeWorker } from './worker/host';
 export { FIND_STYLE_CSS } from './styles/find-style';
+export { OgHeaderMenuButton } from './react/header-menu-button';
+export type { OgHeaderMenuButtonProps } from './react/header-menu-button';
 export type { CellSpan } from './engine/cell-spans';

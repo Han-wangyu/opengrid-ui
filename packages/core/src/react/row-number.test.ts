@@ -105,19 +105,16 @@ describe('fitRowNumberWidth', () => {
     expect(fitRowNumberWidth(-5)).toBe(60);
   });
 
-  it('raises the effective maxWidth to the v37 ceiling for wide fits', () => {
+  it('keeps wide fitted widths and inherits the grid default maximum', () => {
     const column = createRowNumberColumn({ fitText: '9'.repeat(200) });
     expect(column.width).toBeGreaterThan(960);
-    expect(column.maxWidth).toBe(Number.MAX_SAFE_INTEGER);
+    expect(column.maxWidth).toBeUndefined();
   });
 
-  it('leaves maxWidth undefined while the fitted width stays under 960 and resize is off', () => {
+  it('leaves maxWidth unset for ordinary fits and resizable columns without an explicit ceiling', () => {
     expect(createRowNumberColumn({ rowCount: 100_000 }).maxWidth).toBeUndefined();
     expect(createRowNumberColumn({ width: 500 }).maxWidth).toBeUndefined();
-  });
-
-  it('unlocks the maxWidth ceiling for resizable columns so drags are not capped at 960', () => {
-    expect(createRowNumberColumn({ resizable: true }).maxWidth).toBe(Number.MAX_SAFE_INTEGER);
+    expect(createRowNumberColumn({ resizable: true }).maxWidth).toBeUndefined();
     expect(createRowNumberColumn({ resizable: true, maxWidth: 240 }).maxWidth).toBe(240);
   });
 });

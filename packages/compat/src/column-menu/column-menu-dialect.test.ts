@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OgMenuCallbackParams, OgColumnRef } from '@opengrid-ui/core/column-menu';
+import type { CompatColDef, CompatGridApi, CompatGridOptions, CompatMenuItemsParams } from '../types';
+import {
+  createMenuDialect,
+  createPostProcess,
+  readPopupOptions,
+} from './column-menu-dialect';
+import type { CompatColumn } from './column-ref-v37';
+
+const api = { getGridId: () => 'grid-1' } as CompatGridApi;
+const column: OgColumnRef = {
+  getId: () => 'a', getDef: () => ({}), isVisible: () => true,
+  getPin: () => null, getWidth: () => 80, getVisibleIndex: () => 0,
+};
+
+function optionsWith(partial: Partial<CompatGridOptions>): () => CompatGridOptions {
+  return () => ({ context: { ctx: 1 }, ...partial }) as CompatGridOptions;
+}
+
+describe('createMenuDialect.resolveRawItems', () => {
+  const params: OgMenuCallbackParams = { column, def: {}, defaultItems: ['pinLeft'] };
+
+  it('prefers the per-column columnMenuItems list', () => {
+    const def = { columnMenuItems: ['pinRight'], mainMenuItems: ['resetColumns'] } as CompatColDef;
+    const dialect = createMenuDialect(optionsWith({
+      getColumnMenuItems: () => ['autoSizeAll'],
+      getMainMenuItems: () => ['sortAscending'],
+    }), api);
+    expect(dialect.resolveRawItems({ def } as never, params)).toEqual(['pinRight']);
+  });
+
+  it('falls back to the getColumnMenuItems callback, then def.mainMenuItems, then getMainMenuItems', () => {
+    const options1 = optionsWith({ getColumnMenuItems: () => ['autoSizeAll'] });
+    expect(createMenuDialect(options1, api).resolveRawItems({ def: {} } as never, params))
+      .toEqual(['autoSizeAll']);
+
+    const options2 = optionsWith({ getMainMenuItems: () => ['sortAscending'] });
+    const dialect2 = createMenuDialect(options2, api);
+    expect(dialect2.resolveRawItems({ def: { mainMenuItems: ['resetColumns'] } } as never, params))
+      .toEqual(['resetColumns']);
+    expect(dialect2.resolveRawItems({ def: {} } as never, params)).toEqual(['sortAscending']);
+  });
+
+  it('ignores non-array callback results and continues down the chain', () => {
+    const dialect = createMenuDialect(optionsWith({
+      getColumnMenuItems: () => undefined,
+      getMainMenuItems: (() => 'not-a-list') as never,
+    }), api);
+    expect(dialect.resolveRawItems({ def: { mainMenuItems: ['pinLeft'] } } as never, params))
+      .toEqual(['pinLeft']);
+    expect(dialect.resolveRawItems({ def: {} } as never, params)).toBeUndefined();
+  });
+
+  it('shapes host params with the wrapped column, colDef, defaultItems and context', () => {
+    const getColumnMenuItems = vi.fn((_params: CompatMenuItemsParams): string[] => ['pinLeft']);
+    const dialect = createMenuDialect(optionsWith({ getColumnMenuItems }), api);
+    dialect.resolveRawItems({ def: { field: 'a' } } as never, params);
+    const hostParams = getColumnMenuItems.mock.calls[0]![0];
+    expect(hostParams).toMatchObject({
+      colDef: { field: 'a' },
+      defaultItems: ['pinLeft'],
+      source: 'columnMenu',
+      api,
+      context: { ctx: 1 },
+    });
+    expect((hostParams.column as CompatColumn).getColId()).toBe('a');
+  });
+});
+
+describe('readPopupOptions', () => {
+  beforeEach(() => {
+    vi.stubGlobal('HTMLElement', class {});
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('applies the documented defaults', () => {
+    expect(readPopupOptions({} as CompatGridOptions)).toEqual({
+      buttonAlwaysVisible: true,
+      headerContextMenuSuppressed: false,
+      scrollLockWhenOpen: false,
+      autoSizePadding: 20,
+      skipHeaderOnAutoSize: false,
+    });
+  });
+
+  it('honors suppressMenuHide false and the boolean suppression switches', () => {
+    const popup = readPopupOptions({
+      suppressMenuHide: false,
+      suppressHeaderContextMenu: true,
+      suppressScrollWhenPopupsAreOpen: true,
+      skipHeaderOnAutoSize: true,
+      autoSizePadding: 32,
+    } as CompatGridOptions);
+    expect(popup).toMatchObject({
+      buttonAlwaysVisible: false,
+      headerContextMenuSuppressed: true,
+      scrollLockWhenOpen: true,
+      skipHeaderOnAutoSize: true,
+      autoSizePadding: 32,
+    });
+  });
+
+  it('routes popupParent only for real HTMLElement values', () => {
+    class ElementStub {}
+    vi.stubGlobal('HTMLElement', ElementStub);
+    try {
+      const parent = new ElementStub();
+      expect(readPopupOptions({ popupParent: parent } as CompatGridOptions).popupParent).toBe(parent);
+      expect(readPopupOptions({ popupParent: 'body' } as unknown as CompatGridOptions).popupParent).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('createPostProcess', () => {
+  const element = { role: 'menu' } as unknown as HTMLElement;
+  const source = { role: 'button' } as unknown as HTMLElement;
+  const bodySource = { tagName: 'BODY' } as unknown as HTMLElement;
+
+  it('is a no-op without a registered callback', () => {
+    expect(() => createPostProcess(optionsWith({}), api)({
+      kind: 'menu', column: null, element, eventSource: null,
+    })).not.toThrow();
+  });
+
+  it('mirrors the 37.0.0 envelope: exact ten keys, ePopup and event sources', () => {
+    const postProcessPopup = vi.fn();
+    const process = createPostProcess(optionsWith({ postProcessPopup }), api);
+    const pointer = { type: 'contextmenu' } as unknown as MouseEvent;
+
+    process({ kind: 'menu', column: column as never, element, eventSource: source });
+    process({ kind: 'menu', column: null, element, eventSource: null, mouseEvent: pointer });
+    process({ kind: 'chooser', column: null, element, eventSource: bodySource });
+
+    const first = postProcessPopup.mock.calls[0]![0];
+    expect(Object.keys(first).sort()).toEqual([
+      'api', 'column', 'context', 'ePopup', 'eventSource', 'mouseEvent',
+      'rowNode', 'tooltipLocation', 'tooltipPosition', 'type',
+    ]);
+    expect(first).toMatchObject({
+      type: 'columnMenu', ePopup: element, eventSource: source, api, context: { ctx: 1 },
+    });
+    // Button/API menus carry no pointer event: the key stays present as null.
+    expect(first.mouseEvent).toBeNull();
+    expect(first.column.getColId()).toBe('a');
+
+    const second = postProcessPopup.mock.calls[1]![0];
+    expect(second.eventSource).toBeNull();
+    expect(second.mouseEvent).toBe(pointer);
+
+    // The chooser leaves mouseEvent undefined, but the key is still present.
+    const third = postProcessPopup.mock.calls[2]![0];
+    expect(third.type).toBe('columnChooser');
+    expect(third.mouseEvent).toBeUndefined();
+    expect(Object.keys(third)).toContain('mouseEvent');
+    expect(third.eventSource).toBe(bodySource);
+    expect(third.ePopup).toBe(element);
+
+    // Tooltip-only keys are part of the shared shape even on column surfaces.
+    for (const call of postProcessPopup.mock.calls) {
+      const params = call[0]!;
+      expect(Object.keys(params)).toEqual(expect.arrayContaining([
+        'rowNode', 'tooltipLocation', 'tooltipPosition',
+      ]));
+      expect(params.rowNode).toBeUndefined();
+    }
+  });
+});

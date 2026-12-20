@@ -25,11 +25,31 @@
       "types": "./dist/react17/index.d.ts",
       "import": "./dist/react17/index.js",
       "default": "./dist/react17/index.js"
+    },
+    "./column-menu": {
+      "types": "./dist/column-menu/index.d.ts",
+      "import": "./dist/column-menu/index.js",
+      "default": "./dist/column-menu/index.js"
+    },
+    "./react-host": {
+      "types": "./dist/react-host/index.d.ts",
+      "import": "./dist/react-host/index.js",
+      "default": "./dist/react-host/index.js"
     }
   },
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "typesVersions": {
+    "*": {
+      "column-menu": [
+        "dist/column-menu/index.d.ts"
+      ],
+      "react-host": [
+        "dist/react-host/index.d.ts"
+      ]
+    }
   },
   "scripts": {
     "build": "node ../../scripts/build-package.mjs"

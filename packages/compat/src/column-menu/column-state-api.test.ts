@@ -1,0 +1,215 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { OgColumnRef, OgColumnStateStore } from '@opengrid-ui/core/column-menu';
+import { createColumnStateMethods, type ColumnMethodBus, type ColumnMethodContext } from './column-state-api';
+import type { CompatColumn } from './column-ref-v37';
+
+function columnsOf(call: unknown): CompatColumn[] {
+  return call as CompatColumn[];
+}
+
+function columnOf(call: unknown): CompatColumn | null {
+  return call as CompatColumn | null;
+}
+
+function fakeRef(id: string): OgColumnRef {
+  return {
+    getId: () => id, getDef: () => ({ colId: id }), isVisible: () => true,
+    getPin: () => null, getWidth: () => 100, getVisibleIndex: () => 0,
+  } as OgColumnRef;
+}
+
+function setup() {
+  const store = {
+    getRef: vi.fn(() => fakeRef('a')),
+    getSeed: vi.fn(() => ({ id: 'a', label: 'Column A', def: { colId: 'a' } })),
+    getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
+    getPinnedRefs: vi.fn(() => [fakeRef('p')]),
+    visibleOrder: vi.fn(() => ['a', 'b']),
+    moveColumns: vi.fn(),
+    moveColumnByIndex: vi.fn(),
+    autoSize: vi.fn(),
+    setColumnsVisible: vi.fn(),
+    setColumnsPinned: vi.fn(),
+    setColumnWidths: vi.fn(),
+    applyColumnState: vi.fn(() => true),
+    resetColumnState: vi.fn(),
+    getColumnState: vi.fn(() => [{ id: 'a', pin: null }]),
+    ensureVisible: vi.fn(),
+    hasPinning: vi.fn(() => false),
+  } as unknown as OgColumnStateStore;
+  const menu = {
+    showMenu: vi.fn(), hideMenu: vi.fn(), showChooser: vi.fn(), hideChooser: vi.fn(),
+  };
+  const bus: ColumnMethodBus = { add: vi.fn() };
+  const getDefs = vi.fn(() => [{ colId: 'a' }]);
+  const context: ColumnMethodContext = {
+    state: { controller: () => store },
+    menu,
+    getDefs,
+  };
+  return {
+    store: store as unknown as Record<string, ReturnType<typeof vi.fn>>,
+    menu, bus, getDefs,
+    methods: createColumnStateMethods(context, bus),
+  };
+}
+
+describe('menu and chooser api surface', () => {
+  it('forwards the four popup controls to the feature menu', () => {
+    const { methods, menu } = setup();
+    methods.showColumnMenu?.('a');
+    methods.showColumnChooser?.({ contractColumnSelection: true });
+    methods.hidePopupMenu?.();
+    methods.hideColumnChooser?.();
+    expect(menu.showMenu).toHaveBeenCalledWith('a');
+    expect(menu.showChooser).toHaveBeenCalledWith({ contractColumnSelection: true });
+    expect(menu.hideMenu).toHaveBeenCalledTimes(1);
+    expect(menu.hideChooser).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays callable without an installed feature', () => {
+    const context: ColumnMethodContext = { getDefs: () => null };
+    const methods = createColumnStateMethods(context, { add: vi.fn() });
+    expect(() => methods.showColumnMenu?.('a')).not.toThrow();
+    expect(methods.hidePopupMenu?.()).toBeUndefined();
+  });
+});
+
+describe('column state writes', () => {
+  it('coerces moveColumns targets and forwards index moves', () => {
+    const { methods, store } = setup();
+    methods.moveColumns?.(['a', 'b'], 2);
+    methods.moveColumns?.(['a'], 'bad');
+    methods.moveColumnByIndex?.(0, 3);
+    expect(store.moveColumns).toHaveBeenNthCalledWith(1, ['a', 'b'], 2);
+    expect(store.moveColumns).toHaveBeenNthCalledWith(2, ['a'], -1);
+    expect(store.moveColumnByIndex).toHaveBeenCalledWith(0, 3);
+  });
+
+  it('resolves autosize keys with a strict boolean skipHeader flag', () => {
+    const { methods, store } = setup();
+    methods.autoSizeColumns?.(['a', { colId: 'b' }], true);
+    methods.autoSizeColumns?.(['a'], 'true');
+    expect(store.autoSize).toHaveBeenNthCalledWith(1, ['a', 'b'], true, 'autosizeColumns');
+    expect(store.autoSize).toHaveBeenNthCalledWith(2, ['a'], false, 'autosizeColumns');
+  });
+
+  it('autosizes all visible columns through the stored visible order', () => {
+    const { methods, store } = setup();
+    methods.autoSizeAllColumns?.(true);
+    expect(store.visibleOrder).toHaveBeenCalledTimes(1);
+    expect(store.autoSize).toHaveBeenCalledWith(['a', 'b'], true, 'autosizeColumns');
+  });
+
+  it('forwards visibility, pinning and width writes with coercion', () => {
+    const { methods, store } = setup();
+    methods.setColumnsVisible?.(['a'], 1);
+    methods.setColumnsPinned?.(['a'], 'left');
+    methods.setColumnWidths?.([{ key: 'a', newWidth: 90 }]);
+    expect(store.setColumnsVisible).toHaveBeenCalledWith(['a'], false);
+    expect(store.setColumnsPinned).toHaveBeenCalledWith(['a'], 'left');
+    expect(store.setColumnWidths).toHaveBeenCalledWith([{ key: 'a', newWidth: 90 }]);
+  });
+
+  it('translates applyColumnState params and returns the store boolean', () => {
+    const { methods, store } = setup();
+    const result = methods.applyColumnState?.({ state: [{ colId: 'a', hide: true }] });
+    expect(result).toBe(true);
+    expect(store.applyColumnState).toHaveBeenCalledWith({ entries: [{ id: 'a', hidden: true }] });
+    methods.resetColumnState?.();
+    expect(store.resetColumnState).toHaveBeenCalledTimes(1);
+  });
+
+  it('degrades writes to inert no-ops after the controller is gone', () => {
+    const orphan = createColumnStateMethods({ getDefs: () => null }, { add: vi.fn() });
+    expect(orphan.applyColumnState?.({ state: [] })).toBe(false);
+    expect(() => {
+      orphan.moveColumns?.(['a'], 1);
+      orphan.setColumnsVisible?.(['a'], true);
+      orphan.resetColumnState?.();
+      orphan.autoSizeAllColumns?.();
+    }).not.toThrow();
+  });
+});
+
+describe('column state reads', () => {
+  it('wraps single and list column references and covers the grid aliases', () => {
+    const { methods, store } = setup();
+    expect(columnOf(methods.getColumn?.('a'))?.colId).toBe('a');
+    expect(columnOf(methods.getColumn?.({ colId: 'a' }))?.colId).toBe('a');
+    expect(columnsOf(methods.getColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
+    expect(columnsOf(methods.getAllGridColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
+    expect(store.getRefs).toHaveBeenCalledWith(false);
+    expect(methods.getAllDisplayedColumns?.()).toHaveLength(2);
+    expect(methods.getAllDisplayedVirtualColumns?.()).toHaveLength(2);
+    expect(store.getRefs).toHaveBeenLastCalledWith(true);
+  });
+
+  it('returns null for unresolvable or missing columns', () => {
+    const store = { getRef: vi.fn(() => null) } as unknown as OgColumnStateStore;
+    const context: ColumnMethodContext = { state: { controller: () => store }, getDefs: () => null };
+    const methods = createColumnStateMethods(context, { add: vi.fn() });
+    expect(methods.getColumn?.('missing')).toBeNull();
+    expect(methods.getColumn?.(42)).toBeNull();
+  });
+
+  it('reads defs and display names with id fallback', () => {
+    const { methods, getDefs, store } = setup();
+    expect(methods.getColumnDefs?.()).toEqual([{ colId: 'a' }]);
+    expect(getDefs).toHaveBeenCalledTimes(1);
+    expect(methods.getColumnDef?.('a')).toEqual({ colId: 'a' });
+    expect(methods.getDisplayNameForColumn?.('a')).toBe('Column A');
+    expect(store.getSeed).toHaveBeenCalled();
+  });
+
+  it('routes pinned and center column reads by side', () => {
+    const { methods, store } = setup();
+    expect(columnsOf(methods.getDisplayedLeftColumns?.()).map(column => column.colId)).toEqual(['p']);
+    expect(columnsOf(methods.getDisplayedRightColumns?.()).map(column => column.colId)).toEqual(['p']);
+    expect(columnsOf(methods.getDisplayedCenterColumns?.()).map(column => column.colId)).toEqual(['p']);
+    expect(store.getPinnedRefs).toHaveBeenNthCalledWith(1, 'left');
+    expect(store.getPinnedRefs).toHaveBeenNthCalledWith(2, 'right');
+    expect(store.getPinnedRefs).toHaveBeenNthCalledWith(3, null);
+  });
+
+  it('exposes pinning flags and translated state entries', () => {
+    const { methods, store } = setup();
+    expect(methods.isPinning?.()).toBe(false);
+    expect(methods.isPinningLeft?.()).toBe(false);
+    expect(methods.isPinningRight?.()).toBe(false);
+    expect(methods.getColumnState?.()).toEqual([{
+      colId: 'a', pinned: null, hide: false, sort: null, sortIndex: null,
+    }]);
+    expect(store.hasPinning).toHaveBeenCalledTimes(3);
+  });
+
+  it('returns empty read shapes once the controller is gone', () => {
+    const orphan = createColumnStateMethods({ getDefs: () => null }, { add: vi.fn() });
+    expect(orphan.getColumns?.()).toEqual([]);
+    expect(orphan.getColumnState?.()).toEqual([]);
+    expect(orphan.isPinning?.()).toBe(false);
+    expect(orphan.getDisplayedLeftColumns?.()).toEqual([]);
+    expect(orphan.getColumnDef?.('a')).toBeNull();
+    expect(orphan.getDisplayNameForColumn?.('a')).toBe('a');
+    expect(orphan.getColumnDefs?.()).toBeNull();
+  });
+
+  it('forwards ensureColumnVisible only for resolvable keys', () => {
+    const { methods, store } = setup();
+    methods.ensureColumnVisible?.('a');
+    methods.ensureColumnVisible?.(42);
+    expect(store.ensureVisible).toHaveBeenCalledTimes(1);
+    expect(store.ensureVisible).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('onSortChanged shorthand', () => {
+  it('registers functions on the sortChanged bus channel and ignores other values', () => {
+    const { methods, bus } = setup();
+    const listener = (): void => {};
+    methods.onSortChanged?.(listener);
+    methods.onSortChanged?.('nope');
+    expect(bus.add).toHaveBeenCalledTimes(1);
+    expect(bus.add).toHaveBeenCalledWith('sortChanged', listener);
+  });
+});

@@ -1,10 +1,11 @@
 import type { GridHandle, RowEditStartTarget } from '@opengrid-ui/core';
+import { createColumnMenuHarness } from '@opengrid-ui/compat/column-menu';
 import { createGridApi, type ApiContext } from './api/grid-api';
 import { createBatchController } from './batch/batch-controller';
 import type { BatchController } from './batch/batch-controller';
 import { FindController } from './find/find-controller';
 import { ROW_MODEL_KEYS, assertModelIdResolution, assertNoExcludedOptions, resolveGetRowId } from './options/normalize';
-import type { MountGrid, MountedRoot } from './react/mount-types';
+import type { MountGrid, MountedRoot } from '@opengrid-ui/compat/react-host';
 import { createRowEditBridge } from './row-edit/row-edit-controller';
 import type { RowEditBridge } from './row-edit/row-edit-controller';
 import type { CompatGridApi, CompatGridOptions, CompatRow, EmitGridEvent } from './types';
@@ -45,6 +46,9 @@ export function createGridWith<T = CompatRow>(
   let findController: FindController<CompatRow> | null = null;
   let batchController: BatchController | null = null;
   let rowEditBridge: RowEditBridge | null = null;
+  const columnMenuHarness = createColumnMenuHarness(
+    () => findController?.liveOptions ?? (options as CompatGridOptions<CompatRow>),
+  );
   const teardowns: Array<() => void> = [];
 
   // Core presenters mirror events onto onXxx grid-option keys through this
@@ -65,6 +69,17 @@ export function createGridWith<T = CompatRow>(
     enqueueOptionValue(key)(payload);
   };
 
+  const registerTeardown = (fn: () => void): void => {
+    // A teardown registered after destroy cannot wait for the next destroy
+    // (there is none): release its resource immediately, with the same
+    // failure isolation the destroy-time run gets.
+    if (destroyed) {
+      runTeardowns([fn]);
+      return;
+    }
+    teardowns.push(fn);
+  };
+
   const context: ApiContext = {
     gridId: `og-compat-${gridSequence += 1}`,
     getHandle: () => handle,
@@ -78,6 +93,9 @@ export function createGridWith<T = CompatRow>(
       if (rowEditBridge?.session.isActive()) {
         rowEditBridge.controller.notifyDestroyed(rowEditBridge.session);
       }
+      // Queue popup close before the API gate closes: direct listeners receive
+      // it after isDestroyed() becomes true, while option callbacks are skipped.
+      columnMenuHarness.dismiss();
       destroyed = true;
       rowEditBridge?.session.reset();
       rowEditBridge = null;
@@ -102,16 +120,7 @@ export function createGridWith<T = CompatRow>(
     registerOptionEmitter: (enqueue): void => {
       queueOption = enqueue;
     },
-    registerTeardown: (fn: () => void): void => {
-      // A teardown registered after destroy cannot wait for the next destroy
-      // (there is none): release its resource immediately, with the same
-      // failure isolation the destroy-time run gets.
-      if (destroyed) {
-        runTeardowns([fn]);
-        return;
-      }
-      teardowns.push(fn);
-    },
+    registerTeardown,
     find: {
       engine: () => findController?.engine ?? null,
       setGridOption: (name, value) => findController?.setGridOption(name, value),
@@ -131,7 +140,7 @@ export function createGridWith<T = CompatRow>(
       isActive: () => rowEditBridge?.session.isActive() ?? false,
     },
   };
-  const api = createGridApi(context);
+  const api = createGridApi(context, columnMenuHarness);
   // v37's initial row-model load resolves every node id synchronously inside
   // createGrid: an invalid or throwing getRowId fails construction before any
   // mount, while empty/null containers create no nodes and pass.
@@ -174,14 +183,19 @@ export function createGridWith<T = CompatRow>(
     const result = bridge.session.cancel();
     if (result) bridge.controller.cancelFromRowModel(result, row);
   };
+  // A columnDefs commit rebuilds the definition baseline while preserving
+  // surviving user state; row-model-only commits never reach the controller.
   findController = new FindController<CompatRow>({
     options: options as CompatGridOptions<CompatRow>,
     api,
     emitEvent: (type, props) => emitEvent(type, props),
     emitOption: (type, props) => dispatchOption(type, props),
     scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
-    onRowModelCommit,
+    onRowModelCommit: columnMenuHarness.wrapCommit(onRowModelCommit),
   });
+  const compatOptions = options as CompatGridOptions<CompatRow>;
+  const liveOptions = (): CompatGridOptions =>
+    findController?.liveOptions ?? compatOptions;
   batchController = createBatchController({
     api,
     options: () => findController!.liveOptions,
@@ -212,6 +226,13 @@ export function createGridWith<T = CompatRow>(
     },
     batch: batchController,
     rowEdit: rowEditBridge,
+    ...columnMenuHarness.install(
+      api,
+      liveOptions,
+      emitEvent,
+      dispatchOption,
+      registerTeardown,
+    ),
   };
   const guard = { isDestroyed: () => destroyed };
 

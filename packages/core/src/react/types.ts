@@ -1,5 +1,5 @@
 import type { ColumnDef, Table } from '@tanstack/table-core';
-import type { CSSProperties, Key, ReactNode, Ref } from 'react';
+import type { CSSProperties, Key, MouseEvent, ReactNode, Ref } from 'react';
 import type { BatchEditChange, BatchEditSession } from '../engine/batch-edit';
 import type { EditorStopFlavor } from '../engine/batch-controller';
 import type { RowEditColumnSpec, RowEditResult, RowEditSession } from '../engine/row-edit';
@@ -37,6 +37,8 @@ export interface GridColumn<T> {
   maxWidth?: number;
   sortable?: boolean;
   reorderable?: boolean;
+  // Defaults to resizable; an explicit false removes the header size handle.
+  resizable?: boolean;
   pin?: 'left' | 'right';
   editor?: ColumnEditor<T>;
   // Optional per-column DOM hooks; synthetic columns (e.g. the row-numbers
@@ -236,6 +238,32 @@ export interface ColumnReorderingOptions {
   };
 }
 
+export interface HeaderMenuButtonState {
+  // suppressHeaderMenuButton removes the button element entirely.
+  suppressed: boolean;
+  // suppressMenuHide:false leaves the element in-DOM but opacity 0 until hover.
+  alwaysVisible: boolean;
+  // Drives the open marker while this column's popup is showing.
+  open: boolean;
+}
+
+// Presenter-level seam for header popups. Core never builds menu contents:
+// the compatibility layer supplies button state and the open gestures, and
+// hosts the popup itself so core stays free of dialect vocabulary.
+export interface HeaderMenuSeam {
+  // Undefined return means the header carries no menu button.
+  buttonState?(id: string): HeaderMenuButtonState | undefined;
+  onOpen?(id: string, anchor: HTMLElement, restoreTarget: HTMLElement): void;
+  onContextMenu?(id: string, event: MouseEvent<HTMLElement>, restoreTarget: HTMLElement): void;
+  autoSize?(id: string): void;
+}
+
+export interface ColumnWidthInteraction {
+  id: string;
+  width: number;
+  finished: boolean;
+}
+
 export interface GridProps<T> {
   rows?: readonly T[];
   source?: GridRowSource<T>;
@@ -269,8 +297,9 @@ export interface GridProps<T> {
   };
   onRowMove?(from: { id: Key; index: number }, to: { id: Key; index: number }): void;
   columnWidths?: Readonly<Record<string, number>>;
-  onColumnWidthsChange?(widths: Record<string, number>): void;
+  onColumnWidthsChange?(widths: Record<string, number>, interaction: ColumnWidthInteraction): void;
   columnReordering?: boolean | ColumnReorderingOptions;
+  headerMenu?: HeaderMenuSeam;
   sorting?: readonly SortColumn[];
   onSortChange?(sorting: readonly SortColumn[]): void;
   onViewportError?(error: unknown): void;

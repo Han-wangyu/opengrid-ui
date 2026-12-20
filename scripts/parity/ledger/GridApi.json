@@ -356,13 +356,13 @@
     {
       "name": "ensureColumnVisible",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ScrollApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ScrollApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "resolveCompatColKey then OgColumnStateStore.ensureVisible(id) scrolls the column into the viewport (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "ensureIndexVisible",
@@ -521,24 +521,24 @@
     {
       "name": "showColumnMenu",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnMenuFeature.showMenu(colKey) through the harness menu seam (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/menu-feature.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "hidePopupMenu",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnMenuFeature.hideMenu() through the harness menu seam (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/menu-feature.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "onSortChanged",
@@ -796,57 +796,57 @@
     {
       "name": "autoSizeColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnAutoSizeModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnAutoSizeModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.autoSize over resolveCompatColKeys(keys) with the skipHeader flag via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "autoSizeAllColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnAutoSizeModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnAutoSizeModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.autoSize over the store visibleOrder() with the skipHeader flag via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "setColumnWidths",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.setColumnWidths(entries) via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "moveColumnByIndex",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.moveColumnByIndex(fromIndex, toIndex) via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "moveColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.moveColumns(keys, toIndex) via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "isColumnHovered",
@@ -862,123 +862,123 @@
     {
       "name": "getColumnDefs",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Live columnDefs snapshot from the harness context getDefs() (packages/compat/src/column-menu/column-state-api.ts; packages/compat/src/column-menu/create-feature.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getColumnDef",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Resolved seed def from OgColumnStateStore.getSeed(id)?.def, null when absent (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getDisplayNameForColumn",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Seed label from OgColumnStateStore.getSeed(id), falling back to the resolved col id (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getColumn",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "resolveCompatColKey plus OgColumnStateStore.getRef wrapped by wrapColumnRef, null when absent (packages/compat/src/column-menu/column-state-api.ts; packages/compat/src/column-menu/column-ref-v37.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "wrapColumnRefs over OgColumnStateStore.getRefs(false) (all grid columns) (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "applyColumnState",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "toApplyRequest translation into OgColumnStateStore.applyColumnState, returning false while unbound (packages/compat/src/column-menu/column-state-api.ts; packages/compat/src/column-menu/column-state-shape.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getColumnState",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "toCompatState(OgColumnStateStore.getColumnState()), [] while unbound (packages/compat/src/column-menu/column-state-api.ts; packages/compat/src/column-menu/column-state-shape.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "resetColumnState",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.resetColumnState() restores the seeded baseline via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "isPinning",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.hasPinning() reports any pinned column, false while unbound (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "isPinningLeft",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.hasPinning('left'), false while unbound (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "isPinningRight",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.hasPinning('right'), false while unbound (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getDisplayedColAfter",
@@ -1005,90 +1005,90 @@
     {
       "name": "setColumnsVisible",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.setColumnsVisible(keys, visible === true) via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "setColumnsPinned",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnStateStore.setColumnsPinned(keys, pinned) via createColumnStateMethods (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getAllGridColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Same all-column backing as getColumns: wrapColumnRefs over getRefs(false) (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getDisplayedLeftColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "wrapColumnRefs over OgColumnStateStore.getPinnedRefs('left') (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getDisplayedCenterColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "wrapColumnRefs over OgColumnStateStore.getPinnedRefs(null) (unpinned center) (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getDisplayedRightColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "wrapColumnRefs over OgColumnStateStore.getPinnedRefs('right') (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getAllDisplayedColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "wrapColumnRefs over OgColumnStateStore.getRefs(true) (visible columns only) (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "getAllDisplayedVirtualColumns",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnApiModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnApiModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Displayed-column refs via getRefs(true); viewport-only narrowing is owned by the row-virtualization milestone, not the column-menu task (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/column-state-store.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "setColumnGroupOpened",
@@ -2523,24 +2523,24 @@
     {
       "name": "showColumnChooser",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnMenuFeature.showChooser(params) through the harness menu seam, emitting columnMenuVisibleChanged (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/menu-feature.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "hideColumnChooser",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/api/gridApi.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "OgColumnMenuFeature.hideChooser() through the harness menu seam, emitting columnMenuVisibleChanged (packages/compat/src/column-menu/column-state-api.ts; packages/core/src/column-menu/menu-feature.ts); bound on the compat GridApi via createColumnMenuHarness.apiMethods (packages/compat/src/api/grid-api.ts)"
     },
     {
       "name": "addDetailGridInfo",

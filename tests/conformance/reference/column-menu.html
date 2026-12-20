@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AG Grid reference — column menu and chooser observation</title>
+  <style>
+    html, body { margin: 0; }
+    .grid { height: 360px; width: 100%; }
+    #popup-parent {
+      position: absolute; top: 400px; left: 40px; width: 500px; height: 200px;
+      border: 1px dashed #888;
+    }
+  </style>
+</head>
+<body>
+  <section data-ref-scenario="column-menu">
+    <div id="grid" class="grid"></div>
+    <div id="popup-parent"></div>
+  </section>
+  <script src="/vendor/ag-grid-community-37.0.0/dist/ag-grid-community.noStyle.js"></script>
+  <script src="/vendor/ag-grid-enterprise-37.0.0/dist/ag-grid-enterprise.noStyle.js"></script>
+  <script type="module">
+    window.__events = [];
+    window.__popupOrder = [];
+    window.__resetEvents = () => { window.__events = []; window.__popupOrder = []; };
+    window.__menuCalls = [];
+    window.__mainMenuCalls = [];
+    window.__postProcessCalls = [];
+
+    const postSourceKind = source => {
+      if (source === document.body) return 'body';
+      if (!(source instanceof HTMLElement)) return String(source);
+      const cls = typeof source.className === 'string' ? source.className : '';
+      if (/header(?:-cell)?-menu-button/.test(cls)) return 'menuButton';
+      if (source.closest('[role="columnheader"]')) return 'header';
+      return source.tagName.toLowerCase();
+    };
+
+    const postSourceColId = source => source instanceof HTMLElement
+      ? source.closest('[col-id], [data-og-col-id]')?.getAttribute('col-id')
+        ?? source.closest('[data-og-col-id]')?.getAttribute('data-og-col-id')
+        ?? null
+      : null;
+
+    const rowData = [
+      { id: 'r1', name: 'Ada', city: 'London', score: 10, rank: 1 },
+      { id: 'r2', name: 'Bob', city: 'Paris', score: 8, rank: 2 },
+      { id: 'r3', name: 'Cyd', city: 'London', score: 5, rank: 3 },
+      { id: 'r4', name: 'Dan', city: 'Rome', score: 3, rank: 4 },
+    ];
+
+    const columnDefs = [
+      { field: 'id', suppressHeaderMenuButton: true },
+      { field: 'name' },
+      { field: 'city' },
+      {
+        headerName: 'Metrics',
+        children: [
+          { field: 'score', sortable: true },
+          { field: 'rank' },
+        ],
+      },
+    ];
+
+    const api = agGrid.createGrid(document.getElementById('grid'), {
+      theme: agGrid.themeQuartz,
+      columnDefs,
+      rowData,
+      popupParent: document.getElementById('popup-parent'),
+      getRowId: params => params.data.id,
+      defaultColDef: { sortable: true, resizable: true },
+      getColumnMenuItems: params => {
+        window.__menuCalls.push({
+          source: params.source,
+          colId: params.column ? params.column.getId() : null,
+          groupId: params.columnGroup ? params.columnGroup.getGroupId() : null,
+          defaultItems: [...params.defaultItems],
+        });
+        return params.defaultItems;
+      },
+      getMainMenuItems: params => {
+        window.__mainMenuCalls.push({
+          colId: params.column ? params.column.getId() : null,
+          defaultItems: [...params.defaultItems],
+        });
+        return params.defaultItems;
+      },
+      postProcessPopup: params => {
+        window.__postProcessCalls.push({
+          type: params.type,
+          column: params.column ? params.column.getId() : null,
+          hasEvent: !!params.mouseEvent || !!params.event,
+          keys: Object.keys(params).sort(),
+          connected: params.ePopup?.isConnected === true,
+          sourceKind: postSourceKind(params.eventSource),
+          sourceColId: postSourceColId(params.eventSource),
+          mouseEventKey: Object.prototype.hasOwnProperty.call(params, 'mouseEvent'),
+          mouseEvent: params.mouseEvent == null ? String(params.mouseEvent) : params.mouseEvent.type,
+        });
+        window.__popupOrder.push(`post:${params.type}`);
+      },
+      onColumnMenuVisibleChanged: event => {
+        window.__events.push({
+          type: event.type, visible: event.visible, switchingTab: event.switchingTab,
+          key: event.key ?? null,
+        });
+        window.__popupOrder.push(`visible:${String(event.key ?? '')}:${event.visible}`);
+      },
+      onColumnHeaderContextMenu: event => window.__events.push({
+        type: event.type,
+        colId: event.column ? event.column.getId() : null,
+      }),
+    });
+
+    window.__api = api;
+    window.__columnMenuReady = true;
+
+    // Chooser widget suppression flows through columnChooserParams (api arg
+    // or colDef), not top-level grid options. Grouped grid + all three
+    // suppressed via showColumnChooser(params).
+    window.__showSuppressedChooser = () => {
+      const holder = document.createElement('div');
+      holder.style.height = '240px';
+      document.body.appendChild(holder);
+      const suppressedApi = agGrid.createGrid(holder, {
+        theme: agGrid.themeQuartz,
+        rowData: [{ a: 1, b: 2 }],
+        columnDefs: [{ headerName: 'Metrics', children: [{ field: 'a' }, { field: 'b' }] }],
+      });
+      suppressedApi.showColumnChooser({
+        suppressColumnExpandAll: true,
+        suppressColumnSelectAll: true,
+        suppressColumnFilter: true,
+      });
+      return suppressedApi;
+    };
+
+    // Flat grid: the expand widget auto-hides when no column groups exist.
+    window.__showFlatChooser = () => {
+      const holder = document.createElement('div');
+      holder.style.height = '240px';
+      document.body.appendChild(holder);
+      const flatApi = agGrid.createGrid(holder, {
+        theme: agGrid.themeQuartz,
+        rowData: [{ a: 1, b: 2 }],
+        columnDefs: [{ field: 'a' }, { field: 'b' }],
+      });
+      flatApi.showColumnChooser();
+      return flatApi;
+    };
+  </script>
+</body>
+</html>

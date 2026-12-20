@@ -1,6 +1,7 @@
 import type { Key } from 'react';
 import type { GridColumn, GridProps } from '@opengrid-ui/core';
 import type { BatchEditConfig, RowEditConfig } from '@opengrid-ui/core';
+import type { CompatMenuProjection } from '@opengrid-ui/compat/column-menu';
 import { buildBatchConfig } from '../batch/batch-options';
 import type { BatchController } from '../batch/batch-controller';
 import { buildRowEditConfig } from '../row-edit/row-edit-options';
@@ -14,6 +15,7 @@ import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '
 import { resolveRowNumbersColumn } from '../row-numbers/row-numbers';
 import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
 import { columnsFromRows, toGridColumns } from './columns';
+import { resolveEffectiveColumnDefs } from './effective-defs';
 
 // v37 col-def-family carriers beyond columnDefs: exclusion enforcement has to
 // reach every place a column definition can be supplied, otherwise a denied
@@ -191,24 +193,30 @@ export function normalizeOptions(
   engine: FindEngine | null = null,
   batch: BatchController | null = null,
   rowEdit: RowEditBridge | null = null,
+  project: ((columns: GridColumn<CompatRow>[]) => CompatMenuProjection<CompatRow>) | null = null,
 ): GridProps<CompatRow> {
   reportPending(options);
 
   const rows = options.rowData ?? [];
-  const baseColumns: GridColumn<CompatRow>[] = options.columnDefs?.length
-    ? toGridColumns(options.columnDefs, { api, context: options.context })
+  const effectiveDefs = resolveEffectiveColumnDefs(options);
+  const baseColumns: GridColumn<CompatRow>[] = effectiveDefs?.length
+    ? toGridColumns(effectiveDefs, { api, context: options.context })
     : columnsFromRows(rows);
   // The row-number column is appended after find wrapping: its synthetic
   // numbering is not user cell text and must never carry find marks.
   const highlighted = engine ? withFindHighlight(baseColumns, engine) : baseColumns;
+  const menu = project
+    ? project(highlighted)
+    : { columns: highlighted, props: null };
   const rowNumberColumn = resolveRowNumbersColumn(options, api);
-  const columns = rowNumberColumn ? [rowNumberColumn, ...highlighted] : highlighted;
+  const columns = rowNumberColumn ? [rowNumberColumn, ...menu.columns] : menu.columns;
 
   const props: GridProps<CompatRow> = {
     rows,
     columns,
     getRowId: resolveGetRowId(options, api),
   };
+  if (menu.props) Object.assign(props, menu.props);
   if (options.rowHeight !== undefined) props.rowHeight = options.rowHeight;
   if (options.getRowHeight) {
     const upstream = options.getRowHeight;

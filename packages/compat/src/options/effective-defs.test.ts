@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { resolveEffectiveColumnDefs } from './effective-defs';
+import type { CompatColDef, CompatGridOptions } from '../types';
+
+function options(
+  columnDefs: readonly CompatColDef[],
+  defaultColDef?: CompatColDef,
+): CompatGridOptions {
+  return { columnDefs, ...(defaultColDef ? { defaultColDef } : {}) } as CompatGridOptions;
+}
+
+describe('resolveEffectiveColumnDefs', () => {
+  it('returns the raw defs unchanged when no defaultColDef is supplied', () => {
+    const defs = [{ field: 'id' }, { field: 'name' }];
+    expect(resolveEffectiveColumnDefs(options(defs))).toBe(defs);
+  });
+
+  it('returns undefined passthrough for missing columnDefs', () => {
+    expect(resolveEffectiveColumnDefs({} as CompatGridOptions)).toBeUndefined();
+  });
+
+  it('inherits defaulted leaf properties while keeping explicit values', () => {
+    const defs = [
+      { field: 'id' },
+      { field: 'name', sortable: false, width: 120 },
+    ] satisfies CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(
+      options(defs, { sortable: true, resizable: true, width: 200 }),
+    )!;
+    expect(effective[0]).toMatchObject({ field: 'id', sortable: true, resizable: true, width: 200 });
+    expect(effective[1]).toMatchObject({ field: 'name', sortable: false, resizable: true, width: 120 });
+  });
+
+  it('ignores undefined leaf overrides but preserves false and null', () => {
+    const defs = [{
+      field: 'id',
+      headerName: undefined,
+      hide: undefined,
+      pinned: undefined,
+      sortable: undefined,
+    }, {
+      field: 'score',
+      hide: false,
+      pinned: null,
+      sortable: false,
+    }] as unknown as CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(options(defs, {
+      headerName: 'Default header',
+      hide: true,
+      pinned: 'left',
+      sortable: true,
+    }))!;
+    expect(effective[0]).toMatchObject({
+      headerName: 'Default header', hide: true, pinned: 'left', sortable: true,
+    });
+    expect(effective[1]).toMatchObject({
+      hide: false, pinned: null, sortable: false,
+    });
+  });
+
+  it('never mutates the user definitions or the defaults', () => {
+    const defs = [{ field: 'id' }] as CompatColDef[];
+    const defaults = { sortable: true } as CompatColDef;
+    resolveEffectiveColumnDefs(options(defs, defaults));
+    expect(defs[0]).toEqual({ field: 'id' });
+    expect(defaults).toEqual({ sortable: true });
+  });
+
+  it('does not merge defaults onto group nodes, only their leaf children', () => {
+    const defs = [
+      { headerName: 'Metrics', children: [{ field: 'score' }, { field: 'rank' }] },
+    ] satisfies CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(
+      options(defs, { sortable: true, headerName: 'Defaulted' }),
+    )!;
+    const group = effective[0]!;
+    expect(group.headerName).toBe('Metrics');
+    expect(group.children).toHaveLength(2);
+    expect(group.children![0]).toMatchObject({ field: 'score', sortable: true });
+    expect(group.children![1]).toMatchObject({ field: 'rank', sortable: true });
+  });
+
+  it('ignores a children carrier nested inside the defaults object', () => {
+    const defs = [{ field: 'id' }] satisfies CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(
+      options(defs, { sortable: true, children: [{ field: 'ghost' }] } as CompatColDef),
+    )!;
+    expect(effective[0]!.children).toBeUndefined();
+  });
+
+  it('treats an empty children array as a mergeable leaf node', () => {
+    const defs = [{ field: 'id', children: [] }] as unknown as CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(options(defs, { sortable: true }))!;
+    expect(effective[0]).toMatchObject({ field: 'id', sortable: true, children: [] });
+  });
+
+  it('passes non-object entries through untouched', () => {
+    const defs = [null, { field: 'id' }] as unknown as CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(
+      options(defs, { sortable: true }),
+    )!;
+    expect(effective[0]).toBeNull();
+    expect(effective[1]).toMatchObject({ field: 'id', sortable: true });
+  });
+
+  it('produces independent copies on repeated resolution', () => {
+    const defs = [{ field: 'id' }] satisfies CompatColDef[];
+    const opts = options(defs, { sortable: true });
+    const first = resolveEffectiveColumnDefs(opts)!;
+    const second = resolveEffectiveColumnDefs(opts)!;
+    expect(first[0]).not.toBe(second[0]);
+    expect(first[0]).toEqual(second[0]);
+  });
+});

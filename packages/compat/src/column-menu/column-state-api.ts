@@ -1,0 +1,113 @@
+import type { OgColumnStateStore } from '@opengrid-ui/core/column-menu';
+import { wrapColumnRef, wrapColumnRefs } from './column-ref-v37';
+import {
+  resolveCompatColKey,
+  resolveCompatColKeys,
+} from './column-seeder';
+import { toApplyRequest, toCompatState } from './column-state-shape';
+
+// Minimal bus surface the onSortChanged shorthand needs; the harness binds
+// the real deferred bus lazily so the method bag can be built before the api.
+export interface ColumnMethodBus {
+  add(type: string, listener: (payload: unknown) => void): void;
+}
+
+// Structural subset of the host api context: the methods layer never touches
+// the full context, so it stays decoupled from the main-entry bridge types.
+export interface ColumnMethodContext {
+  readonly state?: {
+    controller(): OgColumnStateStore | null;
+  } | undefined;
+  readonly menu?: {
+    showMenu(key: unknown): void;
+    hideMenu(): void;
+    showChooser(params?: unknown): void;
+    hideChooser(): void;
+  } | undefined;
+  getDefs(): unknown;
+}
+
+// Column menu/chooser token backing methods plus the state facade the popup
+// surface reads. Missing controller post-destroy degrades to the same inert
+// shape a missing feature module gives upstream.
+export function createColumnStateMethods(
+  context: ColumnMethodContext,
+  bus: ColumnMethodBus,
+): Record<string, (...args: unknown[]) => unknown> {
+  const store = () => context.state?.controller() ?? null;
+  const refOf = (key: unknown) => {
+    const id = resolveCompatColKey(key);
+    const ref = id ? store()?.getRef(id) ?? null : null;
+    return ref ? wrapColumnRef(ref) : null;
+  };
+  const seedOf = (key: unknown) => {
+    const id = resolveCompatColKey(key);
+    return id ? store()?.getSeed(id) : undefined;
+  };
+  const visibleRefs = (pin: 'left' | 'right' | null) => {
+    const controller = store();
+    return controller ? wrapColumnRefs(controller.getPinnedRefs(pin)) : [];
+  };
+  const getAllColumns = () => {
+    const controller = store();
+    return controller ? wrapColumnRefs(controller.getRefs(false)) : [];
+  };
+  const getDisplayedColumns = () => {
+    const controller = store();
+    return controller ? wrapColumnRefs(controller.getRefs(true)) : [];
+  };
+  return {
+    showColumnMenu: (key: unknown) => context.menu?.showMenu(key),
+    hidePopupMenu: () => context.menu?.hideMenu(),
+    showColumnChooser: (params: unknown) => context.menu?.showChooser(params),
+    hideColumnChooser: () => context.menu?.hideChooser(),
+    moveColumns: (keys: unknown, toIndex: unknown) =>
+      store()?.moveColumns(keys, typeof toIndex === 'number' ? toIndex : -1),
+    moveColumnByIndex: (from: unknown, to: unknown) =>
+      store()?.moveColumnByIndex(from, to),
+    autoSizeColumns: (keys: unknown, skipHeader: unknown) =>
+      store()?.autoSize(resolveCompatColKeys(keys), skipHeader === true, 'autosizeColumns'),
+    autoSizeAllColumns: (skipHeader: unknown) => {
+      const controller = store();
+      controller?.autoSize(controller.visibleOrder(), skipHeader === true, 'autosizeColumns');
+    },
+    setColumnsVisible: (keys: unknown, visible: unknown) =>
+      store()?.setColumnsVisible(keys, visible === true),
+    setColumnsPinned: (keys: unknown, pinned: unknown) =>
+      store()?.setColumnsPinned(keys, pinned),
+    setColumnWidths: (entries: unknown) => store()?.setColumnWidths(entries),
+    applyColumnState: (params: unknown): boolean =>
+      store()?.applyColumnState(toApplyRequest(params)) ?? false,
+    resetColumnState: () => store()?.resetColumnState(),
+    getColumnState: () => {
+      const controller = store();
+      return controller ? toCompatState(controller.getColumnState()) : [];
+    },
+    getColumn: refOf,
+    getColumns: getAllColumns,
+    getAllGridColumns: getAllColumns,
+    getAllDisplayedColumns: getDisplayedColumns,
+    getAllDisplayedVirtualColumns: getDisplayedColumns,
+    getColumnDef: (key: unknown) => seedOf(key)?.def ?? null,
+    getColumnDefs: () => context.getDefs(),
+    getDisplayNameForColumn: (key: unknown) =>
+      seedOf(key)?.label ?? resolveCompatColKey(key),
+    ensureColumnVisible: (key: unknown) => {
+      const id = resolveCompatColKey(key);
+      if (id) store()?.ensureVisible(id);
+    },
+    isPinning: () => store()?.hasPinning() ?? false,
+    isPinningLeft: () => store()?.hasPinning('left') ?? false,
+    isPinningRight: () => store()?.hasPinning('right') ?? false,
+    getDisplayedLeftColumns: () => visibleRefs('left'),
+    getDisplayedRightColumns: () => visibleRefs('right'),
+    getDisplayedCenterColumns: () => visibleRefs(null),
+    // Legacy event-callback shorthand: registers the listener on the matching
+    // deferred bus channel exactly like the upstream on* registration methods.
+    onSortChanged: (listener: unknown) => {
+      if (typeof listener === 'function') {
+        bus.add('sortChanged', listener as (payload: unknown) => void);
+      }
+    },
+  };
+}

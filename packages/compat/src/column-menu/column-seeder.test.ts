@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import type { CompatColDef } from '../types';
+import {
+  compatColumnSeeder,
+  createCompatColumnSeeder,
+  resolveCompatColKey,
+  resolveCompatColKeys,
+} from './column-seeder';
+
+describe('compatColumnSeeder.collectLeaves', () => {
+  it('resolves leaf ids from colId, field and the synthetic fallback in that order', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'explicit' },
+      { field: 'name' },
+      {},
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.id)).toEqual(['explicit', 'name', 'og-col-2']);
+  });
+
+  it('flattens groups with prefix-scoped fallback ids and keeps no group leaf', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      {
+        headerName: 'Group',
+        children: [{ field: 'a' }, { field: 'b' }],
+      },
+      { field: 'c' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('maps pinning including the true-means-left shorthand and initialPinned', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', pinned: true },
+      { colId: 'b', pinned: 'right' },
+      { colId: 'c', initialPinned: 'left' },
+      { colId: 'd', pinned: false },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.pin)).toEqual(['left', 'right', 'left', undefined]);
+  });
+
+  it('maps hide, sort, width and sort index conditionally', () => {
+    const [leaf] = compatColumnSeeder.collectLeaves([
+      { colId: 'a', hide: true, sort: 'asc', width: 100, minWidth: 40, maxWidth: 300, sortIndex: 2, sortingOrder: ['desc', 'asc'] },
+    ] as CompatColDef[]);
+    expect(leaf).toMatchObject({
+      id: 'a', hidden: true, sort: 'asc', width: 100, minWidth: 40, maxWidth: 300,
+      sortIndex: 2, sortingOrder: ['desc', 'asc'],
+    });
+  });
+
+  it('distinguishes reactive hide from initialHide and omitted hide', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', hide: false },
+      { colId: 'b', hide: true },
+      { colId: 'c', initialHide: true },
+      { colId: 'd' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.hidden)).toEqual([false, true, true, false]);
+    expect(leaves.map(leaf => leaf.definitionHidden)).toEqual([
+      false, true, undefined, undefined,
+    ]);
+  });
+
+  it('distinguishes reactive pinned from initialPinned and maps explicit false or null to unpin', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', pinned: 'left' },
+      { colId: 'b', pinned: 'right' },
+      { colId: 'c', pinned: false, initialPinned: 'left' },
+      { colId: 'd', pinned: null, initialPinned: 'right' },
+      { colId: 'e', initialPinned: 'left' },
+      { colId: 'f' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.pin)).toEqual([
+      'left', 'right', undefined, undefined, 'left', undefined,
+    ]);
+    expect(leaves.map(leaf => leaf.resetPin)).toEqual([
+      'left', 'right', undefined, 'right', 'left', undefined,
+    ]);
+    expect(leaves.map(leaf => leaf.definitionPin)).toEqual([
+      'left', 'right', null, null, undefined, undefined,
+    ]);
+  });
+
+  it('uses creation null precedence and nullish initial fallback separately for reset', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', hide: false, initialHide: true },
+      { colId: 'b', hide: true, initialHide: false },
+      { colId: 'c', initialHide: true },
+      { colId: 'd', hide: null, initialHide: true },
+      { colId: 'e', hide: null },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.hidden)).toEqual([false, true, true, false, false]);
+    expect(leaves.map(leaf => leaf.resetHidden)).toEqual([false, true, true, true, false]);
+    expect(leaves.map(leaf => leaf.definitionHidden)).toEqual([
+      false, true, undefined, false, false,
+    ]);
+  });
+
+  it('uses initialWidth for reset state only when width is absent', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', initialWidth: 180 },
+      { colId: 'b', width: 140, initialWidth: 180 },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.width)).toEqual([undefined, 140]);
+    expect(leaves.map(leaf => leaf.initialWidth)).toEqual([180, 180]);
+  });
+
+  it('preserves explicit null reactive sort fields instead of falling back to initial values', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      {
+        colId: 'a', sort: null, sortIndex: null,
+        initialSort: 'asc', initialSortIndex: 4,
+      },
+      { colId: 'b', sort: 'desc', sortIndex: 3 },
+      { colId: 'c', initialSort: 'asc', initialSortIndex: 2 },
+    ] as CompatColDef[]);
+    expect(leaves[0]).not.toHaveProperty('sort');
+    expect(leaves[0]).toMatchObject({
+      sortIndex: null, resetSort: 'asc', definitionSort: null, definitionSortIndex: null,
+    });
+    expect(leaves[1]).toMatchObject({
+      sort: 'desc', sortIndex: 3, definitionSort: 'desc', definitionSortIndex: 3,
+    });
+    expect(leaves[2]).toMatchObject({ sort: 'asc', sortIndex: 2 });
+    expect(leaves[2]?.definitionSort).toBeUndefined();
+    expect(leaves[2]?.definitionSortIndex).toBeUndefined();
+  });
+
+  it('derives the capability flags from the suppression options', () => {
+    const [leaf] = compatColumnSeeder.collectLeaves([
+      {
+        colId: 'a',
+        sortable: false,
+        suppressMovable: true,
+        suppressAutoSize: true,
+        suppressHeaderMenuButton: true,
+        suppressHeaderContextMenu: true,
+      },
+    ] as CompatColDef[]);
+    expect(leaf).toMatchObject({
+      sortable: false, movable: false, autoSize: false,
+      menuButtonSuppressed: true, contextMenuSuppressed: true,
+    });
+  });
+
+  it('treats lockPosition as immovable and defaults capabilities to enabled', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', lockPosition: true },
+      { colId: 'b' },
+    ] as CompatColDef[]);
+    expect(leaves[0]!.movable).toBe(false);
+    expect(leaves[1]!).toMatchObject({ sortable: true, movable: true, autoSize: true });
+  });
+
+  it('carries columnChooserParams onto the leaf seed', () => {
+    const params = { contractColumnSelection: true };
+    const [leaf] = compatColumnSeeder.collectLeaves([
+      { colId: 'a', columnChooserParams: params },
+    ] as CompatColDef[]);
+    expect(leaf!.chooserParams).toBe(params);
+  });
+
+  it('tolerates non-array input', () => {
+    expect(compatColumnSeeder.collectLeaves(undefined)).toEqual([]);
+    expect(compatColumnSeeder.collectLeaves('nope')).toEqual([]);
+  });
+});
+
+describe('compatColumnSeeder.toChooserTree', () => {
+  it('projects the def tree with generated ids and labels', () => {
+    const tree = compatColumnSeeder.toChooserTree([
+      { headerName: 'Group', children: [{ field: 'a' }] },
+      { field: 'b' },
+    ] as CompatColDef[]);
+    expect(tree).toEqual([
+      { id: 'og-col-0', label: 'Group', children: [{ id: 'a', label: 'A' }] },
+      { id: 'b', label: 'B' },
+    ]);
+  });
+});
+
+describe('compatColumnSeeder.resolveKey', () => {
+  it('accepts string ids and column-shaped records', () => {
+    expect(compatColumnSeeder.resolveKey('plain')).toBe('plain');
+    expect(compatColumnSeeder.resolveKey({ getColId: () => 'via-getColId' })).toBe('via-getColId');
+    expect(compatColumnSeeder.resolveKey({ getId: () => 'via-getId' })).toBe('via-getId');
+    expect(compatColumnSeeder.resolveKey({ colId: 'via-field' })).toBe('via-field');
+  });
+
+  it('rejects unresolvable shapes and coerces numeric ids to strings', () => {
+    expect(compatColumnSeeder.resolveKey(null)).toBeUndefined();
+    expect(compatColumnSeeder.resolveKey(42)).toBeUndefined();
+    expect(compatColumnSeeder.resolveKey({})).toBeUndefined();
+    expect(compatColumnSeeder.resolveKey({ getColId: () => 7 })).toBe('7');
+  });
+});
+
+describe('resolveCompatColKeys', () => {
+  it('resolves arrays and drops unresolvable members', () => {
+    expect(resolveCompatColKeys(['a', { colId: 'b' }, null, 1])).toEqual(['a', 'b']);
+    expect(resolveCompatColKeys('a')).toEqual([]);
+  });
+
+  it('shares the stateless singleton instance', () => {
+    expect(createCompatColumnSeeder().resolveKey('x')).toBe(resolveCompatColKey('x'));
+  });
+});

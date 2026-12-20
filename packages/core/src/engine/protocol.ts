@@ -73,6 +73,7 @@ export interface Dataset {
 export interface SortColumn {
   id: string;
   desc?: boolean;
+  sortIndex?: number | null;
 }
 
 export interface FilterColumn {

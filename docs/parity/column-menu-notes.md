@@ -1,0 +1,1143 @@
+# Column menu and column chooser — behavioral parity notes
+
+Clean-room parity notes for the M7 `column-menu-and-chooser` task,
+targeting AG Grid 37.0.0 with `columnMenu: 'new'` (the v37 default).
+Every contract below was observed live against the official
+unmodified UMD builds on the conformance server with probes
+`/tmp/m7-column-menu-observe*.mjs`; vendor bundle citations name
+behavioral facts only and no vendor code is translated into the
+product. The next task (`context-menu-tokens`) owns the right-click
+callback surfaces; this task covers the header column menu, the
+column chooser, the popup infrastructure they share, and the column
+state APIs the built-in tokens invoke.
+
+## 1. Scope and ledger cluster
+
+Activated from `mapped-pending` (all milestone M7):
+
+- GridOptions: `columnMenu`, `suppressMenuHide`, `popupParent`,
+  `getMainMenuItems`, `getColumnMenuItems`, `postProcessPopup`,
+  `onColumnMenuVisibleChanged`, `suppressScrollWhenPopupsAreOpen`.
+- GridApi: `showColumnMenu`, `hidePopupMenu`, `showColumnChooser`,
+  `hideColumnChooser`, plus the token backing methods
+  `moveColumns` / `moveColumnByIndex`, `autoSizeColumns` /
+  `autoSizeAllColumns`, `setColumnsVisible`, `setColumnPinned`,
+  `applyColumnState` / `resetColumnState` / `getColumnState`,
+  `getColumn` / `getColumns` and sort accessors as far as the tokens
+  require.
+- ColDef: `menuTabs` (legacy only, see boundary),
+  `columnChooserParams`, `suppressHeaderMenuButton`,
+  `mainMenuItems`, `columnMenuItems`; ColGroupDef: `mainMenuItems`,
+  `columnMenuItems`.
+- Deferred to their own surfaces: `sideBar` / Columns Tool Panel
+  rows (`toolPanelClass`, `suppressColumnsToolPanel`,
+  `suppressFiltersToolPanel`, `allowDragFromColumnsToolPanel`) and
+  the drop-zone menu (`getColumnDropZoneMenuItems`), which need the
+  side-bar host; chart/export/clipboard tokens stay excluded until
+  their modules exist.
+
+## 2. Header menu button contract
+
+- Every leaf column header renders a menu button (`span` with the
+  menu-button styling, never a native `button`), always visible by
+  default because `suppressMenuHide` defaults to `true`. Setting
+  `suppressMenuHide: false` keeps the element in the DOM with zero
+  opacity and reveals it on header hover.
+- `suppressHeaderMenuButton: true` removes the button from that
+  header; the menu remains reachable through `showColumnMenu(colId)`
+  and through the header right-click path.
+- Column group headers carry no menu button in the new menu;
+  `showColumnMenu` with a group key is a silent no-op (no visible
+  event). Provided groups receive generated ids (observed `"0"`),
+  never the header name, so name-based lookups return `null`.
+
+## 3. New column menu contents and tokens
+
+Default token list for an unsorted, unpinned, movable leaf column,
+observed from the `getColumnMenuItems` callback
+(`source: 'columnMenu'`):
+
+```
+sortAscending, sortDescending, separator,
+pinSubMenu, separator,
+autoSizeThis, autoSizeAll, separator,
+moveLeft, moveRight, separator,
+columnChooser, resetColumns
+```
+
+Rendered labels in order: Sort Ascending, Sort Descending, Pin
+Column, Autosize This Column, Autosize All Columns, Move Left, Move
+Right, Choose Columns, Reset Columns. Separators render as
+presentational divider elements with no ARIA role.
+
+State-conditional token resolution:
+
+- Sort tokens reflect the column's sort state. Unsorted shows
+  `sortAscending` + `sortDescending`. With ascending sort active the
+  list shows `sortDescending` + `sortUnSort` (label "Clear Sort");
+  descending mirrors with `sortAscending` + `sortUnSort`. Activating
+  a sort token closes the menu and applies the sort; Clear Sort
+  clears it.
+- `pinSubMenu` opens a second popup layer whose items are
+  `menuitemradio` mutually-exclusive checks: No Pin
+  (`aria-checked=true` when unpinned), Pin Left, Pin Right. The
+  parent item exposes `aria-expanded` false/true. Selecting a pin
+  closes the whole menu.
+- `moveLeft` is disabled (`aria-disabled=true`) on the first column;
+  the symmetric last-column rule applies to `moveRight`. Observed
+  API quirk: in the 37.0.0 UMD the programmatic move APIs
+  (`moveColumnByIndex`, `moveColumns`) mutate `getColumnState()`
+  order while leaving `getColumns()` order and the `columnMoved`
+  event untouched in some configurations; the menu tokens share the
+  same engine path. Differential gates pin observable order through
+  column state and header rendering rather than asserting the
+  vendor's internal desynchronization.
+- `autoSizeThis` resizes the one column to its content width
+  (observed 200 -> 114 px on the fixture); `autoSizeAll` resizes all.
+- `resetColumns` restores the definition order, visibility and
+  sizing baseline.
+- `columnChooser` opens the chooser dialog described in §5.
+
+## 4. Open/close, focus and events
+
+- Open routes: header button click, `showColumnMenu(colKey)` with an
+  `auto` position, and header right-click (the new menu reuses the
+  column menu; a `columnHeaderContextMenu` event fires alongside the
+  visible event). An unknown colKey or a group key is a silent
+  no-op with no event.
+- Each open dispatches `columnMenuVisibleChanged` with
+  `{ visible: true, switchingTab: false, key: 'columnMenu' }`.
+  `switchingTab` exists only for the legacy tabbed menu.
+- Opening a second menu while one is open replaces it: only the new
+  column's header carries the open marker, and the event stream is
+  two `visible: true` entries with no intervening `visible: false`.
+- Close routes: item activation (except submenu parents and
+  `suppressCloseOnSelect` items), `hidePopupMenu()`, outside click,
+  and Escape. Close dispatches `visible: false`.
+- Focus on open lands on a menu option; the exact first-active item
+  follows the mouse position when opened by click (the option under
+  the cursor activates), otherwise the first option. ArrowDown walks
+  options, Enter activates and closes, Escape closes and restores
+  focus to the header cell DIV (`role="columnheader"`), not the
+  button span.
+- `postProcessPopup(params)` fires on every open with exactly these ten
+  keys: `api`, `column`, `context`, `ePopup`, `eventSource`, `mouseEvent`,
+  `rowNode`, `tooltipLocation`, `tooltipPosition`, `type`. Programmatic
+  `showColumnMenu('name')` passes the header menu button as `eventSource`
+  and `mouseEvent: null`. Direct `showColumnChooser()` passes
+  `column: null`, `eventSource: document.body`, and an own `mouseEvent`
+  property whose value is `undefined`. During the menu-to-chooser handoff
+  both callbacks receive the launching column and the original menu
+  button; chooser `mouseEvent` remains `undefined`.
+- `popupParent` (an HTMLElement) reroutes the popup tree into that
+  element instead of the document body, including for the chooser.
+
+## 5. Column chooser
+
+`showColumnChooser(params?)` and `hideColumnChooser()` open a
+centered 300x300 dialog (`role="dialog"`, aria-label "Choose
+Columns"), regardless of whether it was launched standalone or from
+the menu's Choose Columns token; a `column` anchor param changes
+neither position nor highlighted row in 37.0.0. Visibility events use
+`key: 'columnChooser'`.
+
+Structure:
+
+- Header row: an Expand/Collapse-All-Groups toggle (icon button,
+  aria-label "Expand All Column Groups"), a select-all checkbox
+  (aria-label "Toggle All Columns Visibility") with a tri-state
+  wrapper (all visible -> checked; mixed -> indeterminate; none ->
+  unchecked), and a search text input (placeholder "Search...",
+  aria-label "Search columns").
+- A virtualized tree (`role="treeitem"` rows, `aria-level`,
+  `aria-checked`, `aria-expanded` on groups): leaf columns at indent
+  levels, provided groups as expandable rows with open/closed icons,
+  a per-row visibility checkbox ("Press SPACE to toggle visibility
+  (visible/hidden)"), a drag handle and the label.
+- Toggling a leaf checkbox flips that column's visibility immediately
+  and updates the grid; the dialog stays open. Toggling a group row
+  applies to its leaves. The select-all widget hides or shows every
+  column and reflects mixed state as indeterminate.
+- Search filters the tree by label; a group with a matching
+  descendant is retained (search "sco" keeps the Metrics group row),
+  and a zero-match run shows a "No matches" empty state and zero
+  rows.
+- Clicking a group label (or its expand icon) collapses/expands its
+  children without touching visibility.
+
+`ColumnChooserParams` (grid API argument and ColDef
+`columnChooserParams`, the ColDef value applies when launched from
+that column's menu):
+
+- `suppressColumnFilter` removes the search input.
+- `suppressColumnSelectAll` removes the tri-state checkbox.
+- `suppressColumnExpandAll` removes the header expand widget;
+  per-row group expand icons remain.
+- `contractColumnSelection: true` starts groups collapsed.
+- `suppressSyncLayoutWithGrid` freezes the chooser layout against
+  grid reordering; `columnLayout` supplies a custom tree.
+
+## 6. Custom item resolution
+
+- Precedence (from the vendor resolver declaration): ColDef/ColGroupDef
+  `columnMenuItems` -> grid `getColumnMenuItems` -> legacy
+  `mainMenuItems` / `getMainMenuItems` -> the default token list.
+- A per-column `columnMenuItems` array fully replaces the menu:
+  observed `['pinLeft', { name: 'Only Name' }]` rendered exactly
+  Pin Left and the custom item with no auto separators.
+- Custom `MenuItemDef` supports `name`, `disabled`, `checked` with
+  `menuItemRole` (`menuitemradio` observed as aria-checked radio),
+  `subMenu` (nested token/def mix, its own popup layer),
+  `suppressCloseOnSelect`, `icon`, `cssClasses`, `tooltip`,
+  `shortcut`, `ariaLabel`. Every custom action, including nested `subMenu`
+  entries, receives exactly `api`, `column`, `columnGroup`, `context`,
+  `node`, and `value`; `node` is present with value `null` on header menus.
+  Nested definitions are parameterized without mutating the user objects.
+- Unknown string tokens are silently dropped. An explicit `items: []`
+  does not open a menu and emits no visible event. A non-empty array made
+  only of unknown tokens and/or separators does open an empty menu and
+  emits the normal visible:true/false pair. Adjacent/duplicate separator
+  handling follows the observed builder; gates pin the rendered divider
+  count rather than the input array.
+- `getColumnMenuItems` also fires for the Columns Tool Panel and
+  chooser right-click surfaces with `source:
+  'columnsToolPanel' | 'columnChooser'` and tool-panel default tokens
+  (`scrollIntoView`, `rowGroup`, `value`, `pivot`, `moveUp`,
+  `moveDown`); those surfaces are deferred with the side bar, but the
+  `source` field is part of the callback contract now.
+
+## 7. Boundaries and non-goals
+
+- **Legacy tabbed menu** (`columnMenu: 'legacy'`): a different
+  tabbed container (general/filter tabs, event key
+  `generalMenuTab`, tab switch events with `switchingTab: true`).
+  The option is accepted; the new menu surface is rendered and the
+  divergence is registered here rather than emulating a second
+  menu framework. `menuTabs` is legacy-only and stays mapped-pending
+  with this note.
+- **Side bar / Columns Tool Panel / Filters Tool Panel**: hosted
+  panel registry, apply mode and sections need the side-bar
+  container (M7 has no side-bar task); ledger rows stay pending with
+  a cross-reference.
+- **Drop-zone pill menus** and pivot/row-group/aggregation tokens
+  require row grouping (M8).
+- **Chart, export, clipboard, notes, calculated/duplicate-column
+  tokens** resolve only when their modules exist; unknown tokens are
+  dropped anyway, so no code is needed now.
+- **Vendor license console banner**: the enterprise UMD prints a
+  trial watermark message; it is vendor noise, never replicated
+  (exclusion guard already covers license/watermark strings).
+- **Generated DOM ids and stylesheet internals**: clean-room popups
+  carry no vendor-generated ids or vendor class names; gates assert
+  roles, labels, ordering, disabled/checked state, events and
+  observable grid state, not vendor class strings.
+
+## 8. Implemented architecture
+
+- Core exposes the `@opengrid-ui/core/column-menu` subpath. Menu resolution,
+  sorting, state application, chooser filtering and visibility state live
+  under `packages/core/src/column-menu/` and `packages/core/src/engine/`;
+  the React popup host, menu, submenu and chooser render through the same
+  controller and store. `openSequence` replaces a menu without an
+  intermediate close, while request identity prevents stale layout
+  callbacks from publishing visible state after a handoff.
+- Compat exposes `@opengrid-ui/compat/column-menu` and
+  `@opengrid-ui/compat/react-host`. It wires the API methods, option
+  normalization, post-process parameters and event translation. Chooser
+  visibility changes use one batched `columnVisible` event per user
+  gesture rather than one event per leaf.
+- Naming: all product symbols use the `og-`/OpenGrid vocabulary;
+  vendor bean names and trademarks appear nowhere in product code.
+
+## 9. Gate plan
+
+Differential Playwright gates on a shared fixture (reference page
+`column-menu.html` plus the OpenGrid route), covering: button
+visibility including `suppressHeaderMenuButton`/`suppressMenuHide`;
+default token order and labels; state-conditional sort and pin radio
+submenu; disabled edge move items; open/replace/close event
+sequences and keys; Escape focus restore; outside click and
+`hidePopupMenu`; chooser tree structure, search, select-all
+tri-state, group collapse and per-column params; custom item
+precedence, unknown-token dropping and submenu rendering;
+`popupParent` routing and `postProcessPopup` invocation;
+`showColumnMenu` no-op contracts. Vendor-only console noise and
+legacy/side-bar boundaries are asserted as registered exclusions.
+
+## 10. Second-round live facts (probes observe10–observe20)
+
+Capability suppression matrix (observed `defaultItems` and rendered
+menus on 37.0.0):
+
+- `sortable: false` drops the sort pair together with its trailing
+  separator.
+- `suppressMovable: true` and any `lockPosition` value drop the whole
+  move group (pair + separator); the items are not rendered disabled.
+  Edge columns keep both items rendered, with `moveLeft` /
+  `moveRight` carrying `aria-disabled` at the first / last slot.
+- `suppressAutoSize: true` drops only `autoSizeThis`; `autoSizeAll`
+  stays. `resizable: false` and `enablePinning: false` change nothing
+  in the new menu (pin submenu still rendered and functional).
+- `lockPosition: true` does not block pinning through the menu radio
+  in 37.0.0; the pin action lands on column state.
+- Separator normalization: unknown string tokens disappear, then
+  leading/trailing and consecutive separators collapse. An explicit
+  `getColumnMenuItems: () => []` does not open a popup and emits no
+  open/close pair. A non-empty list containing only unknown tokens or
+  separators opens a zero-option menu and still emits the pair.
+- Standalone custom pin tokens render as `menuitemradio` with
+  `aria-checked`; separator divs carry no ARIA role.
+
+Keyboard and focus (API-opened menu):
+
+- Focus lands on the first enabled-or-disabled menu option (a `div`
+  with `role="menuitem"`). Arrow keys walk only option roles
+  (separators skipped), disabled options still receive focus, and
+  navigation wraps at both ends.
+- Enter/Space activates; `ArrowRight` on the pin parent opens its
+  submenu layer and focuses the first radio (`No Pin`); `ArrowLeft`
+  closes the submenu. Hovering the parent also opens it.
+- Escape closes and restores focus to the header cell
+  (`role="columnheader"`), never the menu-button span. Scrolling the
+  grid does not close an open menu.
+
+Chooser details:
+
+- The dialog is a centered 300x300 `role="dialog"` titled
+  "Choose Columns"; Escape closes it, an outside click does not.
+- Suppressed widgets (`suppressColumnFilter` /
+  `suppressColumnSelectAll` / `suppressColumnExpandAll`) stay in the
+  DOM but are hidden; all three together hide the whole header row.
+  In 37.0.0 the chooser reads these from `columnChooserParams` only —
+  the `showColumnChooser(params)` api argument or the launching
+  column's `colDef.columnChooserParams` (api argument wins). Top-level
+  grid-option flags of the same name feed the legacy columns tool
+  panel, not the chooser, and are not read at chooser open time.
+  Hidden wrappers carry `aria-hidden="true"` + `display:none`;
+  visible wrappers carry explicit `aria-hidden="false"`.
+- With no column groups in the def tree the expand/collapse widget is
+  hidden automatically; this auto-hide does not by itself hide the
+  header row (only the three explicit suppress flags together do).
+- `contractColumnSelection: true` starts groups collapsed.
+- Search filters on real key input and is debounced internally; at
+  rest a matched leaf inside an expanded group keeps its ancestor groups
+  expanded. A collapsed group is never force-expanded by search, even when
+  the match is a descendant: only the group row remains. A self-matched
+  expanded group keeps its whole subtree; zero matches leaves zero
+  treeitems and reveals "No matches". The "No matches" node is always
+  mounted — `display:none` while matches exist, `display:block` at zero.
+- Group expansion toggles through the open/close icon (and the row
+  leading area); the group label itself is a no-op. The leaf label
+  row is a visibility toggle.
+- Group checkbox uses native tri-state semantics: checked (all
+  visible) hides every leaf; unchecked or indeterminate reveals every
+  leaf. The global select-all widget follows the same rule. Hidden
+  leaves expose `aria-checked="false"`; the indeterminate visual is a
+  wrapper class while the input carries no `aria-checked`.
+- Tree rows are `role="treeitem"` with 1-based `aria-level`,
+  `aria-expanded` on groups, and per-row checkbox aria-labels
+  "Press SPACE to toggle visibility (visible|hidden)".
+- The expand-all widget is a `role="button"` whose aria-label flips
+  between "Collapse All Column Groups" (default expanded state) and
+  "Expand All Column Groups".
+
+## 11. Third-round settled facts (probes observe26–observe34)
+
+- Chooser search is debounced on the reference side: sampling within
+  ~250ms of real keyboard input can observe a stale row set, so probes
+  must wait for a settled state. At rest both grids produce identical
+  trees ("sco" -> Metrics group + Score leaf; "zzzz" -> zero treeitems)
+  and identical "No matches" visibility (`none` while rows exist,
+  `block` at zero). OpenGrid filters synchronously, which is
+  observationally equivalent at rest; no artificial debounce is added.
+- Playwright `fill()` does not drive the reference search box (no key
+  events); only real `keyboard.type()` filters it.
+- Suppression markup settled via construction-time throwaway grids:
+  grouped grid + all three `columnChooserParams` flags -> header row
+  `display:none`, zero height, three wrappers `aria-hidden="true"` /
+  `display:none`, identical on both sides. Flat grid, no flags ->
+  expand wrapper hidden automatically, select-all and search visible
+  with `aria-hidden="false"`, identical on both sides (header height
+  differs by theme pixels only, 48 vs 43).
+- Runtime `setGridOption('suppressColumn…', true)` is ignored by the
+  reference chooser as well; these are not runtime-settable chooser
+  inputs, so OpenGrid ignoring them matches.
+- Benign documented delta: when one column menu replaces another
+  without a close gesture in between, the reference transiently keeps
+  two menu nodes in the DOM during the handover while OpenGrid keeps
+  one; the `columnMenuVisibleChanged` event sequences and the settled
+  DOM are identical, so no behavior change is made.
+
+## 12. Fourth-round settled facts (probes observe39–observe40)
+
+- The chooser dialog is a border-box 300x300 on the reference (1px
+  border included; global `[class^=ag-]` rule forces
+  `box-sizing:border-box`). OpenGrid now sets `box-sizing:border-box`
+  explicitly on `.og-chooser-dialog` so the outer rect matches.
+- Default tree labels humanize the field name: fields `id`, `name`,
+  `city`, `score`, `rank` render as `Id Column`, `Name Column`,
+  `City Column`, `Score Column`, `Rank Column` (first letter upper
+  cased); explicit `headerName: 'Metrics'` keeps `Metrics Column
+  Group`. Both sides emit identical labels and 1-based levels.
+- Per-widget suppression through `showColumnChooser(params)` works for
+  each flag individually, not only all-three together. The reference
+  hides ancestor wrappers (`_setDisplayed` adds `.ag-hidden`,
+  `display:none!important`) while the labeled control keeps its own
+  computed display; the comparable signal is therefore effective
+  visibility (`offsetParent === null`) plus an `aria-hidden="true"`
+  chain, which is identical on both sides for every flag.
+- Flat trees (no column groups): the expand control stays mounted with
+  the `Collapse All Column Groups` label (zero-group expansion defaults
+  to expanded) but is effectively hidden and `aria-hidden="true"` on
+  both sides; no `Expand All Column Groups` node exists in that state.
+- Outside-click rule with an explicit `popupParent`: pointerdown inside
+  the grid GUI or inside the popup-parent (but outside the menu) closes
+  the menu; pointerdown outside both surfaces leaves it open. Fixture
+  gates derive click points from measured rects rather than fixed
+  coordinates.
+- `showColumnMenu('does-not-exist')` and `hidePopupMenu()` on a fresh
+  grid are silent no-ops on the reference: no throw, `undefined`
+  return, zero events, zero menu nodes.
+
+## 13. Review-round hardening facts
+
+- Direct chooser positioning uses the actual grid surface, not the
+  zero-size compat wrapper: `rect.left/top + clientLeft/clientTop +
+  max(0, (clientWidth/clientHeight - 300)/2)`. The compat root uses
+  `display: contents`, while the OpenGrid surface is `.og-grid`.
+- A direct chooser close, including programmatic `hideColumnChooser()`,
+  restores the element focused before that open when unmount leaves focus on
+  `body`. An outside-pointer close does not steal focus back. A
+  menu-to-chooser handoff, repeated chooser open, outside pointerdown or
+  menu replacement retains the original restore target instead of
+  capturing a transient popup node. Escape from a submenu restores focus
+  to its parent item; the next Escape closes the root and restores the
+  header. Replacing a menu focuses the first item of the new menu.
+- Reopening the chooser clears the previous search and recomputes the
+  initial expansion state. `contractColumnSelection` therefore applies
+  afresh instead of retaining the prior local expansion set.
+- Searching for a collapsed group's own label keeps only that collapsed
+  group row. A matching descendant retains the ancestor and reveals the
+  matching subtree only when expansion rules require it; it does not
+  force a self-matched collapsed group open.
+- A `colId`-only column without `field` or `headerName` has empty header
+  text in v37 and the chooser label is `" Column"`; OpenGrid must not fall
+  back to the colId for these display labels.
+- `applyColumnState` sorts are applied with explicit `sortIndex` as
+  priority, not input-array position. One request batches all sort changes
+  into at most one `sortChanged` event; a no-op clear emits none. Raw index
+  values are preserved, including negatives, fractions, duplicates, `NaN`,
+  and both infinities. JSON serialization misleadingly renders the latter
+  non-finite values as `null`; probes must inspect `Number.isNaN` /
+  `Number.isFinite` before serialization. When an active update omits
+  `sortIndex`, an existing column keeps its previous raw index. A newly
+  sorted column gets `null` when it is the only active sort; when companions
+  exist, a missing or explicit `null` index is allocated after the current
+  maximum (`5 -> 6`, `0.5 -> 1.5`). When an explicit companion arrives in a
+  later request, an existing lone `null` column is also normalized after all
+  explicit indexes: `city: null` plus `score: 5` leaves `score: 5` and assigns
+  `city: 6`. Implicit `undefined` companions retain their raw shape unless a
+  new automatic allocation requires the legacy sequence normalization.
+  `-5` and both infinities start the next allocation at `0`. `NaN` affects
+  automatic columns after it in current column-model order; an automatic
+  column before the first `NaN` still receives a finite next index. Multiple
+  new columns in one request are allocated in column-model order, not
+  request-array order. An entry with
+  `sortIndex` but no `sort` updates only an already active column and emits
+  one `sortChanged` when the model changes; it does not activate an unsorted
+  column. Header interactions discard raw indexes and read back as a fresh
+  `0..n-1` priority sequence.
+  `getColumnState()` array order is not by itself a stable sort-priority
+  claim, and OpenGrid has not yet connected this model to local row
+  reordering.
+- `setColumnsVisible` and `applyColumnState` deduplicate repeated ids and
+  include only columns whose hidden state actually flips. A no-op request
+  emits nothing and does not bump state; a one-column change sets `column`
+  to that column and a multi-column change sets it to `null`. In one state
+  request, show and hide entries are merged by direction and emitted as
+  separate batches when both directions occur. Repeated writes to one colId
+  resolve to the last requested target state before emission, so contradictory
+  hide/show entries do not flash or emit an intermediate visibility.
+  `setColumnsPinned` applies the same dedupe, actual-change filtering and
+  one-event-per-batch rule; its v37 payload uses `pinned`, `column` and
+  `columns` (the latter contains only changed columns, and `column` is null
+  for a multi-column batch). Chooser leaf, group and select-all gestures
+  likewise emit exactly one `columnVisible` event per direction change.
+- Normal open ordering is `postProcessPopup` followed by visible:true.
+  A right-click normally emits visible:true for the opened/replacement menu
+  and then `columnHeaderContextMenu`; when a menu is replaced, the old
+  visible:false sits between the two visible:true events. Right-button
+  pointerup does not independently reopen the menu after `contextmenu`.
+  Menu-to-chooser handoff emits menu post/true, chooser post/true, then
+  menu visible:false. The reference's unusual synchronous
+  `postProcessPopup` re-entry calls can create multiple surfaces or close
+  the just-opened popup; OpenGrid's current request-identity guards do not
+  reproduce every such pathological re-entrant sequence. Ordinary API,
+  click and handoff sequences are aligned; this remains a registered
+  exceptional-path delta rather than a claim of full re-entry parity.
+  Direct chooser-to-menu replacement also differs structurally: v37 can
+  keep both surfaces mounted, while OpenGrid uses one popup slot and emits
+  a chooser close for that replacement.
+- `Tab` inside either the root menu or a submenu is prevented and leaves the
+  surface and focused option unchanged. A custom item with an explicitly
+  empty `subMenu: []` still exposes `aria-haspopup="menu"` and
+  `aria-expanded`; `ArrowRight` mounts an empty second menu and sets the
+  parent's expanded state to true while real focus remains on the parent
+  item. No literal `0` is rendered for the empty array. Activating the parent
+  item with the pointer/Enter still runs its action and closes the menu.
+- Programmatic `showColumnMenu` currently mounts OpenGrid's popup
+  synchronously enough to be visible when the API call returns, whereas
+  the sampled v37 call had not yet mounted its menu at that exact instant.
+  Settled DOM and event order are the parity gates for normal opens.
+
+## 14. Round 5–6 follow-up observations
+
+- Reactive `columnDefs` synchronization uses the same preservation rules for
+  omitted sort fields, but its automatic-index arithmetic is separate from
+  `applyColumnState`: only finite indexes advance the next value. `NaN` is
+  position-aware in both paths and affects only automatic columns at or after
+  its column-model rank. Updating an existing active
+  column's direction without supplying `sortIndex` preserves its index;
+  index-only entries do not activate inactive columns; `sort: null` clears.
+  A newly active definition or an active definition explicitly set to `null`
+  enters automatic allocation. With `score: null` and an explicit `rank: 5`,
+  v37 leaves `rank: 5` and assigns `score: 6`; with a simultaneous automatic
+  `name`, column-model order gives `name: 6`, `score: 7`, `rank: 5`.
+  After the initial definition sync, an actual reactive sort-model change
+  emits one `sortChanged` for that sync and bumps state once; a no-op sync
+  emits nothing.
+- A mixed-direction pin batch emits `columnPinned` with `pinned: null`;
+  same-direction batches retain that direction. Unchanged columns are
+  omitted from `columns`, and repeated ids reduce to their final target.
+- Chooser search does not trim input: an all-space query has no matches.
+  Select-all and group visibility toggles operate on the leaves selected by
+  the active search, and unmatched hidden/visible columns outside that set
+  retain their prior state. The verified `sco` case gives the Metrics group
+  its searched-leaf tri-state and hides only `id`, `score`, and `rank` when
+  that checked group is switched off. When a group's own label or any ancestor
+  label matches, the entire displayed subtree enters the checkbox tri-state and
+  toggle scope. For example, searching `alpha` makes Delta and Gamma act on all
+  their leaves even when their own labels do not match. A group with no leaves
+  in scope is not reported as checked merely because the empty set compares
+  equal to a zero visible count.
+- Hovering a disabled parent while a non-empty child submenu is open closes
+  the child and restores focus to the root parent item, so Escape still
+  closes the whole menu instead of leaving focus on `body`. This does not
+  change the special keyboard `ArrowRight` behavior for disabled parents.
+
+## 15. Round-7 edge observations
+
+- Repeated colIds in one `applyColumnState` request are reduced in request
+  order. An index-only update before a later activation retains its staged
+  index. Old `null` companions and newly automatic columns use the same
+  position-aware `NaN` allocation rule described below.
+- Automatic sort allocation uses the current column order after
+  `applyOrder` has been written. The bag-level `columnOrder` field is ignored
+  by v37 and must not reorder columns. With an explicit inactive
+  `city: 3` remembered, clearing the other sorts and applying
+  `rank/city/score` with `applyOrder: true` gives `city: 3`, then `rank: 4`
+  and `score: 5` in moved column order; without reordering, `score: 4` and
+  `rank: 5` follow `city`.
+- An explicit `sortIndex` on an inactive column survives across API calls
+  and is reused if that column is later activated. Supplying `sort: null`
+  together with `sortIndex` likewise remembers the index even though the core
+  neutral snapshot may omit it; compat `getColumnState()` always exposes
+  `sort` and `sortIndex`, using `null` when absent. Clearing an active sort
+  with `sort: null` and no index forgets the previous index, so later
+  activation allocates a fresh companion index.
+- Removing and later readding a sorted column through reactive definitions
+  updates the sort model and bumps state without emitting `sortChanged` for
+  membership alone. A retained existing column whose direction or index
+  changes in the same synchronization still emits once.
+- Switching between pointer-opened non-empty submenus remounts the child
+  roving state by parent item. Pointer hover opens the child without moving
+  focus from its parent, and an unactivated child's options have
+  `tabIndex="-1"`. Moving the pointer into a child option focuses it;
+  `ArrowRight` on the parent also enters the current child roving option,
+  including when that child was already pointer-opened. Pointer activation
+  of a parent with only a subMenu keeps it open on repeated clicks rather
+  than toggling it closed.
+
+## 16. Round-8 state and focus follow-up
+
+- Inactive explicit sort indexes are shared by `applyColumnState`, reactive
+  column definitions, menu/header sorting and later activation. An index-only
+  write to an inactive column is remembered even though the core snapshot may
+  omit it. Compat public state always includes `hide`, `sort` and `sortIndex`
+  with `false`/`null` materialization, so a saved state also clears fields
+  that were absent from the neutral snapshot. Clearing an active sort with
+  `sort: null` and an explicit `sortIndex` replaces the remembered value;
+  omitting the index on that clear forgets it. When a memory write changes
+  while the active sort model is unchanged, the API/definition
+  synchronization still emits one `sortChanged`; writing the same value is a
+  no-op. Menu/header activation and subsequent clearing remove the stale
+  memory, so later automatic allocation starts from the current companions.
+- `defaultState` supplies per-column defaults for every leaf known to that
+  request, including columns absent from `state`. For a repeated colId, **every
+  state entry** is merged over `defaultState` in request order; fields omitted
+  by a later duplicate therefore inherit the default and can overwrite the
+  earlier duplicate. Unknown colIds are ignored as default targets, but make
+  `applyColumnState` return `false`; known entries and defaults still apply.
+  `pinned` accepts boolean shorthand: `true -> "left"` and `false -> null`.
+  `applyOrder` remains driven by the original state entries and is not expanded
+  to every column enumerated through `defaultState`.
+- Duplicate colIds in `applyOrder` / `moveColumns` reduce to one position while
+  preserving the requested first-occurrence order; moving the same id more
+  than once cannot duplicate entries in the column-state order.
+- `NaN` allocation is based on column-model position, not on whether the value
+  was introduced by the current definition commit, repeated unchanged, written
+  through a duplicate, or attached to an old `null` companion. The first `NaN`
+  rank switches subsequent automatic columns to `NaN`; columns before it keep
+  finite indexes. Repeating a definition therefore has the same positional
+  result as a new write. A fresh inactive `sortIndex: null` /
+  `sort: null, sortIndex: null` is normalized to no memory and emits nothing;
+  a newly added definition column with an inactive index can remember that
+  index but does not by itself emit `sortChanged`. Menu, ordinary header and
+  Shift-header sorting clear all other inactive index memories.
+- After pointer movement from a child option back to its expanded root parent,
+  real DOM focus returns to the root item even if the root roving index did not
+  change. Radio and checkbox items participate in `ArrowRight` entry into a
+  submenu. Settled v37 menu options, including the highlighted option, expose
+  `tabIndex="-1"`; OpenGrid matches that rather than using a roving `0`.
+- Ordinary header keyboard navigation remains a separate gap from menu focus
+  restoration. With one header row, v37 Tab/ArrowRight move to the next leaf,
+  Shift+Tab/ArrowLeft to the previous leaf, arrows clamp at the edges, and Tab
+  at the last leaf proceeds into the body. Grouped headers have distinct
+  group-to-leaf and nested-group targets and must not be inferred from the
+  flat rule.
+
+## 17. Round-9 state event refinement
+
+- `applyColumnState` batches width updates into one `columnResized` event when
+  at least one resolved width changes. Round-11 dual-side measurement supersedes
+  the earlier provisional payload reading: `columns` contains only requested
+  ids whose final effective width changed, in first-occurrence order, and
+  multiple changed columns set `column: null`. Unchanged requested ids are
+  omitted. If every width is unchanged, neither explicit `state` nor
+  `defaultState` emits a resize event.
+- For a request containing width, pin, visibility, order and sort work, the
+  settled v37 order is resize, pin, visibility, moved/order, then sort.
+  OpenGrid follows that kind order; the known `columnMoved` emission gap can
+  still remove the moved event without changing the relative order of the
+  events it does emit.
+- Repeated colIds can produce two reference visibility/pin/sort emissions in
+  cases where OpenGrid currently coalesces the same final kind into one. This
+  is deliberately not replaced with naive per-entry emission: ordinary
+  different-column batches must stay coalesced, and some reference visibility
+  traces report intermediate targets that conflict with the final state.
+  The complete synchronous/asynchronous reduction remains a registered event
+  parity gap; final state and ordinary batch payloads are covered.
+- An inactive remembered `NaN` index has a second event quirk: every later
+  `applyColumnState`, including `state: []` or an unrelated hide/width, can
+  emit one additional `sortChanged` whose `columns` lists the `NaN` memory ids.
+  Repeating the request repeats the event; finite or absent inactive indexes
+  do not do this, and unrelated visibility API calls do not. When the same
+  request also changes sorting, the reference includes the active sort id and
+  the `NaN` ids in one event. Round 10 implemented this delayed event path:
+  empty and unrelated apply-state requests now recompute affected ids, while
+  model/memory changes alone determine whether the store version bumps.
+
+## 18. Round-10 event and width boundaries
+
+- Public `sortChanged` identity data is `columns` only; singular `column`,
+  `columnId`, and `id` are absent. Its source is `api`, `uiColumnSorted`, or
+  `columnMenu`. API reduction includes index normalization and inactive-memory
+  changes; ordinary header/menu reduction reports user-visible additions,
+  removals, direction changes and cleared inactive memory instead.
+- UI sort activation materializes consecutive `sortIndex` values. A later API
+  merge therefore does not report an unchanged column merely because its
+  internal index was previously omitted. Definition commits report existing
+  columns affected by reconciliation, not newly added active columns.
+- Reset restores width, pin, visibility, order, sorting and inactive memory.
+  Dirty reset emits actual `columnResized`, `columnPinned`, `columnVisible`
+  and `sortChanged` changes before `columnsReset`; clean reset emits only the
+  latter. All carry the initiating source and reset has no `column` key.
+- `moveColumns` emits one batch: one facade plus `columns: [id]` for a single
+  id, `column: null` for multiple ids, `toIndex`, `finished: true` and `source`.
+- Direct `setColumnWidths` emits for every resolved request batch even when
+  the final width is unchanged or below `minWidth` and rejected. In contrast,
+  `applyColumnState` is silent unless the final effective width changes and
+  reports only the changed ids. Direct requests preserve duplicate ids in the
+  event's `columns`; apply-state duplicates are reduced to their changed final
+  ids. Effective width falls back to explicit seed width, then `initialWidth`
+  for the reset baseline, and then the default.
+- Implicit `minWidth` is `36`. Apply-state writes below the effective minimum
+  leave the old width unchanged; equality is accepted. Values above `maxWidth`
+  clamp to the maximum. Direct width APIs preserve the current width on a
+  below-minimum rejection but still emit.
+- `autoSizeColumns`/`autoSizeAllColumns` and menu autosize use source
+  `autosizeColumns`. Menu pin and reset use `columnMenu`.
+- `ensureColumnVisible` does not unhide a hidden column and emits no state
+  event; any horizontal scroll behavior belongs to the viewport layer.
+
+## 19. Round-11 width, reset and movement boundaries
+
+- `NaN` widths are rejected without changing the current width. Apply-state
+  reports no event for a rejected-only request; the direct API retains its
+  normal request event. The implicit maximum is `Number.MAX_SAFE_INTEGER`, not
+  a viewport-sized cap; positive `Infinity` clamps to that value.
+- Direct width requests are not reduced to the last duplicate before
+  validation: after a valid occurrence of an id, any later invalid occurrence
+  invalidates that id for the whole batch, leaving its previous width. Direct
+  event `columns` preserves repeated request ids and `flexColumns` is `[]`
+  when no flex layout participates. Apply-state duplicate semantics remain a
+  separate final-state reduction.
+- `initialWidth` is a reset baseline only when explicit `width` is absent.
+  Updating an existing definition's `initialWidth` does not overwrite the
+  user's current width, while a changed explicit `width` does follow the new
+  definition. Reset prefers explicit `width` and otherwise `initialWidth`.
+- Mixed show/hide updates coalesce into one `columnVisible` event whose
+  `visible` key is present with value `undefined`, singular `column: null`.
+  Apply-state ids follow the current column-model order, direct
+  `setColumnsVisible` ids preserve request order, and reset ids follow the
+  restored definition order. All-show and all-hide batches keep the
+  corresponding boolean. Reset uses the same coalescing.
+- A definition update to an existing column's inactive `sortIndex` emits
+  `sortChanged` for that id. `getColumnState()` and compat serialization can
+  expose `sortIndex` without an active `sort` direction. Reset restores the
+  baseline inactive index memory, and activating that column later preserves
+  the restored priority (for example score `4`, id `5`).
+- Reset sort-event ids follow restored definition order, not sort priority.
+  Reset order restoration synthesizes `columnMoved` only when an explicit
+  move/applyOrder previously changed order and a column's final index differs
+  after restoration. Its `columns` use the pre-reset order and exclude anchors
+  whose final index is unchanged; the payload has no `toIndex`. Definition
+  changes that merely leave store order different from new defs do not set
+  this dirty flag.
+- For a single id, `moveColumns(ids, toIndex)` with `toIndex >= order.length`
+  is a no-op. For a multi-id batch the valid upper bound is the remaining
+  column count after removing the moved ids: two of four ids accept `2` and
+  ignore `3`. Negative targets are applied by inserting the requested ids in
+  reverse order through native `splice(toIndex, 0, id)` on that remaining
+  array, including targets before its front. Native numeric conversion also
+  makes fractional targets truncate and makes `NaN`/`-Infinity` insert at the
+  front. `+Infinity` is a no-op. Location calculation truncates finite numeric
+  targets, while `columnMoved` preserves the original `toIndex`, including
+  fractions, `NaN`, `Infinity` and negative values. Menu Move Left/Right uses
+  source `columnMenu` and the final all-column global index, not a
+  pinned-zone local index.
+- Menu Clear Sort clears the entire multi-column model on either clicked
+  column. Its event reports the other affected active column first and the
+  clicked column last when both changed.
+- The row-number synthetic column is not part of the menu state store. Its
+  interactive width is therefore kept as extra bridge state; turning
+  `rowNumbers` off removes that override so a later re-enable starts from the
+  fitted default rather than the previous drag width.
+
+## 20. Round-12 definition sync, ordering and pointer boundaries
+
+- Definition widths are normalized through the effective `minWidth` and
+  `maxWidth`, including columns without an explicit `width`; `NaN` remains an
+  explicit `NaN` rather than being clamped. An existing column with an
+  explicit `def.width` is reapplied on every definition sync even when the new
+  numeric definition equals the previous one. Thus a user width of `175` is
+  restored to `140` by replaying the same `width: 140` definition, and an
+  actual current-width change emits one batched `columnResized` with source
+  `api`, `finished: true` and `flexColumns: null`.
+- Existing columns with a user/current width also reclamp that width when
+  `minWidth` or `maxWidth` changes. New columns use the same normalized
+  effective width for initial display. `defaultColDef` is a model commit key:
+  changing its `width` synchronizes the active definitions and emits the same
+  resize batch.
+- The reset width baseline contains only explicit `width` or `initialWidth`
+  values. The implicit `160` default and an initial min/max-derived display
+  width are not reset targets. Consequently, after fresh columns with
+  `minWidth: 220` or `maxWidth: 100` are dragged to `300` or `60`, reset leaves
+  those current widths unchanged and emits no width-only reset event.
+- Every runtime column-definition sync clears `orderDirty`. Definition drift
+  alone therefore cannot make a later reset emit a spurious `columnMoved`;
+  only a subsequent actual move/apply-order marks the order dirty again.
+- For an inactive column, `{ sort: null }` with omitted `sortIndex` preserves
+  its remembered index and emits no event. If that column was active before
+  the update, clearing its sort also clears the old index memory. An explicit
+  `sortIndex: null` clears inactive memory and emits `sortChanged`.
+- The sort label flexes through the available header space but retains the
+  menu-button end gap and clips overflowing content. Wide header-center clicks
+  therefore sort without opening the menu; in a cramped header the center can
+  remain on the non-sorting container/gap instead of activating overflowing
+  label text. The persistent pointer case covers a wide `Name` header, menu
+  open/Escape, an inactive 80px `Id` center, and a sorting 120px `Id` center.
+
+## 21. Round-13 public-state and same-batch boundaries
+
+- Core state snapshots stay neutral and may omit false/null values. Compat
+  `getColumnState()` always materializes `hide`, `sort` and `sortIndex`
+  (`false`, `null`, `null` respectively when absent), alongside `pinned`.
+  Consequently `getColumnState()` followed by
+  `applyColumnState({ state: saved })` restores visibility, active sorting and
+  inactive index memory rather than treating omitted keys as no-ops. This
+  does not claim the full v37 M8+ key surface.
+- Duplicate sort entries in one request advance a live active set in request
+  order. Activate-then-clear forgets the newly active index; clear with an
+  explicit index followed by an omitted-index clear preserves that now
+  inactive memory. Definition sync likewise considers whether the column was
+  active before that sync: an omitted index on `sort: null` preserves inactive
+  memory but clears it for a previously active column.
+- Visibility event ids use the final order after `applyOrder`
+  previews, while the event itself is still emitted before the
+  moved/order mutations. API state and definition `sortChanged.columns` are
+  reduced in final column order, independently of request order, previous
+  sort priority and inactive-memory write order. Reset already uses restored
+  definition order; menu/header event ordering remains separate.
+- Repeated definition widths use strict `before !== target` comparison, so a
+  repeated `NaN` explicit width emits another resize batch. The `NaN` value
+  itself remains an explicit invalid definition width.
+- The initial round-13 compact rule covered only 60px leaf headers. Round 14
+  replaces it with total-header-width geometry and a continuous sort gap;
+  §22 records the measured 36–70px ranges and the 65/66px hit-testing boundary.
+
+## 22. Round-14 same-batch memory, move reduction and header geometry
+
+- `pendingSorts()` follows the same inactive-memory rule as the standalone
+  memory pass. An omitted `sortIndex` on `sort: null` preserves the previous
+  index when that id was already inactive, including an index staged earlier
+  in the same request. A previously active id still forgets its old index, and
+  an explicit `sortIndex: null` clears it. Thus clear-then-activate duplicates
+  retain remembered `7` or newly staged `9`; `defaultState: { sort: null }`
+  followed by omitted and active duplicate entries behaves identically.
+- Negative and non-finite multi-column moves use the reverse native-splice
+  reduction described in §19. A 176-case reference matrix over three to five
+  columns, arbitrary request order and out-of-range negative targets matched
+  v37. Persistent browser cases include `abc/-3`, `abcd/-2`, `abcde/-1`,
+  `ace/-2`, `NaN`, `-Infinity` and `+Infinity`, with raw non-finite event
+  values checked inside the page before serialization.
+- Compact header width is `last.start + last.width - first.start`, so a group
+  with two 50px children is 100px rather than inheriting the first child's
+  compact state. Movable headers at total width at most 65px use compact
+  padding; below 44px the start padding is 4px, otherwise 12px. At 66px and
+  wider the normal 30px start padding returns while the sort end gap grows as
+  `clamp(width - 62, 0, 12)` until the ordinary 12px gap is reached at 74px.
+- Measured menu-button ranges (relative to the header left edge) are:
+  36px `[4,20]`, 48px `[16,32]`, 60px `[28,44]`, 62px `[30,46]`,
+  65px `[33,49]`, 66px `[34,50]`, and 70px `[38,54]`. The button is 16px wide
+  and participates above the overlapping move grip in hit testing.
+  At 36–65px the header center hits the menu button, opens the menu and does
+  not sort. At 66–80px the center can instead hit non-sorting label/container
+  space; the real compact-to-container boundary is 65/66px, not a universal
+  68px threshold. This is geometry parity, not a requirement to copy vendor
+  internal class names or DOM structure.
+
+## 23. Round-15 non-sortable labels, suppressed menu and default minimum width
+
+- Non-sortable header text uses the same shrinkable, clipped flex label as the
+  sort control. A long title therefore keeps the 16px menu button inside the
+  cell: measured ranges remain `[4,20]` at 36px, `[16,32]` at 48px, `[28,44]`
+  at 60px and `[88,104]` at 120px. Direct button activation opens the menu at
+  every width; center activation follows the same 36–65px menu and wider
+  label/container split as sortable headers.
+- In compact movable headers the overlapping grip is 12px wide rather than
+  24px. With the menu button suppressed, a 36px or 48px center click reaches
+  the sort control and activates ascending order, matching v37. Tiny-header
+  4px start padding applies whenever total width is below 44px, including
+  non-movable and pinned single columns; left- and right-pinned 36px columns
+  both place the menu button at `[4,20]`.
+- The ordinary column minimum width is 36px even when `minWidth` is omitted.
+  This was already the core state/definition contract (`MIN_WIDTH = 36`); the
+  React/TanStack default sizing and resize handle now use the same value.
+  Dragging a 60px column left by 30px stops at 36px in both public state and
+  rendered width. Explicit `minWidth` and `maxWidth` continue to take
+  precedence.
+
+## 24. Round-16 resize events, viewport submenus and chooser synchronization
+
+- The implicit maximum column width is `Number.MAX_SAFE_INTEGER` in definition
+  state, TanStack sizing and pointer resize handling. A 1100px definition or API
+  width therefore renders at 1100px, and a 900px column can be dragged to
+  1020px without crossing the former 960px renderer ceiling. Explicit
+  `maxWidth` still wins.
+- Pointer resize emits `source: 'uiColumnResized'`, `finished: false` during
+  movement and one final `finished: true` on release. Each event contains only
+  the actively dragged column in both `column` and `columns`; unchanged columns
+  are not rebroadcast. Releasing at the final width still emits the completion
+  event because the UI path does not suppress an unchanged final entry.
+- `resizable: false` is mapped through the compat column boundary. It inherits
+  through `defaultColDef`, while an individual `resizable: true` leaf can
+  override the default and restore its handle.
+- A right-pinned column's handle starts at local x `-3`. Dragging left widens
+  it and dragging right narrows it. Focused-header `Alt+ArrowLeft` /
+  `Alt+ArrowRight` use the same reversed direction at v37's 2px keyboard step;
+  the dedicated resize button retains its 8px arrow-step behavior.
+- Nested menu layers use fixed positioning for viewport-space placement. A
+  right-edge submenu can therefore flip left and remain clickable instead of
+  adding its parent's offset a second time.
+- An open chooser subscribes to column-state changes. External visibility API
+  calls and reset immediately update `aria-checked` and the native checkbox;
+  closing or switching surfaces unsubscribes. Clicking a group's text label
+  toggles its filtered leaf columns without changing expansion state.
+- At 36px, pointer-down on the visible menu button can also start the existing
+  header move gesture after the drag threshold. Dragging to the score header
+  moves id to the end in both implementations, while a plain button click
+  still opens the column menu.
+- Persistent coverage lives in `column-menu-round16-resize.spec.ts` and
+  `column-menu-round16-interactions.spec.ts`. The known `minWidth: 20` probe
+  still has equal public state width (20) but a 32px reference DOM floor under
+  the Quartz theme; that theme-level rendering difference is unchanged.
+  Definition-sync default column order remains in the previously registered
+  residual-difference ledger.
+
+## 25. Round-17 live definitions, transformed popup parents and resize lifecycle
+
+- Chooser synchronization compares the complete neutral chooser tree, not only
+  visibility, width and sort state. Renaming a header, adding or removing a
+  leaf, or changing grouping therefore notifies an open chooser and rebuilds
+  its rows. Group and select-all callbacks read that same live tree, so an
+  action immediately after a definition update targets the current leaves.
+  Surviving groups retain their expansion state, removed ids are discarded,
+  and newly introduced groups expand unless contract selection mode starts
+  with all groups collapsed.
+- A transformed, filtered or perspective popup parent establishes the fixed
+  positioning containing block. Popup layers measure their actual containing
+  block origin after ensuring popup CSS is present, then subtract that origin
+  from viewport-space coordinates. Root menus, nested menus and chooser layers
+  share this correction; the ordinary untransformed path is unchanged.
+  Reference popups are absolute within the popup parent while OpenGrid keeps
+  its fixed viewport-layer structure, so exact coordinates can differ even
+  when both root and submenu stay inside the viewport and remain actionable.
+- Pointer resize tracks the active `pointerId`. Moves and release/cancel from
+  any other pointer are ignored. `Escape` finishes immediately at the current
+  width with one `finished: true` event, removes document listeners and ends
+  the gesture, and later movement or release cannot change the width.
+- A pointer frame that clamps to the already-current minimum or maximum does
+  not emit another `finished: false` event. Actual width changes still report
+  during the drag, and releasing without movement reports one final
+  `finished: true` event at the starting width.
+- Persistent coverage lives in `chooser-tree-state.test.ts` and
+  `column-menu-round17.spec.ts`. Chooser/menu coexistence remains a separate
+  multi-surface observation; double-click autosize is covered by §26.
+
+## 26. Round-18 popup revision, resize cleanup and visibility columns
+
+- Chooser positioning treats `positionVersion` as a measurement revision.
+  Page scroll, viewport resize and `ResizeObserver` changes recompute both the
+  target placement and the actual fixed containing-block origin, so a
+  transformed `popupParent` no longer retains its previous local origin and
+  double-subtracts the scroll delta.
+- A resize handle owns at most one active `AbortController`. Pointer release,
+  Escape and unmount all remove the document listeners and release pointer
+  capture when available; destroying the grid mid-drag therefore cannot leave
+  a page-wide Escape listener. A second pointerdown while a gesture is active
+  is ignored.
+- Every `columnMenuVisibleChanged` event materializes `column`. Ordinary menu
+  events use their menu column; a chooser opened by the menu uses that same
+  launcher column for open, menu-close and chooser-close events; direct
+  `showColumnChooser()` / `hideColumnChooser()` uses `null`. Each popup kind
+  remembers its own opening column for the close event.
+- v37 has one stale-context exception in the same API: replacing an open
+  `id` menu directly with `showColumnMenu('name')`, without closing first,
+  makes a later city-menu Choose Columns handoff report `id` for chooser
+  visibility and the menu close. OpenGrid reports the current city launcher.
+  Normal open/close sequences and a fresh handoff match; this exceptional
+  repeated-open stale state is intentionally not modeled.
+- Double-clicking a resize handle emits the two existing zero-move
+  `uiColumnResized` completions followed by one `autosizeColumns` completion.
+  The autosize callback respects `suppressAutoSize` and the live
+  `skipHeaderOnAutoSize` option. Persistent coverage checks event order,
+  finished flags, suppression and an actual width decrease, not exact pixels.
+- Canvas autosize remains an independent content-measurement approximation:
+  it measures header/body text plus its configured padding, not the full
+  reference header chrome. Exact reference widths such as `Id` measuring to
+  88 are therefore not promised. Below-minimum measurements clamp to the
+  effective minimum under §27, so a short header can stop at that minimum
+  (36 by default) instead of retaining its previous width. Longer labels
+  shrink on both sides but need not land at the same width. This applies
+  equally to double-click, menu and API autosize paths.
+- The 36px menu-button transient visibility pair and live-order/Escape
+  difference belong to the shared reorder model. OpenGrid previews placement
+  and commits on release, so Escape cancels the pending move; this is not
+  changed only for the compact button. Chooser row order after
+  `moveColumns` while open also remains a separate unimplemented layout-sync
+  feature.
+
+## 27. Round-19 autosize bounds and popup lifecycle edges
+
+- Autosize measurement normalization is distinct from explicit width-write
+  validation. A measured width below the effective `minWidth` clamps to that
+  minimum and one above `maxWidth` clamps to the maximum; this applies to
+  double-click, the menu autosize item and `autoSizeColumns`. Direct width
+  APIs and apply-state retain the below-minimum rejection described in §18.
+  In the shared fixture, v37 and OpenGrid both finish at 240 for double-click,
+  180 for the menu action and 200 for the API call.
+- A resize pointerdown attempts pointer capture before installing the active
+  gesture controller. If capture throws for a synthetic or invalid pointer,
+  no document listener or permanent active lock remains; a later real drag
+  still works. Successful capture retains the existing cleanup behavior.
+- Definition removal dismisses an open menu only when its column existed and
+  was visible immediately before the sync. Hiding a column does not close its
+  menu. v37 also leaves that orphan menu open if the already-hidden column is
+  then removed from `columnDefs`, so OpenGrid deliberately does not dismiss
+  in that case. Removing the launcher of a menu-initiated chooser does not
+  use this menu-only rule.
+- Destroying an open menu or chooser emits the queued API-listener close with
+  the remembered launcher column (`null` for a direct chooser) and
+  `api.isDestroyed() === true`. The popup is dismissed before the destroyed
+  gate closes. Option callbacks still skip events after destroy, including
+  the close callback; the earlier menu close emitted during Choose Columns
+  handoff is unrelated and can still have been delivered.
+- Replacing an already-open chooser with another `showColumnChooser()` emits
+  the old chooser's `visible:false` with its remembered column, then the new
+  `visible:true` with the replacement request's context. This same-kind
+  replacement does not change the registered cross-surface residual: v37 can
+  keep a menu and chooser open simultaneously in the interleavings listed
+  in §15, while OpenGrid currently makes those surfaces exclusive.
+
+## 28. Round-20 autosize eligibility and reactive definition visibility/pinning
+
+- Autosize eligibility is decided before measurement. Hidden columns, columns
+  with effective `suppressAutoSize: true` (including `defaultColDef`
+  inheritance), and unknown ids are excluded from `autoSizeColumns`,
+  `autoSizeAllColumns` and the menu autosize-all path. A per-column
+  `suppressAutoSize: false` overrides the inherited default. If no requested
+  id is eligible, nothing is measured, no width changes are written and no
+  `columnResized` event is emitted. In a mixed batch, the event's `columns`
+  contains only eligible measured columns; repeated request ids do not
+  duplicate the resulting event batch.
+- An explicit boolean `hide` on an existing leaf definition is reactive on
+  each effective `columnDefs` sync, including `hide: false` revealing a
+  currently hidden column. Omitting `hide` preserves current visibility, and
+  `initialHide` only initializes a newly added column and supplies the reset
+  fallback; it is not a reactive hide update. As with other explicit reactive
+  definition fields, the same explicit value can reassert itself on a later
+  definition commit after an API visibility change.
+- Multiple definition-driven visibility flips coalesce into one
+  `columnVisible` event with `source: 'api'` and definition order in
+  `columns`. A single flip uses that column as `column`; mixed show/hide
+  directions leave `visible` undefined, while a uniform direction uses the
+  requested boolean. No event is emitted when an explicit definition value
+  agrees with the current state.
+- An explicit `pinned` on an existing leaf definition is likewise reactive on
+  every sync. `true`/`'left'` and `'right'` assert that side; `false` and
+  `null` unpin. Omitting `pinned` preserves the current pin, and
+  `initialPinned` only initializes a newly added column and supplies the reset
+  fallback. An explicit `pinned: false` or `null` also prevents fallback to
+  `initialPinned` for a new column. After an API pin/unpin, retaining the same explicit definition
+  value reasserts it on the next commit. Actual pin flips coalesce into one
+  `columnPinned` with `source: 'api'`, definition-order `columns`, `column`
+  only for a single-column batch, and `pinned: null` for mixed directions.
+- Within one effective definition commit, emitted event kinds follow
+  `columnResized → columnPinned → columnVisible → sortChanged`. Pin and
+  visibility mutations no longer bump React subscribers midway through the
+  commit; all actual state changes contribute to one final bump. Events are
+  still delivered asynchronously by the normal event bus, so listeners
+  observe the completed definition state rather than intermediate mutations.
+- Consequently, setting `hide: true` through `columnDefs` before deleting the
+  same current menu column has the same orphan-menu behavior as hiding it
+  through the API: the subsequent removal does not emit a menu close. The
+  visibility-aware removal rule in §27 still applies only to a column that
+  was visible immediately before removal.
+- Persistent coverage lives in the store/seeder unit tests and
+  `column-menu-round20.spec.ts`; the latter exercises direct, all-columns and
+  menu autosize, inherited suppression, coalesced hide and pin events,
+  explicit-pin reassertion, initial-only preservation, combined-commit event
+  order and hide-then-remove menu lifetime.
+
+## 29. Round-21 definition override precedence and nulls
+
+- Initial visibility distinguishes creation state from the reset baseline.
+  At creation, only `undefined` means absent: explicit `hide: null` is an
+  explicit show and wins over `initialHide`, while `hide: false` and `true`
+  behave literally. The reset baseline instead uses
+  `hide ?? initialHide`, so `null` falls back to the initial value. The same
+  creation/reset distinction applies to `pinned` and `sort`.
+- On an existing column during definition sync, both boolean `hide` values
+  and `hide: null` are reactive. `null` behaves as an explicit show
+  (`hide: false`) and participates in the normal coalesced visibility event;
+  only omitted `hide` and `undefined` preserve the current visibility.
+- When merging `defaultColDef` into a leaf, an own property whose value is
+  `undefined` is ignored and the inherited default remains. Defined `false`,
+  `null`, empty strings and other explicit values still override the default.
+  This applies to all leaf definition properties, including `headerName`,
+  width, visibility, pinning and autosize suppression, not only menu fields.
+  Group nodes continue not to inherit `defaultColDef` themselves.
+- `column-menu-round21.spec.ts` covers explicit-hide precedence on initial
+  creation, dynamic addition and reset, inherited `initialHide`,
+  `undefined` defaults in public state and autosize, and reactive `hide:null`
+  coalescing. The effective-definition and seeder unit tests cover the same
+  merge rules without requiring a browser.
+
+## 30. Round-22 reset normalization and applyState ordering
+
+- Creation state and reset state are stored separately in leaf seeds. A
+  second identical definition commit is therefore a no-op immediately after
+  creation, even for explicit `null` reactive fields. After reset restores
+  an `initial*` fallback, recommitting those same explicit `null` fields
+  reasserts the creation state and emits the normal pin, visibility and sort
+  events.
+- Reset sort definitions pass through the same sort-index allocation as API
+  updates. An omitted index is allocated after the greatest finite explicit
+  index, and the active sort model is kept in index order. Clean reset emits
+  only `columnsReset`; when reset replaces some sort members, unchanged
+  retained columns are not included merely because the model array order
+  changed. Inactive `initialSortIndex` values survive creation when
+  `sort: null` suppresses the active sort.
+- Bulk width and pin updates are emitted in final column-model order. This
+  includes `defaultState` and request-order-independent sorting. Duplicate
+  ids are processed in request order for last-write-wins state, while their
+  resulting event batches follow model order.
+- With `applyOrder: true`, an actual order change emits one `columnMoved`
+  after resize/pin/visibility and before sort processing. Its `columns` is
+  the subset of the pre-change order whose index actually changed, in that
+  pre-change order; unchanged anchors are omitted. `column` is null and
+  `toIndex` is absent. No move event is emitted for an unchanged order, empty
+  state, unknown ids alone or `applyOrder:false`. The bag-level
+  `columnOrder`, `columnVisibility` and `columnPinning` fields are ignored by
+  v37 even when `state` is non-empty; only `state`, `defaultState` and
+  `applyOrder` drive this API. None of those ignored fields reorders, hides,
+  pins or emits a move. Controlled UI `onOrderChange` updates store order
+  without synthesizing this API event.
+- `column-menu-round22.spec.ts` covers creation → identical sync → reset →
+  post-reset sync, mixed explicit/omitted sort indexes and dirty reset,
+  duplicate/applyOrder event ordering, ignored order/visibility/pinning
+  fields, and max-width clamping. Store, sort-event, apply-rule and seeder tests retain the
+  corresponding edge cases.
+
+## 31. Round-23 moved anchors and sort-membership replacement
+
+- API `applyOrder` and reset moves share the same changed-position rule:
+  compare each id's index against the projected next order and report only
+  ids whose indexes differ, iterating the previous order. A partial swap can
+  therefore report only the two moved endpoints while columns that remain at
+  the same index are absent. This is not merely the set of ids named in the
+  request.
+- Round23 initially gated global priority broadcast to identical membership.
+  That prevented equal-length replacement false positives but was still too
+  broad for ordinary index-only reordering; the current per-column rule is in
+  §32. Equal-length replacement itself remains covered: replacing one sort
+  member can move retained ids in the active model array, but that alone does
+  not make them event columns when their direction and `sortIndex` are
+  unchanged. Added/removed/changed ids are reported in before/after order and
+  then ranked by final column order for API/definition events. This applies to
+  both `applyColumnState` and reactive definitions.
+- An inactive `sortIndex:null` is normalized to absence in the reset baseline
+  and during creation, just as it is in live definition-index memory. It must
+  not create a `null` versus `undefined` memory diff on a clean reset or the
+  next identical definition sync. Finite inactive indexes remain meaningful
+  and are restored by reset.
+- `column-menu-round23.spec.ts` covers two successive partial `applyOrder`
+  moves with anchors, equal-length API/reactive sort replacement, and clean
+  reset plus identical sync with inactive null indexes. Round10's move test
+  now uses a partial swap, round11 covers null-index normalization, the
+  sort-event unit covers equal-length replacement, and the apply-order rank
+  unit uses request order opposite the original model to remain falsifiable.
+
+## 32. Round-24 exact sort-event columns
+
+- `sortChanged.columns` is not a broadcast of the active sort-model array.
+  Compare before/after entries by column id and include only added, removed,
+  direction-changed, or `sortIndex`-changed ids, then apply the separate
+  inactive-index memory rules. There is no global order-change expansion for
+  API, definition, or reset paths.
+- Consequently, moving one column's explicit index past another can reorder
+  the model while leaving the other column out of the event. A three-column
+  priority swap reports only the two columns whose indexes changed; an
+  untouched third column is absent. Two columns genuinely swapping `0` and
+  `1` are both reported because both own entries changed.
+- The same rule covers duplicate state entries, reactive `columnDefs`,
+  inactive memory changes, and `defaultState.sortIndex:null`. In the latter
+  case, automatically reindexed active columns and the inactive column whose
+  numeric memory was cleared are included; an active column that keeps both
+  direction and index is not.
+- `column-menu-round24.spec.ts` covers a partial swap and a fresh single-index
+  jump through both API and reactive definitions, plus the `defaultState`
+  sequence. The synthetic order-only unit case was replaced by explicit
+  three-column swap/jump assertions so the test no longer validates the old
+  broadcast mechanism.

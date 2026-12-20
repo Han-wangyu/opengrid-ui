@@ -36,10 +36,10 @@ export function Grid<T>(props: GridProps<T>) {
     setLocalWidths(prev => pruneSyntheticColumnWidth(
       prev, layout.boxes.some(box => box.id === ROW_NUMBER_COLUMN_ID), ROW_NUMBER_COLUMN_ID));
   }, [layout]);
-  const changeWidth = useCallback((id: string, width: number) => {
+  const changeWidth = useCallback((id: string, width: number, finished: boolean) => {
     const next = { ...widths, [id]: width };
     if (props.columnWidths === undefined) setLocalWidths(next);
-    props.onColumnWidthsChange?.(next);
+    props.onColumnWidthsChange?.(next, { id, width, finished });
   }, [widths, props.columnWidths, props.onColumnWidthsChange]);
 
   const { element, ref, viewport, onScroll } = useViewport(height);
@@ -238,7 +238,7 @@ export function Grid<T>(props: GridProps<T>) {
           <div className="og-sticky-top">
             <HeaderRows headers={headers} boxes={boxes} columns={columnsById}
               sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth}
-              reorder={headerReorder} headerRowEdit={rowApi.enabled ? rowApi.headerProps : undefined} />
+              reorder={headerReorder} headerMenu={props.headerMenu} headerRowEdit={rowApi.enabled ? rowApi.headerProps : undefined} />
             <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight}
               boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} rowEdit={rowApi.pinnedRowEdit} />
           </div>
@@ -314,8 +314,9 @@ export function Grid<T>(props: GridProps<T>) {
                       onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => sheet.doubleClick(event, point, cellRow),
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
-                    {...(!sheet.enabled && props.batchEdit && {
-                      onDoubleClick: () => batchApi.openEditor({ row: cellRow.value, rowId: cellRow.id, rowIndex: index, columnId: rendered.id }),
+                    {...(!sheet.enabled && !rowCell && {
+                      onPointerDown: event => { if (editing || batchEditing) return; event.currentTarget.tabIndex = -1; event.currentTarget.focus({ preventScroll: true }); },
+                      ...(props.batchEdit && { onDoubleClick: () => batchApi.openEditor({ row: cellRow.value, rowId: cellRow.id, rowIndex: index, columnId: rendered.id }) }),
                     })}
                     {...(rowCell && {
                       onPointerDown: rowCell.onPointerDown,

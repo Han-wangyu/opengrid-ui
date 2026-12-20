@@ -75,19 +75,19 @@
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
+      "reason": "Legacy/new menu mode switch; no runtime reader consumes it and the legacy tabbed menu framework is a documented non-goal (docs/parity/column-menu-notes.md section 7), so it intentionally keeps its dev diagnostic instead of being silenced through activation",
       "mappedTo": null
     },
     {
       "name": "suppressMenuHide",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "readPopupOptions maps it to buttonAlwaysVisible on the popup config, keeping the header menu button visible without hover (packages/compat/src/column-menu/column-menu-dialect.ts; consumed in packages/core/src/column-menu/menu-feature.ts and packages/core/src/react/header.tsx)"
     },
     {
       "name": "enableBrowserTooltips",
@@ -257,13 +257,13 @@
     {
       "name": "popupParent",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "readPopupOptions passes popupParent through only when it is an HTMLElement instance; non-element values are ignored (packages/compat/src/column-menu/column-menu-dialect.ts; popup mount in packages/core/src/column-menu/popup-controller.ts)"
     },
     {
       "name": "copyHeadersToClipboard",
@@ -378,13 +378,13 @@
     {
       "name": "defaultColDef",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": "leaf defs inherit defaults with per-def precedence; group nodes excluded, user objects never mutated",
+      "mappedTo": "resolveEffectiveColumnDefs in options/effective-defs.ts (@opengrid-ui/compat)"
     },
     {
       "name": "defaultColGroupDef",
@@ -2963,13 +2963,13 @@
     {
       "name": "suppressScrollWhenPopupsAreOpen",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "readPopupOptions maps it to scrollLockWhenOpen; the menu feature locks grid scrolling while a popup is open (packages/compat/src/column-menu/column-menu-dialect.ts; packages/core/src/column-menu/menu-feature.ts)"
     },
     {
       "name": "suppressAnimationFrame",
@@ -3524,24 +3524,24 @@
     {
       "name": "getMainMenuItems",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module ColumnMenuModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "createMenuDialect.resolveRawItems final fallback before built-in tokens in the per-column columnMenuItems -> getColumnMenuItems -> def.mainMenuItems -> getMainMenuItems chain (packages/compat/src/column-menu/column-menu-dialect.ts)"
     },
     {
       "name": "getColumnMenuItems",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": "`ColumnMenuModule` / `ColumnsToolPanelModule`",
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "upstream module ColumnMenuModule + ColumnsToolPanelModule; compat facade mapping scheduled for M7 per MILESTONES.yaml",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "createMenuDialect.resolveRawItems second-precedence callback receiving wrapped column, colDef, defaultItems and context (packages/compat/src/column-menu/column-menu-dialect.ts)"
     },
     {
       "name": "getColumnDropZoneMenuItems",
@@ -3557,13 +3557,13 @@
     {
       "name": "postProcessPopup",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "createPostProcess invokes the callback for every popup request with type columnMenu or columnChooser, the wrapped column, event, api and context (packages/compat/src/column-menu/column-menu-dialect.ts; packages/core/src/column-menu/menu-feature.ts)"
     },
     {
       "name": "processUnpinnedColumns",
@@ -4129,13 +4129,13 @@
     {
       "name": "onColumnMenuVisibleChanged",
       "kind": "member",
-      "status": "mapped-pending",
+      "status": "active",
       "milestone": "M7",
       "agModule": null,
       "deprecated": false,
       "source": "/src/entities/gridOptions.d.ts",
-      "reason": "untagged community surface; compat facade triage scheduled for M7",
-      "mappedTo": null
+      "reason": null,
+      "mappedTo": "Column event sink re-emits menu-visible payloads on the onXxx option channel as columnMenuVisibleChanged alongside the api event bus (packages/compat/src/column-menu/column-event-sink.ts)"
     },
     {
       "name": "onContextMenuVisibleChanged",

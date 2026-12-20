@@ -142,7 +142,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     commit(id, { target, side: left ? 'before' : 'after' }, event.currentTarget);
   }
 
-  function begin(id: string, event: PointerEvent<HTMLButtonElement>) {
+  function begin(id: string, event: PointerEvent<HTMLElement>) {
     if (event.button !== 0 || !event.isPrimary || gesture.current) return;
     const { currentTarget: capture, pointerId: pointer, clientX: x, clientY: y } = event;
     const events = new AbortController();
@@ -248,6 +248,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
 
   return {
     root, drag, picked, pick, keydown, begin, move, end,
+    isDragging: () => gesture.current?.dragging === true,
     label: (id: string) => config?.labels?.move?.(name(id)) ?? `Move ${name(id)}`,
     announcement: picked ? config?.labels?.picked?.(name(picked))
       ?? `${name(picked)} selected. Activate a destination grip or press Escape to cancel.` : announcement,

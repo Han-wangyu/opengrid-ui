@@ -1,3 +1,5 @@
+export const DEFAULT_MAX_WIDTH = Number.MAX_SAFE_INTEGER;
+
 // User drag widths live in a local map keyed by column id. A synthetic
 // column (the row-numbers column) is recreated from defaults whenever its
 // option is toggled back on, so a stale drag width must not survive its

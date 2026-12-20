@@ -12,11 +12,13 @@ describe('toGridColumn', () => {
     expect(column.value?.({ name: 'Ada' }, 0)).toBe('Ada');
   });
 
-  it('defaults id and header from field, then index', () => {
-    expect(toGridColumn({ field: 'code' }, 3).id).toBe('code');
+  it('defaults id from field or index and leaves fieldless headers empty', () => {
+    const coded = toGridColumn({ field: 'code' }, 3);
+    expect(coded.id).toBe('code');
+    expect(coded.header).toBe('Code');
     const fallback = toGridColumn({}, 7);
     expect(fallback.id).toBe('og-col-7');
-    expect(fallback.header).toBe('og-col-7');
+    expect(fallback.header).toBe('');
   });
 
   it('translates pinned booleans to side strings', () => {
@@ -28,6 +30,12 @@ describe('toGridColumn', () => {
   it('treats null and false pinned values as unpinned, matching v37', () => {
     expect(toGridColumn({ field: 'a', pinned: null }, 0).pin).toBeUndefined();
     expect(toGridColumn({ field: 'b', pinned: false }, 1).pin).toBeUndefined();
+  });
+
+  it('maps resizable overrides without inventing a value', () => {
+    expect(toGridColumn({ field: 'a', resizable: false }, 0).resizable).toBe(false);
+    expect(toGridColumn({ field: 'b', resizable: true }, 1).resizable).toBe(true);
+    expect(toGridColumn({ field: 'c' }, 2).resizable).toBeUndefined();
   });
 
   it('recurses into column groups', () => {

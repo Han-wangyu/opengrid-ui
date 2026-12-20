@@ -11,6 +11,7 @@ import { RowNumbersScenario } from './row-numbers';
 import { BatchEditScenario } from './batch-edit';
 import { RichSelectScenario } from './rich-select';
 import { FullRowScenario } from './full-row';
+import { ColumnMenuScenario } from './column-menu';
 
 function mount() {
   const root = document.getElementById('root');
@@ -27,6 +28,7 @@ function mount() {
       {scenario === 'batch-edit' && <BatchEditScenario />}
       {scenario === 'rich-select' && <RichSelectScenario />}
       {scenario === 'full-row' && <FullRowScenario />}
+      {scenario === 'column-menu' && <ColumnMenuScenario />}
     </React.StrictMode>,
   );
 }
