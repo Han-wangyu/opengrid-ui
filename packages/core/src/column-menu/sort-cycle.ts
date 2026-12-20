@@ -19,8 +19,8 @@ export function resolveSortingOrder(
     : Array.isArray(gridOrder)
       ? gridOrder
       : ['asc', 'desc', null];
-  return source.filter(
-    (value): value is 'asc' | 'desc' | null => value === 'asc' || value === 'desc' || value === null,
+  return source.map(
+    (value): 'asc' | 'desc' | null => value === 'asc' || value === 'desc' ? value : null,
   );
 }
 

@@ -8,7 +8,7 @@ import {
 } from '../engine/column-chooser';
 import type { OgChooserRequest } from './popup-controller';
 import { ensurePopupStyles } from './popup-style';
-import { routeChooserTab, useChooserRowFocus } from './chooser-keyboard';
+import { routeChooserTab, routeChooserTreeKey, useChooserRowFocus } from './chooser-keyboard';
 import { useFixedViewportPosition } from './viewport-position';
 
 export interface OgChooserLabels {
@@ -260,16 +260,7 @@ export function OgColumnChooser({
           ref={rowFocus.treeRef}
           className="og-chooser-tree"
           role="tree"
-          onKeyDown={event => {
-            if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-            const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]'));
-            const current = (event.target as Element).closest('[role="treeitem"]');
-            const index = items.findIndex(item => item === current);
-            const next = items[index + (event.key === 'ArrowDown' ? 1 : -1)];
-            if (!next) return;
-            event.preventDefault();
-            next.focus();
-          }}
+          onKeyDown={routeChooserTreeKey}
         >
           <div className="og-chooser-empty" hidden={rows.length > 0 || undefined}>{labels.noMatches}</div>
           {rows.map((row) => {

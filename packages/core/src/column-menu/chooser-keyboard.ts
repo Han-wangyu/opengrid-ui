@@ -37,6 +37,19 @@ export function routeChooserTab(event: ChooserTabEvent, rowCount: number): void 
   dialog.querySelector<HTMLElement>('[role="treeitem"]')?.focus();
 }
 
+export function routeChooserTreeKey(event: ChooserTabEvent & { key: string }): void {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+  const current = (event.target as Element).closest('[role="treeitem"]');
+  const index = items.findIndex(item => item === current);
+  const next = event.key === 'Home' ? items[0]
+    : event.key === 'End' ? items.at(-1)
+      : items[index + (event.key === 'ArrowDown' ? 1 : -1)];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+}
+
 export function useChooserRowFocus(rows: readonly unknown[]) {
   const treeRef = useRef<HTMLDivElement | null>(null);
   const indexRef = useRef<number>();

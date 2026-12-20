@@ -1391,3 +1391,18 @@ Chooser details:
   `column-menu-round33.spec.ts` cover default/false sortability, empty
   per-column cycles, `defaultColDef` inheritance, a non-empty per-column
   override, header focus and Enter activation.
+
+## 42. Round-34 chooser Home/End and malformed cycle entries
+
+- In the column chooser tree, `Home` focuses the first currently rendered
+  treeitem and `End` the last, including when the key originates in a row
+  checkbox. Collapsed groups therefore determine the current last item.
+  Existing ArrowUp/ArrowDown behavior is preserved.
+- Unrecognized runtime entries in `sortingOrder` retain their array positions
+  as unsorted stages instead of being removed. For example, `['bogus', 'desc']`
+  cycles `desc -> unsorted -> desc`, and `['asc', 'bogus']` cycles
+  `asc -> unsorted -> asc`. This normalization applies after choosing the
+  explicit per-column or grid-level array.
+- `chooser-keyboard-round34.test.ts`, `sort-cycle-round34.test.ts` and
+  `column-menu-round34.spec.ts` cover the routing, normalization and real
+  two-sided keyboard/three-click sequences.
