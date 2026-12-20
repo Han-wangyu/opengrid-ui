@@ -301,6 +301,7 @@ export function advanceSorting(
   seedById: ReadonlyMap<string, OgLeafSeed>,
   gridOrder: Array<'asc' | 'desc' | null> | undefined,
   sourceId?: string,
+  cyclePositions?: Map<string, number>,
 ): OgSortAdvance | null {
   if (next.length === current.length
     && next.every(item => current.find(s => s.id === item.id)?.desc === item.desc)) {
@@ -318,9 +319,15 @@ export function advanceSorting(
   const active = current.find(s => s.id === toggled.id);
   const currentDir = active ? (active.desc ? 'desc' : 'asc') : null;
   // An inactive column starts at the null stage; a null-free cycle starts at
-  // its first stage because indexOf(null) is -1.
-  const index = cycle.indexOf(currentDir);
-  const desired = cycle.length ? cycle[(index + 1) % cycle.length] ?? null : null;
+  // its first stage because indexOf(null) is -1. Repeated equal directions use
+  // the slot consumed by the previous interaction.
+  const remembered = cyclePositions?.get(toggled.id);
+  const index = remembered !== undefined && cycle[remembered] === currentDir
+    ? remembered
+    : cycle.indexOf(currentDir);
+  const nextIndex = cycle.length ? (index + 1) % cycle.length : -1;
+  const desired = nextIndex >= 0 ? cycle[nextIndex] ?? null : null;
+  if (nextIndex >= 0) cyclePositions?.set(toggled.id, nextIndex);
   const rest = next.filter(item => item.id !== toggled.id);
   const sorting: SortColumn[] = desired === null
     ? rest

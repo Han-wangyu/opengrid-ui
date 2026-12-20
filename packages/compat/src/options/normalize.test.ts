@@ -193,6 +193,7 @@ describe('normalizeOptions', () => {
       .toThrow(/"columnDefs" must be an array/);
     expect(() => assertNoExcludedOptions({ columnDefs: 'nope' as never }))
       .toThrow(/"columnDefs" must be an array/);
+    expect(() => assertNoExcludedOptions({ columnDefs: null as never })).not.toThrow();
   });
 
   it('rejects cyclic children with wrapped errors on both gate and render paths', () => {

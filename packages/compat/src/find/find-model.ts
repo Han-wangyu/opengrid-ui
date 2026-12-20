@@ -117,8 +117,8 @@ export function buildFindModel(
 ): FindModel {
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
-  const hasColumnDefs = options.columnDefs?.length;
   const effectiveDefs = resolveEffectiveColumnDefs(options);
+  const hasColumnDefs = effectiveDefs != null;
   const columns = hasColumnDefs
     ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext)
     : findColumnsFromRows(rows);

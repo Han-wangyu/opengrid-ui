@@ -58,8 +58,8 @@ function assertNoExcludedColDef(def: CompatColDef, seen: WeakSet<object> = new W
   }
 }
 
-function assertNoExcludedColDefs(defs: readonly CompatColDef[] | undefined): void {
-  if (defs !== undefined && !Array.isArray(defs)) {
+function assertNoExcludedColDefs(defs: readonly CompatColDef[] | null | undefined): void {
+  if (defs != null && !Array.isArray(defs)) {
     throw new Error('"columnDefs" must be an array');
   }
   // One guard per root: cyclic nodes inside a tree stop the recursion, while a
@@ -199,7 +199,7 @@ export function normalizeOptions(
 
   const rows = options.rowData ?? [];
   const effectiveDefs = resolveEffectiveColumnDefs(options);
-  const baseColumns: GridColumn<CompatRow>[] = effectiveDefs?.length
+  const baseColumns: GridColumn<CompatRow>[] = effectiveDefs
     ? toGridColumns(effectiveDefs, { api, context: options.context })
     : columnsFromRows(rows);
   // The row-number column is appended after find wrapping: its synthetic

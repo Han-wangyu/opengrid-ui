@@ -45,7 +45,9 @@ interface FindControllerParams<T> {
   // Fires synchronously inside a committed rowData/pinned* option change,
   // before notifications: hosts tear down an editing session whose row node
   // disappeared (v37 cancels when getRowId identity is lost).
-  onRowModelCommit?: (next: CompatGridOptions<T>, modelKeys: readonly string[]) => void;
+  onRowModelCommit?: (
+    next: CompatGridOptions<T>, modelKeys: readonly string[], rawNext: CompatGridOptions<T>,
+  ) => void;
 }
 
 interface FiredFlags {
@@ -63,6 +65,8 @@ export class FindController<T = CompatRow> {
 
   private optionsValue: CompatGridOptions<T>;
 
+  private viewOptionsValue: CompatGridOptions<T>;
+
   private readonly params: FindControllerParams<T>;
 
   private destroyed = false;
@@ -73,8 +77,11 @@ export class FindController<T = CompatRow> {
   private readonly optionListeners = new Set<() => void>();
 
   constructor(params: FindControllerParams<T>) {
+    const initialOptions = { ...params.options };
+    if ((initialOptions as CompatGridOptions<T>).columnDefs === null) delete initialOptions.columnDefs;
     this.params = params;
-    this.optionsValue = params.options;
+    this.optionsValue = initialOptions;
+    this.viewOptionsValue = initialOptions;
     ensureFindStyles();
     this.engine = new FindEngine<T>({
       emit: (event) => this.dispatch(event),
@@ -90,15 +97,15 @@ export class FindController<T = CompatRow> {
     // pure data and needs no DOM.
     this.engine.bindModel(
       buildFindModel(
-        params.options as CompatGridOptions<CompatRow>,
+        initialOptions as CompatGridOptions<CompatRow>,
         params.api,
-        () => this.optionsValue.context,
+        () => this.viewOptionsValue.context,
       ) as FindModel<T>,
     );
   }
 
   get liveOptions(): CompatGridOptions<T> {
-    return this.optionsValue;
+    return this.viewOptionsValue;
   }
 
   // One subscription for CompatGrid. A per-subscription wrapper goes into each
@@ -129,7 +136,9 @@ export class FindController<T = CompatRow> {
     // columnDefs trees, default/auto-group carriers and columnTypes all walk
     // the same assertion gate used at createGrid time.
     const candidate = { ...this.optionsValue } as CompatGridOptions<T>;
-    if (name === 'findSearchValue' && value == null) {
+    if (name === 'columnDefs' && value === null) {
+      delete candidate.columnDefs;
+    } else if (name === 'findSearchValue' && value == null) {
       // v37 stores null in gridOptions and answers getGridOption with null;
       // the typed facade drops the key instead (exactOptionalPropertyTypes) and
       // answers undefined — a documented null-vs-undefined divergence — while
@@ -156,6 +165,7 @@ export class FindController<T = CompatRow> {
     }
     const candidate = { ...this.optionsValue, ...partial } as CompatGridOptions<T>;
     if (candidate.findSearchValue == null) delete candidate.findSearchValue;
+    if (partial.columnDefs === null) delete candidate.columnDefs;
     assertNoExcludedOptions(candidate);
     const keys = Object.keys(partial);
     const fired: FiredFlags = {
@@ -197,7 +207,12 @@ export class FindController<T = CompatRow> {
   // a commit that has already landed.
   private commitOptions(next: CompatGridOptions<T>, fired: FiredFlags, modelKeys: readonly string[]): void {
     const previous = this.optionsValue;
+    const previousView = this.viewOptionsValue;
+    const view = next.columnDefs === undefined && previousView.columnDefs !== undefined
+      ? { ...next, columnDefs: previousView.columnDefs }
+      : next;
     this.optionsValue = next;
+    this.viewOptionsValue = view;
     const versionBefore = this.engine.getVersion();
     try {
       // v37 resolves row ids while the row-model reaction runs: a non-function
@@ -207,17 +222,18 @@ export class FindController<T = CompatRow> {
       assertModelIdResolution(next, modelKeys, this.params.api);
       const model = fired.model
         ? buildFindModel(
-          next as CompatGridOptions<CompatRow>,
+          view as CompatGridOptions<CompatRow>,
           this.params.api,
-          () => this.optionsValue.context,
+          () => this.viewOptionsValue.context,
         ) as FindModel<T>
         : null;
-      this.engine.prepare(model, next, fired);
+      this.engine.prepare(model, view, fired);
     } catch (error) {
       this.optionsValue = previous;
+      this.viewOptionsValue = previousView;
       throw error;
     }
-    if (modelKeys.length > 0) this.params.onRowModelCommit?.(next, modelKeys);
+    if (modelKeys.length > 0) this.params.onRowModelCommit?.(view, modelKeys, next);
     // A reentrant commit from inside a user callback parks behind the outer
     // flush, so the version cannot move here but work is still pending: the
     // option-channel fallback must not double-notify what the drain will emit.

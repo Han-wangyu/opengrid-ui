@@ -32,7 +32,7 @@ export class OgColumnStateStore implements OgStateApplier {
   private widths = new Map<string, number>();
   private pinnedMap = new Map<string, 'left' | 'right'>();
   private sortState: SortColumn[] = [];
-  private inactiveSortIndexes = new Map<string, number | null>();
+  private inactiveSortIndexes = new Map<string, number | null>(); private sortCyclePositions = new Map<string, number>();
   private baseline: OgBaseline | null = null; private chooserTreeKey = '';
   private versionValue = 0;
   private readonly listeners = new Set<() => void>();
@@ -53,7 +53,7 @@ export class OgColumnStateStore implements OgStateApplier {
     const nextIds = new Set(next.map(seed => seed.id));
     const treeKey = JSON.stringify(this.params.seeder.toChooserTree(defs));
     const treeChanged = treeKey !== this.chooserTreeKey;
-    this.chooserTreeKey = treeKey;
+    this.chooserTreeKey = treeKey; this.sortCyclePositions.clear();
     const previousSeeds = this.seedById; const previous = new Set(this.order); const previousSort = this.sortState;
     this.seeds = next;
     this.seedById = new Map(next.map(seed => [seed.id, seed]));
@@ -250,7 +250,7 @@ export class OgColumnStateStore implements OgStateApplier {
     if (!this.seedById.has(id)) return;
     const before = this.sortState;
     const memoryIds = [...this.inactiveSortIndexes.keys()];
-    this.inactiveSortIndexes.clear();
+    this.inactiveSortIndexes.clear(); this.sortCyclePositions.clear();
     this.sortState = sequentialSortIndexes(replaceSort(this.sortState, id, dir));
     const eventIds = interactiveSortEventIds(before, this.sortState, id, this.order, memoryIds);
     this.emitSort(source, eventIds);
@@ -259,7 +259,7 @@ export class OgColumnStateStore implements OgStateApplier {
 
   applySorts(updates: readonly OgSortUpdate[]): void {
     const known = updates.filter(update => this.seedById.has(update.id));
-    const before = this.sortState;
+    const before = this.sortState; if (known.length) this.sortCyclePositions.clear();
     const activeBefore = new Set(before.map(item => item.id));
     const memoryBefore = new Map(this.inactiveSortIndexes);
     const next = mergeSorts(this.sortState, known, this.order, this.inactiveSortIndexes);
@@ -277,10 +277,10 @@ export class OgColumnStateStore implements OgStateApplier {
 
   applyUserSort(next: readonly SortColumn[], sourceId?: string, multiSort?: boolean): void {
     const advanced = advanceSorting(
-      this.sortState, next, this.seedById, this.params.gridSortingOrder?.(), sourceId,
+      this.sortState, next, this.seedById, this.params.gridSortingOrder?.(), sourceId, this.sortCyclePositions,
     );
     if (!advanced) return;
-    const before = this.sortState;
+    const before = this.sortState; for (const item of before) { if (item.id !== advanced.id && !advanced.sorting.some(sort => sort.id === item.id)) this.sortCyclePositions.delete(item.id); }
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(advanced.sorting);
@@ -318,7 +318,7 @@ export class OgColumnStateStore implements OgStateApplier {
     this.setVisibility(plan.visibility, source);
     this.order = plan.order; this.orderDirty = false;
     if (plan.movedIds.length) this.commitMoved(plan.movedIds, undefined, source);
-    this.inactiveSortIndexes = new Map(plan.memory);
+    this.inactiveSortIndexes = new Map(plan.memory); this.sortCyclePositions.clear();
     this.sortState = plan.sorting;
     if (plan.sortIds.length) {
       this.emitSort(source, plan.sortIds);

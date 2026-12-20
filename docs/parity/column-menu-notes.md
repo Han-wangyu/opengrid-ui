@@ -1406,3 +1406,35 @@ Chooser details:
 - `chooser-keyboard-round34.test.ts`, `sort-cycle-round34.test.ts` and
   `column-menu-round34.spec.ts` cover the routing, normalization and real
   two-sided keyboard/three-click sequences.
+
+## 43. Round-35 retained definitions and repeated sort slots
+
+- At runtime, setting `columnDefs` to `undefined` or `null` updates the public
+  grid-option snapshot to `undefined` but retains the active definitions for
+  headers, column state, open menus and `getColumnDefs()`. This applies through
+  both `setGridOption` and `updateGridOptions`; an unrelated option commit does
+  not discard the retained view. An explicit `[]` still clears the column
+  model. Initial `undefined`, `null` and omitted definitions all start with
+  zero columns.
+- Interactive sorting remembers the last consumed slot for each column when a
+  `sortingOrder` contains repeated directions. `['asc','asc','desc']` therefore
+  advances `asc -> asc -> desc -> asc`, while `['asc','desc','asc']` advances
+  `asc -> desc -> asc -> asc`; repeated unsorted stages work the same way.
+  API/menu/reset/definition writes re-anchor the cursor, and clearing a column
+  through an ordinary click on another column drops its cursor. Updates with
+  no known column id do not clear cursors and empty `applyColumnState` batches
+  still perform their normal sort-memory/event processing. A grid-level cycle
+  change retains a cursor whose remembered slot still has the current
+  direction.
+- Modified chooser navigation keys are not globally ignored: Shift/Control/
+  Alt/Meta Home, End and arrows follow the same tree navigation rules, and
+  first/last boundary Home/End moves a focused checkbox to its treeitem. v37
+  applies the final focus asynchronously, so reading `document.activeElement`
+  immediately after `keyboard.press` can report the pre-key checkbox or row.
+  Parity assertions must wait for the stable focused element rather than
+  treating that transient as a distinct keyboard rule.
+- `sort-cycle-round35.test.ts`, `chooser-keyboard-round35.test.ts`, the
+  controller/normalize tests and `column-menu-round35.spec.ts` cover these
+  transitions, including public-option separation, explicit empty arrays,
+  duplicate/null cycles, API and cross-column re-anchoring and stable chooser
+  focus.

@@ -50,6 +50,42 @@ describe('FindController row-model commit seam', () => {
     expect(onRowModelCommit.mock.calls[0]?.[1]).toEqual(['pinnedBottomRowData']);
   });
 
+  it('keeps the active defs in the render view while nullish public updates stay undefined', () => {
+    const onRowModelCommit = vi.fn();
+    const defs = [{ colId: 'a', field: 'a' }];
+    const find = new FindController<Row>({
+      options: { columnDefs: defs },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+      onRowModelCommit,
+    });
+    find.setGridOption('columnDefs', undefined);
+    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.liveOptions.columnDefs).toBe(defs);
+    expect(onRowModelCommit.mock.calls.at(-1)?.[0].columnDefs).toBe(defs);
+    expect(onRowModelCommit.mock.calls.at(-1)?.[2].columnDefs).toBeUndefined();
+
+    find.updateGridOptions({ columnDefs: null } as never);
+    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.liveOptions.columnDefs).toBe(defs);
+
+    find.setGridOption('columnDefs', []);
+    expect(find.liveOptions.columnDefs).toEqual([]);
+    expect(find.getGridOption('columnDefs')).toEqual([]);
+  });
+
+  it('normalizes null on initial creation without rejecting other malformed carriers', () => {
+    const find = new FindController<Row>({
+      options: { columnDefs: null } as never,
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.liveOptions.columnDefs).toBeUndefined();
+  });
+
   it('runs the seam with the committed snapshot even when a later option listener throws later', () => {
     const onRowModelCommit = vi.fn();
     const find = controller(onRowModelCommit);

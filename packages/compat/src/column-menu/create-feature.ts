@@ -47,7 +47,7 @@ export interface ColumnMenuHarness {
   apiMethods(bus: ColumnMethodBus): Record<string, (...args: unknown[]) => unknown>;
   wrapCommit<T extends { columnDefs?: unknown; defaultColDef?: unknown }>(
     handler: (next: T, modelKeys: readonly string[]) => void,
-  ): (next: T, modelKeys: readonly string[]) => void;
+  ): (next: T, modelKeys: readonly string[], rawNext?: T) => void;
 }
 
 // Mutable holder so api methods can be wired before the feature factory runs
@@ -73,13 +73,17 @@ export function createColumnMenuHarness(
     },
     dismiss: () => menu.dismiss(),
     apiMethods: bus => createColumnStateMethods({ state, menu, getDefs: () => resolveEffectiveColumnDefs(readOptions()) ?? null }, bus),
-    wrapCommit: handler => (next, modelKeys) => {
+    wrapCommit: handler => (next, modelKeys, rawNext) => {
       if (modelKeys.includes('columnDefs') || modelKeys.includes('defaultColDef')) {
         const request = current?.feature.popup.getRequest();
         const menuColumnId = request?.kind === 'menu' ? request.columnId : null;
         const dismissRemovedMenu = current !== null && menuColumnId !== null
           && current.store.has(menuColumnId) && !current.store.getHidden().has(menuColumnId);
-        current?.store.sync(resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs);
+        const retainedUndefined = rawNext !== undefined && rawNext.columnDefs === undefined
+          && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef');
+        if (!retainedUndefined) {
+          current?.store.sync(resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs);
+        }
         if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {
           current.feature.dismissPopup();
         }
