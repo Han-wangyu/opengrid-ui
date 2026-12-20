@@ -8,9 +8,12 @@ interface OrderChange {
   side: 'before' | 'after' | undefined;
 }
 
+type Acceptance = 'reject' | 'sync';
+
 interface CoreOrderWindow extends Window {
   __coreOrder?: {
     setOrder(order: string[]): void;
+    setAcceptance(mode: Acceptance): void;
     changes(): OrderChange[];
     domOrder(): string[];
     announcement(): string;
@@ -27,11 +30,13 @@ const rows = [{ a: 1, b: 2, c: 3 }];
 export function CoreOrderScenario() {
   const [order, setOrder] = useState(['a', 'b', 'c']);
   const changes = useRef<OrderChange[]>([]);
+  const acceptance = useRef<Acceptance>('reject');
 
   useEffect(() => {
     const host = window as unknown as CoreOrderWindow;
     host.__coreOrder = {
       setOrder,
+      setAcceptance: mode => { acceptance.current = mode; },
       changes: () => changes.current.slice(),
       domOrder: () => Array.from(document.querySelectorAll<HTMLElement>(
         '[data-og-col-id][role="columnheader"]:not([aria-colspan])',
@@ -52,6 +57,7 @@ export function CoreOrderScenario() {
         changes.current.push({
           next: [...next], sourceId, target: placement?.target, side: placement?.side,
         });
+        if (acceptance.current === 'sync') setOrder([...next]);
       },
     }}
   />;

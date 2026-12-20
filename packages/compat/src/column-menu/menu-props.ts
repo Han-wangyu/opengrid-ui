@@ -31,7 +31,7 @@ export function applyCompatMenu<T>(
   if (!store || !feature) return { columns, props: null };
   const props: CompatMenuProjection<T>['props'] = {
     sorting: store.getSorting(),
-    onSortChange: (next, sourceId) => store.applyUserSort(next, sourceId),
+    onSortChange: (next, sourceId, multiSort) => store.applyUserSort(next, sourceId, multiSort),
     columnReordering: {
       order: store.visibleOrder(),
       onOrderChange: (_next, sourceId, placement) => {

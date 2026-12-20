@@ -168,8 +168,12 @@ export function OgColumnChooser({
         style={placement}
         onKeyDown={onDialogKeyDown}
         onFocus={rowFocus.onFocus}
+        onBlur={rowFocus.onBlur}
       >
-        <div className="og-chooser-title-bar">
+        <div
+          className="og-chooser-title-bar"
+          onMouseDown={event => event.preventDefault()}
+        >
           <span className="og-chooser-title">{labels.chooseColumns}</span>
           <button
             type="button"

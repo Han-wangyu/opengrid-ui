@@ -317,12 +317,10 @@ export function advanceSorting(
   const cycle = resolveSortingOrder(seed, gridOrder);
   const active = current.find(s => s.id === toggled.id);
   const currentDir = active ? (active.desc ? 'desc' : 'asc') : null;
-  // With no active entry the cycle starts from its beginning; using
-  // indexOf(null) here would treat the explicit null stage as the current
-  // position and pin a fresh header click at "no sort". Modulo wrap also
-  // lets a null-free cycle return to its first stage after the last one.
-  const index = active ? cycle.indexOf(currentDir) : -1;
-  const desired = cycle[(index + 1) % cycle.length] ?? null;
+  // An inactive column starts at the null stage; a null-free cycle starts at
+  // its first stage because indexOf(null) is -1.
+  const index = cycle.indexOf(currentDir);
+  const desired = cycle.length ? cycle[(index + 1) % cycle.length] ?? null : null;
   const rest = next.filter(item => item.id !== toggled.id);
   const sorting: SortColumn[] = desired === null
     ? rest

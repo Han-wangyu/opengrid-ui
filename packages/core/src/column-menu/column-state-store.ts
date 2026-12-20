@@ -275,7 +275,7 @@ export class OgColumnStateStore implements OgStateApplier {
     if (!unchanged || memoryChanged) this.bump();
   }
 
-  applyUserSort(next: readonly SortColumn[], sourceId?: string): void {
+  applyUserSort(next: readonly SortColumn[], sourceId?: string, multiSort?: boolean): void {
     const advanced = advanceSorting(
       this.sortState, next, this.seedById, this.params.gridSortingOrder?.(), sourceId,
     );
@@ -284,7 +284,7 @@ export class OgColumnStateStore implements OgStateApplier {
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(advanced.sorting);
-    const eventIds = interactiveSortEventIds(before, this.sortState, advanced.id, this.order, memoryIds);
+    const eventIds = interactiveSortEventIds(before, this.sortState, advanced.id, this.order, multiSort ? [] : memoryIds);
     this.emitSort('uiColumnSorted', eventIds);
     this.bump();
   }

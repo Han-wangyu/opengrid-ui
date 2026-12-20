@@ -46,7 +46,9 @@ export function useChooserRowFocus(rows: readonly unknown[]) {
     const index = indexRef.current;
     if (!tree || index === undefined) return;
     const doc = tree.ownerDocument;
-    if (doc.activeElement && doc.activeElement !== doc.body) return;
+    const active = doc.activeElement;
+    const disabledInput = active instanceof HTMLInputElement && active.disabled && tree.contains(active);
+    if (active && active !== doc.body && !disabledInput) return;
     const item = tree.querySelectorAll<HTMLElement>('[role="treeitem"]').item(index);
     if (item) item.focus();
     else indexRef.current = undefined;
@@ -63,6 +65,12 @@ export function useChooserRowFocus(rows: readonly unknown[]) {
       }
       const items = Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'));
       indexRef.current = items.indexOf(target);
+    },
+    onBlur(event: { relatedTarget: EventTarget | null; target: EventTarget }): void {
+      const target = event.target;
+      if (event.relatedTarget !== null || !(target instanceof HTMLElement) || !target.isConnected) return;
+      if (target instanceof HTMLInputElement && target.disabled) return;
+      indexRef.current = undefined;
     },
   };
 }

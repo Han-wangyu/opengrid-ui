@@ -1336,3 +1336,36 @@ Chooser details:
   The mixed-autosize probe still observes v37 close the menu before its async
   resize event while OpenGrid currently emits resize before menu close; this
   is registered as a minor lifecycle-order residual.
+
+## 40. Round-32 sort cycles, multi-sort memory and transient chooser focus
+
+- An unsorted header starts its `sortingOrder` cycle at the `null` stage. A
+  leading `null` therefore advances directly to the first actual direction,
+  a trailing `null` wraps to the first direction, and a null-free cycle starts
+  at index zero. Empty cycles remain unsorted.
+- Shift-click multi-sort still clears inactive `sortIndex` memory in column
+  state, but unlike a plain header click it does not append those remembered
+  ids to `uiColumnSorted.columns`. The event reports the actual multi-sort
+  change/source ids; the clicked desc column clearing to an empty proposed
+  model remains attributed through the explicit source id.
+- When a focused chooser checkbox becomes disabled through `lockVisible`,
+  focus moves to its surviving treeitem so arrow navigation and Escape keep
+  working. An explicit connected blur to `body` clears the restoration index
+  and later visibility updates do not steal focus back. A removed row remains
+  distinguishable from an explicit blur and retains same-index recovery.
+  Clicking the chooser title bar suppresses the default mouse-down focus
+  shift, preserving the focused treeitem as v37 does.
+- Core controlled reorder announcements and grip focus restoration apply to
+  synchronous acceptance and transformed orders that preserve the requested
+  neighbor placement. The first unsatisfied layout commit clears the pending
+  intent, so a rejected move followed by an external order update cannot
+  announce the stale gesture. Microtask, timeout and `startTransition`
+  acceptance that commits after that cleanup are deliberately not inferred
+  to be the original gesture: without an explicit acceptance signal, they are
+  indistinguishable from a later external update equal to the proposal.
+- `column-state-store-round32.test.ts` and `column-menu-round32.spec.ts` cover
+  four cycle forms, Shift-click add/clear with inactive memories, locked
+  checkbox focus, title-bar and explicit-blur behavior, and synchronous Core
+  acceptance. The original round-32 two-sided probes match on their sort and
+  focus sequences; asynchronous controlled-order acceptance remains a
+  registered accessibility residual.
