@@ -106,7 +106,7 @@ export function toGridColumn(
       ...(def.minWidth !== undefined ? { minWidth: def.minWidth } : {}),
       ...(def.maxWidth !== undefined ? { maxWidth: def.maxWidth } : {}),
       ...(def.resizable !== undefined ? { resizable: def.resizable } : {}),
-      ...(def.sortable !== undefined ? { sortable: def.sortable } : {}),
+      sortable: def.sortable !== false,
       ...(dragLocked ? { draggable: false } : {}),
     };
     const editor = toColumnEditor(def);

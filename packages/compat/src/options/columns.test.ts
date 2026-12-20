@@ -32,6 +32,12 @@ describe('toGridColumn', () => {
     expect(toGridColumn({ field: 'b', pinned: false }, 1).pin).toBeUndefined();
   });
 
+  it('enables sorting by default while preserving explicit false', () => {
+    expect(toGridColumn({ field: 'a' }, 0).sortable).toBe(true);
+    expect(toGridColumn({ field: 'b', sortable: false }, 1).sortable).toBe(false);
+    expect(toGridColumn({ field: 'c', sortable: true }, 2).sortable).toBe(true);
+  });
+
   it('maps resizable overrides without inventing a value', () => {
     expect(toGridColumn({ field: 'a', resizable: false }, 0).resizable).toBe(false);
     expect(toGridColumn({ field: 'b', resizable: true }, 1).resizable).toBe(true);

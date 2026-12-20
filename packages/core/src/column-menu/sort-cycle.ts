@@ -14,8 +14,8 @@ export function resolveSortingOrder(
   seed: OgLeafSeed | undefined,
   gridOrder: Array<'asc' | 'desc' | null> | undefined,
 ): Array<'asc' | 'desc' | null> {
-  const source = Array.isArray(seed?.sortingOrder) && seed!.sortingOrder!.length
-    ? seed!.sortingOrder!
+  const source = Array.isArray(seed?.sortingOrder)
+    ? seed.sortingOrder
     : Array.isArray(gridOrder)
       ? gridOrder
       : ['asc', 'desc', null];

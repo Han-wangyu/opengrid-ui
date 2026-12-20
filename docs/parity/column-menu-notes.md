@@ -1369,3 +1369,25 @@ Chooser details:
   acceptance. The original round-32 two-sided probes match on their sort and
   focus sequences; asynchronous controlled-order acceptance remains a
   registered accessibility residual.
+
+## 41. Round-33 default sortability and empty cycle overrides
+
+- The compat facade enables header sorting by default unless the effective
+  column definition has `sortable: false`. This matches the menu seeder and
+  v37, including `aria-sort="none"` on otherwise unsorted headers; explicit
+  `sortable: true` and `false` keep their precedence.
+- An explicit column-level `sortingOrder: []`, including one inherited from
+  `defaultColDef`, overrides the grid-level cycle and leaves that column
+  unsorted on header clicks. It does not fall back to the grid or default
+  asc/desc/clear loop. Non-empty column overrides and grid-level empty arrays
+  retain their existing behavior. Explicit menu Sort Ascending/Descending
+  commands are separate direct actions and still sort when offered.
+- Sortable header labels are non-focusable content inside the focusable
+  `role="columnheader"` cell. Pointer clicks therefore leave DOM focus on the
+  header cell rather than an inner button, and Enter on that focused cell
+  advances the same sorting cycle with the same Shift-click multi-sort
+  semantics.
+- `columns.test.ts`, `sort-cycle-round33.test.ts` and
+  `column-menu-round33.spec.ts` cover default/false sortability, empty
+  per-column cycles, `defaultColDef` inheritance, a non-empty per-column
+  override, header focus and Enter activation.

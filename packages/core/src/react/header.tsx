@@ -125,6 +125,11 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           const sortGap = movable ? Math.max(0, Math.min(12, headerWidth - 62)) : undefined;
           const headerEdit = !header.isPlaceholder ? headerRowEdit?.(definition.id) : undefined;
           const menuState = leaf ? headerMenu?.buttonState?.(definition.id) : undefined;
+          const submitSort = (multi: boolean) => {
+            if (!sortable) return;
+            const rest = multi ? sorting.filter(item => item.id !== definition.id) : [];
+            onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }], definition.id, multi);
+          };
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
             tabIndex={header.isPlaceholder ? undefined : -1}
@@ -140,7 +145,13 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             ref={headerEdit?.focusRef}
             onKeyDown={event => {
               headerEdit?.onKeyDown?.(event);
-              if (event.defaultPrevented || event.target !== event.currentTarget || !event.altKey
+              if (event.defaultPrevented || event.target !== event.currentTarget) return;
+              if (event.key === 'Enter' && sortable) {
+                event.preventDefault();
+                submitSort(event.shiftKey);
+                return;
+              }
+              if (!event.altKey
                 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
                 || !leaf || definition.resizable === false || !header.column.getCanResize()) return;
               event.preventDefault();
@@ -168,10 +179,9 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
               onClick={() => move.pick(definition.id)} onKeyDown={event => move.keydown(definition.id, event)}
             />}
             {!header.isPlaceholder && (sortable
-              ? <button type="button" tabIndex={-1} className="og-sort" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }} onClick={event => {
-                const rest = event.shiftKey ? sorting.filter(item => item.id !== definition.id) : [];
-                onSort(sort?.desc ? rest : [...rest, { id: definition.id, desc: sort !== undefined }], definition.id, event.shiftKey);
-              }}>{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></button>
+              ? <span className="og-sort" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }}
+                onClick={event => submitSort(event.shiftKey)}
+              >{definition.header}<span aria-hidden="true">{sort ? sort.desc ? ' ↓' : ' ↑' : ''}</span></span>
               : <span className="og-header-label" style={sortGap === undefined ? undefined : { marginInlineEnd: sortGap }}>{definition.header}</span>)}
             {!header.isPlaceholder && definition.headerActions}
             {leaf && menuState && <OgHeaderMenuButton
