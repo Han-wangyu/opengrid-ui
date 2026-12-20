@@ -250,6 +250,61 @@ it('keeps nested group toggles in ancestor-match scope at intermediate levels', 
   expect(toggleGroupVisibility(nested, allHidden, 'gamma', 'beta').size).toBe(0);
 });
 
+it('excludes visibility-locked leaves from group and select-all state and toggles', () => {
+  const lockedTree: OgChooserNode[] = [
+    {
+      id: 'metrics', label: 'Metrics',
+      children: [
+        { id: 'score', label: 'Score', lockVisible: true },
+        { id: 'rank', label: 'Rank' },
+      ],
+    },
+    { id: 'city', label: 'City' },
+  ];
+  const rows = buildOgChooserRows(lockedTree, state({ expanded: new Set(['metrics']) }));
+  expect(rows.find(row => row.id === 'score')).toMatchObject({
+    checked: true, visibilityLocked: true,
+  });
+  expect(rows.find(row => row.id === 'rank')?.visibilityLocked).toBeUndefined();
+
+  const hidden = new Set(['score']);
+  expect(triState(lockedTree, hidden)).toBe('all');
+  expect(buildOgChooserRows(lockedTree, state({
+    hidden, expanded: new Set(['metrics']),
+  })).find(row => row.id === 'metrics')).toMatchObject({
+    checked: true, indeterminate: false,
+  });
+
+  const groupHidden = toggleGroupVisibility(lockedTree, new Set(), 'metrics');
+  expect([...groupHidden]).toEqual(['rank']);
+  expect(groupHidden.has('score')).toBe(false);
+  const groupRevealed = toggleGroupVisibility(lockedTree, groupHidden, 'metrics');
+  expect(groupRevealed.size).toBe(0);
+
+  const allHidden = toggleAllVisibility(lockedTree, new Set());
+  expect([...allHidden]).toEqual(['rank', 'city']);
+  expect(triState(lockedTree, allHidden)).toBe('none');
+  expect(toggleAllVisibility(lockedTree, allHidden).size).toBe(0);
+});
+
+it('treats a search with only locked matches as having no actionable leaves', () => {
+  const lockedTree: OgChooserNode[] = [
+    {
+      id: 'metrics', label: 'Metrics',
+      children: [
+        { id: 'score', label: 'Score', lockVisible: true },
+        { id: 'rank', label: 'Rank' },
+      ],
+    },
+  ];
+  expect(triState(lockedTree, new Set(), 'score')).toBe('none');
+  const rows = buildOgChooserRows(lockedTree, state({ search: 'score', expanded: new Set(['metrics']) }));
+  expect(rows.map(row => row.id)).toEqual(['metrics', 'score']);
+  expect(rows[0]).toMatchObject({ checked: false, indeterminate: false });
+  expect(toggleAllVisibility(lockedTree, new Set(), 'score').size).toBe(0);
+  expect(toggleGroupVisibility(lockedTree, new Set(), 'metrics', 'score').size).toBe(0);
+});
+
 it('expansion toggles are immutable set operations', () => {
   const expanded = new Set<string>();
   const next = toggleExpansion(expanded, 'metrics');

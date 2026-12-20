@@ -271,8 +271,10 @@ menus on 37.0.0):
 
 - `sortable: false` drops the sort pair together with its trailing
   separator.
-- `suppressMovable: true` and any `lockPosition` value drop the whole
-  move group (pair + separator); the items are not rendered disabled.
+- `suppressMovable: true` and active `lockPosition: true | 'left' | 'right'`
+  values drop the whole move group (pair + separator); the items are not
+  rendered disabled. Explicit `false` and `null` remain movable and override
+  an inherited `defaultColDef.lockPosition: true`.
   Edge columns keep both items rendered, with `moveLeft` /
   `moveRight` carrying `aria-disabled` at the first / last slot.
 - `suppressAutoSize: true` drops only `autoSizeThis`; `autoSizeAll`
@@ -1141,3 +1143,28 @@ Chooser details:
   sequence. The synthetic order-only unit case was replaced by explicit
   three-column swap/jump assertions so the test no longer validates the old
   broadcast mechanism.
+
+## 33. Round-25 lock capabilities in menu and chooser
+
+- Only active `lockPosition` values suppress movability. Nullish/false values
+  are explicit overrides after `defaultColDef` merging, not locks. This fixes
+  menu move capabilities and header drag eligibility without implementing the
+  separate positional placement constraints for `'left'` and `'right'`.
+- `lockPinned: true` removes `Pin Column` and its adjacent separator from the
+  default menu. `false` and runtime `null` leave it available and override an
+  inherited true. Programmatic pin/state APIs remain unchanged.
+- `lockVisible: true` disables the leaf checkbox and ignores leaf-label clicks
+  in the chooser. Group and select-all operations skip those ids, while their
+  own checked/indeterminate state is computed only from unlocked matching
+  leaves. Thus a hidden locked leaf does not make its group or select-all
+  control mixed, and hiding every unlocked leaf yields an unchecked rather
+  than indeterminate group. A search whose matches contain no unlocked leaf
+  has tri-state `none`; toggling all or its group changes no visibility.
+- The leaf's own checkbox still reflects its actual hidden state, including a
+  programmatic or initial hide. Locking affects chooser UI only; it does not
+  reject `setColumnsVisible`, `applyColumnState`, or definition-driven state.
+- `column-menu-round25.spec.ts` covers inherited overrides, menu pin/move
+  groups, disabled locked leaves and labels, group/select-all hide and reveal,
+  hidden locked state, and `lockVisible:false|null` overrides. Full positional
+  locking for `lockPosition:'left'|'right'` remains a registered residual;
+  these notes do not mark the entire `lockPosition` option complete.

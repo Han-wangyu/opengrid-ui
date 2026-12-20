@@ -30,6 +30,7 @@ export interface OgLeafSeed {
   sortingOrder?: Array<'asc' | 'desc' | null>;
   sortable: boolean;
   movable: boolean;
+  pinnable?: boolean;
   autoSize: boolean;
   menuButtonSuppressed: boolean;
   contextMenuSuppressed: boolean;

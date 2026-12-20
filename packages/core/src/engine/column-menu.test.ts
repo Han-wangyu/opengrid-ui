@@ -13,6 +13,7 @@ const baseState: OgColumnMenuState = {
   pinned: null,
   sortable: true,
   movable: true,
+  pinnable: true,
   canAutoSizeThis: true,
   isFirst: false,
   isLast: false,
@@ -67,6 +68,17 @@ it('drops the move group when immovable but keeps every other group', () => {
     'sortAscending', 'sortDescending', 'separator',
     'pinSubMenu', 'separator',
     'autoSizeThis', 'autoSizeAll', 'separator',
+    'columnChooser', 'resetColumns',
+  ]);
+});
+
+it('drops the pin group and its separator when pinning is locked', () => {
+  const resolved = resolveOgColumnMenu({ state: { ...baseState, pinnable: false } });
+  expect(tokens(resolved)).not.toContain('pinSubMenu');
+  expect(tokens(resolved)).toEqual([
+    'sortAscending', 'sortDescending', 'separator',
+    'autoSizeThis', 'autoSizeAll', 'separator',
+    'moveLeft', 'moveRight', 'separator',
     'columnChooser', 'resetColumns',
   ]);
 });

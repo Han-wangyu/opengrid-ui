@@ -100,6 +100,7 @@ export function buildMenuRequest(
     pinned: store.getPinnedOf(id) ?? null,
     sortable: seed.sortable,
     movable: seed.movable,
+    pinnable: seed.pinnable !== false,
     canAutoSizeThis: seed.autoSize,
     isFirst: edges.isFirst,
     isLast: edges.isLast,

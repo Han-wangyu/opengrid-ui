@@ -5,6 +5,7 @@
 export interface OgChooserNode {
   id: string;
   label: string;
+  lockVisible?: true;
   children?: readonly OgChooserNode[];
 }
 
@@ -14,9 +15,10 @@ export interface OgChooserRow {
   level: number;
   group: boolean;
   expanded: boolean;
-  // Leaf: its own visibility. Group: true only when every leaf is visible.
+  // Leaf: its own visibility. Group: true only when every unlocked leaf is visible.
   checked: boolean;
   indeterminate: boolean;
+  visibilityLocked?: true;
 }
 
 export interface OgChooserState {
@@ -33,6 +35,18 @@ export function collectLeafIds(nodes: readonly OgChooserNode[]): string[] {
     for (const node of list) {
       if (node.children?.length) walk(node.children);
       else ids.push(node.id);
+    }
+  };
+  walk(nodes);
+  return ids;
+}
+
+function actionableLeafIds(nodes: readonly OgChooserNode[]): string[] {
+  const ids: string[] = [];
+  const walk = (list: readonly OgChooserNode[]): void => {
+    for (const node of list) {
+      if (node.children?.length) walk(node.children);
+      else if (node.lockVisible !== true) ids.push(node.id);
     }
   };
   walk(nodes);
@@ -58,11 +72,11 @@ function allLeavesHidden(
 
 function matchingLeafIds(nodes: readonly OgChooserNode[], search: string): string[] {
   const query = search.toLowerCase();
-  if (!query) return collectLeafIds(nodes);
+  if (!query) return actionableLeafIds(nodes);
   const ids: string[] = [];
   for (const node of nodes) {
     if (node.label.toLowerCase().includes(query)) {
-      ids.push(...collectLeafIds([node]));
+      ids.push(...actionableLeafIds([node]));
     } else if (node.children?.length) {
       ids.push(...matchingLeafIds(node.children, query));
     }
@@ -125,6 +139,7 @@ export function buildOgChooserRows(
       rows.push({
         id: node.id, label: node.label, level, group, expanded,
         checked: flags.checked, indeterminate: flags.indeterminate,
+        ...(!group && node.lockVisible === true ? { visibilityLocked: true as const } : {}),
       });
       if (group && expanded) walk(node.children!, level + 1, query ? bypass : false);
     }
@@ -144,8 +159,8 @@ export function toggleLeafVisibility(
   return next;
 }
 
-// Group toggles act on every leaf under the group. A mixed/checked group
-// hides all leaves; an all-hidden group reveals them.
+// Group toggles act on every unlocked leaf under the group. A checked group
+// hides those leaves; an unchecked or indeterminate group reveals them.
 export function toggleGroupVisibility(
   tree: readonly OgChooserNode[],
   hidden: ReadonlySet<string>,
@@ -170,7 +185,7 @@ export function toggleGroupVisibility(
   const found = find(tree, false);
   if (!found?.node.children?.length) return new Set(hidden);
   const { node: group, wholeSubtree } = found;
-  const leaves = wholeSubtree ? collectLeafIds([group]) : matchingLeafIds([group], search);
+  const leaves = wholeSubtree ? actionableLeafIds([group]) : matchingLeafIds([group], search);
   // Native tri-state checkbox semantics: a checked group (all leaves visible)
   // unchecks to hide everything; an unchecked or indeterminate group checks
   // and reveals every leaf.

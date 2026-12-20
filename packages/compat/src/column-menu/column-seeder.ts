@@ -69,7 +69,11 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
           : {}),
         ...(Array.isArray(def.sortingOrder) ? { sortingOrder: def.sortingOrder } : {}),
         sortable: def.sortable !== false,
-        movable: def.suppressMovable !== true && def.lockPosition === undefined,
+        movable: def.suppressMovable !== true
+          && def.lockPosition !== true
+          && def.lockPosition !== 'left'
+          && def.lockPosition !== 'right',
+        pinnable: def.lockPinned !== true,
         autoSize: def.suppressAutoSize !== true,
         menuButtonSuppressed: def.suppressHeaderMenuButton === true,
         contextMenuSuppressed: def.suppressHeaderContextMenu === true,
@@ -89,7 +93,10 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       const children = Array.isArray(def.children) && def.children.length > 0
         ? toChooserTree(def.children, fallbackColumnId(prefix, index))
         : undefined;
-      return children ? { id, label, children } : { id, label };
+      const lockVisible = !children && def.lockVisible === true ? { lockVisible: true as const } : {};
+      return children
+        ? { id, label, children }
+        : { id, label, ...lockVisible };
     });
   }
 

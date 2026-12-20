@@ -143,13 +143,27 @@ describe('compatColumnSeeder.collectLeaves', () => {
     });
   });
 
-  it('treats lockPosition as immovable and defaults capabilities to enabled', () => {
+  it('only active lockPosition values make a column immovable', () => {
     const leaves = compatColumnSeeder.collectLeaves([
       { colId: 'a', lockPosition: true },
-      { colId: 'b' },
+      { colId: 'b', lockPosition: false },
+      { colId: 'c', lockPosition: null },
+      { colId: 'd', lockPosition: 'left' },
+      { colId: 'e', lockPosition: 'right' },
+      { colId: 'f' },
     ] as CompatColDef[]);
-    expect(leaves[0]!.movable).toBe(false);
-    expect(leaves[1]!).toMatchObject({ sortable: true, movable: true, autoSize: true });
+    expect(leaves.map(leaf => leaf.movable)).toEqual([false, true, true, false, false, true]);
+    expect(leaves[5]).toMatchObject({ sortable: true, autoSize: true, pinnable: true });
+  });
+
+  it('projects lockPinned only when pinning is locked', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', lockPinned: true },
+      { colId: 'b', lockPinned: false },
+      { colId: 'c', lockPinned: null },
+      { colId: 'd' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.pinnable)).toEqual([false, true, true, true]);
   });
 
   it('carries columnChooserParams onto the leaf seed', () => {
@@ -175,6 +189,19 @@ describe('compatColumnSeeder.toChooserTree', () => {
     expect(tree).toEqual([
       { id: 'og-col-0', label: 'Group', children: [{ id: 'a', label: 'A' }] },
       { id: 'b', label: 'B' },
+    ]);
+  });
+
+  it('carries only active lockVisible flags to chooser leaves', () => {
+    const tree = compatColumnSeeder.toChooserTree([
+      { colId: 'a', headerName: 'A', lockVisible: true },
+      { colId: 'b', headerName: 'B', lockVisible: false },
+      { colId: 'c', headerName: 'C', lockVisible: null },
+    ] as CompatColDef[]);
+    expect(tree).toEqual([
+      { id: 'a', label: 'A', lockVisible: true },
+      { id: 'b', label: 'B' },
+      { id: 'c', label: 'C' },
     ]);
   });
 });

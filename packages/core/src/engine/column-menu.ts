@@ -48,6 +48,8 @@ export interface OgColumnMenuState {
   // False for suppressMovable / lockPosition columns: the whole move group
   // (including its separator) is absent, rather than rendered disabled.
   movable: boolean;
+  // False for lockPinned columns: the pin group and its separator disappear.
+  pinnable: boolean;
   // False for suppressAutoSize: only autoSizeThis drops; autoSizeAll stays.
   canAutoSizeThis: boolean;
   isFirst: boolean;
@@ -103,7 +105,7 @@ export function buildDefaultTokens(state: OgColumnMenuState): OgColumnMenuToken[
     else tokens.push('sortAscending', 'sortDescending');
     tokens.push('separator');
   }
-  tokens.push('pinSubMenu', 'separator');
+  if (state.pinnable !== false) tokens.push('pinSubMenu', 'separator');
   if (state.canAutoSizeThis) tokens.push('autoSizeThis');
   tokens.push('autoSizeAll', 'separator');
   if (state.movable) tokens.push('moveLeft', 'moveRight', 'separator');
