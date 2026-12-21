@@ -185,11 +185,11 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       const unmatchedGroups = groups.flatMap((group, index) => ids[index] === undefined ? [index] : []);
       const unmatchedPrevious = previous.flatMap((old, index) =>
         !claimedPrevious.has(index) ? [index] : []);
-      const onlyGroup = unmatchedGroups[0];
-      const onlyPrevious = unmatchedPrevious[0];
-      if (unmatchedGroups.length === 1 && unmatchedPrevious.length === 1
-        && onlyGroup !== undefined && onlyPrevious !== undefined) {
-        claim(onlyGroup, onlyPrevious);
+      if (unmatchedGroups.length > 0 && unmatchedGroups.length === unmatchedPrevious.length) {
+        unmatchedGroups.forEach((groupIndex, position) => {
+          const previousIndex = unmatchedPrevious[position];
+          if (previousIndex !== undefined) claim(groupIndex, previousIndex);
+        });
       }
 
       const nextPadding: PreviousPadding[] = [];

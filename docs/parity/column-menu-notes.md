@@ -2609,3 +2609,33 @@ Chooser details:
   totals, navigation and active ids aligned. Persistent unit and browser
   regressions cover global tier priority, primitive snapshots, explicit ids,
   read-only walks, the blocked-group sequence and Find hide navigation.
+
+## 78. Round-70 equal-cardinality fallback for field and group ids
+
+- After the global source, exact and header tiers, field matching groups the
+  remaining incoming leaves by `field`. The old pool contains only unclaimed
+  same-field records whose actual ids are not explicitly occupied by an
+  incoming leaf and are not reserved by the incoming tree. Fallback proceeds
+  only when the number of unmatched incoming leaves equals that available old
+  count, for any `k >= 1`; both sides are then paired in incoming DFS and
+  previous-history order. Unequal counts leave all of that field's remaining
+  leaves to fresh allocation, independently of other fields.
+- This preserves the observed one-old/two-new behavior (`name`, `name_1`) and
+  reuses two- or three-old histories (`name_1`, `name_2`, and so on). An
+  explicit leaf `colId` or group `groupId` can reduce the available old pool:
+  with old `name_1` and `name_2`, explicit `name_2` plus one replacement lets
+  the replacement inherit `name_1`, while two replacements do not satisfy
+  one-to-two cardinality.
+- Unmatched automatic groups likewise fall back only when unmatched incoming
+  and unclaimed previous group counts are equal and nonzero. Ordered pairs
+  call the normal availability-checked claim one by one, so a blocked pair
+  falls through to the lowest free id without preventing later pairs from
+  retaining theirs. The cardinality check still counts all unclaimed previous
+  groups; it does not pre-filter occupied ids from that count.
+- Round70 probes cover field cardinality matrices, explicit leaf/group id
+  blocking, per-field independence, group two-to-two and three-to-three
+  replacement, mixed depth, session writers, Find/chooser flows and multi-grid
+  isolation. Persistent unit and dual-end browser regressions cover the same
+  final rules, including unequal-cardinality controls. The earlier
+  display/state-order, Find event-count and standalone React-host verification
+  boundaries remain unchanged.

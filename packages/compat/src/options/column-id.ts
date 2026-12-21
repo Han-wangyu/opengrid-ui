@@ -107,6 +107,7 @@ function planFieldMatches(
   const claimed = new Set<number>();
   const matches: number[] = [];
   const incoming: IncomingField[] = [];
+  const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
   const seen = new WeakSet<object>();
   const visit = (items: readonly CompatColDef[]): void => {
     for (const def of items) {
@@ -142,11 +143,14 @@ function planFieldMatches(
       if (match >= 0) assign(entry, match);
     }
   }
-  for (const entry of incoming) {
-    if (matches[entry.position]! >= 0) continue;
+  const fields = new Set(incoming.map(entry => entry.field));
+  for (const field of fields) {
+    const entries = incoming.filter(entry => entry.field === field && matches[entry.position]! < 0);
     const candidates = previous.flatMap((record, index) =>
-      !claimed.has(index) && eligible(record, entry.field) ? [index] : []);
-    if (candidates.length === 1) assign(entry, candidates[0]!);
+      !claimed.has(index) && eligible(record, field) && !explicitColIds.has(record.id)
+        && (record.id === field || !reservedIds.has(record.id)) ? [index] : []);
+    if (entries.length !== candidates.length) continue;
+    entries.forEach((entry, index) => assign(entry, candidates[index]!));
   }
   return matches;
 }
