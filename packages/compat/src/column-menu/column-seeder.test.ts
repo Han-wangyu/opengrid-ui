@@ -126,6 +126,14 @@ describe('compatColumnSeeder.collectLeaves', () => {
     expect(leaves[2]?.definitionSortIndex).toBeUndefined();
   });
 
+  it('maps an invalid explicit definition sort to null', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { colId: 'a', sort: 'bogus' },
+    ] as unknown as CompatColDef[]);
+    expect(leaves[0]?.definitionSort).toBeNull();
+    expect(leaves[0]).not.toHaveProperty('sort');
+  });
+
   it('derives the capability flags from the suppression options', () => {
     const [leaf] = compatColumnSeeder.collectLeaves([
       {

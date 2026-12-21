@@ -84,7 +84,6 @@ export function createColumnMenuHarness(
         if (!retainedUndefined) {
           current?.store.sync(
             resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs,
-            modelKeys.includes('defaultColDef'),
           );
         }
         if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {

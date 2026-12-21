@@ -42,7 +42,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       const resetSort = sortDirection(def.sort ?? def.initialSort);
       const resetHidden = (def.hide ?? def.initialHide) === true;
       const sortIndex = def.sortIndex !== undefined ? def.sortIndex : def.initialSortIndex;
-      const definitionSort = def.sort === null ? null : sortDirection(def.sort);
+      const definitionSort = def.sort === undefined ? undefined : sortDirection(def.sort) ?? null;
       const definitionPin = def.pinned === undefined ? undefined : pinOf(def.pinned) ?? null;
       out.push({
         id,

@@ -39,12 +39,16 @@ function click(store: OgColumnStateStore): void {
 }
 
 describe('round37 definition sortIndex cursor invalidation', () => {
-  it.each([2, null])('re-anchors a when its definition writes sortIndex %s', sortIndex => {
+  it.each([2, null])('re-anchors when definition sortIndex changes to %s', sortIndex => {
     const { store, setSeeds } = setup();
     click(store);
     click(store);
     setSeeds([
-      { ...seed('a'), definitionSortIndex: sortIndex },
+      {
+        ...seed('a'),
+        def: { colId: 'a', sortIndex },
+        definitionSortIndex: sortIndex,
+      },
       seed('b'),
     ]);
     store.sync({});

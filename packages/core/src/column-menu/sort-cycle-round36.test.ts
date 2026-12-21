@@ -77,18 +77,16 @@ describe('round36 sort cycle invalidation', () => {
     expect(directions(store)).toEqual(['a:desc']);
   });
 
-  it('preserves cursors through ordinary definition sync but clears on defaultColDef sync', () => {
-    const preserved = setup();
-    click(preserved.store, 'a');
-    click(preserved.store, 'a');
-    preserved.store.sync({});
-    click(preserved.store, 'a');
-    expect(directions(preserved.store)).toEqual(['a:desc']);
-
+  it('clears when defaultColDef changes the effective definition', () => {
     const defaults = setup();
     click(defaults.store, 'a');
     click(defaults.store, 'a');
-    defaults.store.sync({}, true);
+    defaults.setSeeds([
+      { ...seed('a', ['asc', 'asc', 'desc']), def: { colId: 'a', width: 180 } },
+      seed('b'),
+      seed('c'),
+    ]);
+    defaults.store.sync({});
     click(defaults.store, 'a');
     expect(directions(defaults.store)).toEqual(['a:asc']);
   });

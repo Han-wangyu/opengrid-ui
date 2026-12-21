@@ -1448,10 +1448,9 @@ Chooser details:
   the multi-sort model. `applyColumnState` clears a cursor only for a known id
   whose entry explicitly writes `sort` (`null` included); another column's
   sort update, an index-only update and `sortIndex: NaN` leave it intact.
-  Ordinary `columnDefs` synchronization also preserves surviving cursors
-  unless that definition explicitly writes `sort`/`sortIndex` or removes the
-  column. A `defaultColDef` commit clears all cursors even when it only changes
-  width.
+  Ordinary `columnDefs` synchronization preserves or clears the cursor using
+  the effective-definition comparison in §46; it does not clear every cursor
+  unconditionally, and a `defaultColDef` commit has no separate global reset.
 - `columnChooserParams.columnLayout` now supplies the chooser tree for both
   `showColumnChooser(params)` and the launching column's menu handoff; the API
   value overrides the ColDef value. Custom group labels and nesting/order are
@@ -1481,11 +1480,12 @@ Chooser details:
   `showColumnChooser()` without an argument still ignores
   `defaultColDef.columnChooserParams`; grid-level `columnChooserParams` is not
   a v37 source.
-- Ordinary `columnDefs` sync invalidates that column's repeated-slot cursor
-  when its own definition explicitly writes `sortIndex`, including numeric,
-  `null` and `NaN` values. `initialSortIndex` does not invalidate it, and
-  another column's `sortIndex` leaves the cursor intact. This is independent
-  of the existing explicit `sort` invalidation and column-removal rule.
+- Ordinary `columnDefs` sync handles `sortIndex` as part of the column's
+  effective definition. Adding or changing it re-anchors that column, while
+  re-submitting an unchanged value preserves the cursor. `initialSortIndex`
+  follows the same effective-value rule rather than being universally ignored;
+  §46 supersedes the earlier round-37 reading. Another column's definition
+  changes leave the cursor intact.
 - Custom-layout projection preserves every explicit group node, including
   `children: []` and a group whose only descendants are unknown ids. Such a
   group renders with zero leaf descendants, an unchecked/disabled checkbox and
@@ -1514,3 +1514,40 @@ Chooser details:
   The browser spec exercises both official v37 and OpenGrid for `sortIndex`
   (`2` and `null`), partial chooser-param inheritance, empty/unknown-only
   groups, original-tree expand visibility and live custom-layout freezing.
+
+## 46. Definition effective-value reconciliation and invalid sort (round 38)
+
+- During ordinary `columnDefs` synchronization, a surviving column keeps its
+  repeated-slot cursor unless its explicit `sort` is present or its effective
+  definition changed from the previous commit. Removed columns always lose
+  their cursor. Changes to another column do not affect it.
+- Effective definitions include inherited `defaultColDef` values. There is no
+  global cursor reset merely because `defaultColDef` was committed: equivalent
+  defaults preserve cursors, and a changed default only affects columns whose
+  inherited value actually changes. A leaf value that overrides that default
+  remains unchanged and therefore keeps its cursor.
+- Plain nested definition objects are compared recursively by own properties
+  against a snapshot of the last committed values, so mutating and re-submitting
+  the same object in place is also detected. Arrays use reference/element
+  identity: a fresh array compares length plus each element with `Object.is`,
+  meaning equal fresh arrays of primitive elements preserve the cursor while
+  fresh object nodes in arrays, notably
+  `columnChooserParams.columnLayout`, re-anchor it. Reusing the same array
+  reference preserves the cursor even when that array is mutated in place.
+  `Object.is` supplies primitive/`NaN` equality, and non-plain objects such as
+  functions compare by reference.
+- This also supersedes the round-37 provisional `sortIndex`/`initialSortIndex`
+  rules: unchanged values preserve the cursor, while adding or changing either
+  value changes the effective definition and resets it. An explicitly written
+  `sort` still resets it on every definition commit, including an unchanged
+  direction.
+- Unlike `applyColumnState`, an invalid explicit `sort` string in `columnDefs`
+  is a definition clear. v37 clears that column's current sort and emits
+  `sortChanged` with source `api` and that column, and its next header click
+  starts a new cycle. Invalid `sort` in `applyColumnState` remains ignored
+  without an event.
+- `sort-cycle-round38.test.ts` covers changed and unchanged definition values,
+  cross-column isolation, defaults, nested objects and array identity.
+  `column-seeder.test.ts` covers the invalid definition sort mapping.
+  `column-menu-round38.spec.ts` checks both v37 and OpenGrid for effective-def
+  synchronization, the invalid-sort event and layout-array identity.

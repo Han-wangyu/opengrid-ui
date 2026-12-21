@@ -48,13 +48,13 @@ export class OgColumnStateStore implements OgStateApplier {
 
   getVersion = (): number => this.versionValue;
 
-  sync(defs: unknown, resetSortCursors = false): void {
+  sync(defs: unknown): void {
     const next = this.params.seeder.collectLeaves(defs);
     const nextIds = new Set(next.map(seed => seed.id));
     const treeKey = JSON.stringify(this.params.seeder.toChooserTree(defs));
     const treeChanged = treeKey !== this.chooserTreeKey;
-    this.chooserTreeKey = treeKey; reconcileDefinitionCyclePositions(this.sortCyclePositions, next, resetSortCursors);
-    const previousSeeds = this.seedById; const previous = new Set(this.order); const previousSort = this.sortState;
+    this.chooserTreeKey = treeKey; const previousSeeds = this.seedById;
+    reconcileDefinitionCyclePositions(this.sortCyclePositions, next, previousSeeds); const previous = new Set(this.order); const previousSort = this.sortState;
     this.seeds = next;
     this.seedById = new Map(next.map(seed => [seed.id, seed]));
     this.baseline = buildBaseline(next);
@@ -280,7 +280,7 @@ export class OgColumnStateStore implements OgStateApplier {
     );
     if (!advanced) return;
     const before = this.sortState;
-    retainUserCyclePositions(this.sortCyclePositions, before, advanced.sorting, advanced.id, multiSort);
+    retainUserCyclePositions(this.sortCyclePositions, before, advanced.sorting, advanced.id, multiSort, this.seedById);
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(advanced.sorting);
