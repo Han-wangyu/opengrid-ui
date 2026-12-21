@@ -1,7 +1,14 @@
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
-import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId } from './column-id';
+import {
+  allocateColumnId,
+  allocateGroupId,
+  collectColumnIdSets,
+  fallbackColumnId,
+  type ColumnIdSession,
+  type FieldIdAllocation,
+} from './column-id';
 import { resolveHeaderName } from './header-name';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
@@ -70,6 +77,7 @@ export function toGridColumn(
   usedIds: Set<string> = new Set(),
   reservedIds: ReadonlySet<string> = usedIds,
   explicitColIds: ReadonlySet<string> = new Set(),
+  allocation?: FieldIdAllocation,
 ): GridColumn<CompatRow> {
   if (!isRecord(def)) {
     throw new Error('column definition must be a plain object');
@@ -94,10 +102,10 @@ export function toGridColumn(
         id: childPrefix,
         header,
         columns: children.map((child, childIndex) =>
-          toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds, explicitColIds)),
+          toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds, explicitColIds, allocation)),
       };
     }
-    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds);
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds, allocation);
     const value = valueAccessor(def, dialect);
     const dragLocked = def.suppressMovable === true
       || def.lockPosition === true
@@ -135,6 +143,7 @@ function pruneEmptyGroups(column: GridColumn<CompatRow>): GridColumn<CompatRow> 
 export function toGridColumns(
   defs: readonly CompatColDef[],
   dialect?: ColumnDialect,
+  columnIds?: ColumnIdSession,
 ): GridColumn<CompatRow>[] {
   // The createGrid assertion gate already rejects non-object entries; filter
   // defensively for direct mapper consumers so indices stay contiguous and no
@@ -143,8 +152,10 @@ export function toGridColumns(
   const validDefs = defs.filter((def): def is CompatColDef => isRecord(def));
   const usedIds = new Set<string>();
   const { reservedIds, explicitColIds } = collectColumnIdSets(validDefs);
+  const allocation = columnIds?.begin();
   const columns = validDefs
-    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds, explicitColIds));
+    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds, explicitColIds, allocation));
+  if (allocation) columnIds?.commit(allocation);
   return columns
     .map(pruneEmptyGroups)
     .filter((column): column is GridColumn<CompatRow> => column !== undefined);

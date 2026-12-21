@@ -1,6 +1,6 @@
 import { createBatchEditConfig } from '@opengrid-ui/core';
 import type { BatchEditConfig } from '@opengrid-ui/core';
-import { findColumnDefById } from '../options/column-id';
+import { findColumnDefById, type ColumnIdSession } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 import type {
   CompatColDef,
@@ -19,11 +19,12 @@ export function buildBatchConfig(
   controller: BatchController,
   options: CompatGridOptions,
   api: CompatGridApi,
+  columnIds?: ColumnIdSession,
 ): BatchEditConfig<CompatRow, unknown> {
   const defOf = (columnId: string): CompatColDef | undefined =>
-    findColumnDefById(options.columnDefs, columnId);
+    findColumnDefById(options.columnDefs, columnId, columnIds);
   const effectiveDefOf = (columnId: string): CompatColDef | undefined =>
-    findColumnDefById(resolveEffectiveColumnDefs(options), columnId);
+    findColumnDefById(resolveEffectiveColumnDefs(options), columnId, columnIds);
   const config = createBatchEditConfig<CompatRow, CompatBatchMeta, CompatEditableParams>({
     controller,
     columnDefs: () => options.columnDefs,

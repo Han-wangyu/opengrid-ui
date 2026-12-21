@@ -1,5 +1,11 @@
 import { DEFAULT_WIDTH, type OgStateEntry } from '@opengrid-ui/core/column-menu';
-import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
+import {
+  allocateColumnId,
+  allocateGroupId,
+  collectColumnIdSets,
+  fallbackColumnId,
+  type ColumnIdSession,
+} from '../options/column-id';
 import { isRecord } from '../guards';
 import { cloneColumnDefProperties } from '../options/effective-defs';
 import type { CompatColDef } from '../types';
@@ -32,10 +38,12 @@ export function projectColumnDefs(
   states: ReadonlyMap<string, OgStateEntry> = new Map(),
   groupIds: ColumnGroupIdRegistry = createColumnGroupIdRegistry(),
   leafDefs: ReadonlyMap<string, unknown> = new Map(),
+  columnIds?: ColumnIdSession,
 ): unknown {
   if (!Array.isArray(defs)) return defs;
   const list = defs as CompatColDef[];
   const { reservedIds, explicitColIds } = collectColumnIdSets(list);
+  const fieldIds = columnIds?.begin();
   const positions = new Map(order.map((id, index) => [id, index]));
   const used = new Set<string>();
   let nextDfsOrder = 0;
@@ -65,7 +73,7 @@ export function projectColumnDefs(
         });
         return;
       }
-      const id = allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds);
+      const id = allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds, fieldIds);
       const state = states.get(id);
       const hidden = state ? state.hidden === true : def.hide === true;
       const pinned = state ? state.pin ?? null
@@ -97,6 +105,7 @@ export function projectColumnDefs(
   };
 
   const roots = walk(list, '', 0);
+  if (fieldIds) columnIds?.commit(fieldIds);
   const occurrences = new Map<string, number>();
   const autoNodes: ProjectedNode[] = [];
   const candidates: ColumnGroupCandidate[] = [];
@@ -119,15 +128,25 @@ export function projectColumnDefs(
     }
   };
   assignExplicitIds(roots);
-  const leafDepths: { id: string; depth: number; dfsOrder: number }[] = [];
+  const leafDepths: { leaves: string[]; depth: number; dfsOrder: number }[] = [];
   let maxDefinitionDepth = 0;
   const collectLeafDepths = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
       if (node.group) {
-        if (node.children.length === 0) maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
+        if (node.children.length === 0) {
+          maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
+        } else if (node.children.every(child => !child.group)) {
+          const leaves = node.children.flatMap(child => child.leaves);
+          const first = node.children[0];
+          if (first && leaves[0] !== undefined) {
+            leafDepths.push({ leaves, depth: node.depth + 1, dfsOrder: first.dfsOrder });
+          }
+          maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
+          continue;
+        }
         collectLeafDepths(node.children);
       } else if (node.leaves[0] !== undefined) {
-        leafDepths.push({ id: node.leaves[0], depth: node.depth, dfsOrder: node.dfsOrder });
+        leafDepths.push({ leaves: [node.leaves[0]], depth: node.depth, dfsOrder: node.dfsOrder });
         maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth);
       }
     }
@@ -138,7 +157,7 @@ export function projectColumnDefs(
     used,
     reservedIds,
     leafDepths.map(leaf => ({
-      id: leaf.id,
+      leaves: leaf.leaves,
       depth: leaf.depth,
       count: Math.max(0, maxDefinitionDepth - leaf.depth),
       dfsOrder: leaf.dfsOrder,

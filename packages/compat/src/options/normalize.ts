@@ -15,6 +15,7 @@ import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '
 import { resolveRowNumbersColumn } from '../row-numbers/row-numbers';
 import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
 import { toGridColumns } from './columns';
+import type { ColumnIdSession } from './column-id';
 import { resolveEffectiveColumnDefs } from './effective-defs';
 
 // v37 col-def-family carriers beyond columnDefs: exclusion enforcement has to
@@ -192,13 +193,14 @@ export function normalizeOptions(
   batch: BatchController | null = null,
   rowEdit: RowEditBridge | null = null,
   project: ((columns: GridColumn<CompatRow>[]) => CompatMenuProjection<CompatRow>) | null = null,
+  columnIds?: ColumnIdSession,
 ): GridProps<CompatRow> {
   reportPending(options);
 
   const rows = options.rowData ?? [];
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const baseColumns: GridColumn<CompatRow>[] = effectiveDefs
-    ? toGridColumns(effectiveDefs, { api, context: options.context })
+    ? toGridColumns(effectiveDefs, { api, context: options.context }, columnIds)
     : [];
   // The row-number column is appended after find wrapping: its synthetic
   // numbering is not user cell text and must never carry find marks.
@@ -227,10 +229,10 @@ export function normalizeOptions(
   if (batch) {
     // TMeta is CompatBatchMeta at runtime; GridProps erases it to unknown, and
     // the session keeps the richer type internally for commit-time mutation.
-    props.batchEdit = buildBatchConfig(batch, options, api) as unknown as BatchEditConfig<CompatRow, unknown>;
+    props.batchEdit = buildBatchConfig(batch, options, api, columnIds) as unknown as BatchEditConfig<CompatRow, unknown>;
   }
   if (options.editType === 'fullRow' && rowEdit) {
-    props.rowEdit = buildRowEditConfig(rowEdit, options, api) as RowEditConfig<CompatRow>;
+    props.rowEdit = buildRowEditConfig(rowEdit, options, api, columnIds) as RowEditConfig<CompatRow>;
   }
   return props;
 }

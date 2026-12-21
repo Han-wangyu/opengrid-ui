@@ -192,6 +192,7 @@ export function createGridWith<T = CompatRow>(
     emitOption: (type, props) => dispatchOption(type, props),
     scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
     onRowModelCommit: columnMenuHarness.wrapCommit(onRowModelCommit),
+    columnIds: columnMenuHarness.columnIds,
   });
   const compatOptions = options as CompatGridOptions<CompatRow>;
   const liveOptions = (): CompatGridOptions =>

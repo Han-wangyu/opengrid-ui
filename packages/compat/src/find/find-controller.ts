@@ -3,6 +3,7 @@ import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
 import { assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
+import type { ColumnIdSession } from '../options/column-id';
 import type { CompatGridApi, CompatGridOptions, EmitGridEvent } from '../types';
 import type { CompatRow } from '../row';
 import { FindEngine } from './find-engine';
@@ -49,6 +50,7 @@ interface FindControllerParams<T> {
   onRowModelCommit?: (
     next: CompatGridOptions<T>, modelKeys: readonly string[], rawNext: CompatGridOptions<T>,
   ) => void;
+  columnIds?: ColumnIdSession | undefined;
 }
 
 interface FiredFlags {
@@ -101,6 +103,7 @@ export class FindController<T = CompatRow> {
         initialOptions as CompatGridOptions<CompatRow>,
         params.api,
         () => this.viewOptionsValue.context,
+        params.columnIds,
       ) as FindModel<T>,
     );
   }
@@ -226,6 +229,7 @@ export class FindController<T = CompatRow> {
           view as CompatGridOptions<CompatRow>,
           this.params.api,
           () => this.viewOptionsValue.context,
+          this.params.columnIds,
         ) as FindModel<T>
         : null;
       this.engine.prepare(model, view, fired);

@@ -7,6 +7,33 @@ interface ColumnIdentity {
 
 const mergedIdentities = new WeakMap<object, ColumnIdentity>();
 
+export interface FieldIdAllocation {
+  readonly previous: ReadonlyMap<string, readonly string[]>;
+  readonly occurrences: Map<string, number>;
+  readonly next: Map<string, string[]>;
+}
+
+export interface ColumnIdSession {
+  begin(): FieldIdAllocation;
+  commit(allocation: FieldIdAllocation): void;
+  reset(): void;
+}
+
+export function createColumnIdSession(): ColumnIdSession {
+  let previous: ReadonlyMap<string, readonly string[]> = new Map();
+  return {
+    begin() {
+      return { previous, occurrences: new Map(), next: new Map() };
+    },
+    commit(allocation) {
+      previous = allocation.next;
+    },
+    reset() {
+      previous = new Map();
+    },
+  };
+}
+
 export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
   const identity = mergedIdentities.get(raw) ?? raw;
   mergedIdentities.set(effective, { colId: identity.colId, field: identity.field });
@@ -62,10 +89,12 @@ export function collectColumnIdSets(defs: readonly CompatColDef[]): {
 export function findColumnDefById(
   defs: readonly CompatColDef[] | undefined,
   columnId: string,
+  session?: ColumnIdSession,
 ): CompatColDef | undefined {
   const list = defs ?? [];
   const used = new Set<string>();
   const { reservedIds, explicitColIds } = collectColumnIdSets(list);
+  const allocation = session?.begin();
   const seen = new WeakSet<object>();
   const walk = (items: readonly CompatColDef[], prefix: string): CompatColDef | undefined => {
     for (const [index, def] of items.entries()) {
@@ -78,7 +107,7 @@ export function findColumnDefById(
           if (found) return found;
           continue;
         }
-        if (allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds) === columnId) return def;
+        if (allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds, allocation) === columnId) return def;
       } finally {
         seen.delete(def);
       }
@@ -113,10 +142,19 @@ export function allocateColumnId(
   used: Set<string>,
   reserved: ReadonlySet<string>,
   explicitColIds: ReadonlySet<string>,
+  allocation?: FieldIdAllocation,
 ): string {
+  const identity = identityOf(def);
   const base = columnId(def, index, prefix);
-  const explicit = identityOf(def).colId !== undefined;
+  const explicit = identity.colId !== undefined;
+  const field = explicit ? undefined : identity.field;
   let id = base;
+  if (field !== undefined && allocation) {
+    const occurrence = allocation.occurrences.get(field) ?? 0;
+    allocation.occurrences.set(field, occurrence + 1);
+    const previous = allocation.previous.get(field)?.[occurrence];
+    if (previous !== undefined && !used.has(previous) && !reserved.has(previous)) id = previous;
+  }
   if (used.has(id) || (!explicit && explicitColIds.has(id))) {
     let suffix = 1;
     do {
@@ -125,5 +163,10 @@ export function allocateColumnId(
     } while (used.has(id) || reserved.has(id));
   }
   used.add(id);
+  if (field !== undefined && allocation) {
+    const ids = allocation.next.get(field) ?? [];
+    ids.push(id);
+    allocation.next.set(field, ids);
+  }
   return id;
 }

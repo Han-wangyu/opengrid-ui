@@ -18,10 +18,12 @@ import {
   type GridColumn,
 } from '@opengrid-ui/core';
 import { applyCompatMenu, type CompatMenuProjection } from './menu-props';
+import type { ColumnIdSession } from '../options/column-id';
 
 export interface CompatMenuBridge {
   state?: OgColumnStateStore | undefined;
   menu?: OgColumnMenuFeature | undefined;
+  columnIds?: ColumnIdSession | undefined;
 }
 
 export interface CompatMenuWidthProps {

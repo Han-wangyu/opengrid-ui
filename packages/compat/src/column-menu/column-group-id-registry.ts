@@ -12,7 +12,7 @@ interface PreviousGroup {
 }
 
 export interface ColumnGroupLeafPadding {
-  id: string;
+  leaves: readonly string[];
   depth: number;
   count: number;
   dfsOrder: number;
@@ -21,6 +21,7 @@ export interface ColumnGroupLeafPadding {
 interface PreviousPadding {
   ids: string[];
   maxDepth: number;
+  leaves: readonly string[];
 }
 
 export interface ColumnGroupIdRegistry {
@@ -60,27 +61,51 @@ function headerCounts(groups: readonly ColumnGroupCandidate[]): Map<string, numb
 
 export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
   let previous: PreviousGroup[] = [];
-  let previousRootLeaves = new Map<string, PreviousPadding>();
+  let previousPadding: PreviousPadding[] = [];
   return {
     reset() {
       previous = [];
-      previousRootLeaves = new Map();
+      previousPadding = [];
     },
     resolve(groups, used, reserved, leafPadding = []) {
       const ids = new Array<string | undefined>(groups.length);
       const claimedPrevious = new Set<number>();
-      const preserved = new Set<string>();
-      const incoming = new Map(leafPadding.map(leaf => [leaf.id, leaf]));
-      for (const [leafId, old] of previousRootLeaves) {
-        const next = incoming.get(leafId);
-        if (!next) continue;
-        const nextMaxDepth = next.depth + next.count;
-        const collision = old.ids.some(id => used.has(id));
-        if (nextMaxDepth === old.maxDepth && !collision) {
+      const preserved = new Map<number, PreviousPadding>();
+      const claimedPadding = new Set<number>();
+      const preserveMatches = (positive: boolean, retainable: boolean): void => {
+        leafPadding.forEach((next, index) => {
+          if ((next.count > 0) !== positive) return;
+          const nextMaxDepth = next.depth + next.count;
+          const nextLeaves = new Set(next.leaves);
+          let bestIndex = -1;
+          let bestOverlap = 0;
+          let bestHasNewLeaves = false;
+          previousPadding.forEach((old, oldIndex) => {
+            if (claimedPadding.has(oldIndex) || old.maxDepth !== nextMaxDepth) return;
+            if (retainable && old.ids.length < next.count) return;
+            if (old.ids.some(id => used.has(id))) return;
+            const oldLeaves = new Set(old.leaves);
+            const overlap = old.leaves.reduce(
+              (total, id) => total + (nextLeaves.has(id) ? 1 : 0), 0);
+            const hasNewLeaves = next.leaves.some(id => !oldLeaves.has(id));
+            if (overlap > bestOverlap
+              || (overlap === bestOverlap && bestIndex >= 0 && !hasNewLeaves && bestHasNewLeaves)) {
+              bestIndex = oldIndex;
+              bestOverlap = overlap;
+              bestHasNewLeaves = hasNewLeaves;
+            }
+          });
+          if (bestIndex < 0) return;
+          const old = previousPadding[bestIndex];
+          if (!old) return;
+          claimedPadding.add(bestIndex);
           old.ids.forEach(id => used.add(id));
-          preserved.add(leafId);
-        }
-      }
+          if (!bestHasNewLeaves) preserved.set(index, old);
+        });
+      };
+      preserveMatches(true, true);
+      preserveMatches(true, false);
+      preserveMatches(false, true);
       const claim = (index: number, previousIndex: number): boolean => {
         const old = previous[previousIndex];
         const id = old?.id;
@@ -143,14 +168,13 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (bestPrevious >= 0) claim(index, bestPrevious);
       }
 
-      const oldRootLeaves = previousRootLeaves;
-      previousRootLeaves = new Map();
-      const allocatePadding = (next: ColumnGroupLeafPadding): void => {
-        const { id: leafId, depth, count } = next;
+      previousPadding = [];
+      const allocatePadding = (next: ColumnGroupLeafPadding, index: number): void => {
+        const { depth, count, leaves } = next;
         if (count <= 0) return;
-        const old = oldRootLeaves.get(leafId);
+        const old = preserved.get(index);
         let retained: string[];
-        if (old && preserved.has(leafId) && count <= old.ids.length) {
+        if (old && count <= old.ids.length) {
           retained = old.ids.slice(old.ids.length - count);
         } else {
           retained = [];
@@ -158,7 +182,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         while (retained.length < count) {
           retained.push(lowestFree(used, reserved, groups.length));
         }
-        previousRootLeaves.set(leafId, { ids: retained, maxDepth: depth + count });
+        previousPadding.push({ ids: retained, maxDepth: depth + count, leaves });
       };
 
       const pending: { dfsOrder: number; allocate: () => void }[] = [];
@@ -171,8 +195,8 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           },
         });
       });
-      leafPadding.forEach(next => {
-        pending.push({ dfsOrder: next.dfsOrder, allocate: () => allocatePadding(next) });
+      leafPadding.forEach((next, index) => {
+        pending.push({ dfsOrder: next.dfsOrder, allocate: () => allocatePadding(next, index) });
       });
       pending.sort((a, b) => a.dfsOrder - b.dfsOrder);
       pending.forEach(entry => entry.allocate());

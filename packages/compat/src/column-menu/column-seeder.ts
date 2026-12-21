@@ -8,6 +8,8 @@ import {
   columnId,
   fallbackColumnId,
   preserveColumnIdentity,
+  type ColumnIdSession,
+  type FieldIdAllocation,
 } from '../options/column-id';
 import { resolveHeaderName } from '../options/header-name';
 import type { CompatColDef } from '../types';
@@ -32,14 +34,17 @@ function sortDirection(value: unknown): 'asc' | 'desc' | undefined {
 // the core column-menu feature consumes. DFS id resolution mirrors
 // options/column-id so the state store, chooser tree and rendered grid never
 // disagree on ids.
-export function createCompatColumnSeeder(): OgColumnSeeder {
+export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnSeeder {
   function collectLeaves(
     defs: unknown,
     prefix = '',
     usedIds = new Set<string>(),
     reservedIds?: ReadonlySet<string>,
     explicitColIds?: ReadonlySet<string>,
+    allocation?: FieldIdAllocation,
   ): OgLeafSeed[] {
+    const ownsAllocation = allocation === undefined;
+    const activeAllocation = allocation ?? columnIds?.begin();
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     const sets = reservedIds === undefined || explicitColIds === undefined
       ? collectColumnIdSets(list)
@@ -51,10 +56,10 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       const children = Array.isArray(def.children) ? def.children : undefined;
       if (children) {
         allocateGroupId(def, usedIds, allReservedIds);
-        out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds, allExplicitColIds));
+        out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds, allExplicitColIds, activeAllocation));
         return;
       }
-      const id = allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
+      const id = allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds, activeAllocation);
       const pin = pinOf((def.pinned !== undefined ? def.pinned : def.initialPinned) as CompatColDef['pinned']);
       const resetPin = pinOf(def.pinned ?? def.initialPinned);
       const sort = def.sort === null
@@ -105,6 +110,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
           : {}),
       });
     });
+    if (ownsAllocation && activeAllocation) columnIds?.commit(activeAllocation);
     return out;
   }
 
@@ -118,7 +124,12 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     fieldIds?: ReadonlyMap<string, string>,
     knownIds?: ReadonlySet<string>,
     resolveField?: (field: string) => string | undefined,
+    allocation?: FieldIdAllocation,
   ): OgChooserNode[] {
+    const ownsAllocation = allocation === undefined;
+    const activeAllocation = preserveEmptyGroups
+      ? allocation
+      : allocation ?? columnIds?.begin();
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     const sets = reservedIds === undefined || explicitColIds === undefined
       ? collectColumnIdSets(list)
@@ -130,14 +141,14 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       const isGroup = Array.isArray(def.children);
       if (isGroup) allocateGroupId(def, usedIds, allReservedIds);
       const children = isGroup
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds, knownIds, resolveField)
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds, knownIds, resolveField, activeAllocation)
         : undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
       let id = isGroup
         ? fallbackColumnId(prefix, index)
         : preserveEmptyGroups
           ? columnId(def, index, prefix)
-          : allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
+          : allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds, activeAllocation);
       if (!isGroup && preserveEmptyGroups && knownIds) {
         const key = typeof def.colId === 'string' && def.colId !== ''
           ? def.colId
@@ -158,6 +169,9 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         ? { id, label, children, ...(groupId === undefined ? {} : { groupId }) }
         : { id, label, ...lockVisible });
     });
+    if (ownsAllocation && activeAllocation && !preserveEmptyGroups) {
+      columnIds?.commit(activeAllocation);
+    }
     return out;
   }
 

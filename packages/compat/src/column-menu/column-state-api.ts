@@ -1,4 +1,5 @@
 import { isRecord, type OgColumnStateStore } from '@opengrid-ui/core/column-menu';
+import type { ColumnIdSession } from '../options/column-id';
 import { wrapColumnRef, wrapColumnRefs } from './column-ref-v37';
 import {
   resolveCompatColKey,
@@ -31,6 +32,7 @@ export interface ColumnMethodContext {
   } | undefined;
   getDefs(): unknown;
   groupIds?: ColumnGroupIdRegistry | undefined;
+  columnIds?: ColumnIdSession | undefined;
 }
 
 // Column menu/chooser token backing methods plus the state facade the popup
@@ -42,6 +44,7 @@ export function createColumnStateMethods(
 ): Record<string, (...args: unknown[]) => unknown> {
   const store = () => context.state?.controller() ?? null;
   const groupIds = context.groupIds ?? createColumnGroupIdRegistry();
+  const columnIds = context.columnIds;
   const resolveKey = (key: unknown): string | undefined => {
     const id = resolveCompatColKey(key);
     const controller = store();
@@ -149,7 +152,7 @@ export function createColumnStateMethods(
       const states = new Map(controller.getColumnState().map(entry => [entry.id, entry]));
       const leafDefs = new Map<string, unknown>();
       for (const id of controller.getLeafIds()) leafDefs.set(id, controller.getSeed(id)?.def);
-      return projectColumnDefs(defs, controller.getOrder(), states, groupIds, leafDefs);
+      return projectColumnDefs(defs, controller.getOrder(), states, groupIds, leafDefs, columnIds);
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),

@@ -67,9 +67,10 @@ export function CompatGrid(
     };
   }, [find, batch, rowEdit]);
   const props = useMemo(
-    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit, project),
+    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit, project,
+      bridge.columnIds),
     [liveOptions, api, find, findVersion, batch, batchVersion, rowEdit, rowEditVersion,
-      project, version],
+      project, version, bridge.columnIds],
   );
   hook.applyWidths(props);
   // The model depends only on option identity, not find version: navigation
@@ -77,8 +78,8 @@ export function CompatGrid(
   // The live context accessor mirrors FindController's own builds so a render
   // rebind can never replace dynamic context resolution with a static closure.
   const model = useMemo(
-    () => (find ? buildFindModel(liveOptions, api, () => find.liveOptions.context) : null),
-    [liveOptions, api, find],
+    () => (find ? buildFindModel(liveOptions, api, () => find.liveOptions.context, bridge.columnIds) : null),
+    [liveOptions, api, find, bridge.columnIds],
   );
   // Bind after the subscription effect so the first bind's version bump is
   // observed, and after commit so the handle exists for active-match scrolling.

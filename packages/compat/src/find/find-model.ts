@@ -6,7 +6,14 @@ import type {
 import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
-import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
+import {
+  allocateColumnId,
+  allocateGroupId,
+  collectColumnIdSets,
+  fallbackColumnId,
+  type ColumnIdSession,
+  type FieldIdAllocation,
+} from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 
 // Module-level identity for absent row containers: buildFindModel runs on
@@ -66,6 +73,7 @@ function walkFindDef(
   usedIds: Set<string>,
   reservedIds: ReadonlySet<string>,
   explicitColIds: ReadonlySet<string>,
+  allocation?: FieldIdAllocation,
 ): void {
   if (!isRecord(def)) return;
   if (seen.has(def)) {
@@ -77,11 +85,11 @@ function walkFindDef(
       allocateGroupId(def, usedIds, reservedIds);
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
-        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds);
+        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds, allocation);
       });
       return;
     }
-    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds);
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds, allocation);
     out.push(makeLeaf(def, id, api, getContext));
   } finally {
     seen.delete(def);
@@ -92,12 +100,15 @@ function toFindColumns(
   defs: readonly CompatColDef[],
   api: CompatGridApi,
   getContext: () => unknown,
+  columnIds?: ColumnIdSession,
 ): FindColumnModel[] {
   const out: FindColumnModel[] = [];
   const usedIds = new Set<string>();
   const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
+  const allocation = columnIds?.begin();
   defs.forEach((def, index) =>
-    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds));
+    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds, allocation));
+  if (allocation) columnIds?.commit(allocation);
   return out;
 }
 
@@ -105,13 +116,14 @@ export function buildFindModel(
   options: CompatGridOptions,
   api: CompatGridApi,
   getContext?: () => unknown,
+  columnIds?: ColumnIdSession,
 ): FindModel {
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const hasColumnDefs = effectiveDefs != null;
   const columns = hasColumnDefs
-    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext)
+    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds)
     : [];
   return {
     columns,

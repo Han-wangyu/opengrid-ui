@@ -2502,3 +2502,33 @@ Chooser details:
   and real-click chooser flows match after the change; displayed-order resets,
   find fixture row access and the separate row-edit fixture limitation remain
   carried or probe-specific.
+
+## 75. Round-67 shared leaf-only padding and field-id continuity
+
+- A group whose direct children are all leaves emits one padding record for
+  the whole group, at the first child's DFS position and at the group's child
+  depth. This includes automatic and explicit groups, but not a mixed group
+  with any child group, even when that child group is empty, and not root-level
+  leaves. The record carries all direct leaf ids for overlap matching.
+- Across commits, an old padding chain competes by overlapping leaf ids and
+  equal `depth + count`. Matching first requires enough old ids for a positive
+  count; a second pass may temporarily claim a shorter chain, and a final pass
+  handles zero-count moves. Claimed old ids remain in `used`, while only an
+  eligible chain without newly added leaves is retained for reuse. Adding a
+  leaf to an existing leaf-only set therefore reserves the old numbers for one
+  commit but allocates a separate new chain; dropping or reordering siblings
+  can retain the old shared chain.
+- Field-only leaves retain their previously allocated ids by field name and
+  occurrence index within each grid. A previous id is reused only when it is
+  not already used or reserved by the incoming tree; explicit `colId` leaves do
+  not inherit this history. The session is shared by chooser seeding,
+  definition projection, rendered columns, lookup, Find, batch and row-edit,
+  and is reset with an empty `columnDefs` forest. Duplicate fields, dropping
+  one duplicate, occupancy by a new explicit/field id, one absent commit and
+  cross-root moves were also checked against v37.
+- Round67 coverage adds five registry/session tests and three dual-end specs
+  for Q2/Q3 initial allocation, sibling drop/add, leaf-only-to-mixed
+  transition, field reuse and its explicit-id control, duplicate fields,
+  occupied previous ids and empty-forest reset. All substantive round67
+  padding and live-consumer probes match; T7/T9 remain the carried
+  displayed-order-only differences.
