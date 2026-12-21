@@ -111,6 +111,8 @@ describe('column state writes', () => {
     expect(store.setColumnsVisible).toHaveBeenCalledWith(['a'], false);
     expect(store.setColumnsPinned).toHaveBeenCalledWith(['a'], 'left');
     expect(store.setColumnWidths).toHaveBeenCalledWith([{ key: 'a', newWidth: 90 }]);
+    methods.setColumnsPinned?.(['', { colId: '' }, 'b'], 'right');
+    expect(store.setColumnsPinned).toHaveBeenLastCalledWith([{ colId: '' }, 'b'], 'right');
   });
 
   it('translates applyColumnState params and returns the store boolean', () => {
@@ -162,6 +164,8 @@ describe('column state reads', () => {
     expect(methods.getColumnDef?.('a')).toEqual({ colId: 'a' });
     expect(methods.getDisplayNameForColumn?.('a')).toBe('Column A');
     expect(methods.getDisplayNameForColumn?.('')).toBe('');
+    expect(methods.getDisplayNameForColumn?.(null)).toBe('');
+    expect(methods.getDisplayNameForColumn?.(undefined)).toBe('');
     expect(methods.getDisplayNameForColumn?.({ colId: '' })).toBe('Column A');
     expect(store.getSeed).toHaveBeenCalled();
   });

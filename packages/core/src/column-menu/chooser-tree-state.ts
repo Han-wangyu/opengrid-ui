@@ -26,7 +26,7 @@ export function resolveChooserModel(
   const hasDefinitionGroups = seeder.hasDefinitionGroups?.(defs)
     ?? allGroupIds(fullTree).length > 0;
   if (!Array.isArray(layout)) return { tree: fullTree, hasDefinitionGroups };
-  const layoutTree = seeder.toChooserLayoutTree?.(layout) ?? seeder.toChooserTree(layout);
+  const layoutTree = seeder.toChooserLayoutTree?.(layout, defs) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();
   const collect = (nodes: readonly OgChooserNode[]): void => {
     for (const node of nodes) {

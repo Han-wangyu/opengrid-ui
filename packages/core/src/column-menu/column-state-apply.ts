@@ -42,7 +42,7 @@ export function applyStateRule(
   const entries = request.entries ?? [];
   const stateEntries: OgStateEntry[] = [];
   const listed = new Set<string>();
-  let allKnown = true;
+  let allKnown = request.hasInvalidId !== true;
   for (const entry of entries) {
     if (!applier.has(entry.id)) {
       allKnown = false;

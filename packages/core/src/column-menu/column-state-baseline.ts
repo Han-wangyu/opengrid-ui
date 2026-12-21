@@ -20,6 +20,7 @@ export interface OgApplyStateRequest {
   entries?: readonly OgStateEntry[];
   defaultState?: Omit<OgStateEntry, 'id'>;
   applyOrder?: boolean;
+  hasInvalidId?: boolean;
 }
 
 export interface OgBaseline {

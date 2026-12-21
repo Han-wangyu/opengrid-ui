@@ -236,4 +236,21 @@ describe('applyStateRule batching', () => {
       { id: 'c', sort: null, sortIndex: undefined },
     ]);
   });
+
+  it('returns false for dropped nullish ids while applying valid entries and defaults', () => {
+    const { applier, setWidths, applyOrder } = setup(['123', 'a', 'b']);
+    const result = applyStateRule(applier, {
+      hasInvalidId: true,
+      applyOrder: true,
+      entries: [{ id: '123', width: 203 }],
+      defaultState: { width: 222 },
+    });
+    expect(result).toBe(false);
+    expect(setWidths).toHaveBeenCalledWith([
+      { id: '123', width: 203 },
+      { id: 'a', width: 222 },
+      { id: 'b', width: 222 },
+    ]);
+    expect(applyOrder).toHaveBeenCalledWith(['123']);
+  });
 });

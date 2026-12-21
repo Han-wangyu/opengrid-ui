@@ -75,8 +75,10 @@ export function createColumnStateMethods(
     },
     setColumnsVisible: (keys: unknown, visible: unknown) =>
       store()?.setColumnsVisible(keys, visible === true),
-    setColumnsPinned: (keys: unknown, pinned: unknown) =>
-      store()?.setColumnsPinned(keys, pinned),
+    setColumnsPinned: (keys: unknown, pinned: unknown) => {
+      const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
+      store()?.setColumnsPinned(values, pinned);
+    },
     setColumnWidths: (entries: unknown) => store()?.setColumnWidths(entries),
     applyColumnState: (params: unknown): boolean =>
       store()?.applyColumnState(toApplyRequest(params)) ?? false,
@@ -93,7 +95,7 @@ export function createColumnStateMethods(
     getColumnDef: (key: unknown) => seedOf(key)?.def ?? null,
     getColumnDefs: () => context.getDefs(),
     getDisplayNameForColumn: (key: unknown) =>
-      key === '' ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
+      key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
     ensureColumnVisible: (key: unknown) => {
       const id = resolveCompatColKey(key);
       if (id !== undefined) store()?.ensureVisible(id);

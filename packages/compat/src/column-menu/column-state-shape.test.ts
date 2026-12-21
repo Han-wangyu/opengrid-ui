@@ -55,9 +55,27 @@ describe('toApplyRequest', () => {
     });
     expect(request.entries).toEqual([
       { id: 'a', width: 90, hidden: false, pin: 'right', sort: 'desc', sortIndex: 1 },
-      { id: 'undefined' },
       { id: 'b', hidden: false, pin: null },
     ]);
+    expect(request.hasInvalidId).toBe(true);
+  });
+
+  it('drops nullish ids without turning them into real string ids', () => {
+    const request = toApplyRequest({
+      state: [
+        { colId: 'undefined', width: 101 },
+        { width: 102 },
+        { colId: null, width: 103 },
+        { colId: 'null', width: 104 },
+        { colId: 123, width: 105 },
+      ],
+    });
+    expect(request.entries).toEqual([
+      { id: 'undefined', width: 101 },
+      { id: 'null', width: 104 },
+      { id: '123', width: 105 },
+    ]);
+    expect(request.hasInvalidId).toBe(true);
   });
 
   it('preserves an explicit null sort so applyColumnState clears it', () => {

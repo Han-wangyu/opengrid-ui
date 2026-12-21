@@ -276,6 +276,27 @@ describe('compatColumnSeeder.toChooserTree', () => {
     expect(tree.map(group => group.id)).toEqual(['og-col-0', 'og-col-1']);
     expect(tree.map(group => group.children?.[0]?.id)).toEqual(['name', 'name_1']);
   });
+  it('resolves layout field references to allocated ids and drops a bare empty colId', () => {
+    const defs = [
+      { colId: '', field: 'name', headerName: 'EmptyName' },
+      { field: '', headerName: 'EmptyField' },
+      { colId: 'city', field: 'city', headerName: 'City' },
+    ] as CompatColDef[];
+    const tree = compatColumnSeeder.toChooserLayoutTree!([
+      { colId: '' },
+      { colId: '', field: null },
+      { colId: null, field: 'name' },
+      { colId: null, field: '' },
+      { colId: null },
+      { colId: '', field: 'name' },
+      { field: 'name' },
+      { field: '' },
+      { field: 'missing' },
+      { colId: 'city', field: 'name' },
+      { colId: '', field: 'city' },
+    ], defs);
+    expect(tree.map(node => node.id)).toEqual(['', '', '', '', '', 'city', 'city']);
+  });
 });
 
 describe('compatColumnSeeder.resolveKey', () => {

@@ -1995,3 +1995,38 @@ Chooser details:
   `row-edit-controller.test.ts` and `column-menu-round53.spec.ts` cover these
   rules. The six dual-end browser cases include lookup/width/menu, fieldless
   find and batch writes, argument-sensitive auto-size, and keyboard reorder.
+
+## 62. Round-54 state-id validity and custom-layout field references
+
+- `setColumnsPinned` follows the same raw-empty-string argument rule as
+  auto-size: `['']` is ignored for both pin and unpin, including mixed batches,
+  while the real Column object or an object wrapper resolving to `''` remains
+  valid. `getDisplayNameForColumn(null)` and `getDisplayNameForColumn(undefined)`
+  return `''`; the empty string and actual Column-object forms retain their
+  distinct behavior from §61.
+- In `applyColumnState`, a missing or `nullish` entry `colId` is invalid rather
+  than an instruction to mutate columns whose literal public ids are
+  `'undefined'` or `'null'`. Such entries are omitted before lookup, ordering,
+  width, pin, visibility and sort processing, and make the overall result
+  `false`. Valid entries in the same batch, `defaultState`, and valid
+  `applyOrder` entries still apply. Other non-nullish values such as numeric
+  `123` continue through string coercion and target the public id `'123'`.
+- Custom `columnLayout` references are not always public ids. When the layout
+  target omits `colId` or supplies `colId: ''`/`null`, a non-empty `field`
+  resolves through the current column definitions to the allocated public id.
+  This includes a column whose explicit id is `''`;
+  `{ colId: 'city', field: 'name' }` keeps the non-empty `colId` as its target.
+  `{ field: '' }` and `{ colId: '', field: '' }` resolve to the empty-id column
+  in the observed fixture, whereas a missing/nullish field with no usable
+  `colId`—including bare `{ colId: '' }`, `{ colId: null }` and
+  `{ colId: '', field: null, headerName: ... }`—is omitted from the projected
+  layout. Empty groups and repeated layout occurrences retain their existing
+  occurrence semantics.
+- `column-state-shape.test.ts`, `column-state-apply.test.ts`,
+  `column-state-api.test.ts`, `column-seeder.test.ts` and
+  `column-menu-round54.spec.ts` cover these rules. The three dual-end browser
+  cases pin/unpin empty-id objects, exercise invalid mixed state batches and
+  defaults, and compare all twelve `colId`/`field` layout combinations. The
+  remaining replay differences are the already-mapped `valueParser` pending
+  behavior, unsupported duck-typed argument wrappers, and registered glyph or
+  header-text extraction residuals.

@@ -107,6 +107,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     usedIds = new Set<string>(),
     reservedIds?: ReadonlySet<string>,
     explicitColIds?: ReadonlySet<string>,
+    fieldIds?: ReadonlyMap<string, string>,
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     const sets = reservedIds === undefined || explicitColIds === undefined
@@ -117,15 +118,26 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     const out: OgChooserNode[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children)
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds)
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds)
         : undefined;
       const isGroup = children !== undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
-      const id = isGroup
+      let id = isGroup
         ? fallbackColumnId(prefix, index)
         : preserveEmptyGroups
           ? columnId(def, index, prefix)
           : allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
+      if (!isGroup && preserveEmptyGroups) {
+        const resolvesByField = def.colId === undefined || def.colId === null || def.colId === '';
+        if (resolvesByField) {
+          if (def.field === undefined || def.field === null) return;
+          if (def.field && fieldIds) {
+            const resolved = fieldIds.get(def.field);
+            if (resolved === undefined) return;
+            id = resolved;
+          }
+        }
+      }
       const label = resolveHeaderName(def);
       const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
       const lockVisible = children === undefined && def.lockVisible === true
@@ -141,7 +153,17 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
   return {
     collectLeaves,
     toChooserTree,
-    toChooserLayoutTree(defs) { return toChooserTree(defs, '', true); },
+    toChooserLayoutTree(defs, columnDefs) {
+      let fieldIds: Map<string, string> | undefined;
+      if (columnDefs !== undefined) {
+        fieldIds = new Map<string, string>();
+        for (const leaf of collectLeaves(columnDefs)) {
+          const field = isRecord(leaf.def) ? leaf.def.field : undefined;
+          if (typeof field === 'string' && field) fieldIds.set(field, leaf.id);
+        }
+      }
+      return toChooserTree(defs, '', true, new Set(), undefined, undefined, fieldIds);
+    },
     hasDefinitionGroups,
     // colKey accepts a string id or a column-shaped object; anything else is
     // an unresolvable key rather than a thrown contract error.

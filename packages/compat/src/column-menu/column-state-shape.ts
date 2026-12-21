@@ -50,11 +50,17 @@ export function toApplyRequest(value: unknown): OgApplyStateRequest {
   if (!isRecord(value)) return {};
   const state = Array.isArray(value.state) ? value.state : undefined;
   if (!state && !isRecord(value.defaultState)) return {};
-  const entries: OgStateEntry[] = (state ?? []).map((raw) => {
+  let hasInvalidId = false;
+  const entries: OgStateEntry[] = (state ?? []).flatMap((raw) => {
     const entry = isRecord(raw) ? raw : {};
-    return { id: String(entry.colId), ...readStateFields(entry) };
+    if (entry.colId === undefined || entry.colId === null) {
+      hasInvalidId = true;
+      return [];
+    }
+    return [{ id: String(entry.colId), ...readStateFields(entry) }];
   });
   const request: OgApplyStateRequest = { entries };
+  if (hasInvalidId) request.hasInvalidId = true;
   if (isRecord(value.defaultState)) request.defaultState = readStateFields(value.defaultState);
   if (value.applyOrder === true) request.applyOrder = true;
   return request;
