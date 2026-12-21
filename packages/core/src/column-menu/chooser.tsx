@@ -86,7 +86,7 @@ export function OgColumnChooser({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   useFixedViewportPosition(layerRef, 0, 0, true, positionVersion);
-  const { tree, selectAllTree, hidden, params, hasDefinitionGroups } = request;
+  const { tree, selectAllTree, hidden, params, hasDefinitionGroups, groupLocks } = request;
   const positionContainer = positionParent ?? parent;
   const placement = useMemo(
     () => chooseDialogPlacement(positionContainer),
@@ -125,8 +125,8 @@ export function OgColumnChooser({
   }, []);
 
   const rows = useMemo(
-    () => buildOgChooserRows(tree, { hidden, expanded, search }),
-    [tree, hidden, expanded, search],
+    () => buildOgChooserRows(tree, { hidden, expanded, search }, groupLocks),
+    [tree, hidden, expanded, search, groupLocks],
   );
   const rowFocus = useChooserRowFocus(rows);
   const global = triState(selectAllTree, hidden, search);

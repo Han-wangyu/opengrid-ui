@@ -192,7 +192,9 @@ describe('round40 select-all live locks and detached hidden baseline', () => {
       ],
     }];
     setTree(lockedTree, [seed('id', true), seed('score')]);
-    const state = new ChooserTreeState(lockedTree, new Set(['metrics']), false, true, true);
+    const state = new ChooserTreeState(
+      lockedTree, new Set(['metrics']), false, true, true, store.getHidden(),
+    );
     setTree(initialTree, [seed('id'), seed('score')]);
     state.sync(initialTree, true, store.getHidden());
 

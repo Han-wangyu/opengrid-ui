@@ -41,12 +41,18 @@ export function collectLeafIds(nodes: readonly OgChooserNode[]): string[] {
   return ids;
 }
 
-function actionableLeafIds(nodes: readonly OgChooserNode[]): string[] {
+export type OgLeafLockSnapshot = ReadonlyMap<string, boolean>;
+export type OgGroupLockSnapshots = ReadonlyMap<string, OgLeafLockSnapshot>;
+
+function actionableLeafIds(
+  nodes: readonly OgChooserNode[],
+  locks?: OgLeafLockSnapshot,
+): string[] {
   const ids: string[] = [];
   const walk = (list: readonly OgChooserNode[]): void => {
     for (const node of list) {
       if (node.children !== undefined) walk(node.children);
-      else if (node.lockVisible !== true) ids.push(node.id);
+      else if (!(locks?.get(node.id) ?? (node.lockVisible === true))) ids.push(node.id);
     }
   };
   walk(nodes);
@@ -58,11 +64,14 @@ function allLeavesHidden(
   hidden: ReadonlySet<string>,
   search: string,
   wholeSubtree: boolean,
+  locks?: OgLeafLockSnapshot,
 ): {
   checked: boolean;
   indeterminate: boolean;
 } {
-  const leaves = wholeSubtree ? actionableLeafIds([node]) : matchingLeafIds([node], search);
+  const leaves = wholeSubtree
+    ? actionableLeafIds([node], locks)
+    : matchingLeafIds([node], search, locks);
   const visibleCount = leaves.filter(id => !hidden.has(id)).length;
   return {
     checked: leaves.length > 0 && visibleCount === leaves.length,
@@ -70,15 +79,19 @@ function allLeavesHidden(
   };
 }
 
-function matchingLeafIds(nodes: readonly OgChooserNode[], search: string): string[] {
+function matchingLeafIds(
+  nodes: readonly OgChooserNode[],
+  search: string,
+  locks?: OgLeafLockSnapshot,
+): string[] {
   const query = search.toLowerCase();
-  if (!query) return actionableLeafIds(nodes);
+  if (!query) return actionableLeafIds(nodes, locks);
   const ids: string[] = [];
   for (const node of nodes) {
     if (node.label.toLowerCase().includes(query)) {
-      ids.push(...actionableLeafIds([node]));
+      ids.push(...actionableLeafIds([node], locks));
     } else if (node.children !== undefined) {
-      ids.push(...matchingLeafIds(node.children, query));
+      ids.push(...matchingLeafIds(node.children, query, locks));
     }
   }
   return ids;
@@ -116,6 +129,7 @@ function filterNode(node: OgChooserNode, query: string): FilterResult {
 export function buildOgChooserRows(
   tree: readonly OgChooserNode[],
   state: OgChooserState,
+  groupLocks?: OgGroupLockSnapshots,
 ): OgChooserRow[] {
   const query = state.search.toLowerCase();
   const rows: OgChooserRow[] = [];
@@ -132,13 +146,16 @@ export function buildOgChooserRows(
       if (!result.keep && !ancestorBypass) continue;
       const bypass = ancestorBypass || result.selfMatch;
       const expanded = group && state.expanded.has(node.id);
-      const flags = group ? allLeavesHidden(node, state.hidden, state.search, bypass) : {
+      const locks = group ? groupLocks?.get(node.id) : undefined;
+      const flags = group ? allLeavesHidden(
+        node, state.hidden, state.search, bypass, locks,
+      ) : {
         checked: !state.hidden.has(node.id),
         indeterminate: false,
       };
       const visibilityLocked = !group
         ? node.lockVisible === true
-        : actionableLeafIds([node]).length === 0;
+        : actionableLeafIds([node], locks).length === 0;
       rows.push({
         id: node.id, label: node.label, level, group, expanded,
         checked: flags.checked, indeterminate: flags.indeterminate,
@@ -169,6 +186,8 @@ export function toggleGroupVisibility(
   hidden: ReadonlySet<string>,
   groupId: string,
   search = '',
+  locks?: OgLeafLockSnapshot,
+  targetTree?: readonly OgChooserNode[],
 ): Set<string> {
   const query = search.toLowerCase();
   const find = (
@@ -188,13 +207,18 @@ export function toggleGroupVisibility(
   const found = find(tree, false);
   if (!found || found.node.children === undefined) return new Set(hidden);
   const { node: group, wholeSubtree } = found;
-  const leaves = wholeSubtree ? actionableLeafIds([group]) : matchingLeafIds([group], search);
+  const leaves = wholeSubtree ? actionableLeafIds([group], locks) : matchingLeafIds([group], search, locks);
+  const target = targetTree === undefined ? found : find(targetTree, false) ?? found;
+  const targetGroup = target.node;
+  const targets = wholeSubtree
+    ? actionableLeafIds([targetGroup])
+    : matchingLeafIds([targetGroup], search);
   // Native tri-state checkbox semantics: a checked group (all leaves visible)
   // unchecks to hide everything; an unchecked or indeterminate group checks
   // and reveals every leaf.
   const reveal = !leaves.every(id => !hidden.has(id));
   const next = new Set(hidden);
-  for (const id of leaves) {
+  for (const id of targets) {
     if (reveal) next.delete(id);
     else next.add(id);
   }

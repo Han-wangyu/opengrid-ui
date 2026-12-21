@@ -196,6 +196,7 @@ export class OgColumnMenuFeature {
       ...(restoreTarget ? { restoreTarget } : {}),
       tree: chooser.tree,
       selectAllTree: chooser.selectAllTree(store),
+      groupLocks: chooser.groupLocks,
       hidden: new Set(store.getHidden()),
       expanded: chooser.expanded,
       hasDefinitionGroups: model.hasDefinitionGroups,
@@ -239,6 +240,7 @@ export class OgColumnMenuFeature {
       const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden());
       this.popup.updateChooser({
         selectAllTree: chooser.selectAllTree(store),
+        groupLocks: chooser.groupLocks,
         hidden: chooser.displayHidden(store.getHidden()),
         hasDefinitionGroups: chooser.hasDefinitionGroups,
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),

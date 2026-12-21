@@ -1603,14 +1603,10 @@ Chooser details:
   the actionable set immediately; removed seeds retain their captured lock.
   Row and group rendering still uses the frozen layout metadata, and direct,
   group and global actions still filter live locked leaves.
-- v37 additionally refreshes row disabled metadata when Select All is clicked.
-  A later `lockVisible` definition change remains visually frozen until
-  another Select All click, so this is a one-shot snapshot rather than a fully
-  live row tree. OpenGrid currently retains the original disabled metadata;
-  the checked state, emitted events and resulting visibility match. Direct
-  row clicks and external visibility APIs do not perform that disabled-metadata
-  refresh in v37. This remains a display-only residual, as does the detached
-  row's local checkbox flip after a no-op click.
+- v37's disabled metadata is event-scoped rather than fully live: a later
+  `lockVisible` definition change alone leaves existing rows stale. See §50
+  for the scoped refresh caused by descendant visibility changes. The detached
+  row's local checkbox flip after a no-op click remains a display-only residual.
 - `chooser-tree-state.test.ts` covers the initial-set alias and both lock
   directions; `sort-cycle-round39.test.ts` covers sparse arrays.
   `column-menu-round40.spec.ts` checks those rules in both v37 and OpenGrid,
@@ -1639,3 +1635,27 @@ Chooser details:
   remove/readd/hide event diff and removed locked leaves.
   `column-menu-round41.spec.ts` checks both v37 and OpenGrid for those paths,
   including the persistent Select All indeterminate state.
+
+## 50. Round-42 scoped group lock refresh and live action targets
+
+- In an array custom layout, changing `lockVisible` by itself still does not
+  refresh existing leaf disabled metadata. When an active leaf's hidden state
+  changes between chooser synchronizations, that changed leaf does adopt its
+  current lock value. Leaves whose visibility did not change keep their prior
+  disabled display, even when a sibling updates.
+- A group whose subtree contains a changed leaf refreshes its whole-subtree
+  lock snapshot for checked, mixed and disabled calculations. Its ancestors
+  refresh as well, but a nested group without the changed descendant keeps its
+  previous snapshot. This applies to chooser clicks, Select All and external
+  visibility APIs; it is not a general live definition tree.
+- Group toggle direction uses that group's frozen or refreshed lock snapshot.
+  The columns selected for mutation instead come from the live lock tree, and
+  the final store diff filters currently locked seeds. A newly unlocked leaf
+  therefore participates in the first group click even before its stale row
+  metadata has refreshed. Missing seeds retain the captured lock fallback.
+- `chooser-group-round42.test.ts` covers first-click targets, descendant and
+  all-locked group recovery, changed-leaf metadata and nested refresh scope.
+  `column-menu-round42.spec.ts` checks the same rules in v37 and OpenGrid.
+  The group checkbox's native DOM `indeterminate` property can still differ
+  transiently; the semantic `aria-checked`, operations and emitted columns
+  match.

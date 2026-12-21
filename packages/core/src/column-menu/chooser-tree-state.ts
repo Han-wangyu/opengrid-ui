@@ -4,7 +4,7 @@ import {
   toggleAllVisibility,
   toggleGroupVisibility,
 } from '../engine/column-chooser';
-import type { OgChooserNode } from '../engine/column-chooser';
+import type { OgChooserNode, OgLeafLockSnapshot } from '../engine/column-chooser';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgColumnSeeder } from './column-seed';
 
@@ -48,8 +48,10 @@ export function resolveChooserModel(
 function refreshFrozenLeafLabels(
   frozen: readonly OgChooserNode[],
   current: readonly OgChooserNode[],
+  changed: ReadonlySet<string>,
 ): OgChooserNode[] {
   const labels = new Map<string, string>();
+  const locks = collectLeafLocks(current);
   const collect = (nodes: readonly OgChooserNode[]): void => {
     for (const node of nodes) {
       if (node.children === undefined) labels.set(node.id, node.label);
@@ -60,11 +62,28 @@ function refreshFrozenLeafLabels(
   const refresh = (nodes: readonly OgChooserNode[]): OgChooserNode[] => nodes.map(node => {
     if (node.children === undefined) {
       const label = labels.get(node.id);
-      return label === undefined ? node : { ...node, label };
+      const resolved = label === undefined ? { ...node } : { ...node, label };
+      if (changed.has(node.id)) {
+        if (locks.get(node.id) === true) resolved.lockVisible = true;
+        else delete resolved.lockVisible;
+      }
+      return resolved;
     }
     return { ...node, children: refresh(node.children) };
   });
   return refresh(frozen);
+}
+
+function collectLeafLocks(nodes: readonly OgChooserNode[]): Map<string, boolean> {
+  const locks = new Map<string, boolean>();
+  const collect = (list: readonly OgChooserNode[]): void => {
+    for (const node of list) {
+      if (node.children === undefined) locks.set(node.id, node.lockVisible === true);
+      else collect(node.children);
+    }
+  };
+  collect(nodes);
+  return locks;
 }
 
 export function createChooserTreeState(
@@ -82,6 +101,7 @@ export function createChooserTreeState(
 export class ChooserTreeState {
   private key: string;
   private readonly detachedHidden = new Map<string, boolean>();
+  public groupLocks = new Map<string, OgLeafLockSnapshot>();
 
   constructor(
     public tree: readonly OgChooserNode[],
@@ -101,6 +121,9 @@ export class ChooserTreeState {
     hidden: ReadonlySet<string> = this.lastHidden,
   ): boolean {
     this.hasDefinitionGroups = hasDefinitionGroups;
+    const changed = this.freezeLayoutLeaves
+      ? this.refreshGroupLocks(next, hidden)
+      : new Set<string>();
     if (this.freezeLayoutLeaves) {
       const active = new Set(collectLeafIds(next));
       for (const id of collectLeafIds(this.tree)) {
@@ -111,7 +134,7 @@ export class ChooserTreeState {
     }
     this.lastHidden = new Set(hidden);
     const resolved = this.freezeLayoutLeaves
-      ? refreshFrozenLeafLabels(this.tree, next)
+      ? refreshFrozenLeafLabels(this.tree, next, changed)
       : next;
     const key = JSON.stringify(resolved);
     if (key === this.key) return false;
@@ -127,6 +150,38 @@ export class ChooserTreeState {
     this.tree = resolved;
     this.key = key;
     return true;
+  }
+
+  private refreshGroupLocks(
+    next: readonly OgChooserNode[],
+    hidden: ReadonlySet<string>,
+  ): Set<string> {
+    const live = collectLeafLocks(next);
+    const frozen = collectLeafLocks(this.tree);
+    const changed = new Set<string>();
+    for (const [id] of live) {
+      if (frozen.has(id) && this.lastHidden.has(id) !== hidden.has(id)) changed.add(id);
+    }
+    if (!changed.size) return changed;
+    const refreshed = new Map(this.groupLocks);
+    const walk = (nodes: readonly OgChooserNode[]): void => {
+      for (const node of nodes) {
+        if (node.children === undefined) continue;
+        const ids = collectLeafIds([node]);
+        if (ids.some(id => changed.has(id))) {
+          const locks = new Map<string, boolean>();
+          for (const id of ids) {
+            const liveLock = live.get(id);
+            locks.set(id, liveLock === undefined ? frozen.get(id) === true : liveLock);
+          }
+          refreshed.set(node.id, locks);
+        }
+        walk(node.children);
+      }
+    };
+    walk(this.tree);
+    this.groupLocks = refreshed;
+    return changed;
   }
 
   displayHidden(hidden: ReadonlySet<string>): Set<string> {
@@ -163,7 +218,10 @@ export class ChooserTreeState {
 
   toggleGroup(store: OgColumnStateStore, groupId: string, search: string): void {
     const display = this.displayHidden(store.getHidden());
-    const next = toggleGroupVisibility(this.tree, display, groupId, search);
+    const next = toggleGroupVisibility(
+      this.tree, display, groupId, search,
+      this.groupLocks.get(groupId), this.selectAllTree(store),
+    );
     this.applyHidden(store, next, display);
   }
 
