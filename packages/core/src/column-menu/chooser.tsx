@@ -86,7 +86,7 @@ export function OgColumnChooser({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   useFixedViewportPosition(layerRef, 0, 0, true, positionVersion);
-  const { tree, hidden, params, hasDefinitionGroups } = request;
+  const { tree, selectAllTree, hidden, params, hasDefinitionGroups } = request;
   const positionContainer = positionParent ?? parent;
   const placement = useMemo(
     () => chooseDialogPlacement(positionContainer),
@@ -129,7 +129,7 @@ export function OgColumnChooser({
     [tree, hidden, expanded, search],
   );
   const rowFocus = useChooserRowFocus(rows);
-  const global = triState(tree, hidden, search);
+  const global = triState(selectAllTree, hidden, search);
   const groupIds = useMemo(() => allGroupIds(tree), [tree]);
   const allExpanded = groupIds.every(id => expanded.has(id));
   const expandHidden = params.suppressColumnExpandAll === true || !hasDefinitionGroups;

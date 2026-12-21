@@ -10,7 +10,10 @@ function sameDefinitionValue(
   if (Array.isArray(left) || Array.isArray(right)) {
     if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
     // Fresh layout node objects re-anchor even when their values are equal.
-    return left.every((value, index) => value === right[index]);
+    for (let index = 0; index < left.length; index += 1) {
+      if (left[index] !== right[index]) return false;
+    }
+    return true;
   }
   if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
   const leftKeys = Object.keys(left).filter(key => left[key] !== undefined);

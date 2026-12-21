@@ -78,6 +78,18 @@ describe('round39 definition snapshot equality', () => {
     zero.sync({ colId: 'a', custom: { value: -0 } });
     expect(nextDirection(zero.store)).toBe('desc');
   });
+
+  it('compares sparse array holes as undefined entries', () => {
+    const { store, sync } = setup({ colId: 'a', custom: { order: new Array(2) } });
+    clickTwice(store);
+    sync({ colId: 'a', custom: { order: [1, 2] } });
+    expect(nextDirection(store)).toBe('asc');
+
+    const dense = setup({ colId: 'a', custom: { order: new Array(2) } });
+    clickTwice(dense.store);
+    dense.sync({ colId: 'a', custom: { order: [undefined, undefined] } });
+    expect(nextDirection(dense.store)).toBe('desc');
+  });
 });
 
 describe('round39 invalid definition sort on new columns', () => {

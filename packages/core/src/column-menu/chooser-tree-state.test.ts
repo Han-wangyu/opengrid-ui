@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ChooserTreeState } from './chooser-tree-state';
 import { OgColumnStateStore } from './column-state-store';
+import { triState } from '../engine/column-chooser';
 import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgLeafSeed } from './column-seed';
 
@@ -147,7 +148,8 @@ describe('ChooserTreeState', () => {
     expect([...state.displayHidden(new Set(['score']))]).toEqual(['id']);
   });
 
-  it('freezes custom layout membership and lock metadata while refreshing existing labels', () => {    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
+  it('freezes custom layout membership and lock metadata while refreshing existing labels', () => {
+    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
     const next: OgChooserNode[] = [{
       id: 'metrics', label: 'Metrics', children: [
         { id: 'id', label: 'Id Updated', lockVisible: true },
@@ -164,5 +166,53 @@ describe('ChooserTreeState', () => {
       ],
     }]);
     expect(state.sync(next, false)).toBe(false);
+  });
+});
+
+describe('round40 select-all live locks and detached hidden baseline', () => {
+  it('hides only unlocked visible leaves when the live lock makes select-all checked', () => {
+    const { store, setTree } = setup(initialTree);
+    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
+    store.setColumnsVisible(['id'], false);
+    setTree(initialTree, [seed('id', true), seed('score')]);
+
+    expect(triState(state.selectAllTree(store), store.getHidden())).toBe('all');
+    state.toggleAll(store, '');
+    expect([...store.getHidden()]).toEqual(['id', 'score']);
+    expect(state.tree).toEqual(initialTree);
+  });
+
+  it('reveals a newly unlocked hidden leaf without waiting for frozen row metadata', () => {
+    const { store, setTree } = setup(initialTree);
+    store.setColumnsVisible(['id'], false);
+    const lockedTree: OgChooserNode[] = [{
+      id: 'metrics', label: 'Metrics', children: [
+        { id: 'id', label: 'Id', lockVisible: true },
+        { id: 'score', label: 'Score' },
+      ],
+    }];
+    setTree(lockedTree, [seed('id', true), seed('score')]);
+    const state = new ChooserTreeState(lockedTree, new Set(['metrics']), false, true, true);
+    setTree(initialTree, [seed('id'), seed('score')]);
+    state.sync(initialTree, true, store.getHidden());
+
+    expect(triState(state.selectAllTree(store), store.getHidden())).toBe('mixed');
+    state.toggleAll(store, '');
+    expect(store.getHidden().size).toBe(0);
+    expect(state.tree).toEqual(lockedTree);
+  });
+
+  it('snapshots initial hidden state before a removed leaf is deleted from the store', () => {
+    const { store, setTree } = setup(initialTree);
+    store.setColumnsVisible(['id'], false);
+    const state = new ChooserTreeState(
+      initialTree, new Set(['metrics']), false, true, true, store.getHidden(),
+    );
+
+    setTree([], [seed('score')]);
+    state.sync([], false, store.getHidden());
+
+    expect(store.getHidden().has('id')).toBe(false);
+    expect([...state.displayHidden(store.getHidden())]).toEqual(['id']);
   });
 });

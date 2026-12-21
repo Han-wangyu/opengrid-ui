@@ -1,7 +1,4 @@
-import {
-  toggleAllVisibility,
-  toggleGroupVisibility,
-} from '../engine/column-chooser';
+import { toggleGroupVisibility } from '../engine/column-chooser';
 import { flushSync } from 'react-dom';
 import type { HeaderMenuSeam } from '../react/types';
 import { measureColumnWidths } from './canvas-measure';
@@ -199,6 +196,7 @@ export class OgColumnMenuFeature {
       kind: 'chooser',
       ...(restoreTarget ? { restoreTarget } : {}),
       tree: chooser.tree,
+      selectAllTree: chooser.selectAllTree(store),
       hidden: new Set(store.getHidden()),
       expanded: chooser.expanded,
       hasDefinitionGroups: model.hasDefinitionGroups,
@@ -208,10 +206,7 @@ export class OgColumnMenuFeature {
         const next = toggleGroupVisibility(chooser.tree, store.getHidden(), groupId, search);
         chooser.applyHidden(store, next);
       },
-      onToggleAll: search => {
-        const next = toggleAllVisibility(chooser.tree, store.getHidden(), search);
-        chooser.applyHidden(store, next);
-      },
+      onToggleAll: search => chooser.toggleAll(store, search),
       onExpansionChange: next => {
         chooser.expanded = next;
         this.popup.updateChooser({ expanded: next });
@@ -247,6 +242,7 @@ export class OgColumnMenuFeature {
       const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
       const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden());
       this.popup.updateChooser({
+        selectAllTree: chooser.selectAllTree(store),
         hidden: chooser.displayHidden(store.getHidden()),
         hasDefinitionGroups: chooser.hasDefinitionGroups,
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),

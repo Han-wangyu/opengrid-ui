@@ -1503,7 +1503,8 @@ Chooser details:
 - Without a custom `columnLayout`, an open chooser follows full definition
   updates: leaves are added/removed/renamed and `lockVisible` changes apply.
   An array custom layout instead captures its initial group/leaf membership
-  and lock/disabled metadata for the lifetime of that chooser. Existing leaves
+  and lock/disabled metadata for the lifetime of that chooser, apart from the
+  Select All display refresh described in §48. Existing leaves
   still refresh their display labels, but later `lockVisible` changes, newly
   active ids and removals do not alter the captured row set or enabled state.
   A newly written `columnChooserParams.columnLayout` does not replace the
@@ -1586,3 +1587,31 @@ Chooser details:
 - `column-seeder.test.ts`, `sort-cycle-round39.test.ts`,
   `chooser-tree-state.test.ts` and `column-menu-round39.spec.ts` cover the
   mapping, reset baseline and both v37/OpenGrid browser behavior.
+
+## 48. Round-40 sparse holes, detached baseline and Select All locks
+
+- Definition arrays are compared by numeric index rather than
+  `Array.prototype.every`, so a sparse hole reads as `undefined`. A sparse
+  array and an equal-length dense array with non-`undefined` elements therefore
+  re-anchor the sort cursor, while sparse versus explicit `undefined` slots
+  preserve it.
+- The chooser's initial hidden set is cloned when the custom-layout state is
+  created. Without that copy, removing a hidden column mutates the same set
+  before the subscriber records the detached row's pre-removal value.
+- Select All tri-state and toggle direction resolve `lockVisible` from current
+  column seeds on every store update. Active leaves therefore enter or leave
+  the actionable set immediately; removed seeds retain their captured lock.
+  Row and group rendering still uses the frozen layout metadata, and direct,
+  group and global actions still filter live locked leaves.
+- v37 additionally refreshes row disabled metadata when Select All is clicked.
+  A later `lockVisible` definition change remains visually frozen until
+  another Select All click, so this is a one-shot snapshot rather than a fully
+  live row tree. OpenGrid currently retains the original disabled metadata;
+  the checked state, emitted events and resulting visibility match. Direct
+  row clicks and external visibility APIs do not perform that disabled-metadata
+  refresh in v37. This remains a display-only residual, as does the detached
+  row's local checkbox flip after a no-op click.
+- `chooser-tree-state.test.ts` covers the initial-set alias and both lock
+  directions; `sort-cycle-round39.test.ts` covers sparse arrays.
+  `column-menu-round40.spec.ts` checks those rules in both v37 and OpenGrid,
+  including remove/readd followed by a no-op click.

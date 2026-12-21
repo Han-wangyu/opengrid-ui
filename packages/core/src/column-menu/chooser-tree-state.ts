@@ -1,4 +1,4 @@
-import { allGroupIds, collectLeafIds } from '../engine/column-chooser';
+import { allGroupIds, collectLeafIds, toggleAllVisibility } from '../engine/column-chooser';
 import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgColumnSeeder } from './column-seed';
@@ -86,6 +86,7 @@ export class ChooserTreeState {
     public hasDefinitionGroups: boolean,
     private lastHidden: ReadonlySet<string> = new Set(),
   ) {
+    this.lastHidden = new Set(lastHidden);
     this.key = JSON.stringify(tree);
   }
 
@@ -134,6 +135,23 @@ export class ChooserTreeState {
 
   toggleLeaf(store: OgColumnStateStore, id: string, visible: boolean): void {
     if (store.getSeed(id)?.lockVisible !== true) store.setColumnsVisible([id], visible, 'chooser');
+  }
+
+  selectAllTree(store: OgColumnStateStore): readonly OgChooserNode[] {
+    const resolve = (nodes: readonly OgChooserNode[]): OgChooserNode[] => nodes.map(node => {
+      if (node.children !== undefined) return { ...node, children: resolve(node.children) };
+      const locked = store.getSeed(node.id)?.lockVisible === true;
+      if (locked === (node.lockVisible === true)) return node;
+      return locked
+        ? { ...node, lockVisible: true }
+        : { id: node.id, label: node.label };
+    });
+    return resolve(this.tree);
+  }
+
+  toggleAll(store: OgColumnStateStore, search: string): void {
+    const next = toggleAllVisibility(this.selectAllTree(store), store.getHidden(), search);
+    this.applyHidden(store, next);
   }
 
   applyHidden(store: OgColumnStateStore, next: ReadonlySet<string>): void {
