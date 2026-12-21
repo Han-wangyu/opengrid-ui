@@ -2639,3 +2639,28 @@ Chooser details:
   final rules, including unequal-cardinality controls. The earlier
   display/state-order, Find event-count and standalone React-host verification
   boundaries remain unchanged.
+
+## 79. Round-71 cross-depth group-overlap ranking
+
+- The leaf-overlap tier considers every unclaimed, available previous group;
+  it does not require equal depth. For each incoming group in reverse
+  pre-order DFS, candidates are ranked by descendant-leaf overlap descending,
+  then previous candidate depth descending, then the first matching leaf's
+  position in the incoming group ascending. Thus a larger overlap wins even
+  across depths, equal overlap prefers the deeper old group, and only equal
+  overlap at equal depth uses the earlier-leaf tie-break.
+- This supersedes the earlier same-depth-only description. It preserves
+  partial membership continuity through flat-to-nested and nested-to-flat
+  moves, two-level depth changes, reversed two-group replacements and
+  cross-branch competition. An old id blocked by an explicit group remains
+  unavailable, and the later equal-cardinality fallback is unchanged.
+- Round71 field fallback probes also passed 21 richer sequences covering
+  varying `k`, stronger matches, cross-field numeric suffixes, explicit-id
+  blocking, absent commits and multi-field collisions. Session reset/writer,
+  multi-grid isolation and reactive visibility controls matched. Probe
+  differences limited to definition-object key order are carried display
+  order; active Find extraction must use the actual simplified column object
+  rather than assuming the reference's `getColId()` method or row-node shape.
+- Persistent coverage adds five registry tests and two dual-end browser tests
+  for reversed cross-depth pairs, two-level moves, overlap-count priority,
+  deeper-candidate preference, three-level shrink and outer-overlap priority.

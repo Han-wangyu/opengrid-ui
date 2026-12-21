@@ -159,9 +159,10 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (!group) continue;
         let bestPrevious = -1;
         let bestOverlap = 0;
+        let bestDepth = -1;
         let bestFirst = Number.MAX_SAFE_INTEGER;
         previous.forEach((old, previousIndex) => {
-          if (claimedPrevious.has(previousIndex) || old.candidate.depth !== group.depth) return;
+          if (claimedPrevious.has(previousIndex)) return;
           if (!available(old.id, used, reserved)) return;
           const oldLeaves = new Set(old.candidate.leaves);
           let overlap = 0;
@@ -173,9 +174,12 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           });
           if (overlap === 0) return;
           if (overlap > bestOverlap
-            || (overlap === bestOverlap && first < bestFirst)) {
+            || (overlap === bestOverlap && old.candidate.depth > bestDepth)
+            || (overlap === bestOverlap && old.candidate.depth === bestDepth
+              && first < bestFirst)) {
             bestPrevious = previousIndex;
             bestOverlap = overlap;
+            bestDepth = old.candidate.depth;
             bestFirst = first;
           }
         });
