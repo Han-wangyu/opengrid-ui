@@ -3,6 +3,7 @@ import type { OgColumnSeeder, OgLeafSeed } from '@opengrid-ui/core/column-menu';
 import { isRecord, resolveKeys } from '@opengrid-ui/core/column-menu';
 import {
   allocateColumnId,
+  allocateGroupId,
   collectColumnIdSets,
   columnId,
   fallbackColumnId,
@@ -49,6 +50,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     list.forEach((def, index) => {
       const children = Array.isArray(def.children) ? def.children : undefined;
       if (children) {
+        allocateGroupId(def, usedIds, allReservedIds);
         out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds, allExplicitColIds));
         return;
       }
@@ -125,10 +127,11 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     const allExplicitColIds = explicitColIds ?? sets!.explicitColIds;
     const out: OgChooserNode[] = [];
     list.forEach((def, index) => {
-      const children = Array.isArray(def.children)
+      const isGroup = Array.isArray(def.children);
+      if (isGroup) allocateGroupId(def, usedIds, allReservedIds);
+      const children = isGroup
         ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds, knownIds, resolveField)
         : undefined;
-      const isGroup = children !== undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
       let id = isGroup
         ? fallbackColumnId(prefix, index)

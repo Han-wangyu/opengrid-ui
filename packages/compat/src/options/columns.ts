@@ -1,7 +1,7 @@
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
-import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from './column-id';
+import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId } from './column-id';
 import { resolveHeaderName } from './header-name';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
@@ -88,6 +88,7 @@ export function toGridColumn(
       throw new Error('"children" must be an array');
     }
     if (Array.isArray(children)) {
+      allocateGroupId(def, usedIds, reservedIds);
       const childPrefix = fallbackColumnId(prefix, index);
       return {
         id: childPrefix,

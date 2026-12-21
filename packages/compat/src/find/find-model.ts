@@ -6,7 +6,7 @@ import type {
 import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
-import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 
 // Module-level identity for absent row containers: buildFindModel runs on
@@ -74,6 +74,7 @@ function walkFindDef(
   seen.add(def);
   try {
     if (Array.isArray(def.children)) {
+      allocateGroupId(def, usedIds, reservedIds);
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
         walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds);

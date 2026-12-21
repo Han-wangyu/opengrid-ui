@@ -8,6 +8,7 @@ import type { RowEditConfig, RowEditOpenTarget } from './types';
 export interface RowEditColumnDef<P = unknown> {
   colId?: string;
   field?: string;
+  groupId?: string;
   editable?: boolean | ((params: P) => boolean);
   children?: readonly RowEditColumnDef<P>[];
 }
@@ -25,7 +26,7 @@ export interface RowEditConfigFactory<T, P = unknown> {
   defaultColDef?(): unknown;
   // Dialect display-id rules, shared with the column renderer.
   leafId(def: RowEditColumnDef<P>, index: number, prefix: string): string;
-  groupPrefix(prefix: string, index: number): string;
+  groupPrefix(prefix: string, index: number, def: RowEditColumnDef<P>): string;
   // Dialect-specific editable-callback arguments (data/node/api/context...).
   editableParams(target: RowEditOpenTarget<T>, columnId: string, def: RowEditColumnDef<P>): P;
   // Baseline capture: getter columns first, then the dialect field read.
@@ -46,7 +47,7 @@ export function createRowEditConfig<T, P = unknown>(
     const leaves: Array<Leaf<P>> = [];
     (defs ?? []).forEach((def, index) => {
       if (Array.isArray(def.children)) {
-        leaves.push(...walk(def.children, factory.groupPrefix(prefix, index)));
+        leaves.push(...walk(def.children, factory.groupPrefix(prefix, index, def)));
       } else {
         leaves.push({ def, id: factory.leafId(def, index, prefix) });
       }

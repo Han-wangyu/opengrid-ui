@@ -137,6 +137,7 @@ export interface CompatColDef {
   // null and undefined both mean unpinned at runtime.
   pinned?: boolean | 'left' | 'right' | null;
   children?: readonly CompatColDef[];
+  groupId?: string;
   // A getter overrides field-based display for the column, including the
   // baseline value recorded by a staged batch edit.
   valueGetter?: (params: CompatValueGetterParams) => unknown;

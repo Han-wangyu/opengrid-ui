@@ -1,6 +1,6 @@
 import { createRowEditConfig } from '@opengrid-ui/core';
 import type { CellValue, RowEditConfig } from '@opengrid-ui/core';
-import { allocateColumnId, collectColumnIdSets, fallbackColumnId, findColumnDefById } from '../options/column-id';
+import { allocateColumnId, allocateGroupId, collectColumnIdSets, fallbackColumnId, findColumnDefById } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 import type {
   CompatColDef,
@@ -34,7 +34,10 @@ export function buildRowEditConfig(
     defaultColDef: () => options.defaultColDef,
     leafId: (def, index, prefix) =>
       allocateColumnId(def as CompatColDef, index, prefix, usedIds, reservedIds, explicitColIds),
-    groupPrefix: fallbackColumnId,
+    groupPrefix: (prefix, index, def) => {
+      allocateGroupId(def as CompatColDef, usedIds, reservedIds);
+      return fallbackColumnId(prefix, index);
+    },
     editableParams: (target, id, rawDef) => ({
       data: target.row,
       node: null,

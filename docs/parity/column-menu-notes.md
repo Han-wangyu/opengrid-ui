@@ -2444,3 +2444,34 @@ Chooser details:
   round64 padding probes match after the change; the synthetic-click chooser
   probe still differs only through its DOM click method, while the real
   Playwright-click merged-parameter scenario matches.
+
+## 73. Round-65 shared group/leaf namespace and root-ordered allocation
+
+- Explicit `groupId` values belong to the same allocated-id namespace as leaf
+  `colId` and `field` identities. Pre-scanning the definition forest reserves
+  explicit group ids for collision suffixing; depth-first allocation then gives
+  an earlier node its requested id and suffixes a later duplicate with `_1`,
+  `_2`, and so on. This allocation is shared by projection, rendered columns,
+  lookup, find, chooser seeding and row-edit prefixes. An automatic group also
+  avoids leaf ids, including numeric leaf ids such as `"0"`.
+- Padding preservation is narrower than the transitional rule in §71. Before
+  group matching, only a surviving leaf whose new `depth + count` equals its
+  recorded maximum and whose old ids have no current collision adds its old ids
+  to `used`. A depth/count change or any collision invalidates the whole set
+  before matching, so those numbers remain available to visible groups in the
+  same commit. A leaf whose contracted count is zero drops its mapping instead
+  of retaining stale ids.
+- Fresh allocation follows root definition order after global header/exact/
+  overlap matching. For each root index, unmatched automatic groups in that
+  root receive lowest-free ids, then missing padding for that root's leaves is
+  allocated; the next root follows. Thus a root leaf `"0"` before one automatic
+  group takes a hidden `"1"` and the group becomes `"2"`, while the reversed
+  order gives the group `"1"`. With two groups, a root leaf between them can
+  force the second group from `"2"` to `"3"`. Nested padding likewise belongs
+  to its root and can affect a later root group. The current automatic-group
+  count remains the fresh-padding floor from §72.
+- Round65 coverage adds six registry lifecycle/root-order tests, four shared
+  namespace lookup/allocation tests and three dual-end specs. All round65
+  state/reset/sort/pin, group-identity, padding and namespace probes match;
+  the remaining probe1 Move Left/Right disabled-state output is the already
+  carried adjacent-column/lock-position residual rather than an id mismatch.

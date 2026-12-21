@@ -40,6 +40,10 @@ export function collectColumnIdSets(defs: readonly CompatColDef[]): {
     if (typeof def !== 'object' || def === null || visited.has(def)) return;
     visited.add(def);
     if (Array.isArray(def.children)) {
+      if (typeof def.groupId === 'string') {
+        explicitColIds.add(def.groupId);
+        reservedIds.add(def.groupId);
+      }
       def.children.forEach(visit);
       return;
     }
@@ -69,6 +73,7 @@ export function findColumnDefById(
       seen.add(def);
       try {
         if (Array.isArray(def.children)) {
+          allocateGroupId(def, used, reservedIds);
           const found = walk(def.children, fallbackColumnId(prefix, index));
           if (found) return found;
           continue;
@@ -81,6 +86,24 @@ export function findColumnDefById(
     return undefined;
   };
   return walk(list, '');
+}
+
+export function allocateGroupId(
+  def: { groupId?: unknown },
+  used: Set<string>,
+  reserved: ReadonlySet<string>,
+): string | undefined {
+  const base = def.groupId;
+  if (typeof base !== 'string') return undefined;
+  let id = base;
+  if (used.has(id)) {
+    let suffix = 1;
+    do {
+      id = `${base}_${suffix++}`;
+    } while (used.has(id) || reserved.has(id));
+  }
+  used.add(id);
+  return id;
 }
 
 export function allocateColumnId(
