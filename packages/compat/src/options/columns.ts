@@ -58,7 +58,7 @@ function valueAccessor(def: CompatColDef, dialect: ColumnDialect | undefined): G
     });
   }
   const field = def.field;
-  return field !== undefined ? (row: CompatRow) => row[field] : undefined;
+  return field ? (row: CompatRow) => row[field] : undefined;
 }
 
 export function toGridColumn(

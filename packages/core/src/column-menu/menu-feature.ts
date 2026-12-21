@@ -126,7 +126,7 @@ export class OgColumnMenuFeature {
 
   showMenu(key: unknown): void {
     const id = this.params.seeder.resolveKey(key);
-    if (!id || !this.params.store.has(id)) return;
+    if (id === undefined || !this.params.store.has(id)) return;
     // Hidden columns have no header cell and cannot be opened by API.
     if (this.params.store.getHidden().has(id)) return;
     // Group placeholders with the same attribute are not the focusable leaf header.
@@ -183,12 +183,12 @@ export class OgColumnMenuFeature {
         ? activeRequest.anchor
         : activeRequest.eventSource)
       : undefined;
-    const launcherSeed = launcherId ? store.getSeed(launcherId) : undefined;
+    const launcherSeed = launcherId !== undefined ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
     const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
     const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
       Array.isArray(chooserParams.columnLayout), store.getHidden());
-    const column = launcherId ? store.getRef(launcherId) : null;
+    const column = launcherId !== undefined ? store.getRef(launcherId) : null;
     let chooserMounted = false; let handoffPending = hadMenuOpen;
     const request: OgChooserRequest = {
       kind: 'chooser',

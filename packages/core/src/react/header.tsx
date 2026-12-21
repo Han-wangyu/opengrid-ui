@@ -173,7 +173,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             {movable && <button type="button" tabIndex={-1} className="og-column-grip" data-og-move-column={definition.id}
               aria-label={move.label(definition.id)} aria-pressed={move.picked === definition.id}
               aria-keyshortcuts="ArrowLeft ArrowRight"
-              data-og-col-pick-target={move.picked && reorder?.model.placement(move.picked, definition.id) ? true : undefined}
+              data-og-col-pick-target={move.picked !== undefined && reorder?.model.placement(move.picked, definition.id) ? true : undefined}
               title={move.label(definition.id)}
               onPointerDown={event => move.begin(definition.id, event)}
               onClick={() => move.pick(definition.id)} onKeyDown={event => move.keydown(definition.id, event)}

@@ -73,7 +73,7 @@ export function createRowEditConfig<T, P = unknown>(
       const field = def.field !== undefined ? def.field : fallbackDef()?.field;
       const spec: RowEditColumnSpec = {
         columnId: id,
-        ...(field !== undefined ? { field } : {}),
+        ...(field ? { field } : {}),
         baseline,
         numeric: typeof baseline === 'number',
       };

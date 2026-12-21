@@ -73,6 +73,17 @@ describe('createBatchEditConfig value', () => {
     expect(built.value(row, 'upper')).toBeUndefined();
     expect(built.value(row, 'missing')).toBeUndefined();
   });
+
+  it('treats an empty field as no row property access', () => {
+    const session = new BatchEditSession<Meta>();
+    const built = createBatchEditConfig<Row, Meta, Params>({
+      session,
+      columnDefs: () => [{ colId: 'blank', field: '', editable: true }],
+      editableParams: target => ({ columnId: target.columnId, rowIndex: target.rowIndex, who: 'me' }),
+    });
+    const row = { name: 'alpha', city: 'Berlin', '': 'Blank' };
+    expect(built.value(row, 'blank')).toBeUndefined();
+  });
 });
 
 describe('createBatchEditConfig canEdit', () => {

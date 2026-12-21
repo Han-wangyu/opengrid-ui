@@ -105,7 +105,7 @@ function defaultCell(meta: unknown): BatchCellPlacement {
 
 function defaultMutate(change: BatchEditChange): boolean {
   const meta = change.meta as MutableBatchMeta;
-  if (meta.field === undefined) return false;
+  if (!meta.field) return false;
   meta.row[meta.field] = change.newValue;
   return true;
 }

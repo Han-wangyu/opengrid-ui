@@ -31,8 +31,8 @@ export function resolveWidthChanges(
     const idValue = record.id ?? record.key;
     const id = typeof idValue === 'string' ? idValue : params.resolveKey(idValue);
     const newWidth = record.newWidth ?? record.width;
-    const seed = id ? params.getSeed(id) : undefined;
-    if (!id || !seed || typeof newWidth !== 'number') continue;
+    const seed = id !== undefined ? params.getSeed(id) : undefined;
+    if (id === undefined || !seed || typeof newWidth !== 'number') continue;
     const width = clampWidth(seed, newWidth);
     if (!params.onlyChanged) ids.push(id);
     if (width === undefined) {

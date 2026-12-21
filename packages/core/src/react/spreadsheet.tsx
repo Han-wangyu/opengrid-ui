@@ -120,7 +120,7 @@ export function useSpreadsheet<T>(props: GridProps<T>, viewport: SelectionViewpo
 
   function openEditor(point: CellPoint, row: GridRow<T> | undefined, input?: string) {
     const id = viewport.columns[point.column];
-    if (editing || !options || !row || !id || options.canEdit?.(row.value, id) === false) return;
+    if (editing || !options || !row || id === undefined || options.canEdit?.(row.value, id) === false) return;
     // A custom host renders its own editor, so the descriptor source stays untouched.
     let initialOptions: Edit<T>['initialOptions'];
     if (!options.renderEditor) {

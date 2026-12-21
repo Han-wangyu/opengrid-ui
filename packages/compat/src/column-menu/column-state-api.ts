@@ -37,12 +37,12 @@ export function createColumnStateMethods(
   const store = () => context.state?.controller() ?? null;
   const refOf = (key: unknown) => {
     const id = resolveCompatColKey(key);
-    const ref = id ? store()?.getRef(id) ?? null : null;
+    const ref = id !== undefined ? store()?.getRef(id) ?? null : null;
     return ref ? wrapColumnRef(ref) : null;
   };
   const seedOf = (key: unknown) => {
     const id = resolveCompatColKey(key);
-    return id ? store()?.getSeed(id) : undefined;
+    return id !== undefined ? store()?.getSeed(id) : undefined;
   };
   const visibleRefs = (pin: 'left' | 'right' | null) => {
     const controller = store();
@@ -65,8 +65,10 @@ export function createColumnStateMethods(
       store()?.moveColumns(keys, typeof toIndex === 'number' ? toIndex : -1),
     moveColumnByIndex: (from: unknown, to: unknown) =>
       store()?.moveColumnByIndex(from, to),
-    autoSizeColumns: (keys: unknown, skipHeader: unknown) =>
-      store()?.autoSize(resolveCompatColKeys(keys), skipHeader === true, 'autosizeColumns'),
+    autoSizeColumns: (keys: unknown, skipHeader: unknown) => {
+      const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
+      store()?.autoSize(resolveCompatColKeys(values), skipHeader === true, 'autosizeColumns');
+    },
     autoSizeAllColumns: (skipHeader: unknown) => {
       const controller = store();
       controller?.autoSize(controller.visibleOrder(), skipHeader === true, 'autosizeColumns');
@@ -91,10 +93,10 @@ export function createColumnStateMethods(
     getColumnDef: (key: unknown) => seedOf(key)?.def ?? null,
     getColumnDefs: () => context.getDefs(),
     getDisplayNameForColumn: (key: unknown) =>
-      seedOf(key)?.label ?? resolveCompatColKey(key),
+      key === '' ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
     ensureColumnVisible: (key: unknown) => {
       const id = resolveCompatColKey(key);
-      if (id) store()?.ensureVisible(id);
+      if (id !== undefined) store()?.ensureVisible(id);
     },
     isPinning: () => store()?.hasPinning() ?? false,
     isPinningLeft: () => store()?.hasPinning('left') ?? false,

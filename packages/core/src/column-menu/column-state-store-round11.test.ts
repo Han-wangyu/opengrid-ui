@@ -66,6 +66,12 @@ describe('round 11 width reduction', () => {
     expect(payload(emit, 0).flexColumns).toEqual([]);
   });
 
+  it('accepts empty-string ids for direct width writes', () => {
+    const { store } = setup([seed('', { width: 120 }), seed('a')]);
+    store.setColumnWidths([{ key: '', newWidth: 222 }]);
+    expect(width(store, '')).toBe(222);
+  });
+
   it('keeps user width across initial-only definition updates and follows explicit width changes', () => {
     const { store, setSeeds } = setup();
     store.setColumnWidths([{ key: 'a', newWidth: 130 }]);

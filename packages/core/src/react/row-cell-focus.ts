@@ -307,7 +307,7 @@ export function useRowCellFocus<T>(params: FocusParams<T>) {
     const headerNode = node?.closest?.('.og-header-cell') as Element | null;
     if (headerNode) {
       const columnId = headerNode.getAttribute('data-og-col-id');
-      if (columnId) rememberFocus({ header: true, columnId });
+      if (columnId !== null) rememberFocus({ header: true, columnId });
       if (paramsRef.current.activeRef.current) paramsRef.current.commit();
     }
   }, [rememberFocus]);

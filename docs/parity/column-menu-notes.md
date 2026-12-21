@@ -1939,7 +1939,8 @@ Chooser details:
   pinning, sizing and header paths, then maps layout and header lookup back to
   the original public id. Public column state, DOM `data-og-col-id`, sorting,
   editing and lookup therefore continue to use `''` rather than an encoded
-  value. Empty-string fields also participate in cell value and find reads.
+  value. Empty-string fields participate in id allocation; §61 separates that
+  identity role from row data access.
 - Batch and full-row editing inherit `defaultColDef.field` for baseline
   reads, write-back metadata and committed field updates. An inherited
   `valueGetter` supplies the editor baseline, and its params receive the
@@ -1954,3 +1955,43 @@ Chooser details:
   remaining differences in the round52 id/edit replay are the registered
   numeric-versus-`og-col-N` fallback ids, repeated-definition state retention,
   header filler layout and intentional circular-definition validation.
+
+## 61. Round-53 empty-id operations and empty-field data semantics
+
+- Public column ids use presence checks, not truthiness. `getColumn('')`,
+  `getColumnDef('')`, `ensureColumnVisible('')`, `showColumnMenu('')`, direct
+  width changes, apply-state widths and menu launcher handoff all resolve the
+  empty id. Header focus memory and keyboard reorder state likewise preserve
+  `''` for picked columns, drop targets, auto-scroll bounds, announcements and
+  Escape cleanup. Ordinary cell editing accepts the empty column id as well.
+- Column identity and row-data access are distinct. `field: ''` still reserves
+  the empty base id and participates in suffix allocation, but it is fieldless
+  for values: rendered cells and find do not read `row['']`; batch and full-row
+  editors open with an empty/undefined baseline instead of that property.
+  Batch commit metadata and full-row commit/cancel paths also decline to write
+  or emit field-backed value changes for the empty field. A custom
+  `valueGetter` remains authoritative when present.
+- `autoSizeColumns` distinguishes argument shape in v37. An original string
+  `''` is skipped, so `autoSizeColumns([''])` leaves the current width alone;
+  the Column object returned by `getColumn('')` is accepted and measured. The
+  compat boundary therefore filters only raw string entries equal to `''`,
+  before key resolution, and preserves object entries whose resolved id is
+  empty.
+- `getDisplayNameForColumn` has a related argument-shape edge: the raw string
+  `''` returns `''`, while `getColumn('')` returns the real header label.
+  OpenGrid mirrors that empty-string special case. Other non-empty raw string
+  keys are not a supported equivalent to Column objects in the reference: a
+  focused v37 probe threw while reading the missing column definition, whereas
+  OpenGrid still has a defensive label/id fallback. That isolated difference
+  is unchanged.
+- Width eligibility now matches for the empty id, but canvas measurement is
+  not pixel-identical in every fixture. The round53 deep probe still reports
+  city auto-size width 102 on v37 versus 71 on OpenGrid; this is the general
+  text/header-chrome measurement residual, not an empty-id lookup failure.
+  Grouped empty-id headers can likewise retain the registered header-text and
+  sort-badge difference while column state and sorting match.
+- `column-state-api.test.ts`, `columns.test.ts`, `find-model.test.ts`,
+  `batch-config.test.ts`, `batch-controller-flush.test.ts`,
+  `row-edit-controller.test.ts` and `column-menu-round53.spec.ts` cover these
+  rules. The six dual-end browser cases include lookup/width/menu, fieldless
+  find and batch writes, argument-sensitive auto-size, and keyboard reorder.

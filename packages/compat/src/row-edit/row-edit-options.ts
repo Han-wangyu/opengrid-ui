@@ -52,7 +52,7 @@ export function buildRowEditConfig(
         return def.valueGetter({ data: row, node: null, colDef: def, api, context: options.context }) as
           CellValue | undefined;
       }
-      return def.field !== undefined ? row[def.field] as CellValue | undefined : undefined;
+      return def.field ? row[def.field] as CellValue | undefined : undefined;
     },
   });
 }

@@ -98,7 +98,7 @@ export class RowEditController {
   private emitCommit(result: RowEditResult, row: Record<string, unknown>): void {
     const { placement, columns } = result;
     for (const column of columns) {
-      if (!column.changed || column.field === undefined) continue;
+      if (!column.changed || !column.field) continue;
       // v37 reads oldValue from the live node at flush time, so a same-id data
       // swap between start and commit reports the swapped-in value, not the
       // captured editor baseline (which still anchors the stop events).
@@ -181,7 +181,7 @@ export class RowEditController {
         // A valueGetter-only editor has no field to null: v37 reports its raw
         // draft text when dirty (an emptied box is ""), never the baseline.
         // Field-backed boxes keep the null-fallback to the opened baseline.
-        const stopValue = column.field === undefined
+        const stopValue = !column.field
           ? (column.changed ? column.text : column.baseline)
           : (column.changed && column.value !== null ? column.value : column.baseline);
         const props: Record<string, unknown> = {

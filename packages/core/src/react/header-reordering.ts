@@ -66,7 +66,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
   }, []);
 
   useEffect(() => {
-    if (!picked || !root.current) return;
+    if (picked === undefined || !root.current) return;
     const header = root.current;
     const events = new AbortController();
     const options = { signal: events.signal };
@@ -141,7 +141,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     event.preventDefault();
     const left = event.key === 'ArrowLeft';
     const target = config?.model.neighbor(id, left ? -1 : 1);
-    if (!target) return;
+    if (target === undefined) return;
     setPicked(undefined);
     commit(id, { target, side: left ? 'before' : 'after' }, event.currentTarget);
   }
@@ -186,7 +186,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     if (active.y >= headerRect.top && active.y < Math.min(headerRect.bottom, scrollerRect.bottom) && x >= 0 && x < width) {
       const first = model.bounds(active.id)?.first;
       const centerRight = width - layout.rightWidth;
-      if (allowScroll && first && boxes.get(first)?.pin === null && x >= layout.leftWidth && x < centerRight) {
+      if (allowScroll && first !== undefined && boxes.get(first)?.pin === null && x >= layout.leftWidth && x < centerRight) {
         const edge = Math.min(36, (centerRight - layout.leftWidth) / 3);
         const nearLeft = Math.max(0, layout.leftWidth + edge - x);
         const nearRight = Math.max(0, x - centerRight + edge);
@@ -254,7 +254,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
     root, drag, picked, pick, keydown, begin, move, end,
     isDragging: () => gesture.current?.dragging === true,
     label: (id: string) => config?.labels?.move?.(name(id)) ?? `Move ${name(id)}`,
-    announcement: picked ? config?.labels?.picked?.(name(picked))
+    announcement: picked !== undefined ? config?.labels?.picked?.(name(picked))
       ?? `${name(picked)} selected. Activate a destination grip or press Escape to cancel.` : announcement,
     lost: (event: PointerEvent<HTMLDivElement>) => {
       if (gesture.current?.pointer === event.pointerId && gesture.current.capture === event.target) finish();

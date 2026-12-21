@@ -20,8 +20,8 @@ function fakeRef(id: string): OgColumnRef {
 
 function setup() {
   const store = {
-    getRef: vi.fn(() => fakeRef('a')),
-    getSeed: vi.fn(() => ({ id: 'a', label: 'Column A', def: { colId: 'a' } })),
+    getRef: vi.fn((id: string) => fakeRef(id)),
+    getSeed: vi.fn((id: string) => ({ id, label: 'Column A', def: { colId: id } })),
     getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
     getPinnedRefs: vi.fn(() => [fakeRef('p')]),
     visibleOrder: vi.fn(() => ['a', 'b']),
@@ -92,6 +92,8 @@ describe('column state writes', () => {
     methods.autoSizeColumns?.(['a'], 'true');
     expect(store.autoSize).toHaveBeenNthCalledWith(1, ['a', 'b'], true, 'autosizeColumns');
     expect(store.autoSize).toHaveBeenNthCalledWith(2, ['a'], false, 'autosizeColumns');
+    methods.autoSizeColumns?.(['', { colId: '' }, 'a'], false);
+    expect(store.autoSize).toHaveBeenNthCalledWith(3, ['', 'a'], false, 'autosizeColumns');
   });
 
   it('autosizes all visible columns through the stored visible order', () => {
@@ -159,7 +161,19 @@ describe('column state reads', () => {
     expect(getDefs).toHaveBeenCalledTimes(1);
     expect(methods.getColumnDef?.('a')).toEqual({ colId: 'a' });
     expect(methods.getDisplayNameForColumn?.('a')).toBe('Column A');
+    expect(methods.getDisplayNameForColumn?.('')).toBe('');
+    expect(methods.getDisplayNameForColumn?.({ colId: '' })).toBe('Column A');
     expect(store.getSeed).toHaveBeenCalled();
+  });
+
+  it('preserves empty-string ids for column reads and reveal', () => {
+    const { methods, store } = setup();
+    expect(columnOf(methods.getColumn?.(''))?.colId).toBe('');
+    expect(methods.getColumnDef?.('')).toEqual({ colId: '' });
+    methods.ensureColumnVisible?.('');
+    expect(store.getRef).toHaveBeenCalledWith('');
+    expect(store.getSeed).toHaveBeenCalledWith('');
+    expect(store.ensureVisible).toHaveBeenCalledWith('');
   });
 
   it('routes pinned and center column reads by side', () => {

@@ -29,7 +29,7 @@ function openSession(): RowEditSession {
   return session;
 }
 
-function harness(mutate?: RowEditControllerOptionsLike['mutate']) {
+function harness(mutate?: RowEditControllerOptions['mutate']) {
   const events: Array<{ type: string; props: Record<string, unknown> }> = [];
   const optionHandlers = {
     onRowEditingStarted: vi.fn(),
@@ -50,8 +50,6 @@ function harness(mutate?: RowEditControllerOptionsLike['mutate']) {
   return { events, optionHandlers, controller };
 }
 
-type RowEditControllerOptionsLike = RowEditControllerOptions;
-
 describe('RowEditController start events', () => {
   it('emits row and cell started payloads with an own rowPinned key', () => {
     const { events, controller } = harness();
@@ -61,19 +59,16 @@ describe('RowEditController start events', () => {
     expect(events.map(event => event.type)).toEqual(['rowEditingStarted', 'cellEditingStarted']);
     const rowEvent = events[0]!.props;
     expect(rowEvent.data).toBe(row); expect(rowEvent.rowIndex).toBe(1);
-    expect(Object.prototype.hasOwnProperty.call(rowEvent, 'rowPinned')).toBe(true);
-    expect(rowEvent.rowPinned).toBeUndefined();
+    expect(Object.prototype.hasOwnProperty.call(rowEvent, 'rowPinned')).toBe(true); expect(rowEvent.rowPinned).toBeUndefined();
     expect(rowEvent.api).toEqual({ tag: 'api' }); expect(rowEvent.context).toEqual({ tag: 'context' });
-    const cellEvent = events[1]!.props;
-    expect(cellEvent.columnId).toBe('name'); expect(cellEvent.value).toBe('Ada');
+    expect(events[1]!.props.columnId).toBe('name'); expect(events[1]!.props.value).toBe('Ada');
   });
 
   it('passes pinned placement through and mirrors option callbacks', () => {
     const { events, optionHandlers, controller } = harness();
     controller.notifyRowStarted({ rowId: 'pt1', rowIndex: 0, rowPinned: 'top' }, {});
     expect(events[0]!.props.rowPinned).toBe('top');
-    expect(optionHandlers.onRowEditingStarted).toHaveBeenCalledOnce();
-    expect(optionHandlers.onRowEditingStarted).toHaveBeenCalledWith(events[0]!.props);
+    expect(optionHandlers.onRowEditingStarted).toHaveBeenCalledOnce(); expect(optionHandlers.onRowEditingStarted).toHaveBeenCalledWith(events[0]!.props);
   });
 });
 
@@ -81,11 +76,9 @@ describe('RowEditController commit', () => {
   it('flushes value changes, stops, row change and row stop in contract order', () => {
     const { events, optionHandlers, controller } = harness();
     const session = openSession();
-    session.setText('name', 'Grace');
-    session.setText('score', '11');
+    session.setText('name', 'Grace'); session.setText('score', '11');
     const row: Record<string, CellValue | undefined> = { name: 'Ada', score: 10 };
-    const result = session.commit() as RowEditResult;
-    controller.commit(result, row);
+    const result = session.commit() as RowEditResult; controller.commit(result, row);
 
     expect(events.map(event => event.type)).toEqual([
       'cellValueChanged', 'cellValueChanged',
@@ -124,6 +117,15 @@ describe('RowEditController commit', () => {
     expect(upperStop.value).toBe('LOVELACE');
     expect(events.some(event => event.type === 'rowValueChanged')).toBe(true);
     expect(row.name).toBe('Ada');
+  });
+
+  it('never writes or emits a value event for an empty field', () => {
+    const { events, controller } = harness();
+    const session = new RowEditSession();
+    session.start(placement, [{ columnId: 'blank', field: '', baseline: '', numeric: false }]); session.setText('blank', 'Changed');
+    const row: Record<string, CellValue | undefined> = { '': 'Blank' };
+    controller.commit(session.commit() as RowEditResult, row);
+    expect(row['']).toBe('Blank'); expect(events.some(event => event.type === 'cellValueChanged')).toBe(false);
   });
 
   it('skips value events when a mutate vetoes the write', () => {

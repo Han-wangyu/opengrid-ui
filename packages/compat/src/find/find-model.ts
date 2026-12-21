@@ -27,7 +27,7 @@ function makeLeaf(
   return {
     colId,
     getText: (row: CompatRow, node) => {
-      const value = field !== undefined ? row[field] : undefined;
+      const value = field ? row[field] : undefined;
       if (typeof getFindText === 'function') {
         return getFindText({
           value,

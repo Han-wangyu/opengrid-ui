@@ -99,7 +99,7 @@ export function createBatchEditConfig<T, TMeta, P = unknown>(
     session,
     value: (row: T, columnId: string): CellValue | undefined => {
       const field = fieldOf(columnId);
-      return (field !== undefined ? (row as Record<string, unknown>)[field] : undefined) as CellValue | undefined;
+      return (field ? (row as Record<string, unknown>)[field] : undefined) as CellValue | undefined;
     },
     canEdit,
     describe,

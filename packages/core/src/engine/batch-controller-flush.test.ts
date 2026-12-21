@@ -198,9 +198,11 @@ describe('BatchEditController generic defaults', () => {
     controller.start();
     controller.session.stage('r0', 'name', 'alpha', 'beta', { row, rowIndex: 1, rowPinned: 'top', field: 'name' });
     controller.session.stage('r1', 'upper', 'A', 'B', { row, rowIndex: 2 });
+    controller.session.stage('r2', 'blank', '', 'changed', { row, rowIndex: 3, field: '' });
     controller.commit();
 
     expect(row.name).toBe('beta');
+    expect(row['']).toBeUndefined();
     expect(emit.mock.calls.filter(call => call[0] === TOKENS.valueChanged)).toHaveLength(1);
     const stopped = emit.mock.calls.find(call => call[0] === TOKENS.stopped)![1] as {
       changes: Array<Record<string, unknown>>;

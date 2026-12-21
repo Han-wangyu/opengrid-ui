@@ -137,9 +137,10 @@ describe('toGridColumn', () => {
     expect(columns[0]?.value?.({ name: 'Ada' }, 0)).toBe('Ada');
   });
 
-  it('accepts empty string colId and field ids', () => {
-    expect(toGridColumns([{ colId: '', field: 'name' }, { field: '' }, { field: 'city' }])
-      .map(column => column.id)).toEqual(['', '_1', 'city']);
+  it('accepts empty string colId and field ids without reading an empty field', () => {
+    const columns = toGridColumns([{ colId: '', field: 'name' }, { field: '' }, { field: 'city' }]);
+    expect(columns.map(column => column.id)).toEqual(['', '_1', 'city']);
+    expect(columns[1]?.value).toBeUndefined();
   });
 
   it('resolves generated duplicate ids back to their originating definitions', () => {

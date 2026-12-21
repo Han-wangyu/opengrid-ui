@@ -83,6 +83,12 @@ describe('buildFindModel', () => {
     expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
   });
 
+  it('does not read a row property for an empty field', () => {
+    const model = buildFindModel({ columnDefs: [{ colId: 'blank', field: '' }] }, api);
+    const node = { data: { '': 'Blank' }, rowIndex: 0, rowPinned: null };
+    expect(model.columns[0]?.getText({ '': 'Blank' } as unknown as Row, node)).toBeUndefined();
+  });
+
   it('ignores empty groups in the find column model', () => {
     const defs = [{ colId: 'group', children: [] }] as unknown as CompatColDef[];
     const model = buildFindModel({ columnDefs: defs }, api);
