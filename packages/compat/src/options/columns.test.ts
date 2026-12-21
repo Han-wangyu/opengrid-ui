@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toGridColumn, toGridColumns } from './columns';
 import { findColumnDefById } from './column-id';
+import { resolveEffectiveColumnDefs } from './effective-defs';
 import type { CompatValueGetterParams } from '../types';
 
 describe('toGridColumn', () => {
@@ -106,6 +107,39 @@ describe('toGridColumn', () => {
     ]);
     expect(columns.map(column => column.id)).toEqual(['name', 'name_2', 'name_1', 'og-col-3']);
     expect(columns[3]?.columns?.map(column => column.id)).toEqual(['x', 'x_1']);
+  });
+
+  it('gives explicit colIds forest-wide priority over field-only ids', () => {
+    const defs = [
+      { field: 'name', headerName: 'ByField' },
+      { field: 'name_1', headerName: 'ByField1' },
+      { colId: 'name', field: 'city', headerName: 'ByColId' },
+    ];
+    expect(toGridColumns(defs).map(column => column.id)).toEqual(['name_2', 'name_1', 'name']);
+    expect(findColumnDefById(defs, 'name')?.headerName).toBe('ByColId');
+    expect(findColumnDefById(defs, 'name_2')?.headerName).toBe('ByField');
+  });
+
+  it('does not use defaultColDef for identity but keeps its inherited field value', () => {
+    const withColId = resolveEffectiveColumnDefs({
+      columnDefs: [{ field: 'name' }, { field: 'city' }],
+      defaultColDef: { colId: 'shared' },
+    })!;
+    expect(withColId[0]?.colId).toBeUndefined();
+    expect(toGridColumns(withColId).map(column => column.id)).toEqual(['name', 'city']);
+
+    const withField = resolveEffectiveColumnDefs({
+      columnDefs: [{ headerName: 'D1' }, { field: 'city' }],
+      defaultColDef: { field: 'name' },
+    })!;
+    const columns = toGridColumns(withField);
+    expect(columns.map(column => column.id)).toEqual(['og-col-0', 'city']);
+    expect(columns[0]?.value?.({ name: 'Ada' }, 0)).toBe('Ada');
+  });
+
+  it('accepts empty string colId and field ids', () => {
+    expect(toGridColumns([{ colId: '', field: 'name' }, { field: '' }, { field: 'city' }])
+      .map(column => column.id)).toEqual(['', '_1', 'city']);
   });
 
   it('resolves generated duplicate ids back to their originating definitions', () => {

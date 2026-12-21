@@ -1,7 +1,7 @@
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
-import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from './column-id';
+import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from './column-id';
 import { resolveHeaderName } from './header-name';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
@@ -58,7 +58,7 @@ function valueAccessor(def: CompatColDef, dialect: ColumnDialect | undefined): G
     });
   }
   const field = def.field;
-  return field ? (row: CompatRow) => row[field] : undefined;
+  return field !== undefined ? (row: CompatRow) => row[field] : undefined;
 }
 
 export function toGridColumn(
@@ -69,6 +69,7 @@ export function toGridColumn(
   dialect?: ColumnDialect,
   usedIds: Set<string> = new Set(),
   reservedIds: ReadonlySet<string> = usedIds,
+  explicitColIds: ReadonlySet<string> = new Set(),
 ): GridColumn<CompatRow> {
   if (!isRecord(def)) {
     throw new Error('column definition must be a plain object');
@@ -92,10 +93,10 @@ export function toGridColumn(
         id: childPrefix,
         header,
         columns: children.map((child, childIndex) =>
-          toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds)),
+          toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds, explicitColIds)),
       };
     }
-    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds);
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds);
     const value = valueAccessor(def, dialect);
     const dragLocked = def.suppressMovable === true
       || def.lockPosition === true
@@ -140,9 +141,9 @@ export function toGridColumns(
   // guard, so reusing one def object across separate roots stays a valid DAG.
   const validDefs = defs.filter((def): def is CompatColDef => isRecord(def));
   const usedIds = new Set<string>();
-  const reservedIds = collectExplicitColumnIds(validDefs);
+  const { reservedIds, explicitColIds } = collectColumnIdSets(validDefs);
   const columns = validDefs
-    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds));
+    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds, explicitColIds));
   return columns
     .map(pruneEmptyGroups)
     .filter((column): column is GridColumn<CompatRow> => column !== undefined);

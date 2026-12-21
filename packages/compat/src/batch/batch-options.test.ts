@@ -135,6 +135,27 @@ describe('buildBatchConfig describe', () => {
   });
 });
 
+describe('buildBatchConfig default value resolution', () => {
+  it('inherits defaultColDef.field for values and write-back metadata', () => {
+    const config = buildBatchConfig(controller(), {
+      columnDefs: [{ colId: 'v1', headerName: 'V1' }],
+      defaultColDef: { field: 'name' },
+    }, api);
+    expect(config.value(target().row, 'v1')).toBe('alpha');
+    expect(config.describe?.(target({ columnId: 'v1' }))).toMatchObject({ field: 'name' });
+  });
+
+  it('inherits defaultColDef.valueGetter with the effective colDef', () => {
+    const valueGetter = vi.fn((params: CompatValueGetterParams) => `DEF:${String(params.data?.name)}`);
+    const config = buildBatchConfig(controller(), {
+      columnDefs: [{ colId: 'v1', headerName: 'V1' }],
+      defaultColDef: { field: 'name', valueGetter },
+    }, api);
+    expect(config.value(target().row, 'v1')).toBe('DEF:alpha');
+    expect(valueGetter.mock.calls[0]![0].colDef).toMatchObject({ colId: 'v1', field: 'name' });
+  });
+});
+
 describe('buildBatchConfig event bridge', () => {
   it('onEngage dispatches the lazy started event', () => {
     const batch = controller();

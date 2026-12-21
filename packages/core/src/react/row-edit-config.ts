@@ -29,7 +29,7 @@ export interface RowEditConfigFactory<T, P = unknown> {
   // Dialect-specific editable-callback arguments (data/node/api/context...).
   editableParams(target: RowEditOpenTarget<T>, columnId: string, def: RowEditColumnDef<P>): P;
   // Baseline capture: getter columns first, then the dialect field read.
-  baseline(def: RowEditColumnDef<P>, row: T): CellValue | undefined;
+  baseline(def: RowEditColumnDef<P>, row: T, columnId: string): CellValue | undefined;
 }
 
 // Generic RowEditConfig assembly: ordered leaf enumeration, static/callback/
@@ -69,10 +69,11 @@ export function createRowEditConfig<T, P = unknown>(
       } else if (raw !== true) {
         return [];
       }
-      const baseline = factory.baseline(def, target.row);
+      const baseline = factory.baseline(def, target.row, id);
+      const field = def.field !== undefined ? def.field : fallbackDef()?.field;
       const spec: RowEditColumnSpec = {
         columnId: id,
-        ...(def.field !== undefined ? { field: def.field } : {}),
+        ...(field !== undefined ? { field } : {}),
         baseline,
         numeric: typeof baseline === 'number',
       };

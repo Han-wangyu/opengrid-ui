@@ -1,5 +1,6 @@
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatGridOptions } from '../types';
+import { preserveColumnIdentity } from './column-id';
 
 // v37 applies defaultColDef to every leaf column with per-definition
 // precedence: a defined own property on the ColDef (including false or null)
@@ -20,10 +21,10 @@ function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<obj
           isRecord(child) ? mergeNode(child as CompatColDef, defaults, stack) : child),
       };
     }
-    const { children: _groupChildren, ...leafDefaults } = defaults;
+    const { children: _groupChildren, colId: _defaultColId, ...leafDefaults } = defaults;
     const definedOverrides = Object.fromEntries(
       Object.entries(def).filter(([, value]) => value !== undefined));
-    const merged = { ...leafDefaults, ...definedOverrides };
+    const merged = { ...leafDefaults, ...definedOverrides } as CompatColDef;
     if (isRecord(leafDefaults.columnChooserParams) && isRecord(def.columnChooserParams)) {
       merged.columnChooserParams = {
         ...leafDefaults.columnChooserParams,
@@ -31,7 +32,7 @@ function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<obj
           .filter(([, value]) => value !== undefined)),
       };
     }
-    return merged;
+    return preserveColumnIdentity(merged, def);
   } finally {
     stack.delete(def);
   }

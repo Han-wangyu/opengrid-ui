@@ -6,7 +6,7 @@ import type {
 import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
-import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 
 // Module-level identity for absent row containers: buildFindModel runs on
@@ -27,7 +27,7 @@ function makeLeaf(
   return {
     colId,
     getText: (row: CompatRow, node) => {
-      const value = field ? row[field] : undefined;
+      const value = field !== undefined ? row[field] : undefined;
       if (typeof getFindText === 'function') {
         return getFindText({
           value,
@@ -65,6 +65,7 @@ function walkFindDef(
   getContext: () => unknown,
   usedIds: Set<string>,
   reservedIds: ReadonlySet<string>,
+  explicitColIds: ReadonlySet<string>,
 ): void {
   if (!isRecord(def)) return;
   if (seen.has(def)) {
@@ -75,11 +76,11 @@ function walkFindDef(
     if (Array.isArray(def.children)) {
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
-        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds);
+        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds);
       });
       return;
     }
-    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds);
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds);
     out.push(makeLeaf(def, id, api, getContext));
   } finally {
     seen.delete(def);
@@ -93,9 +94,9 @@ function toFindColumns(
 ): FindColumnModel[] {
   const out: FindColumnModel[] = [];
   const usedIds = new Set<string>();
-  const reservedIds = collectExplicitColumnIds(defs);
+  const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
   defs.forEach((def, index) =>
-    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds));
+    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds));
   return out;
 }
 

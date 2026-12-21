@@ -80,6 +80,10 @@ export function createBatchEditConfig<T, TMeta, P = unknown>(
     const raw = factory.defaultColDef?.();
     return raw !== null && typeof raw === 'object' ? (raw as BatchColumnDef<P>) : undefined;
   };
+  const fieldOf = (columnId: string): string | undefined => {
+    const field = defOf(columnId)?.field;
+    return field !== undefined ? field : fallbackDef()?.field;
+  };
   const canEdit = (target: BatchEditorTarget<T>): boolean => {
     const raw = defOf(target.columnId)?.editable ?? fallbackDef()?.editable;
     if (typeof raw === 'function') return raw(factory.editableParams(target)) === true;
@@ -87,14 +91,14 @@ export function createBatchEditConfig<T, TMeta, P = unknown>(
   };
   const describe = (target: BatchEditorTarget<T>): TMeta => {
     const meta = factory.describe
-      ? factory.describe(target, defOf(target.columnId)?.field)
-      : defaultDescribe(target, defOf(target.columnId)?.field);
+      ? factory.describe(target, fieldOf(target.columnId))
+      : defaultDescribe(target, fieldOf(target.columnId));
     return meta as TMeta;
   };
   const config: BatchEditConfig<T, TMeta> = {
     session,
     value: (row: T, columnId: string): CellValue | undefined => {
-      const field = defOf(columnId)?.field;
+      const field = fieldOf(columnId);
       return (field !== undefined ? (row as Record<string, unknown>)[field] : undefined) as CellValue | undefined;
     },
     canEdit,

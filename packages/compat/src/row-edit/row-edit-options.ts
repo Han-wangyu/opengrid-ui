@@ -1,6 +1,7 @@
 import { createRowEditConfig } from '@opengrid-ui/core';
 import type { CellValue, RowEditConfig } from '@opengrid-ui/core';
-import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectColumnIdSets, fallbackColumnId, findColumnDefById } from '../options/column-id';
+import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 import type {
   CompatColDef,
   CompatEditableParams,
@@ -21,17 +22,18 @@ export function buildRowEditConfig(
   const { session, controller } = bridge;
   let usedIds = new Set<string>();
   let reservedIds: ReadonlySet<string> = new Set();
+  let explicitColIds: ReadonlySet<string> = new Set();
   return createRowEditConfig<CompatRow, CompatEditableParams>({
     session,
     controller,
     columnDefs: () => {
       usedIds = new Set();
-      reservedIds = collectExplicitColumnIds(options.columnDefs ?? []);
+      ({ reservedIds, explicitColIds } = collectColumnIdSets(options.columnDefs ?? []));
       return options.columnDefs;
     },
     defaultColDef: () => options.defaultColDef,
     leafId: (def, index, prefix) =>
-      allocateColumnId(def as CompatColDef, index, prefix, usedIds, reservedIds),
+      allocateColumnId(def as CompatColDef, index, prefix, usedIds, reservedIds, explicitColIds),
     groupPrefix: fallbackColumnId,
     editableParams: (target, id, rawDef) => ({
       data: target.row,
@@ -43,8 +45,9 @@ export function buildRowEditConfig(
       api,
       context: options.context,
     } satisfies CompatEditableParams),
-    baseline: (rawDef, row) => {
-      const def = rawDef as CompatColDef;
+    baseline: (rawDef, row, columnId) => {
+      const def = findColumnDefById(resolveEffectiveColumnDefs(options), columnId)
+        ?? rawDef as CompatColDef;
       if (typeof def.valueGetter === 'function') {
         return def.valueGetter({ data: row, node: null, colDef: def, api, context: options.context }) as
           CellValue | undefined;

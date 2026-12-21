@@ -271,12 +271,12 @@ export function OgColumnChooser({
           onKeyDown={routeChooserTreeKey}
         >
           <div className="og-chooser-empty" hidden={rows.length > 0 || search === '' || undefined}>{labels.noMatches}</div>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const indent = { paddingLeft: 8 + row.level * 16 };
             const checkedAttr = row.indeterminate ? 'mixed' : row.checked ? 'true' : 'false';
             return (
               <div
-                key={row.id}
+                key={`${row.id}:${index}`}
                 role="treeitem"
                 className="og-chooser-row"
                 style={indent}

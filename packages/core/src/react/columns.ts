@@ -11,7 +11,14 @@ interface Compiled<T> {
   definitions: ColumnDef<T, unknown>[];
   lookup: Map<string, GridColumn<T>>;
   pinning: { left: string[]; right: string[] };
+  toPublicId(id: string): string;
 }
+
+const TABLE_ID_PREFIX = 'og-table-column:';
+const toTableId = (id: string): string => `${TABLE_ID_PREFIX}${id}`;
+const toPublicId = (id: string): string => id.startsWith(TABLE_ID_PREFIX)
+  ? id.slice(TABLE_ID_PREFIX.length)
+  : id;
 
 function definitionsFor<T>(columns: readonly GridColumn<T>[], order?: ReturnType<typeof createColumnOrder<GridColumn<T>>>): Compiled<T> {
   const lookup = new Map<string, GridColumn<T>>();
@@ -21,7 +28,7 @@ function definitionsFor<T>(columns: readonly GridColumn<T>[], order?: ReturnType
     lookup.set(column.id, column);
     const common = {
       ...column.tanstack,
-      id: column.id,
+      id: toTableId(column.id),
       ...(column.width !== undefined && { size: column.width }),
       ...(column.minWidth !== undefined && { minSize: column.minWidth }),
       ...(column.maxWidth !== undefined && { maxSize: column.maxWidth }),
@@ -30,11 +37,11 @@ function definitionsFor<T>(columns: readonly GridColumn<T>[], order?: ReturnType
       const children = order?.ordered(column.columns) ?? column.columns;
       return { ...common, columns: children.map(child => compile(child, pin)) };
     }
-    if (pin) pinning[pin].push(column.id);
+    if (pin) pinning[pin].push(toTableId(column.id));
     return common;
   }
   const definitions = (order?.ordered(columns) ?? columns).map(column => compile(column));
-  return { definitions, lookup, pinning };
+  return { definitions, lookup, pinning, toPublicId };
 }
 
 function buildTable<T>(definitions: Compiled<T>, sizing: Readonly<Record<string, number>>): Table<T> {
@@ -49,7 +56,11 @@ function buildTable<T>(definitions: Compiled<T>, sizing: Readonly<Record<string,
   });
   table.setOptions(options => ({
     ...options,
-    state: { ...table.initialState, columnSizing: sizing, columnPinning: definitions.pinning },
+    state: {
+      ...table.initialState,
+      columnSizing: Object.fromEntries(Object.entries(sizing).map(([id, width]) => [toTableId(id), width])),
+      columnPinning: definitions.pinning,
+    },
   }));
   return table;
 }
@@ -58,11 +69,11 @@ export function useColumns<T>(columns: readonly GridColumn<T>[], widths: Readonl
   const moves = useMemo(() => order && createColumnOrder(columns, order), [columns, order]);
   const compiled = useMemo(() => definitionsFor(columns, moves), [columns, moves]);
   const table = useMemo(() => buildTable(compiled, widths), [compiled, widths]);
-  const headers = useMemo(() => indexHeaders(table), [table]);
+  const headers = useMemo(() => indexHeaders(table, compiled.toPublicId), [table, compiled]);
   const layout = useMemo(() => layoutColumns([
-    ...table.getLeftLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'left' as const })),
-    ...table.getCenterLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: null })),
-    ...table.getRightLeafColumns().map(column => ({ id: column.id, width: column.getSize(), pin: 'right' as const })),
-  ]), [table]);
+    ...table.getLeftLeafColumns().map(column => ({ id: compiled.toPublicId(column.id), width: column.getSize(), pin: 'left' as const })),
+    ...table.getCenterLeafColumns().map(column => ({ id: compiled.toPublicId(column.id), width: column.getSize(), pin: null })),
+    ...table.getRightLeafColumns().map(column => ({ id: compiled.toPublicId(column.id), width: column.getSize(), pin: 'right' as const })),
+  ]), [table, compiled]);
   return { table, headers, layout, columnsById: compiled.lookup, moves };
 }

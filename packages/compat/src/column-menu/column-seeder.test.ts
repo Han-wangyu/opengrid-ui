@@ -26,6 +26,14 @@ describe('compatColumnSeeder.collectLeaves', () => {
     expect(leaves.map(leaf => leaf.id)).toEqual(['name', 'name_2', 'x', 'x_1', 'name_1']);
   });
 
+  it('reserves later explicit colIds before assigning field-only leaf ids', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { field: 'name' },
+      { colId: 'name', field: 'city' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.id)).toEqual(['name_1', 'name']);
+  });
+
   it('flattens groups with prefix-scoped fallback ids and keeps no group leaf', () => {
     const leaves = compatColumnSeeder.collectLeaves([
       {

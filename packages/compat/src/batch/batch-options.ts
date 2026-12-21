@@ -1,6 +1,7 @@
 import { createBatchEditConfig } from '@opengrid-ui/core';
 import type { BatchEditConfig } from '@opengrid-ui/core';
 import { findColumnDefById } from '../options/column-id';
+import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 import type {
   CompatColDef,
   CompatEditableParams,
@@ -21,6 +22,8 @@ export function buildBatchConfig(
 ): BatchEditConfig<CompatRow, unknown> {
   const defOf = (columnId: string): CompatColDef | undefined =>
     findColumnDefById(options.columnDefs, columnId);
+  const effectiveDefOf = (columnId: string): CompatColDef | undefined =>
+    findColumnDefById(resolveEffectiveColumnDefs(options), columnId);
   const config = createBatchEditConfig<CompatRow, CompatBatchMeta, CompatEditableParams>({
     controller,
     columnDefs: () => options.columnDefs,
@@ -42,7 +45,7 @@ export function buildBatchConfig(
   // field columns keep the generic field-read accessor.
   const baseValue = config.value;
   config.value = (row: CompatRow, columnId: string) => {
-    const def = defOf(columnId);
+    const def = effectiveDefOf(columnId);
     if (def && typeof def.valueGetter === 'function') {
       return def.valueGetter({ data: row, node: null, colDef: def, api, context: options.context }) as ReturnType<typeof baseValue>;
     }

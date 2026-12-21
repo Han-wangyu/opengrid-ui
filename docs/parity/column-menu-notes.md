@@ -1895,9 +1895,10 @@ Chooser details:
   in that definition forest, not only ids already visited. Thus
   `name, name, name_1` becomes `name, name_2, name_1`, and
   `name_1, name, name` becomes `name_1, name, name_2`. The generated suffix
-  also avoids ids already allocated earlier in traversal. An array custom
-  `columnLayout` is the exception: its nodes keep raw target ids because they
-  refer to existing columns rather than defining new ones.
+  also avoids ids already allocated earlier in traversal. Section 60 refines
+  priority between field-derived ids and explicitly declared `colId`s. An
+  array custom `columnLayout` is the exception: its nodes keep raw target ids
+  because they refer to existing columns rather than defining new ones.
 - Rendered columns, column state seeding, regular chooser leaves, find columns,
   full-row edit enumeration and batch definition lookup use this same identity
   rule. Full-row `editableParams.colDef` and batch value/editable resolution
@@ -1915,3 +1916,41 @@ Chooser details:
   in the round51 probes are the registered header filler cells,
   definition-order/state-retention cases and OpenGrid's `og-col-N` fallback
   id contract, not duplicate-id collisions.
+
+## 60. Round-52 explicit-id priority, empty ids and inherited edit values
+
+- The forest-wide reservation set contains each leaf's raw `colId ?? field`.
+  A separate set contains only explicit `colId` values. A field-derived or
+  fallback base id that occurs in that explicit set takes a free suffix even
+  before the explicit definition is visited; an explicit duplicate itself
+  only suffixes when its base is already used. Consequently
+  `field: name, colId: name` becomes `name_1, name`, and
+  `field: name, field: name_1, colId: name` becomes
+  `name_2, name_1, name`. The same allocator feeds rendered columns, chooser
+  state, find and both edit paths.
+- `defaultColDef.colId` never enters the effective leaf definition or identity
+  allocation. `defaultColDef.field` still supplies cell values and editing
+  behavior, but identity uses the leaf's own raw `colId`/`field` provenance.
+  Thus two fielded columns retain their own ids under a default `colId`, while
+  fieldless columns still display values inherited from a default `field`
+  without that default becoming their generated id.
+- Empty-string `colId` and `field` are valid public ids. The React table layer
+  maps public ids to non-empty internal TanStack ids for column definitions,
+  pinning, sizing and header paths, then maps layout and header lookup back to
+  the original public id. Public column state, DOM `data-og-col-id`, sorting,
+  editing and lookup therefore continue to use `''` rather than an encoded
+  value. Empty-string fields also participate in cell value and find reads.
+- Batch and full-row editing inherit `defaultColDef.field` for baseline
+  reads, write-back metadata and committed field updates. An inherited
+  `valueGetter` supplies the editor baseline, and its params receive the
+  effective merged leaf definition. `editableParams.colDef` continues to
+  reference the originating raw leaf definition.
+- A custom layout may deliberately repeat the same raw target id in multiple
+  groups. Visibility and group toggles still act on that raw id, while React
+  row keys include the flattened occurrence so collapsing one group cannot
+  retain or reuse another group's duplicate row.
+- `columns.test.ts`, `column-seeder.test.ts`, `batch-options.test.ts` and
+  `column-menu-round52.spec.ts` cover these rules on both ends. The only
+  remaining differences in the round52 id/edit replay are the registered
+  numeric-versus-`og-col-N` fallback ids, repeated-definition state retention,
+  header filler layout and intentional circular-definition validation.

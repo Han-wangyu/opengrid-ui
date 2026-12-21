@@ -3,6 +3,7 @@ import type { ColumnBox } from './geometry';
 
 interface HeaderPath<T> {
   header: Header<T, unknown>;
+  columnId: string;
   row: number;
   columnIndex: number;
   parent: HeaderPath<T> | undefined;
@@ -15,20 +16,22 @@ export interface HeaderIndex<T> {
 
 interface WindowHeader<T> {
   header: Header<T, unknown>;
+  columnId: string;
   columnIndex: number;
   first: ColumnBox;
   last: ColumnBox;
 }
 
-export function indexHeaders<T>(table: Table<T>): HeaderIndex<T> {
+export function indexHeaders<T>(table: Table<T>, toColumnId: (id: string) => string = id => id): HeaderIndex<T> {
   const paths = new Map<string, HeaderPath<T>>();
   let columnIndex = 0;
   function add(header: Header<T, unknown>, row: number, parent?: HeaderPath<T>) {
-    const path = { header, row, columnIndex, parent };
+    const columnId = toColumnId(header.column.id);
+    const path = { header, columnId, row, columnIndex, parent };
     if (header.subHeaders.length) {
       for (const child of header.subHeaders) add(child, row + 1, path);
     } else {
-      paths.set(header.column.id, path);
+      paths.set(columnId, path);
       columnIndex++;
     }
   }
@@ -48,7 +51,7 @@ export function windowHeaders<T>(index: HeaderIndex<T>, boxes: readonly ColumnBo
       const row = rows[path.row]!;
       const tail = row[row.length - 1];
       if (tail?.header === path.header) tail.last = box;
-      else row.push({ header: path.header, columnIndex: path.columnIndex, first: box, last: box });
+      else row.push({ header: path.header, columnId: path.columnId, columnIndex: path.columnIndex, first: box, last: box });
       path = path.parent;
     }
   }

@@ -1,7 +1,7 @@
 import type { OgChooserNode } from '@opengrid-ui/core';
 import type { OgColumnSeeder, OgLeafSeed } from '@opengrid-ui/core/column-menu';
 import { isRecord, resolveKeys } from '@opengrid-ui/core/column-menu';
-import { allocateColumnId, collectExplicitColumnIds, columnId, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectColumnIdSets, columnId, fallbackColumnId } from '../options/column-id';
 import { resolveHeaderName } from '../options/header-name';
 import type { CompatColDef } from '../types';
 
@@ -31,17 +31,22 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     prefix = '',
     usedIds = new Set<string>(),
     reservedIds?: ReadonlySet<string>,
+    explicitColIds?: ReadonlySet<string>,
   ): OgLeafSeed[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
-    const allReservedIds = reservedIds ?? collectExplicitColumnIds(list);
+    const sets = reservedIds === undefined || explicitColIds === undefined
+      ? collectColumnIdSets(list)
+      : undefined;
+    const allReservedIds = reservedIds ?? sets!.reservedIds;
+    const allExplicitColIds = explicitColIds ?? sets!.explicitColIds;
     const out: OgLeafSeed[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children) ? def.children : undefined;
       if (children) {
-        out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds));
+        out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds, allExplicitColIds));
         return;
       }
-      const id = allocateColumnId(def, index, prefix, usedIds, allReservedIds);
+      const id = allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
       const pin = pinOf((def.pinned !== undefined ? def.pinned : def.initialPinned) as CompatColDef['pinned']);
       const resetPin = pinOf(def.pinned ?? def.initialPinned);
       const sort = def.sort === null
@@ -101,13 +106,18 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     preserveEmptyGroups = false,
     usedIds = new Set<string>(),
     reservedIds?: ReadonlySet<string>,
+    explicitColIds?: ReadonlySet<string>,
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
-    const allReservedIds = reservedIds ?? collectExplicitColumnIds(list);
+    const sets = reservedIds === undefined || explicitColIds === undefined
+      ? collectColumnIdSets(list)
+      : undefined;
+    const allReservedIds = reservedIds ?? sets!.reservedIds;
+    const allExplicitColIds = explicitColIds ?? sets!.explicitColIds;
     const out: OgChooserNode[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children)
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds)
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds)
         : undefined;
       const isGroup = children !== undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
@@ -115,7 +125,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         ? fallbackColumnId(prefix, index)
         : preserveEmptyGroups
           ? columnId(def, index, prefix)
-          : allocateColumnId(def, index, prefix, usedIds, allReservedIds);
+          : allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
       const label = resolveHeaderName(def);
       const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
       const lockVisible = children === undefined && def.lockVisible === true

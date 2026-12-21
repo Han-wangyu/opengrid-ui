@@ -1,5 +1,21 @@
 import type { CompatColDef } from '../types';
 
+interface ColumnIdentity {
+  colId?: string | undefined;
+  field?: string | undefined;
+}
+
+const mergedIdentities = new WeakMap<object, ColumnIdentity>();
+
+export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
+  mergedIdentities.set(effective, { colId: raw.colId, field: raw.field });
+  return effective;
+}
+
+function identityOf(def: Pick<CompatColDef, 'colId' | 'field'>): ColumnIdentity {
+  return mergedIdentities.get(def) ?? def;
+}
+
 // Single source of truth for synthetic column identity: the rendered grid
 // (options/columns.ts) and the find model (find/find-model.ts) must never
 // disagree about a column's id.
@@ -8,13 +24,16 @@ export function fallbackColumnId(prefix: string, index: number): string {
 }
 
 export function columnId(def: Pick<CompatColDef, 'colId' | 'field'>, index: number, prefix = ''): string {
-  return def.colId ?? def.field ?? fallbackColumnId(prefix, index);
+  const identity = identityOf(def);
+  return identity.colId ?? identity.field ?? fallbackColumnId(prefix, index);
 }
 
-export function collectExplicitColumnIds(
-  defs: readonly CompatColDef[],
-  reserved: Set<string> = new Set(),
-): Set<string> {
+export function collectColumnIdSets(defs: readonly CompatColDef[]): {
+  reservedIds: Set<string>;
+  explicitColIds: Set<string>;
+} {
+  const reservedIds = new Set<string>();
+  const explicitColIds = new Set<string>();
   const visited = new WeakSet<object>();
   const visit = (def: CompatColDef): void => {
     if (typeof def !== 'object' || def === null || visited.has(def)) return;
@@ -23,11 +42,16 @@ export function collectExplicitColumnIds(
       def.children.forEach(visit);
       return;
     }
-    const id = def.colId ?? def.field;
-    if (id !== undefined) reserved.add(id);
+    const identity = identityOf(def);
+    if (identity.colId !== undefined) {
+      explicitColIds.add(identity.colId);
+      reservedIds.add(identity.colId);
+    } else if (identity.field !== undefined) {
+      reservedIds.add(identity.field);
+    }
   };
   defs.forEach(visit);
-  return reserved;
+  return { reservedIds, explicitColIds };
 }
 
 export function findColumnDefById(
@@ -36,7 +60,7 @@ export function findColumnDefById(
 ): CompatColDef | undefined {
   const list = defs ?? [];
   const used = new Set<string>();
-  const reserved = collectExplicitColumnIds(list);
+  const { reservedIds, explicitColIds } = collectColumnIdSets(list);
   const seen = new WeakSet<object>();
   const walk = (items: readonly CompatColDef[], prefix: string): CompatColDef | undefined => {
     for (const [index, def] of items.entries()) {
@@ -48,7 +72,7 @@ export function findColumnDefById(
           if (found) return found;
           continue;
         }
-        if (allocateColumnId(def, index, prefix, used, reserved) === columnId) return def;
+        if (allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds) === columnId) return def;
       } finally {
         seen.delete(def);
       }
@@ -63,11 +87,13 @@ export function allocateColumnId(
   index: number,
   prefix: string,
   used: Set<string>,
-  reserved: ReadonlySet<string> = used,
+  reserved: ReadonlySet<string>,
+  explicitColIds: ReadonlySet<string>,
 ): string {
   const base = columnId(def, index, prefix);
+  const explicit = identityOf(def).colId !== undefined;
   let id = base;
-  if (used.has(id)) {
+  if (used.has(id) || (!explicit && explicitColIds.has(id))) {
     let suffix = 1;
     do {
       id = `${base}_${suffix}`;
