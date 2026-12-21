@@ -204,6 +204,17 @@ describe('compatColumnSeeder.toChooserTree', () => {
       { id: 'c', label: 'C' },
     ]);
   });
+  it('preserves empty groups only for custom layout trees', () => {
+    const defs = [
+      { colId: 'empty', headerName: 'Empty', children: [] },
+    ] as unknown as CompatColDef[];
+    expect(compatColumnSeeder.toChooserTree(defs)).toEqual([
+      { id: 'empty', label: 'Empty' },
+    ]);
+    expect(compatColumnSeeder.toChooserLayoutTree!(defs)).toEqual([
+      { id: 'empty', label: 'Empty', children: [] },
+    ]);
+  });
 });
 
 describe('compatColumnSeeder.resolveKey', () => {

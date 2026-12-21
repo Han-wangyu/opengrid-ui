@@ -3,10 +3,11 @@ import type { CompatColDef, CompatGridOptions } from '../types';
 
 // v37 applies defaultColDef to every leaf column with per-definition
 // precedence: a defined own property on the ColDef (including false or null)
-// wins, while an explicit undefined falls through to the default. Group nodes
-// themselves; defaultColGroupDef is their separate carrier. The view is a
-// shallow copy per node so user objects stay untouched and callback identity
-// outside this resolution is unaffected.
+// wins, while an explicit undefined falls through to the default.
+// columnChooserParams additionally merges its defined entries per property.
+// Group nodes themselves use defaultColGroupDef; defaultColDef is not applied
+// to them. The view is a shallow copy per node so user objects stay untouched
+// and callback identity outside this resolution is unaffected.
 function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<object>): CompatColDef {
   if (stack.has(def)) return def;
   stack.add(def);
@@ -22,7 +23,15 @@ function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<obj
     const { children: _groupChildren, ...leafDefaults } = defaults;
     const definedOverrides = Object.fromEntries(
       Object.entries(def).filter(([, value]) => value !== undefined));
-    return { ...leafDefaults, ...definedOverrides };
+    const merged = { ...leafDefaults, ...definedOverrides };
+    if (isRecord(leafDefaults.columnChooserParams) && isRecord(def.columnChooserParams)) {
+      merged.columnChooserParams = {
+        ...leafDefaults.columnChooserParams,
+        ...Object.fromEntries(Object.entries(def.columnChooserParams)
+          .filter(([, value]) => value !== undefined)),
+      };
+    }
+    return merged;
   } finally {
     stack.delete(def);
   }

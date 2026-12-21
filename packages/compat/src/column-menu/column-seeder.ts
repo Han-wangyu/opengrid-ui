@@ -85,16 +85,24 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     return out;
   }
 
-  function toChooserTree(defs: unknown, prefix = ''): OgChooserNode[] {
+  function toChooserTree(
+    defs: unknown,
+    prefix = '',
+    preserveEmptyGroups = false,
+  ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     return list.map((def, index) => {
       const id = columnId(def, index, prefix);
       const label = resolveHeaderName(def);
-      const children = Array.isArray(def.children) && def.children.length > 0
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index))
+      const hasChildren = Array.isArray(def.children)
+        && (def.children.length > 0 || preserveEmptyGroups);
+      const children = hasChildren
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups)
         : undefined;
-      const lockVisible = !children && def.lockVisible === true ? { lockVisible: true as const } : {};
-      return children
+      const lockVisible = children === undefined && def.lockVisible === true
+        ? { lockVisible: true as const }
+        : {};
+      return children !== undefined
         ? { id, label, children }
         : { id, label, ...lockVisible };
     });
@@ -103,6 +111,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
   return {
     collectLeaves,
     toChooserTree,
+    toChooserLayoutTree(defs) { return toChooserTree(defs, '', true); },
     // colKey accepts a string id or a column-shaped object; anything else is
     // an unresolvable key rather than a thrown contract error.
     resolveKey(value: unknown): string | undefined {

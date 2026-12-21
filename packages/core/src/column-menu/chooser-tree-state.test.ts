@@ -46,7 +46,7 @@ const initialTree: OgChooserNode[] = [{
 describe('ChooserTreeState', () => {
   it('preserves surviving expansion and opens new groups unless contract mode collapses them', () => {
     const expanded = new Set(['metrics', 'removed']);
-    const state = new ChooserTreeState(initialTree, expanded, false);
+    const state = new ChooserTreeState(initialTree, expanded, false, false, true);
     const next: OgChooserNode[] = [{
       id: 'details', label: 'Details', children: [
         { id: 'city', label: 'City' },
@@ -54,18 +54,18 @@ describe('ChooserTreeState', () => {
       ],
     }];
 
-    expect(state.sync(next)).toBe(true);
+    expect(state.sync(next, true)).toBe(true);
     expect([...state.expanded]).toEqual(['details']);
-    expect(state.sync(next)).toBe(false);
+    expect(state.sync(next, true)).toBe(false);
 
-    const contract = new ChooserTreeState(initialTree, new Set(), true);
-    expect(contract.sync(next)).toBe(true);
+    const contract = new ChooserTreeState(initialTree, new Set(), true, false, true);
+    expect(contract.sync(next, true)).toBe(true);
     expect([...contract.expanded]).toEqual([]);
   });
 
   it('applies visibility actions through the current tree after definitions change', () => {
     const { store, emit, setTree } = setup(initialTree);
-    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false);
+    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, false, true);
     state.applyHidden(store, new Set(['id', 'score']));
     expect([...store.getHidden()]).toEqual(['id', 'score']);
 
@@ -77,7 +77,7 @@ describe('ChooserTreeState', () => {
       ],
     }];
     setTree(next, ['id', 'score', 'rank'].map(seed));
-    state.sync(next);
+    state.sync(next, true);
     emit.mockClear();
 
     state.applyHidden(store, new Set(['id', 'score', 'rank']));
@@ -109,5 +109,25 @@ describe('ChooserTreeState', () => {
     }];
     setTree(renamed);
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('freezes custom layout membership and lock metadata while refreshing existing labels', () => {
+    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
+    const next: OgChooserNode[] = [{
+      id: 'metrics', label: 'Metrics', children: [
+        { id: 'id', label: 'Id Updated', lockVisible: true },
+        { id: 'rank', label: 'Rank' },
+      ],
+    }];
+
+    expect(state.sync(next, false)).toBe(true);
+    expect(state.hasDefinitionGroups).toBe(false);
+    expect(state.tree).toEqual([{
+      id: 'metrics', label: 'Metrics', children: [
+        { id: 'id', label: 'Id Updated' },
+        { id: 'score', label: 'Score' },
+      ],
+    }]);
+    expect(state.sync(next, false)).toBe(false);
   });
 });

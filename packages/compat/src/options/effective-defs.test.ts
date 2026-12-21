@@ -58,6 +58,35 @@ describe('resolveEffectiveColumnDefs', () => {
     });
   });
 
+  it('merges defined chooser params while undefined entries inherit defaults', () => {
+    const layout = [{ headerName: 'Default', children: [{ colId: 'id' }] }];
+    const defs = [{
+      field: 'id',
+      columnChooserParams: { suppressColumnSelectAll: true, contractColumnSelection: true },
+    }, {
+      field: 'name',
+      columnChooserParams: { suppressColumnFilter: false, columnLayout: undefined },
+    }] satisfies CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(options(defs, {
+      columnChooserParams: { suppressColumnFilter: true, columnLayout: layout },
+    }))!;
+
+    expect(effective[0]!.columnChooserParams).toEqual({
+      suppressColumnFilter: true,
+      columnLayout: layout,
+      suppressColumnSelectAll: true,
+      contractColumnSelection: true,
+    });
+    expect(effective[1]!.columnChooserParams).toEqual({
+      suppressColumnFilter: false,
+      columnLayout: layout,
+    });
+    expect(defs[0]!.columnChooserParams).toEqual({
+      suppressColumnSelectAll: true,
+      contractColumnSelection: true,
+    });
+  });
+
   it('never mutates the user definitions or the defaults', () => {
     const defs = [{ field: 'id' }] as CompatColDef[];
     const defaults = { sortable: true } as CompatColDef;

@@ -1449,15 +1449,18 @@ Chooser details:
   whose entry explicitly writes `sort` (`null` included); another column's
   sort update, an index-only update and `sortIndex: NaN` leave it intact.
   Ordinary `columnDefs` synchronization also preserves surviving cursors
-  unless that definition explicitly writes `sort` or removes the column.
-  A `defaultColDef` commit clears all cursors even when it only changes width.
+  unless that definition explicitly writes `sort`/`sortIndex` or removes the
+  column. A `defaultColDef` commit clears all cursors even when it only changes
+  width.
 - `columnChooserParams.columnLayout` now supplies the chooser tree for both
   `showColumnChooser(params)` and the launching column's menu handoff; the API
   value overrides the ColDef value. Custom group labels and nesting/order are
-  retained, while leaves are resolved against the active grid definitions.
-  Unknown ids and groups left without known leaves are omitted, and live leaf
-  labels/`lockVisible` state replace placeholder layout metadata. Select-all
-  and group toggles therefore act only on leaves in the projected custom tree;
+  retained, while leaves are resolved against the active grid definitions at
+  open time. Unknown leaf ids are omitted; explicit empty groups and groups
+  whose children are all unknown remain as disabled empty groups. Initial leaf
+  labels/`lockVisible` state replace placeholder layout metadata, but later
+  definition updates follow the frozen-layout rule in §45. Select-all and
+  group toggles therefore act only on leaves in the projected custom tree;
   omitted columns keep their visibility. An explicit `[]` is an empty chooser,
   while an absent/non-array layout uses the full definition tree.
 - `sort-cycle-round36.test.ts`, `chooser-layout-round36.test.ts` and
@@ -1466,3 +1469,48 @@ Chooser details:
   replacement `Home` discrepancy was reproduced as a timing artifact and is
   discarded: after settled focus both sides follow `ColX -> End: ColD ->
   Home: ColA`.
+
+## 45. Round-37 chooser parameter merging, definition indexes and live layout
+
+- `defaultColDef.columnChooserParams` and a leaf's own
+  `colDef.columnChooserParams` merge one property level when both values are
+  plain records. Omitted or `undefined` leaf properties inherit the default;
+  explicit `false`, `null`, arrays and other defined values replace it.
+  `columnLayout` is not deep-merged. The menu handoff then merges the API
+  argument over the launching column's resolved params, while direct
+  `showColumnChooser()` without an argument still ignores
+  `defaultColDef.columnChooserParams`; grid-level `columnChooserParams` is not
+  a v37 source.
+- Ordinary `columnDefs` sync invalidates that column's repeated-slot cursor
+  when its own definition explicitly writes `sortIndex`, including numeric,
+  `null` and `NaN` values. `initialSortIndex` does not invalidate it, and
+  another column's `sortIndex` leaves the cursor intact. This is independent
+  of the existing explicit `sort` invalidation and column-removal rule.
+- Custom-layout projection preserves every explicit group node, including
+  `children: []` and a group whose only descendants are unknown ids. Such a
+  group renders with zero leaf descendants, an unchecked/disabled checkbox and
+  its own expansion row. Only unknown leaf nodes are dropped. Regular grid
+  definitions still treat `children: []` as a leaf; the empty-group interpretation
+  is specific to `columnLayout`.
+- Header expand/collapse-all visibility tracks whether the original grid
+  definition tree contains a group, not whether the projected custom layout
+  contains one. A flat original tree with custom groups keeps the widget
+  hidden; a grouped original tree keeps it visible even when the custom layout
+  is flat or `[]`, including after the original tree changes while the chooser
+  is open. When the projected tree has no group ids, clicking that visible
+  widget performs no expansion change and its label remains
+  `Collapse All Column Groups`.
+- Without a custom `columnLayout`, an open chooser follows full definition
+  updates: leaves are added/removed/renamed and `lockVisible` changes apply.
+  An array custom layout instead captures its initial group/leaf membership
+  and lock/disabled metadata for the lifetime of that chooser. Existing leaves
+  still refresh their display labels, but later `lockVisible` changes, newly
+  active ids and removals do not alter the captured row set or enabled state.
+  A newly written `columnChooserParams.columnLayout` does not replace the
+  captured layout, and existing expansion state survives the update.
+- `sort-cycle-round37.test.ts`, `effective-defs.test.ts`,
+  `chooser-tree-state.test.ts`, `chooser-layout-round36.test.ts`,
+  `column-seeder.test.ts` and `column-menu-round37.spec.ts` cover these rules.
+  The browser spec exercises both official v37 and OpenGrid for `sortIndex`
+  (`2` and `null`), partial chooser-param inheritance, empty/unknown-only
+  groups, original-tree expand visibility and live custom-layout freezing.

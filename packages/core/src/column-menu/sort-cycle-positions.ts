@@ -13,7 +13,7 @@ export function reconcileDefinitionCyclePositions(
   const active = new Map(seeds.map(seed => [seed.id, seed]));
   for (const id of [...positions.keys()]) {
     const seed = active.get(id);
-    if (!seed || seed.definitionSort !== undefined) positions.delete(id);
+    if (!seed || seed.definitionSort !== undefined || seed.definitionSortIndex !== undefined) positions.delete(id);
   }
 }
 

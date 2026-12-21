@@ -33,7 +33,7 @@ export function collectLeafIds(nodes: readonly OgChooserNode[]): string[] {
   const ids: string[] = [];
   const walk = (list: readonly OgChooserNode[]): void => {
     for (const node of list) {
-      if (node.children?.length) walk(node.children);
+      if (node.children !== undefined) walk(node.children);
       else ids.push(node.id);
     }
   };
@@ -45,7 +45,7 @@ function actionableLeafIds(nodes: readonly OgChooserNode[]): string[] {
   const ids: string[] = [];
   const walk = (list: readonly OgChooserNode[]): void => {
     for (const node of list) {
-      if (node.children?.length) walk(node.children);
+      if (node.children !== undefined) walk(node.children);
       else if (node.lockVisible !== true) ids.push(node.id);
     }
   };
@@ -77,7 +77,7 @@ function matchingLeafIds(nodes: readonly OgChooserNode[], search: string): strin
   for (const node of nodes) {
     if (node.label.toLowerCase().includes(query)) {
       ids.push(...actionableLeafIds([node]));
-    } else if (node.children?.length) {
+    } else if (node.children !== undefined) {
       ids.push(...matchingLeafIds(node.children, query));
     }
   }
@@ -105,7 +105,7 @@ interface FilterResult {
 // changes the expansion state itself.
 function filterNode(node: OgChooserNode, query: string): FilterResult {
   const selfMatch = node.label.toLowerCase().includes(query);
-  if (!node.children?.length) return { keep: selfMatch, selfMatch };
+  if (node.children === undefined) return { keep: selfMatch, selfMatch };
   let childMatch = false;
   for (const child of node.children) {
     if (filterNode(child, query).keep) childMatch = true;
@@ -125,7 +125,7 @@ export function buildOgChooserRows(
   // stay collapsed even when an ancestor group is open.
   const walk = (nodes: readonly OgChooserNode[], level: number, ancestorBypass: boolean): void => {
     for (const node of nodes) {
-      const group = !!node.children?.length;
+      const group = node.children !== undefined;
       const result = query
         ? filterNode(node, query)
         : { keep: true, selfMatch: false };
@@ -186,7 +186,7 @@ export function toggleGroupVisibility(
     return undefined;
   };
   const found = find(tree, false);
-  if (!found?.node.children?.length) return new Set(hidden);
+  if (!found || found.node.children === undefined) return new Set(hidden);
   const { node: group, wholeSubtree } = found;
   const leaves = wholeSubtree ? actionableLeafIds([group]) : matchingLeafIds([group], search);
   // Native tri-state checkbox semantics: a checked group (all leaves visible)
@@ -225,7 +225,7 @@ export function toggleExpansion(expanded: ReadonlySet<string>, id: string): Set<
 export function allGroupIds(tree: readonly OgChooserNode[]): string[] {
   const ids: string[] = [];
   for (const node of tree) {
-    if (node.children?.length) {
+    if (node.children !== undefined) {
       ids.push(node.id);
       ids.push(...allGroupIds(node.children));
     }

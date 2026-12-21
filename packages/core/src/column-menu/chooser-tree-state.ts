@@ -3,17 +3,24 @@ import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgColumnSeeder } from './column-seed';
 
-export function resolveChooserTree(
+interface OgChooserModel {
+  tree: readonly OgChooserNode[];
+  hasDefinitionGroups: boolean;
+}
+
+export function resolveChooserModel(
   defs: unknown,
   layout: unknown,
   seeder: OgColumnSeeder,
-): readonly OgChooserNode[] {
+): OgChooserModel {
   const fullTree = seeder.toChooserTree(defs);
-  if (!Array.isArray(layout)) return fullTree;
+  const hasDefinitionGroups = allGroupIds(fullTree).length > 0;
+  if (!Array.isArray(layout)) return { tree: fullTree, hasDefinitionGroups };
+  const layoutTree = seeder.toChooserLayoutTree?.(layout) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();
   const collect = (nodes: readonly OgChooserNode[]): void => {
     for (const node of nodes) {
-      if (node.children?.length) collect(node.children);
+      if (node.children !== undefined) collect(node.children);
       else activeLeaves.set(node.id, node);
     }
   };
@@ -21,17 +28,49 @@ export function resolveChooserTree(
   const project = (nodes: readonly OgChooserNode[]): OgChooserNode[] => {
     const out: OgChooserNode[] = [];
     for (const node of nodes) {
-      if (!node.children?.length) {
+      if (node.children === undefined) {
         const leaf = activeLeaves.get(node.id);
         if (leaf) out.push(leaf);
         continue;
       }
-      const children = project(node.children);
-      if (children.length) out.push({ ...node, children });
+      out.push({ ...node, children: project(node.children) });
     }
     return out;
   };
-  return project(seeder.toChooserTree(layout));
+  return { tree: project(layoutTree), hasDefinitionGroups };
+}
+
+function refreshFrozenLeafLabels(
+  frozen: readonly OgChooserNode[],
+  current: readonly OgChooserNode[],
+): OgChooserNode[] {
+  const labels = new Map<string, string>();
+  const collect = (nodes: readonly OgChooserNode[]): void => {
+    for (const node of nodes) {
+      if (node.children === undefined) labels.set(node.id, node.label);
+      else collect(node.children);
+    }
+  };
+  collect(current);
+  const refresh = (nodes: readonly OgChooserNode[]): OgChooserNode[] => nodes.map(node => {
+    if (node.children === undefined) {
+      const label = labels.get(node.id);
+      return label === undefined ? node : { ...node, label };
+    }
+    return { ...node, children: refresh(node.children) };
+  });
+  return refresh(frozen);
+}
+
+export function createChooserTreeState(
+  model: OgChooserModel,
+  contractGroups: boolean,
+  freezeLayoutLeaves: boolean,
+): ChooserTreeState {
+  const expanded = contractGroups ? new Set<string>() : new Set(allGroupIds(model.tree));
+  return new ChooserTreeState(
+    model.tree, expanded, contractGroups, freezeLayoutLeaves, model.hasDefinitionGroups,
+  );
 }
 
 export class ChooserTreeState {
@@ -41,15 +80,21 @@ export class ChooserTreeState {
     public tree: readonly OgChooserNode[],
     public expanded: Set<string>,
     private readonly contractGroups: boolean,
+    private readonly freezeLayoutLeaves: boolean,
+    public hasDefinitionGroups: boolean,
   ) {
     this.key = JSON.stringify(tree);
   }
 
-  sync(next: readonly OgChooserNode[]): boolean {
-    const key = JSON.stringify(next);
+  sync(next: readonly OgChooserNode[], hasDefinitionGroups: boolean): boolean {
+    this.hasDefinitionGroups = hasDefinitionGroups;
+    const resolved = this.freezeLayoutLeaves
+      ? refreshFrozenLeafLabels(this.tree, next)
+      : next;
+    const key = JSON.stringify(resolved);
     if (key === this.key) return false;
     const previousGroups = new Set(allGroupIds(this.tree));
-    const groups = allGroupIds(next);
+    const groups = allGroupIds(resolved);
     const groupIds = new Set(groups);
     this.expanded = new Set([...this.expanded].filter(id => groupIds.has(id)));
     if (!this.contractGroups) {
@@ -57,7 +102,7 @@ export class ChooserTreeState {
         if (!previousGroups.has(id)) this.expanded.add(id);
       }
     }
-    this.tree = next;
+    this.tree = resolved;
     this.key = key;
     return true;
   }

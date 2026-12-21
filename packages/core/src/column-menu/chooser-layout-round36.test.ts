@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveChooserTree } from './chooser-tree-state';
+import { resolveChooserModel } from './chooser-tree-state';
 import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgColumnSeeder } from './column-seed';
 
@@ -28,25 +28,31 @@ describe('round36 custom chooser columnLayout', () => {
         { id: 'missing', label: 'Missing' },
       ],
     }, {
-      id: 'empty', label: 'Empty', children: [{ id: 'missing', label: 'Missing' }],
+      id: 'empty', label: 'Empty', children: [],
+    }, {
+      id: 'unknownOnly', label: 'UnknownOnly', children: [{ id: 'missing', label: 'Missing' }],
     }];
 
-    expect(resolveChooserTree('full', layout, seederFor(layout))).toEqual([{
+    const model = resolveChooserModel('full', layout, seederFor(layout));
+    expect(model.hasDefinitionGroups).toBe(true);
+    expect(model.tree).toEqual([{
       id: 'custom', label: 'CustomGrp', children: [
         { id: 'b', label: 'ColB', lockVisible: true },
         { id: 'a', label: 'ColA' },
       ],
+    }, { id: 'empty', label: 'Empty', children: [] }, {
+      id: 'unknownOnly', label: 'UnknownOnly', children: [],
     }]);
   });
 
   it('keeps the full tree when no array layout is supplied', () => {
     const seeder = seederFor([]);
-    expect(resolveChooserTree('full', undefined, seeder)).toBe(fullTree);
-    expect(resolveChooserTree('full', null, seeder)).toBe(fullTree);
+    expect(resolveChooserModel('full', undefined, seeder).tree).toBe(fullTree);
+    expect(resolveChooserModel('full', null, seeder).tree).toBe(fullTree);
   });
 
   it('honors an explicitly empty layout array', () => {
     const seeder = seederFor([]);
-    expect(resolveChooserTree('full', [], seeder)).toEqual([]);
+    expect(resolveChooserModel('full', [], seeder).tree).toEqual([]);
   });
 });

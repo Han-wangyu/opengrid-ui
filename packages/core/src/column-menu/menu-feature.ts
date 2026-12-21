@@ -1,5 +1,4 @@
 import {
-  allGroupIds,
   toggleAllVisibility,
   toggleGroupVisibility,
 } from '../engine/column-chooser';
@@ -25,7 +24,7 @@ import {
   toNativeMouseEvent,
 } from './popup-open-utils';
 import type { OgColumnStateStore } from './column-state-store';
-import { ChooserTreeState, resolveChooserTree } from './chooser-tree-state';
+import { createChooserTreeState, resolveChooserModel } from './chooser-tree-state';
 
 export type PopupKind = 'menu' | 'chooser';
 
@@ -190,20 +189,19 @@ export class OgColumnMenuFeature {
       : undefined;
     const launcherSeed = launcherId ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
-    const tree = resolveChooserTree(readDefs(), chooserParams.columnLayout, seeder);
-    const expanded = chooserParams.contractColumnSelection === true
-      ? new Set<string>()
-      : new Set(allGroupIds(tree));
-    const chooser = new ChooserTreeState(tree, expanded, chooserParams.contractColumnSelection === true);
+    const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
+    const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
+      Array.isArray(chooserParams.columnLayout));
     const column = launcherId ? store.getRef(launcherId) : null;
     let chooserMounted = false;
     let handoffPending = hadMenuOpen;
     const request: OgChooserRequest = {
       kind: 'chooser',
       ...(restoreTarget ? { restoreTarget } : {}),
-      tree,
+      tree: chooser.tree,
       hidden: new Set(store.getHidden()),
-      expanded,
+      expanded: chooser.expanded,
+      hasDefinitionGroups: model.hasDefinitionGroups,
       params: chooserParams,
       onToggleLeaf: (id, visible) => {
         store.setColumnsVisible([id], visible, 'chooser');
@@ -248,9 +246,11 @@ export class OgColumnMenuFeature {
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
-      const treeChanged = chooser.sync(resolveChooserTree(readDefs(), chooserParams.columnLayout, seeder));
+      const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
+      const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups);
       this.popup.updateChooser({
         hidden: new Set(store.getHidden()),
+        hasDefinitionGroups: chooser.hasDefinitionGroups,
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),
       });
     });

@@ -86,7 +86,7 @@ export function OgColumnChooser({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   useFixedViewportPosition(layerRef, 0, 0, true, positionVersion);
-  const { tree, hidden, params } = request;
+  const { tree, hidden, params, hasDefinitionGroups } = request;
   const positionContainer = positionParent ?? parent;
   const placement = useMemo(
     () => chooseDialogPlacement(positionContainer),
@@ -131,9 +131,8 @@ export function OgColumnChooser({
   const rowFocus = useChooserRowFocus(rows);
   const global = triState(tree, hidden, search);
   const groupIds = useMemo(() => allGroupIds(tree), [tree]);
-  const hasGroups = groupIds.length > 0;
   const allExpanded = groupIds.every(id => expanded.has(id));
-  const expandHidden = params.suppressColumnExpandAll === true || !hasGroups;
+  const expandHidden = params.suppressColumnExpandAll === true || !hasDefinitionGroups;
   // Suppressed widgets stay mounted but hidden; with all three suppressed the
   // whole header row disappears, matching the reference dialog.
   const headerHidden = params.suppressColumnExpandAll === true
