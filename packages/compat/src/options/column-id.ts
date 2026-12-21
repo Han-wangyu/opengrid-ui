@@ -56,6 +56,15 @@ function eligible(record: FieldColumnRecord, field: string): boolean {
   return record.field === field && (record.colId === undefined || record.colId === field);
 }
 
+function availablePrevious(
+  record: FieldColumnRecord,
+  field: string,
+  explicitColIds: ReadonlySet<string>,
+  reservedIds: ReadonlySet<string>,
+): boolean {
+  return !explicitColIds.has(record.id) && (record.id === field || !reservedIds.has(record.id));
+}
+
 type MatchTier = 'source' | 'exact' | 'header';
 
 function matchAtTier(
@@ -65,11 +74,12 @@ function matchAtTier(
   source: object,
   definition: Readonly<Record<string, unknown>>,
   tier: MatchTier,
+  isAvailable: (record: FieldColumnRecord) => boolean = () => true,
 ): number {
   const headerName = definition.headerName;
   const hasHeader = typeof headerName === 'string' && headerName !== '';
   for (const [index, record] of previous.entries()) {
-    if (claimed.has(index) || !eligible(record, field)) continue;
+    if (claimed.has(index) || !eligible(record, field) || !isAvailable(record)) continue;
     if (tier === 'source' && record.source === source) return index;
     if (tier === 'exact' && sameDefinition(record.definition, definition)) return index;
     if (tier === 'header' && hasHeader && record.definition.headerName === headerName) return index;
@@ -108,6 +118,8 @@ function planFieldMatches(
   const matches: number[] = [];
   const incoming: IncomingField[] = [];
   const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
+  const isAvailable = (record: FieldColumnRecord): boolean =>
+    availablePrevious(record, record.field, explicitColIds, reservedIds);
   const seen = new WeakSet<object>();
   const visit = (items: readonly CompatColDef[]): void => {
     for (const def of items) {
@@ -123,7 +135,7 @@ function planFieldMatches(
         matches.push(-1);
         if (identity.field === undefined || identity.colId !== undefined) continue;
         const source = identity.source ?? def;
-        const definition = snapshotDefinition(def);
+        const definition = snapshotDefinition(source as CompatColDef);
         incoming.push({ position, field: identity.field, source, definition });
       } finally {
         seen.delete(def);
@@ -139,7 +151,7 @@ function planFieldMatches(
     for (const entry of incoming) {
       if (matches[entry.position]! >= 0) continue;
       const match = matchAtTier(
-        previous, claimed, entry.field, entry.source, entry.definition, tier);
+        previous, claimed, entry.field, entry.source, entry.definition, tier, isAvailable);
       if (match >= 0) assign(entry, match);
     }
   }
@@ -147,8 +159,7 @@ function planFieldMatches(
   for (const field of fields) {
     const entries = incoming.filter(entry => entry.field === field && matches[entry.position]! < 0);
     const candidates = previous.flatMap((record, index) =>
-      !claimed.has(index) && eligible(record, field) && !explicitColIds.has(record.id)
-        && (record.id === field || !reservedIds.has(record.id)) ? [index] : []);
+      !claimed.has(index) && eligible(record, field) && isAvailable(record) ? [index] : []);
     if (entries.length !== candidates.length) continue;
     entries.forEach((entry, index) => assign(entry, candidates[index]!));
   }
@@ -295,7 +306,7 @@ export function allocateColumnId(
   const explicit = identity.colId !== undefined;
   const field = identity.field;
   const source = identity.source ?? def;
-  const definition = snapshotDefinition(def);
+  const definition = snapshotDefinition(source as CompatColDef);
   let id = base;
   let reused: string | undefined;
   let matchedPrevious = -1;

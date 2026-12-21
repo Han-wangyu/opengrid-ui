@@ -13,6 +13,7 @@ interface PreviousGroup {
 
 export interface ColumnGroupLeafPadding {
   leaves: readonly string[];
+  reusedLeaves?: readonly string[] | undefined;
   depth: number;
   count: number;
   dfsOrder: number;
@@ -27,6 +28,7 @@ interface PreviousPadding {
 
 export interface ColumnGroupIdRegistry {
   reset(): void;
+  hasPreviousLeaf(id: string): boolean;
   resolve(
     groups: readonly ColumnGroupCandidate[],
     used: Set<string>,
@@ -64,13 +66,19 @@ function headerCounts(groups: readonly ColumnGroupCandidate[]): Map<string, numb
 export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
   let previous: PreviousGroup[] = [];
   let previousPadding: PreviousPadding[] = [];
+  let previousLeafIds = new Set<string>();
   return {
     reset() {
       previous = [];
       previousPadding = [];
+      previousLeafIds = new Set();
+    },
+    hasPreviousLeaf(id) {
+      return previousLeafIds.has(id);
     },
     resolve(groups, used, reserved, leafPadding = [], trackHistory = true) {
       const ids = new Array<string | undefined>(groups.length);
+      const matchedGroups = new Set<number>();
       const claimedPrevious = new Set<number>();
       const preserved = new Map<number, PreviousPadding>();
       const claimedPadding = new Set<number>();
@@ -83,6 +91,9 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           if (preserved.has(index) || (next.count > 0) !== positive) return;
           const nextMaxDepth = next.depth + next.count;
           const nextLeaves = new Set(next.leaves);
+          const reusedLeaves = next.reusedLeaves === undefined
+            ? undefined : new Set(next.reusedLeaves);
+          const continues = (id: string): boolean => reusedLeaves?.has(id) ?? true;
           let bestIndex = -1;
           let bestOverlap = 0;
           let bestHasNewLeaves = false;
@@ -98,8 +109,8 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
             if (old.ids.some(id => used.has(id))) return;
             const oldLeaves = new Set(old.leaves);
             const overlap = old.leaves.reduce(
-              (total, id) => total + (nextLeaves.has(id) ? 1 : 0), 0);
-            const hasNewLeaves = next.leaves.some(id => !oldLeaves.has(id));
+              (total, id) => total + (nextLeaves.has(id) && continues(id) ? 1 : 0), 0);
+            const hasNewLeaves = next.leaves.some(id => !oldLeaves.has(id) || !continues(id));
             if (pureSubsetOnly && hasNewLeaves) return;
             if (overlap > bestOverlap
               || (overlap === bestOverlap && bestIndex >= 0 && !hasNewLeaves && bestHasNewLeaves)) {
@@ -120,14 +131,15 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       preserveMatches(true, true);
       preserveMatches(true, false);
       preserveMatches(false, true);
-      const claim = (index: number, previousIndex: number): boolean => {
+      const claim = (index: number, previousIndex: number): void => {
         const old = previous[previousIndex];
         const id = old?.id;
-        if (id === undefined || !available(id, used, reserved)) return false;
+        if (id === undefined) return;
+        matchedGroups.add(index);
+        claimedPrevious.add(previousIndex);
+        if (!available(id, used, reserved)) return;
         ids[index] = id;
         used.add(id);
-        claimedPrevious.add(previousIndex);
-        return true;
       };
 
       const oldHeaders = headerCounts(previous.map(old => old.candidate));
@@ -146,7 +158,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       const exact = new Map<string, number>();
       previous.forEach((old, index) => exact.set(old.candidate.key, index));
       groups.forEach((group, index) => {
-        if (ids[index] !== undefined) return;
+        if (matchedGroups.has(index)) return;
         const previousIndex = exact.get(group.key);
         if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
           claim(index, previousIndex);
@@ -154,7 +166,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       });
 
       for (let index = groups.length - 1; index >= 0; index -= 1) {
-        if (ids[index] !== undefined) continue;
+        if (matchedGroups.has(index)) continue;
         const group = groups[index];
         if (!group) continue;
         let bestPrevious = -1;
@@ -163,7 +175,6 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         let bestFirst = Number.MAX_SAFE_INTEGER;
         previous.forEach((old, previousIndex) => {
           if (claimedPrevious.has(previousIndex)) return;
-          if (!available(old.id, used, reserved)) return;
           const oldLeaves = new Set(old.candidate.leaves);
           let overlap = 0;
           let first = Number.MAX_SAFE_INTEGER;
@@ -186,7 +197,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (bestPrevious >= 0) claim(index, bestPrevious);
       }
 
-      const unmatchedGroups = groups.flatMap((group, index) => ids[index] === undefined ? [index] : []);
+      const unmatchedGroups = groups.flatMap((group, index) => !matchedGroups.has(index) ? [index] : []);
       const unmatchedPrevious = previous.flatMap((old, index) =>
         !claimedPrevious.has(index) ? [index] : []);
       if (unmatchedGroups.length > 0 && unmatchedGroups.length === unmatchedPrevious.length) {
@@ -242,6 +253,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       if (trackHistory) {
         previous = nextPrevious;
         previousPadding = nextPadding;
+        previousLeafIds = new Set(leafPadding.flatMap(entry => entry.leaves));
       }
       return resolved;
     },

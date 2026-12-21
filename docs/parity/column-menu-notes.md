@@ -2664,3 +2664,41 @@ Chooser details:
 - Persistent coverage adds five registry tests and two dual-end browser tests
   for reversed cross-depth pairs, two-level moves, overlap-count priority,
   deeper-candidate preference, three-level shrink and outer-overlap priority.
+
+## 80. Round-72 blocked matches, raw field snapshots and leaf reuse
+
+- Group matching consumes a paired previous group even when its old id is
+  blocked by an incoming explicit group or leaf. This applies to unique-header,
+  exact-key and leaf-overlap tiers. A blocked incoming group does not enter a
+  lower matching tier and does not leave the previous pair available for the
+  equal-cardinality fallback; it instead remains pending and receives the
+  lowest free id in normal DFS allocation order. Therefore the candidate scan
+  in §79 does not prefilter by id availability. Availability controls whether
+  the matched old id can be reused, not whether the pair is consumed.
+- Field history applies the same blocked-id eligibility rule before the source,
+  exact and header tiers, not only during equal-cardinality fallback. An old
+  record whose id is claimed by an incoming explicit leaf/group, or by a
+  literal field reservation other than its own unsuffixed field id, cannot be
+  consumed by any match tier. This preserves duplicate-header matching and
+  per-field cardinality when another incoming node blocks one old suffix.
+- Field exact/header identity snapshots use the raw leaf `colDef` behind
+  `preserveColumnIdentity`, not the effective object merged with
+  `defaultColDef`. An inherited `defaultColDef.headerName` does not create a
+  header match, and changing an atomic default such as `resizable` does not
+  erase a raw exact match. Own leaf headers and `defaultColGroupDef` behavior
+  are unchanged.
+- Padding overlap distinguishes actual leaf reuse from an id-string collision.
+  A field-only incoming leaf participates in old-padding overlap only when it
+  matched previous field history and reused that previous id. Explicit or
+  positional identities count as continued when the same leaf id existed in
+  the preceding committed forest. Thus a one-old/two-new field replacement can
+  allocate a fresh first leaf with the old unsuffixed string without retaining
+  the old root padding chain. A fresh colliding id also counts as a new leaf
+  when deciding whether the old chain may be retained for the next commit.
+  Read-only projections still use the last committed leaf set and do not
+  update padding history.
+- Round72 persistent coverage adds four registry/padding tests, five field
+  session tests and three dual-end browser tests. All substantive round72
+  probes match after the fixes; probe8's remaining `stateAfterHide` difference
+  is the already-carried column-state display order, not a visibility or id
+  mismatch.

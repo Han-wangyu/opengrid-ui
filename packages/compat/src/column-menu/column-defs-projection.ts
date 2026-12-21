@@ -26,6 +26,7 @@ interface ProjectedNode {
   dfsOrder: number;
   leaves: string[];
   group: boolean;
+  reused?: boolean | undefined;
   children: ProjectedNode[];
   groupId?: string;
 }
@@ -74,7 +75,12 @@ export function projectColumnDefs(
         });
         return;
       }
+      const leafPosition = fieldIds?.leafIndex ?? 0;
       const id = allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds, fieldIds);
+      const matchedPrevious = fieldIds?.matches?.[leafPosition] ?? -1;
+      const reused = !fieldIds
+        || (matchedPrevious >= 0 && fieldIds.previous[matchedPrevious]?.id === id)
+        || ((def.field === undefined || def.colId !== undefined) && groupIds.hasPreviousLeaf(id));
       const state = states.get(id);
       const hidden = state ? state.hidden === true : def.hide === true;
       const pinned = state ? state.pin ?? null
@@ -99,6 +105,7 @@ export function projectColumnDefs(
         dfsOrder,
         leaves: [id],
         group: false,
+        reused,
         children: [],
       });
     });
@@ -129,7 +136,9 @@ export function projectColumnDefs(
     }
   };
   assignExplicitIds(roots);
-  const leafDepths: { leaves: string[]; depth: number; dfsOrder: number }[] = [];
+  const leafDepths: {
+    leaves: string[]; reusedLeaves: string[]; depth: number; dfsOrder: number;
+  }[] = [];
   let maxDefinitionDepth = 0;
   const collectLeafDepths = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
@@ -138,16 +147,22 @@ export function projectColumnDefs(
           maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
         } else if (node.children.every(child => !child.group)) {
           const leaves = node.children.flatMap(child => child.leaves);
+          const reusedLeaves = node.children.flatMap(child => child.reused ? child.leaves : []);
           const first = node.children[0];
           if (first && leaves[0] !== undefined) {
-            leafDepths.push({ leaves, depth: node.depth + 1, dfsOrder: first.dfsOrder });
+            leafDepths.push({ leaves, reusedLeaves, depth: node.depth + 1, dfsOrder: first.dfsOrder });
           }
           maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
           continue;
         }
         collectLeafDepths(node.children);
       } else if (node.leaves[0] !== undefined) {
-        leafDepths.push({ leaves: [node.leaves[0]], depth: node.depth, dfsOrder: node.dfsOrder });
+        leafDepths.push({
+          leaves: [node.leaves[0]],
+          reusedLeaves: node.reused ? [node.leaves[0]] : [],
+          depth: node.depth,
+          dfsOrder: node.dfsOrder,
+        });
         maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth);
       }
     }
@@ -159,6 +174,7 @@ export function projectColumnDefs(
     reservedIds,
     leafDepths.map(leaf => ({
       leaves: leaf.leaves,
+      reusedLeaves: leaf.reusedLeaves,
       depth: leaf.depth,
       count: Math.max(0, maxDefinitionDepth - leaf.depth),
       dfsOrder: leaf.dfsOrder,
