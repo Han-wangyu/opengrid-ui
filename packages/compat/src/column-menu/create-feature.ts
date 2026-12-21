@@ -2,7 +2,6 @@ import {
   OgColumnMenuFeature,
   OgColumnStateStore,
 } from '@opengrid-ui/core/column-menu';
-import type { OgEventSink } from '@opengrid-ui/core/column-menu';
 import type {
   CompatGridApi,
   CompatGridOptions,
@@ -109,23 +108,13 @@ export function createCompatColumnMenu(
     emit: params.emit,
     emitOption: params.emitOption,
   });
-  const pendingVisible: Array<Record<string, unknown>> = [];
-  let postProcessDepth = 0;
-  let flushQueued = false;
-  const gatedSink: OgEventSink = {
-    emit(kind, payload) {
-      if (kind === 'visible' && (postProcessDepth > 0 || flushQueued)) {
-        pendingVisible.push(payload);
-      } else sink.emit(kind, payload);
-    },
-  };
   const postProcess = createPostProcess(liveOptions, api);
   let feature: OgColumnMenuFeature | null = null;
   const store = new OgColumnStateStore({
     readDefs: () => resolveEffectiveColumnDefs(liveOptions()),
     gridSortingOrder: () => liveOptions().sortingOrder,
     seeder: compatColumnSeeder,
-    sink: gatedSink,
+    sink,
     measure: (ids, skipHeader) => feature?.measure(ids, skipHeader),
   });
   feature = new OgColumnMenuFeature({
@@ -134,22 +123,8 @@ export function createCompatColumnMenu(
     readDefs: () => resolveEffectiveColumnDefs(liveOptions()),
     readOptions: () => readPopupOptions(liveOptions()),
     menuDialect: createMenuDialect(liveOptions, api),
-    sink: gatedSink,
-    postProcess: input => {
-      postProcessDepth += 1;
-      try {
-        postProcess(input);
-      } finally {
-        postProcessDepth -= 1;
-        if (postProcessDepth === 0 && pendingVisible.length > 0 && !flushQueued) {
-          flushQueued = true;
-          queueMicrotask(() => {
-            flushQueued = false;
-            for (const payload of pendingVisible.splice(0)) sink.emit('visible', payload);
-          });
-        }
-      }
-    },
+    sink,
+    postProcess,
   });
   const active = feature;
   return {

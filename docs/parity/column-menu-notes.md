@@ -465,13 +465,14 @@ Chooser details:
   `columns` (the latter contains only changed columns, and `column` is null
   for a multi-column batch). Chooser leaf, group and select-all gestures
   likewise emit exactly one `columnVisible` event per direction change.
-- Normal open ordering is `postProcessPopup` followed by visible:true.
+- Menu open ordering is `postProcessPopup` followed by visible:true. Chooser
+  mounting uses the corrected ordering in §53.
   A right-click normally emits visible:true for the opened/replacement menu
   and then `columnHeaderContextMenu`; when a menu is replaced, the old
   visible:false sits between the two visible:true events. Right-button
   pointerup does not independently reopen the menu after `contextmenu`.
-  Menu-to-chooser handoff emits menu post/true, chooser post/true, then
-  menu visible:false. The reference's unusual synchronous
+  Menu-to-chooser handoff emits menu post/true; chooser true and menu
+  visible:false are queued before chooser post-processing, in that order. The reference's unusual synchronous
   `postProcessPopup` re-entry calls can create multiple surfaces or close
   the just-opened popup; OpenGrid's current request-identity guards do not
   reproduce every such pathological re-entrant sequence. Ordinary API,
@@ -1696,23 +1697,56 @@ Chooser details:
   leaf toggles clear the temporary group direction on the next render, search
   does not retain a group-lock snapshot, and later lock/visibility changes are
   reflected immediately.
-- Tree-path ids remain the unique row identity. Expansion reconciliation uses
-  an explicit `groupId` only when it occurs exactly once in both old and new
-  trees, then descendant leaf-id sets, then group label, and finally the path
-  id. Duplicate explicit ids retain positional/path behavior. Unmatched new
-  groups start expanded unless `contractColumnSelection` is true; matched
-  groups inherit their previous expansion state across reorder, insertion and
-  removal.
+- Tree-path ids remain the unique row identity. Round 44 introduced explicit
+  `groupId` matching for ids unique in both trees, descendant leaf-set and
+  label matching, and positional fallback; §53 refines the depth and
+  replacement boundaries of that reconciliation. Unmatched new groups start
+  expanded unless `contractColumnSelection` is true; matched groups inherit
+  their previous expansion state across reorder, insertion and removal.
 - Focusing a checkbox transfers focus to its `role="treeitem"` row, so the
   active accessible label is the column/group label rather than the checkbox
   hint. The checkbox itself keeps the visibility hint.
-- The first chooser mount always publishes `columnMenuVisibleChanged` after
-  `postProcessPopup`; a request clone caused by a synchronous store update no
-  longer suppresses it. Column visibility events emitted from inside popup
-  post-processing are flushed in a microtask after the mount announcement,
-  matching v37's cross-channel order. Other visibility events remain
-  synchronous.
+- The first chooser mount always publishes a mount announcement; a request
+  clone caused by a synchronous store update no longer suppresses it. The
+  initial round-44 post-process/microtask ordering was corrected in round 45
+  as described in §53.
 - `chooser-expansion.ts`, `chooser-group-round44.test.ts` and
   `column-seeder.test.ts` cover identity matching and live full-tree state.
   `column-menu-round44.spec.ts` checks the two-sided click, search, reorder,
   focus and popup-event sequences.
+
+## 53. Round-45 depth-aware expansion and popup event ordering
+
+- Leaf-set expansion matching is scoped first by tree depth, with a flat
+  leaf-set pass as a fallback. This prevents an outer group from inheriting
+  the state of a nested group merely because both contain the same only leaf.
+- Before label/path matching, split/merge fragments whose leaf sets are in a
+  subset relation are considered in reverse new-tree order. When one old
+  group corresponds to several later fragments, the retained later sibling
+  inherits its expansion state and the leading sibling behaves as a new
+  group. Native group-id observation confirmed the same `2,0,1` pattern for
+  an inserted leading fragment and a split `M(a), M(b)` update.
+- Final path fallback requires the same explicit `groupId` on both sides, or
+  absence of an explicit id on both sides. Replaced explicit ids and
+  keyed/unkeyed replacements therefore take the unmatched default instead of
+  inheriting collapsed/expanded state from the same tree position. Duplicate
+  explicit ids retain their sequential behavior after the earlier semantic
+  passes.
+- Chooser `visible:true` is emitted before chooser `postProcessPopup`; menu
+  `visible:true` remains after menu post-processing. A menu-to-chooser
+  handoff emits chooser true then menu false before running the chooser
+  callback. The common deferred grid event bus already preserves these sink
+  call orders, so there is no visible-only microtask gate and pin, visibility
+  and sort events from `applyColumnState` retain their natural order.
+- `hideColumnChooser()` called re-entrantly during the initial chooser mount
+  is ignored, matching the observed v37 behavior: the dialog stays mounted,
+  the mount true announcement is not followed by false, and a later API hide
+  closes it normally. A synchronous hide immediately after `showColumnChooser`
+  returns is not inside that mount guard and still emits true then false.
+- The remaining direct chooser-to-menu replacement delta is structural:
+  v37 can keep the old chooser surface mounted and emits no chooser close,
+  whereas OpenGrid's single popup slot closes it and emits false. The
+  programmatic menu's synchronous `postProcessPopup` timing also remains the
+  registered difference from §13. Virtualized focus after a focused group
+  reorder and native numeric group-id strings are not copied into the
+  OpenGrid row-id contract.

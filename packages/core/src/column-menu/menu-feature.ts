@@ -145,7 +145,7 @@ export class OgColumnMenuFeature {
   }
 
   hideChooser(): void {
-    if (this.openKind !== 'chooser') return;
+    if (this.openKind !== 'chooser' || this.popupMountDepth > 0) return;
     this.dismissPopup();
   }
 
@@ -220,6 +220,11 @@ export class OgColumnMenuFeature {
         chooserMounted = true;
         this.popupMountDepth += 1;
         try {
+          this.emitVisible(true, 'chooser', column);
+          if (handoffPending) {
+            handoffPending = false;
+            this.emitVisible(false, 'menu');
+          }
           this.params.postProcess?.({
             kind: 'chooser',
             column,
@@ -228,11 +233,6 @@ export class OgColumnMenuFeature {
             // direct API chooser falls back to the body, matching the host.
             eventSource: handoffAnchor === undefined ? body : handoffAnchor,
           });
-          this.emitVisible(true, 'chooser', column);
-          if (handoffPending) {
-            handoffPending = false;
-            this.emitVisible(false, 'menu');
-          }
         } finally {
           this.popupMountDepth -= 1;
         }

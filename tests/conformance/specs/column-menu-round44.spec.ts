@@ -170,7 +170,7 @@ test('M7 round-44 group expansion follows identity across reorder', async ({ pag
   }
 });
 
-test('M7 round-44 postProcessPopup hide keeps the reference mount announcement', async ({ page }) => {
+test('M7 round-44 postProcessPopup hide is ignored during the initial chooser mount', async ({ page }) => {
   for (const side of ['reference', 'opengrid'] as Side[]) {
     await load(page, side, [a, b]);
     await page.evaluate(() => {
@@ -183,8 +183,18 @@ test('M7 round-44 postProcessPopup hide keeps the reference mount announcement',
       win.__menuEvents = [];
     });
     await openFullChooser(page);
+    expect(await page.evaluate(() => document.querySelectorAll('[role="dialog"]').length)).toBe(1);
     expect(await page.evaluate(() => (window as unknown as GridWindow).__menuEvents))
       .toEqual([{ visible: true, key: 'columnChooser', switchingTab: false }]);
+
+    await page.evaluate(() => (window as unknown as GridWindow).__api.hideColumnChooser());
+    await page.waitForTimeout(150);
+    expect(await page.evaluate(() => document.querySelectorAll('[role="dialog"]').length)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as GridWindow).__menuEvents))
+      .toEqual([
+        { visible: true, key: 'columnChooser', switchingTab: false },
+        { visible: false, key: 'columnChooser', switchingTab: false },
+      ]);
   }
 });
 

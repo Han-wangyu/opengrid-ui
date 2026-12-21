@@ -6,23 +6,28 @@ interface GroupInfo {
   label: string;
   definitionId?: string;
   leaves: string;
+  leafIds: ReadonlySet<string>;
+  depth: number;
 }
 
 function collectGroups(nodes: readonly OgChooserNode[]): GroupInfo[] {
   const groups: GroupInfo[] = [];
-  const walk = (list: readonly OgChooserNode[]): void => {
+  const walk = (list: readonly OgChooserNode[], depth: number): void => {
     for (const node of list) {
       if (node.children === undefined) continue;
+      const leafIds = [...collectLeafIds([node])].sort();
       groups.push({
         id: node.id,
         label: node.label,
+        depth,
         ...(node.groupId === undefined ? {} : { definitionId: node.groupId }),
-        leaves: JSON.stringify([...collectLeafIds([node])].sort()),
+        leaves: JSON.stringify(leafIds),
+        leafIds: new Set(leafIds),
       });
-      walk(node.children);
+      walk(node.children, depth + 1);
     }
   };
-  walk(nodes);
+  walk(nodes, 0);
   return groups;
 }
 
@@ -73,9 +78,23 @@ export function reconcileExpandedGroups(
   };
 
   matchBy(group => group.definitionId!, uniqueDefinition);
+  matchBy(group => `${group.depth}:${group.leaves}`, semantic);
   matchBy(group => group.leaves, semantic);
+  const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
+    [...left].every(id => right.has(id));
+  // The retained fragment of a split is the later sibling; leading fragments
+  // behave like newly inserted groups.
+  for (const group of [...newGroups].reverse()) {
+    if (assigned.has(group.id) || !semantic(group)) continue;
+    const matches = oldGroups.filter(candidate => !consumed.has(candidate.id)
+      && semantic(candidate) && candidate.depth === group.depth
+      && (subset(candidate.leafIds, group.leafIds) || subset(group.leafIds, candidate.leafIds)));
+    if (matches.length !== 1) continue;
+    assigned.set(group.id, matches[0]!.id);
+    consumed.add(matches[0]!.id);
+  }
   matchBy(group => group.label, semantic);
-  matchBy(group => group.id, () => true);
+  matchBy(group => `${group.definitionId ?? ''}\0${group.id}`, () => true);
 
   const result = new Set<string>();
   for (const group of newGroups) {
