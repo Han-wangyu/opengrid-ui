@@ -58,10 +58,10 @@ describe('normalizeOptions', () => {
     expect(seen.map((entry) => entry.rowPinned)).toEqual(['top', 'bottom', undefined]);
   });
 
-  it('falls back to index-based row ids and inferred columns', () => {
+  it('falls back to index-based row ids and emits no columns without columnDefs', () => {
     const props = normalizeOptions({ rowData: [{ a: 1 }, { a: 2 }] }, api);
     expect(props.getRowId?.({ a: 1 }, 4)).toBe(4);
-    expect(props.columns.map((column) => column.id)).toEqual(['a']);
+    expect(props.columns).toEqual([]);
   });
 
   it('passes undefined (not null) as context when the option is omitted', () => {
@@ -283,9 +283,10 @@ describe('normalizeOptions', () => {
     expect(props.columns[0]?.id).toBe('name');
   });
 
-  it('keeps leading row-number numbering stable alongside inferred columns', () => {
+  it('keeps leading row-number numbering stable alongside defined columns', () => {
     const props = normalizeOptions({
       rowData: [{ a: 1 }, { a: 2 }, { a: 3 }],
+      columnDefs: [{ field: 'a' }],
       rowNumbers: { width: 80 },
     }, api);
     expect(props.columns[0]?.id).toBe('og-Grid-RowNumbersColumn');

@@ -6,7 +6,7 @@ import type {
 import type { CompatRow } from '../row';
 import type { FindColumnModel, FindModel } from './find-types';
 import { isRecord } from '../guards';
-import { columnId, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 
 // Module-level identity for absent row containers: buildFindModel runs on
@@ -63,6 +63,8 @@ function walkFindDef(
   out: FindColumnModel[],
   api: CompatGridApi,
   getContext: () => unknown,
+  usedIds: Set<string>,
+  reservedIds: ReadonlySet<string>,
 ): void {
   if (!isRecord(def)) return;
   if (seen.has(def)) {
@@ -70,14 +72,14 @@ function walkFindDef(
   }
   seen.add(def);
   try {
-    const id = columnId(def, index, prefix);
     if (Array.isArray(def.children)) {
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
-        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext);
+        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds);
       });
       return;
     }
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds);
     out.push(makeLeaf(def, id, api, getContext));
   } finally {
     seen.delete(def);
@@ -90,24 +92,11 @@ function toFindColumns(
   getContext: () => unknown,
 ): FindColumnModel[] {
   const out: FindColumnModel[] = [];
-  defs.forEach((def, index) => walkFindDef(def, index, '', new WeakSet(), out, api, getContext));
+  const usedIds = new Set<string>();
+  const reservedIds = collectExplicitColumnIds(defs);
+  defs.forEach((def, index) =>
+    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds));
   return out;
-}
-
-// Mirror of columnsFromRows: the same first-20-rows key discovery drives the
-// find model when no columnDefs were supplied.
-function findColumnsFromRows(rows: readonly CompatRow[]): FindColumnModel[] {
-  const fields: string[] = [];
-  for (const row of rows.slice(0, 20)) {
-    if (!isRecord(row)) continue;
-    for (const key of Object.keys(row)) {
-      if (!fields.includes(key)) fields.push(key);
-    }
-  }
-  return fields.map((field) => ({
-    colId: field,
-    getText: (row: CompatRow) => row[field],
-  }));
 }
 
 export function buildFindModel(
@@ -121,7 +110,7 @@ export function buildFindModel(
   const hasColumnDefs = effectiveDefs != null;
   const columns = hasColumnDefs
     ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext)
-    : findColumnsFromRows(rows);
+    : [];
   return {
     columns,
     center: rows,

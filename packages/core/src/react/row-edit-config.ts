@@ -27,7 +27,7 @@ export interface RowEditConfigFactory<T, P = unknown> {
   leafId(def: RowEditColumnDef<P>, index: number, prefix: string): string;
   groupPrefix(prefix: string, index: number): string;
   // Dialect-specific editable-callback arguments (data/node/api/context...).
-  editableParams(target: RowEditOpenTarget<T>, columnId: string): P;
+  editableParams(target: RowEditOpenTarget<T>, columnId: string, def: RowEditColumnDef<P>): P;
   // Baseline capture: getter columns first, then the dialect field read.
   baseline(def: RowEditColumnDef<P>, row: T): CellValue | undefined;
 }
@@ -45,7 +45,7 @@ export function createRowEditConfig<T, P = unknown>(
   ): Array<Leaf<P>> => {
     const leaves: Array<Leaf<P>> = [];
     (defs ?? []).forEach((def, index) => {
-      if (Array.isArray(def.children) && def.children.length > 0) {
+      if (Array.isArray(def.children)) {
         leaves.push(...walk(def.children, factory.groupPrefix(prefix, index)));
       } else {
         leaves.push({ def, id: factory.leafId(def, index, prefix) });
@@ -65,7 +65,7 @@ export function createRowEditConfig<T, P = unknown>(
     columnsFor: target => walk(factory.columnDefs(), '').flatMap(({ def, id }) => {
       const raw = def.editable ?? fallbackDef()?.editable;
       if (typeof raw === 'function') {
-        if (raw(factory.editableParams(target, id)) !== true) return [];
+        if (raw(factory.editableParams(target, id, def)) !== true) return [];
       } else if (raw !== true) {
         return [];
       }

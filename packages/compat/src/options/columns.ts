@@ -1,8 +1,8 @@
 import type { CellValue, GridColumn } from '@opengrid-ui/core';
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatRow } from '../types';
-import { columnId, fallbackColumnId } from './column-id';
-import { humanizeFieldName, resolveHeaderName } from './header-name';
+import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from './column-id';
+import { resolveHeaderName } from './header-name';
 
 function toPin(pinned: CompatColDef['pinned']): GridColumn<CompatRow>['pin'] {
   if (pinned === true) return 'left';
@@ -67,6 +67,8 @@ export function toGridColumn(
   prefix = '',
   seen: WeakSet<object> = new WeakSet(),
   dialect?: ColumnDialect,
+  usedIds: Set<string> = new Set(),
+  reservedIds: ReadonlySet<string> = usedIds,
 ): GridColumn<CompatRow> {
   if (!isRecord(def)) {
     throw new Error('column definition must be a plain object');
@@ -79,7 +81,6 @@ export function toGridColumn(
   }
   seen.add(def);
   try {
-    const id = columnId(def, index, prefix);
     const header = resolveHeaderName(def);
     const children = def.children;
     if (children !== undefined && !Array.isArray(children)) {
@@ -88,11 +89,13 @@ export function toGridColumn(
     if (Array.isArray(children)) {
       const childPrefix = fallbackColumnId(prefix, index);
       return {
-        id,
+        id: childPrefix,
         header,
-        columns: children.map((child, childIndex) => toGridColumn(child, childIndex, childPrefix, seen, dialect)),
+        columns: children.map((child, childIndex) =>
+          toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds)),
       };
     }
+    const id = allocateColumnId(def, index, prefix, usedIds, reservedIds);
     const value = valueAccessor(def, dialect);
     const dragLocked = def.suppressMovable === true
       || def.lockPosition === true
@@ -135,25 +138,12 @@ export function toGridColumns(
   // defensively for direct mapper consumers so indices stay contiguous and no
   // raw TypeError escapes option normalization. Each root gets its own cycle
   // guard, so reusing one def object across separate roots stays a valid DAG.
-  const columns = defs
-    .filter((def): def is CompatColDef => isRecord(def))
-    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect));
+  const validDefs = defs.filter((def): def is CompatColDef => isRecord(def));
+  const usedIds = new Set<string>();
+  const reservedIds = collectExplicitColumnIds(validDefs);
+  const columns = validDefs
+    .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds));
   return columns
     .map(pruneEmptyGroups)
     .filter((column): column is GridColumn<CompatRow> => column !== undefined);
-}
-
-export function columnsFromRows(rows: readonly CompatRow[]): GridColumn<CompatRow>[] {
-  const fields: string[] = [];
-  for (const row of rows.slice(0, 20)) {
-    if (!isRecord(row)) continue;
-    for (const key of Object.keys(row)) {
-      if (!fields.includes(key)) fields.push(key);
-    }
-  }
-  return fields.map((field) => ({
-    id: field,
-    header: humanizeFieldName(field),
-    value: (row: CompatRow) => row[field],
-  }));
 }

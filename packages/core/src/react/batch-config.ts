@@ -40,6 +40,7 @@ export interface BatchConfigFactoryOptions<T, TMeta, P = unknown> {
   controller?: BatchEditController<TMeta>;
   session?: BatchEditSession<TMeta>;
   columnDefs(): readonly BatchColumnDef<P>[] | undefined;
+  resolveDef?(columnId: string): BatchColumnDef<P> | undefined;
   // Raw dialect defaultColDef; non-record values are treated as absent.
   defaultColDef?(): unknown;
   // Dialect-specific editable-callback arguments (data/node/api/context...).
@@ -72,7 +73,9 @@ export function createBatchEditConfig<T, TMeta, P = unknown>(
     throw new Error('createBatchEditConfig requires a controller or session');
   }
   const defOf = (columnId: string): BatchColumnDef<P> | undefined =>
-    findBatchColumnDef(factory.columnDefs(), columnId);
+    factory.resolveDef
+      ? factory.resolveDef(columnId)
+      : findBatchColumnDef(factory.columnDefs(), columnId);
   const fallbackDef = (): BatchColumnDef<P> | undefined => {
     const raw = factory.defaultColDef?.();
     return raw !== null && typeof raw === 'object' ? (raw as BatchColumnDef<P>) : undefined;

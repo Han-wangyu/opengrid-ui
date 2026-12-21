@@ -27,12 +27,12 @@ function handModel(partial: Partial<FindModel<Row>> = {}): FindModel<Row> {
 }
 
 describe('buildFindModel', () => {
-  it('derives columns from row keys without a columnsRef when no columnDefs exist', () => {
+  it('emits no find columns from row keys when no columnDefs exist', () => {
     const model = buildFindModel(
       { rowData: [{ id: '1', a: 'alpha' }, { id: '2', b: 'beta' }] },
       api,
     );
-    expect(model.columns.map((column) => column.colId)).toEqual(['id', 'a', 'b']);
+    expect(model.columns).toEqual([]);
     expect(model.columnsRef).toBeUndefined();
   });
 
@@ -69,12 +69,12 @@ describe('buildFindModel', () => {
     expect(model.columns.map((column) => column.colId)).toEqual(['a', 'explicit', 'b', 'og-col-3-1']);
   });
 
-  it('skips non-record rows when discovering columns from row data', () => {
+  it('ignores non-record rows when no columnDefs are supplied', () => {
     const model = buildFindModel(
       { rowData: [{ id: '1', a: 'alpha' }, null, 'plain', { id: '2', b: 'beta' }] as CompatRow[] },
       api,
     );
-    expect(model.columns.map((column) => column.colId)).toEqual(['id', 'a', 'b']);
+    expect(model.columns).toEqual([]);
   });
 
   it('builds a getFindText accessor that reports undefined without a field', () => {
@@ -151,6 +151,6 @@ describe('buildFindModel column walk safety', () => {
       { colId: 'g2', children: [shared, { field: 'own' }] },
     ];
     const model = buildFindModel({ columnDefs: defs }, api);
-    expect(model.columns.map((column) => column.colId)).toEqual(['shared', 'shared', 'own']);
+    expect(model.columns.map((column) => column.colId)).toEqual(['shared', 'shared_1', 'own']);
   });
 });

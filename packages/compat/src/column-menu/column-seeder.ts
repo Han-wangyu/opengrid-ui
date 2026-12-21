@@ -1,7 +1,7 @@
 import type { OgChooserNode } from '@opengrid-ui/core';
 import type { OgColumnSeeder, OgLeafSeed } from '@opengrid-ui/core/column-menu';
 import { isRecord, resolveKeys } from '@opengrid-ui/core/column-menu';
-import { columnId, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectExplicitColumnIds, columnId, fallbackColumnId } from '../options/column-id';
 import { resolveHeaderName } from '../options/header-name';
 import type { CompatColDef } from '../types';
 
@@ -29,16 +29,19 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
   function collectLeaves(
     defs: unknown,
     prefix = '',
+    usedIds = new Set<string>(),
+    reservedIds?: ReadonlySet<string>,
   ): OgLeafSeed[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+    const allReservedIds = reservedIds ?? collectExplicitColumnIds(list);
     const out: OgLeafSeed[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children) ? def.children : undefined;
       if (children) {
-        out.push(...collectLeaves(children, fallbackColumnId(prefix, index)));
+        out.push(...collectLeaves(children, fallbackColumnId(prefix, index), usedIds, allReservedIds));
         return;
       }
-      const id = columnId(def, index, prefix);
+      const id = allocateColumnId(def, index, prefix, usedIds, allReservedIds);
       const pin = pinOf((def.pinned !== undefined ? def.pinned : def.initialPinned) as CompatColDef['pinned']);
       const resetPin = pinOf(def.pinned ?? def.initialPinned);
       const sort = def.sort === null
@@ -96,16 +99,23 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     defs: unknown,
     prefix = '',
     preserveEmptyGroups = false,
+    usedIds = new Set<string>(),
+    reservedIds?: ReadonlySet<string>,
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+    const allReservedIds = reservedIds ?? collectExplicitColumnIds(list);
     const out: OgChooserNode[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children)
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups)
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds)
         : undefined;
       const isGroup = children !== undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
-      const id = isGroup ? fallbackColumnId(prefix, index) : columnId(def, index, prefix);
+      const id = isGroup
+        ? fallbackColumnId(prefix, index)
+        : preserveEmptyGroups
+          ? columnId(def, index, prefix)
+          : allocateColumnId(def, index, prefix, usedIds, allReservedIds);
       const label = resolveHeaderName(def);
       const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
       const lockVisible = children === undefined && def.lockVisible === true

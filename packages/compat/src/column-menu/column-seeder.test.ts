@@ -17,6 +17,15 @@ describe('compatColumnSeeder.collectLeaves', () => {
     expect(leaves.map(leaf => leaf.id)).toEqual(['explicit', 'name', 'og-col-2']);
   });
 
+  it('deduplicates repeated leaf ids across the whole definition forest', () => {
+    const leaves = compatColumnSeeder.collectLeaves([
+      { field: 'name' },
+      { headerName: 'G', children: [{ field: 'name' }, { colId: 'x' }, { colId: 'x' }] },
+      { field: 'name_1' },
+    ] as CompatColDef[]);
+    expect(leaves.map(leaf => leaf.id)).toEqual(['name', 'name_2', 'x', 'x_1', 'name_1']);
+  });
+
   it('flattens groups with prefix-scoped fallback ids and keeps no group leaf', () => {
     const leaves = compatColumnSeeder.collectLeaves([
       {
@@ -249,6 +258,15 @@ describe('compatColumnSeeder.toChooserTree', () => {
     expect(tree.map(group => group.id)).toEqual(['og-col-0', 'og-col-1']);
     expect(tree[0]!.children![0]!.id).toBe('a');
     expect(tree[1]!.children![0]!.id).toBe('b');
+  });
+
+  it('deduplicates regular chooser leaves while retaining path group ids', () => {
+    const tree = compatColumnSeeder.toChooserTree([
+      { colId: 'dupG', headerName: 'G1', children: [{ field: 'name' }] },
+      { colId: 'dupG', headerName: 'G2', children: [{ field: 'name' }] },
+    ] as CompatColDef[]);
+    expect(tree.map(group => group.id)).toEqual(['og-col-0', 'og-col-1']);
+    expect(tree.map(group => group.children?.[0]?.id)).toEqual(['name', 'name_1']);
   });
 });
 

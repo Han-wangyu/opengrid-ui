@@ -14,7 +14,7 @@ import type { FindEngine } from '../find/find-engine';
 import { ACTIVE_COL_DEF_KEYS, ACTIVE_GROUP_DEF_KEYS, ACTIVE_OPTION_KEYS } from '../manifest';
 import { resolveRowNumbersColumn } from '../row-numbers/row-numbers';
 import type { CompatGridApi, CompatColDef, CompatGridOptions, CompatRow } from '../types';
-import { columnsFromRows, toGridColumns } from './columns';
+import { toGridColumns } from './columns';
 import { resolveEffectiveColumnDefs } from './effective-defs';
 
 // v37 col-def-family carriers beyond columnDefs: exclusion enforcement has to
@@ -199,7 +199,7 @@ export function normalizeOptions(
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const baseColumns: GridColumn<CompatRow>[] = effectiveDefs
     ? toGridColumns(effectiveDefs, { api, context: options.context })
-    : columnsFromRows(rows);
+    : [];
   // The row-number column is appended after find wrapping: its synthetic
   // numbering is not user cell text and must never carry find marks.
   const highlighted = engine ? withFindHighlight(baseColumns, engine) : baseColumns;

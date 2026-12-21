@@ -1666,7 +1666,8 @@ Chooser details:
 - Group nodes use stable tree-path ids even when their definition `colId`
   collides; leaf rows keep the real column id. Duplicate group ids therefore
   have independent toggles, expansion state, snapshots and React keys, while
-  repeated leaf ids across groups retain their existing behavior.
+  repeated leaf ids across groups then retained their existing behavior;
+  §59 replaces that leaf behavior with forest-wide deduplication.
 - When a searched group has no actionable matching leaf in its stale lock
   snapshot, its reveal/hide direction falls back to every matching leaf,
   including currently locked metadata. A hidden matching leaf reveals and a
@@ -1883,3 +1884,34 @@ Chooser details:
   deferred initialization sequence on both ends. AGY's round50 M1/M2 and
   i01–i10 probes match; the separate `rowNumbers: true` plus empty-defs case
   remains the registered synthetic row-number column boundary.
+
+## 59. Round-51 forest-wide leaf ids and inactive-search empty state
+
+- Group identity remains the tree-path id. A group's own `field`, `colId` or
+  `groupId` does not replace that path and cannot overwrite a leaf or another
+  group in the rendered tree. Leaf ids are allocated in depth-first definition
+  order across all roots, including repeated occurrences of a shared def.
+- Suffix allocation avoids every explicit leaf `colId`/`field` present anywhere
+  in that definition forest, not only ids already visited. Thus
+  `name, name, name_1` becomes `name, name_2, name_1`, and
+  `name_1, name, name` becomes `name_1, name, name_2`. The generated suffix
+  also avoids ids already allocated earlier in traversal. An array custom
+  `columnLayout` is the exception: its nodes keep raw target ids because they
+  refer to existing columns rather than defining new ones.
+- Rendered columns, column state seeding, regular chooser leaves, find columns,
+  full-row edit enumeration and batch definition lookup use this same identity
+  rule. Full-row `editableParams.colDef` and batch value/editable resolution
+  therefore reach the originating duplicate definition. Empty `children: []`
+  nodes are not enumerated as editable leaves.
+- With zero chooser rows, "No matches" is visible only after a non-empty
+  search; the initial empty-definition and custom-layout surfaces stay blank.
+- Absent `columnDefs` never infer columns from row-data keys. Non-empty
+  `rowData` with no definitions initially has no headers, columns, column
+  state or find columns, and emits no initialization event until the first
+  definition array arrives.
+- `columns.test.ts`, `column-seeder.test.ts`, `find-model.test.ts`,
+  `normalize.test.ts`, `batch-config.test.ts` and
+  `column-menu-round51.spec.ts` cover these rules. The remaining differences
+  in the round51 probes are the registered header filler cells,
+  definition-order/state-retention cases and OpenGrid's `og-col-N` fallback
+  id contract, not duplicate-id collisions.

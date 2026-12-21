@@ -58,9 +58,10 @@ interface ColumnMenuWindow extends Window {
   __columnMenuReady?: boolean;
   __showSuppressedChooser?: () => CompatGridApi;
   __showFlatChooser?: () => CompatGridApi;
-  __createDeferredGrid?: () => {
+  __createDeferredGrid?: (rows?: Record<string, unknown>[]) => {
     sources: string[];
     setOption(key: string, value: unknown): void;
+    snapshot(): { state: string[]; headers: string[] };
     destroy(): void;
   };
 }
@@ -180,18 +181,23 @@ export function ColumnMenuScenario() {
       return flatApi;
     };
 
-    w.__createDeferredGrid = () => {
+    w.__createDeferredGrid = (rows = []) => {
       const holder = document.createElement('div');
       holder.style.height = '200px';
       document.body.appendChild(holder);
       const sources: string[] = [];
       const deferredApi = createGrid(holder, {
-        rowData: [],
+        rowData: rows,
         onColumnEverythingChanged: event => sources.push(String(event.source)),
       });
       return {
         sources,
         setOption: (key, value) => deferredApi.setGridOption(key as 'columnDefs', value as never),
+        snapshot: () => ({
+          state: deferredApi.getColumnState().map(row => row.colId),
+          headers: [...holder.querySelectorAll('[role="columnheader"]')]
+            .map(element => (element.textContent || '').replace(/[☰▾▸]/g, '').trim()),
+        }),
         destroy: () => { deferredApi.destroy?.(); holder.remove(); },
       };
     };

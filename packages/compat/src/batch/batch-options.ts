@@ -1,5 +1,6 @@
-import { createBatchEditConfig, findBatchColumnDef } from '@opengrid-ui/core';
+import { createBatchEditConfig } from '@opengrid-ui/core';
 import type { BatchEditConfig } from '@opengrid-ui/core';
+import { findColumnDefById } from '../options/column-id';
 import type {
   CompatColDef,
   CompatEditableParams,
@@ -19,10 +20,11 @@ export function buildBatchConfig(
   api: CompatGridApi,
 ): BatchEditConfig<CompatRow, unknown> {
   const defOf = (columnId: string): CompatColDef | undefined =>
-    findBatchColumnDef<CompatEditableParams>(options.columnDefs, columnId) as CompatColDef | undefined;
+    findColumnDefById(options.columnDefs, columnId);
   const config = createBatchEditConfig<CompatRow, CompatBatchMeta, CompatEditableParams>({
     controller,
     columnDefs: () => options.columnDefs,
+    resolveDef: defOf,
     defaultColDef: () => options.defaultColDef,
     editableParams: target => ({
       data: target.row,

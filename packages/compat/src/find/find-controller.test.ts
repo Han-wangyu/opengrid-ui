@@ -44,7 +44,7 @@ describe('FindController', () => {
       emitEvent,
       scrollToRow: vi.fn(),
     });
-    // Constructor bind runs against an empty rows-derived model; upstream
+    // Constructor bind runs against an empty initial model; upstream
     // dispatchFindChanged fires on every refresh, so the zero-match refresh
     // still emits once before any external bindModel call.
     expect(emitEvent).toHaveBeenCalledOnce();
@@ -63,6 +63,7 @@ describe('FindController', () => {
     const find = new FindController<Row>({
       options: {
         findSearchValue: 'al',
+        columnDefs: [{ field: 'a' }, { field: 'b' }],
         rowData: [
           { id: '1', a: 'Alpha' },
           { id: '2', a: 'Baltic' },
@@ -244,7 +245,7 @@ describe('FindController', () => {
     const { find, events } = controller();
     find.setGridOption('findSearchValue', 'al');
     expect(events).toHaveLength(1);
-    find.updateGridOptions({ rowData: [{ id: '9', a: 'Alamo' }] });
+    find.updateGridOptions({ rowData: [{ id: '9', a: 'Alamo' }], columnDefs: [{ field: 'a' }, { field: 'b' }] });
     expect(find.engine.totalMatches).toBe(1);
     expect(events).toHaveLength(2);
     expect(events[1]?.totalMatches).toBe(1);
@@ -254,6 +255,7 @@ describe('FindController', () => {
     const { find, events } = controller();
     find.updateGridOptions({
       rowData: [{ id: '9', a: 'Alamo' }],
+      columnDefs: [{ field: 'a' }, { field: 'b' }],
       findSearchValue: 'al',
     });
     expect(events).toHaveLength(1);

@@ -1,6 +1,6 @@
-import { createRowEditConfig, findBatchColumnDef } from '@opengrid-ui/core';
+import { createRowEditConfig } from '@opengrid-ui/core';
 import type { CellValue, RowEditConfig } from '@opengrid-ui/core';
-import { columnId, fallbackColumnId } from '../options/column-id';
+import { allocateColumnId, collectExplicitColumnIds, fallbackColumnId } from '../options/column-id';
 import type {
   CompatColDef,
   CompatEditableParams,
@@ -19,19 +19,24 @@ export function buildRowEditConfig(
   api: CompatGridApi,
 ): RowEditConfig<CompatRow> {
   const { session, controller } = bridge;
-  const defOf = (id: string): CompatColDef | undefined =>
-    findBatchColumnDef<CompatEditableParams>(options.columnDefs, id) as CompatColDef | undefined;
+  let usedIds = new Set<string>();
+  let reservedIds: ReadonlySet<string> = new Set();
   return createRowEditConfig<CompatRow, CompatEditableParams>({
     session,
     controller,
-    columnDefs: () => options.columnDefs,
+    columnDefs: () => {
+      usedIds = new Set();
+      reservedIds = collectExplicitColumnIds(options.columnDefs ?? []);
+      return options.columnDefs;
+    },
     defaultColDef: () => options.defaultColDef,
-    leafId: (def, index, prefix) => columnId(def as CompatColDef, index, prefix),
+    leafId: (def, index, prefix) =>
+      allocateColumnId(def as CompatColDef, index, prefix, usedIds, reservedIds),
     groupPrefix: fallbackColumnId,
-    editableParams: (target, id) => ({
+    editableParams: (target, id, rawDef) => ({
       data: target.row,
       node: null,
-      colDef: defOf(id) ?? {},
+      colDef: rawDef as CompatColDef,
       columnId: id,
       rowIndex: target.rowIndex,
       ...(target.rowPinned !== undefined ? { rowPinned: target.rowPinned } : {}),

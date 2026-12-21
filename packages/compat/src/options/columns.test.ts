@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { columnsFromRows, toGridColumn, toGridColumns } from './columns';
+import { toGridColumn, toGridColumns } from './columns';
+import { findColumnDefById } from './column-id';
 import type { CompatValueGetterParams } from '../types';
 
 describe('toGridColumn', () => {
@@ -58,9 +59,15 @@ describe('toGridColumn', () => {
   });
 
   it('recurses into column groups', () => {
-    const group = toGridColumn({ headerName: 'Group', children: [{ field: 'a' }, { field: 'b' }] }, 0);
+    const group = toGridColumn({
+      colId: 'name',
+      field: 'name',
+      headerName: 'Group',
+      children: [{ field: 'name' }, { field: 'b' }],
+    }, 0);
+    expect(group.id).toBe('og-col-0');
     expect(group.columns).toHaveLength(2);
-    expect(group.columns?.[0]?.id).toBe('a');
+    expect(group.columns?.[0]?.id).toBe('name');
   });
 
   it('keeps fallback ids unique across nested groups', () => {
@@ -88,6 +95,29 @@ describe('toGridColumn', () => {
 
   it('maps a full definition list', () => {
     expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
+  });
+
+  it('deduplicates leaf ids across roots and nested branches in definition order', () => {
+    const columns = toGridColumns([
+      { field: 'name', headerName: 'N0' },
+      { field: 'name', headerName: 'N1' },
+      { field: 'name_1', headerName: 'Existing' },
+      { headerName: 'G', children: [{ colId: 'x' }, { colId: 'x' }] },
+    ]);
+    expect(columns.map(column => column.id)).toEqual(['name', 'name_2', 'name_1', 'og-col-3']);
+    expect(columns[3]?.columns?.map(column => column.id)).toEqual(['x', 'x_1']);
+  });
+
+  it('resolves generated duplicate ids back to their originating definitions', () => {
+    const defs = [
+      { field: 'name', headerName: 'N0' },
+      { field: 'name', headerName: 'N1' },
+      { field: 'name_1', headerName: 'Existing' },
+    ];
+    expect(findColumnDefById(defs, 'name')?.headerName).toBe('N0');
+    expect(findColumnDefById(defs, 'name_2')?.headerName).toBe('N1');
+    expect(findColumnDefById(defs, 'name_1')?.headerName).toBe('Existing');
+    expect(findColumnDefById(defs, 'missing')).toBeUndefined();
   });
 
   it('drives a valueGetter column with v37-shaped params and no field accessor', () => {
@@ -151,14 +181,14 @@ describe('toGridColumn', () => {
     const shared = { field: 'shared' };
     const columns = toGridColumns([shared, { headerName: 'G', children: [shared] }]);
     expect(columns[0]?.id).toBe('shared');
-    expect(columns[1]?.columns?.[0]?.id).toBe('shared');
+    expect(columns[1]?.columns?.[0]?.id).toBe('shared_1');
   });
 
   it('allows sibling branches inside one root to share the same leaf or subtree', () => {
     const sharedLeaf = { field: 'shared' };
     const repeated = toGridColumn({ headerName: 'Root', children: [sharedLeaf, sharedLeaf] }, 0);
     expect(repeated.columns).toHaveLength(2);
-    expect(repeated.columns?.map((column) => column.id)).toEqual(['shared', 'shared']);
+    expect(repeated.columns?.map((column) => column.id)).toEqual(['shared', 'shared_1']);
 
     const diamond = toGridColumn({
       headerName: 'Root',
@@ -169,7 +199,7 @@ describe('toGridColumn', () => {
     }, 0);
     expect(diamond.columns).toHaveLength(2);
     expect(diamond.columns?.[0]?.columns?.[0]?.id).toBe('shared');
-    expect(diamond.columns?.[1]?.columns?.[0]?.id).toBe('shared');
+    expect(diamond.columns?.[1]?.columns?.[0]?.id).toBe('shared_1');
   });
 });
 
@@ -215,22 +245,5 @@ describe('rich select editor translation', () => {
       cellEditorParams: { values: () => ['Alpha'], allowTyping: true },
     }, 0).editor;
     expect(plain?.async).toBeUndefined();
-  });
-});
-
-describe('columnsFromRows', () => {
-  it('derives stable columns from the first sampled rows', () => {
-    const columns = columnsFromRows([{ a: 1, b: 2 }, { a: 3, c: 4 }]);
-    expect(columns.map((column) => column.id)).toEqual(['a', 'b', 'c']);
-    expect(columns[0]?.value?.({ a: 9 }, 0)).toBe(9);
-  });
-
-  it('returns no columns for empty data', () => {
-    expect(columnsFromRows([])).toEqual([]);
-  });
-
-  it('skips non-object rows instead of throwing on Object.keys', () => {
-    const columns = columnsFromRows([null, { a: 1 }, null] as never);
-    expect(columns.map((column) => column.id)).toEqual(['a']);
   });
 });

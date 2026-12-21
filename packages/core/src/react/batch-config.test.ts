@@ -88,6 +88,20 @@ describe('createBatchEditConfig canEdit', () => {
     expect(config('other').built.canEdit?.(target({ columnId: 'nested' }))).toBe(false);
   });
 
+  it('uses a dialect resolver for generated duplicate column ids', () => {
+    const session = new BatchEditSession<Meta>();
+    const built = createBatchEditConfig<Row, Meta, Params>({
+      session,
+      columnDefs: () => defs,
+      resolveDef: id => id === 'name_2' ? { field: 'city', editable: true } : undefined,
+      editableParams: t => ({ columnId: t.columnId, rowIndex: t.rowIndex, who: 'me' }),
+    });
+    const open = target({ columnId: 'name_2' });
+    expect(built.canEdit?.(open)).toBe(true);
+    expect(built.value(open.row, open.columnId)).toBe('Berlin');
+    expect(built.describe(open)).toEqual({ row: open.row, rowIndex: 0, field: 'city' });
+  });
+
   it('falls back to defaultColDef when the column omits editable', () => {
     const { built } = config('me', { editable: true });
     expect(built.canEdit?.(target({ columnId: 'upper' }))).toBe(true);

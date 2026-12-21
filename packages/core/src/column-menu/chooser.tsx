@@ -270,7 +270,7 @@ export function OgColumnChooser({
           role="tree"
           onKeyDown={routeChooserTreeKey}
         >
-          <div className="og-chooser-empty" hidden={rows.length > 0 || undefined}>{labels.noMatches}</div>
+          <div className="og-chooser-empty" hidden={rows.length > 0 || search === '' || undefined}>{labels.noMatches}</div>
           {rows.map((row) => {
             const indent = { paddingLeft: 8 + row.level * 16 };
             const checkedAttr = row.indeterminate ? 'mixed' : row.checked ? 'true' : 'false';
