@@ -21,6 +21,7 @@ const MODEL_OPTION_KEYS: readonly string[] = [
   'rowData',
   'columnDefs',
   'defaultColDef',
+  'defaultColGroupDef',
   'pinnedTopRowData',
   'pinnedBottomRowData',
 ];

@@ -19,7 +19,11 @@ function mergeNode(
   try {
     const children = Array.isArray(def.children) ? def.children : undefined;
     if (children) {
-      const { children: _defaultChildren, ...groupDefaults } = defaults.group ?? {};
+      const {
+        children: _defaultChildren,
+        groupId: _defaultGroupId,
+        ...groupDefaults
+      } = defaults.group ?? {};
       const definedOverrides = Object.fromEntries(
         Object.entries(def).filter(([, value]) => value !== undefined));
       return {
@@ -65,4 +69,22 @@ export function resolveEffectiveColumnDefs(
   const stack = new WeakSet<object>();
   return defs.map(def =>
     isRecord(def) ? mergeNode(def as CompatColDef, { leaf, group }, stack) : def);
+}
+
+export function snapshotColumnDefs(defs: unknown): unknown {
+  if (!Array.isArray(defs)) return defs;
+  const seen = new WeakMap<object, unknown>();
+  const snapshotNode = (value: unknown): unknown => {
+    if (!isRecord(value)) return value;
+    const def = value as CompatColDef;
+    const previous = seen.get(def);
+    if (previous !== undefined) return previous;
+    const clone = { ...def } as CompatColDef;
+    seen.set(def, clone);
+    if (Array.isArray(def.children)) {
+      clone.children = def.children.map(child => snapshotNode(child) as CompatColDef);
+    }
+    return preserveColumnIdentity(clone, def);
+  };
+  return defs.map(snapshotNode);
 }

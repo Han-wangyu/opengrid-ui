@@ -50,6 +50,14 @@ describe('FindController row-model commit seam', () => {
     expect(onRowModelCommit.mock.calls[0]?.[1]).toEqual(['pinnedBottomRowData']);
   });
 
+  it('fires for default column group definition commits', () => {
+    const onRowModelCommit = vi.fn();
+    const find = controller(onRowModelCommit);
+    find.setGridOption('defaultColGroupDef', { headerName: 'Updated' });
+    expect(onRowModelCommit).toHaveBeenCalledOnce();
+    expect(onRowModelCommit.mock.calls[0]?.[1]).toEqual(['defaultColGroupDef']);
+  });
+
   it('keeps the active defs in the render view while nullish public updates stay undefined', () => {
     const onRowModelCommit = vi.fn();
     const defs = [{ colId: 'a', field: 'a' }];

@@ -188,4 +188,60 @@ describe('round57 getColumnDefs projection', () => {
     expect(tree(defs, ['a', 'b', 'c', 'd']).map(group => group.groupId))
       .toEqual(['dup', 'dup_2', 'dup_1', '0']);
   });
+
+  it('retains changed groups by header and reuses the lowest free numeric id', () => {
+    const registry = createColumnGroupIdRegistry();
+    const project = (defs: unknown, order: string[]): Node[] =>
+      withState(defs, order, [], registry);
+    const initial = [
+      { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+      { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+    ];
+    expect(project(initial, ['a', 'b', 'c', 'd']).map(group => group.groupId))
+      .toEqual(['0', '1']);
+
+    const prepended = [
+      { headerName: 'G3', children: [{ colId: 'e' }] },
+      { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }, { colId: 'f' }] },
+      { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+    ];
+    expect(project(prepended, ['e', 'a', 'b', 'f', 'c', 'd']).map(group => group.groupId))
+      .toEqual(['2', '0', '1']);
+
+    const removed = [prepended[0]!, prepended[2]!];
+    expect(project(removed, ['e', 'c', 'd']).map(group => group.groupId))
+      .toEqual(['2', '1']);
+    const added = [
+      ...removed,
+      { headerName: 'G4', children: [{ colId: 'g' }] },
+    ];
+    expect(project(added, ['e', 'c', 'd', 'g']).map(group => group.groupId))
+      .toEqual(['2', '1', '0']);
+  });
+
+  it('keeps header identity on leaf swaps and follows the last old leaf when splitting', () => {
+    const swapRegistry = createColumnGroupIdRegistry();
+    const swapped = [
+      { headerName: 'G1', children: [{ colId: 'b' }] },
+      { headerName: 'G2', children: [{ colId: 'a' }] },
+    ];
+    withState([
+      { headerName: 'G1', children: [{ colId: 'a' }] },
+      { headerName: 'G2', children: [{ colId: 'b' }] },
+    ], ['a', 'b'], [], swapRegistry);
+    expect(withState(swapped, ['b', 'a'], [], swapRegistry).map(group => group.groupId))
+      .toEqual(['0', '1']);
+
+    const splitRegistry = createColumnGroupIdRegistry();
+    withState([{
+      headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }, { colId: 'c' }],
+    }], ['a', 'b', 'c'], [], splitRegistry);
+    const split = [
+      { headerName: 'X', children: [{ colId: 'a' }] },
+      { headerName: 'Y', children: [{ colId: 'b' }] },
+      { headerName: 'Z', children: [{ colId: 'c' }] },
+    ];
+    expect(withState(split, ['a', 'b', 'c'], [], splitRegistry).map(group => group.groupId))
+      .toEqual(['1', '2', '0']);
+  });
 });

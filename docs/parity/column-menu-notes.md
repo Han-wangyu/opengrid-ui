@@ -2191,3 +2191,48 @@ Chooser details:
   Column visibility warming, numeric fallback ids and enterprise-only
   row-group/pivot/aggFunc/`cellDataType` materialization remain separately
   scoped.
+
+## 67. Round-59 committed definitions, atomic width batches and group matching
+
+- `defaultColGroupDef` is a definition-commit input. Updating or clearing it
+  refreshes the store, chooser and public definition projection and emits the
+  usual `columnEverythingChanged` transition, including when `columnDefs` is
+  `undefined` but the prior effective tree is retained. `groupId` is not
+  inherited from this defaults object; own explicit group ids still are.
+- Direct `setColumnWidths` has different bounds semantics from
+  `applyColumnState`. For direct calls, any known resolved entry below its
+  minimum, above its maximum or otherwise numeric-invalid rejects the entire
+  batch before mutation. Unknown entries are skipped and do not reject it.
+  Resolved ids still receive `columnResized` events even when the batch is
+  rejected or unchanged, and numeric strings are accepted. By contrast,
+  `applyColumnState` skips a below-min id individually and clamps an
+  above-max id to its maximum while applying other valid entries.
+- Generated group ids survive more than exact lineage changes. A unique
+  header rename can carry the old id across changed membership; otherwise
+  exact lineage and same-depth descendant overlap can preserve it. New
+  unmatched groups reuse the lowest free non-negative numeric id not used by
+  an explicit or generated group. The registry is primed at install and each
+  commit, and an empty definition generation resets it. This is observable id
+  continuity, not a guarantee that displayed group order follows the same
+  matching operation.
+- The public definition tree is a committed snapshot. When definitions or
+  leaf/group defaults commit, OpenGrid clones the effective groups, leaves
+  and child arrays while retaining raw identity provenance. Mutating the
+  caller's raw objects or defaults afterward does not change
+  `getColumnDefs()`, `getColumnDef(id)` or stable column definitions. A later
+  explicit commit does adopt the then-current input values. `getGridOption`
+  still reads live options and is not converted into a snapshot API.
+- Coverage includes `column-state-store-round10/11`,
+  `column-defs-projection`, `create-feature`, `effective-defs`,
+  `find-controller-row-model` and four dual-end cases in
+  `column-menu-round59.spec.ts`. Full validation passes with 132 Vitest files
+  / 1319 tests and 533 Playwright tests; `verify:quick`, `verify:matrix`,
+  parity census/check and generated-doc checks pass.
+- Residual observations: shared duplicate groups and swapped leaves can still
+  retain different display orders after a definition update while their ids
+  match. The chooser's expand-glyph text, the hidden nested-group allocation,
+  default width/flex measurement, detached-Column warming and
+  enterprise-only materialization remain separately scoped. `verify:m7` is
+  not green in this environment: its unrestricted browser step reports 21
+  failures in other milestone/non-M7 specs and stops before
+  `compat-dist-smoke`; no listed failure is an M7 column-menu spec.

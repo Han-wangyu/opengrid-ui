@@ -15,7 +15,10 @@ import {
 } from './column-menu-dialect';
 import { createColumnStateMethods, type ColumnMethodBus } from './column-state-api';
 import { compatColumnSeeder } from './column-seeder';
-import { resolveEffectiveColumnDefs } from '../options/effective-defs';
+import {
+  resolveEffectiveColumnDefs,
+  snapshotColumnDefs,
+} from '../options/effective-defs';
 import {
   createColumnGroupIdRegistry,
   projectColumnDefs,
@@ -24,6 +27,7 @@ import {
 export interface CompatColumnMenuParams {
   api: CompatGridApi;
   liveOptions(): CompatGridOptions;
+  readDefs?: (() => unknown) | undefined;
   emit: EmitGridEvent;
   emitOption: (type: string, payload: Record<string, unknown>) => void;
 }
@@ -64,7 +68,12 @@ export function createColumnMenuHarness(
   readOptions: () => CompatGridOptions,
 ): ColumnMenuHarness {
   let current: CompatColumnMenu | null = null;
+  let committedDefs: unknown;
+  let hasCommittedDefs = false;
   const groupIds = createColumnGroupIdRegistry();
+  const readCommittedDefs = (): unknown => hasCommittedDefs
+    ? committedDefs
+    : resolveEffectiveColumnDefs(readOptions()) ?? readOptions().columnDefs;
   const state = { controller: () => current?.store ?? null };
   const menu = {
     showMenu: (key: unknown) => current?.feature.showMenu(key),
@@ -75,15 +84,22 @@ export function createColumnMenuHarness(
   };
   return {
     install(api, liveOptions, emit, emitOption, registerTeardown) {
-      const active = createCompatColumnMenu({ api, liveOptions, emit, emitOption });
+      const active = createCompatColumnMenu({
+        api, liveOptions, emit, emitOption, readDefs: readCommittedDefs,
+      });
       current = active;
+      const options = liveOptions();
+      const initialDefs = resolveEffectiveColumnDefs(options) ?? options.columnDefs;
+      committedDefs = snapshotColumnDefs(initialDefs);
+      hasCommittedDefs = true;
+      projectColumnDefs(committedDefs, active.store.getOrder(), new Map(), groupIds);
       registerTeardown(() => active.teardown());
       return { state: active.store, menu: active.feature };
     },
     dismiss: () => menu.dismiss(),
     apiMethods: bus => createColumnStateMethods({
       state, menu, groupIds,
-      getDefs: () => resolveEffectiveColumnDefs(readOptions()) ?? null,
+      getDefs: readCommittedDefs,
     }, bus),
     wrapCommit: handler => (next, modelKeys, rawNext) => {
       if (modelKeys.includes('columnDefs')
@@ -95,12 +111,16 @@ export function createColumnMenuHarness(
         const dismissRemovedMenu = current !== null && menuColumnId !== null
           && current.store.has(menuColumnId) && !current.store.getHidden().has(menuColumnId);
         const retainedUndefined = rawNext !== undefined && rawNext.columnDefs === undefined
-          && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef');
+          && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef')
+          && !modelKeys.includes('defaultColGroupDef');
         if (!retainedUndefined) {
           const effectiveDefs = resolveEffectiveColumnDefs(next as CompatGridOptions);
-          current?.store.sync(effectiveDefs ?? next.columnDefs);
+          const nextDefs = effectiveDefs ?? next.columnDefs;
+          committedDefs = snapshotColumnDefs(nextDefs);
+          hasCommittedDefs = true;
+          current?.store.sync(nextDefs);
           if (current) {
-            projectColumnDefs(effectiveDefs, current.store.getOrder(), new Map(), groupIds);
+            projectColumnDefs(committedDefs, current.store.getOrder(), new Map(), groupIds);
           }
         }
         if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {
@@ -119,6 +139,8 @@ export function createCompatColumnMenu(
   params: CompatColumnMenuParams,
 ): CompatColumnMenu {
   const { api, liveOptions } = params;
+  const readDefs = params.readDefs
+    ?? (() => resolveEffectiveColumnDefs(liveOptions()));
   const sink = createColumnEventSink({
     api,
     options: liveOptions,
@@ -128,7 +150,7 @@ export function createCompatColumnMenu(
   const postProcess = createPostProcess(liveOptions, api);
   let feature: OgColumnMenuFeature | null = null;
   const store = new OgColumnStateStore({
-    readDefs: () => resolveEffectiveColumnDefs(liveOptions()),
+    readDefs,
     gridSortingOrder: () => liveOptions().sortingOrder,
     seeder: compatColumnSeeder,
     sink,
@@ -137,7 +159,7 @@ export function createCompatColumnMenu(
   feature = new OgColumnMenuFeature({
     store,
     seeder: compatColumnSeeder,
-    readDefs: () => resolveEffectiveColumnDefs(liveOptions()),
+    readDefs,
     readOptions: () => readPopupOptions(liveOptions()),
     menuDialect: createMenuDialect(liveOptions, api),
     sink,

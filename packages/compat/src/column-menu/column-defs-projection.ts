@@ -2,50 +2,24 @@ import { DEFAULT_WIDTH, type OgStateEntry } from '@opengrid-ui/core/column-menu'
 import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
 import { isRecord } from '../guards';
 import type { CompatColDef } from '../types';
+import {
+  createColumnGroupIdRegistry,
+  type ColumnGroupCandidate,
+  type ColumnGroupIdRegistry,
+} from './column-group-id-registry';
+
+export { createColumnGroupIdRegistry } from './column-group-id-registry';
+export type { ColumnGroupIdRegistry } from './column-group-id-registry';
 
 interface ProjectedNode {
   def: Record<string, unknown>;
   order: number;
   lineage: string;
+  depth: number;
+  leaves: string[];
   group: boolean;
   children: ProjectedNode[];
   groupId?: string;
-}
-
-export interface ColumnGroupIdRegistry {
-  reset(): void;
-  resolve(
-    lineage: string,
-    occurrence: number,
-    used: Set<string>,
-    reserved: ReadonlySet<string>,
-  ): string;
-}
-
-export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
-  const assigned = new Map<string, string>();
-  let next = 0;
-  return {
-    reset() {
-      assigned.clear();
-      next = 0;
-    },
-    resolve(lineage, occurrence, used, reserved) {
-      const key = `${lineage}#${occurrence}`;
-      const previous = assigned.get(key);
-      if (previous !== undefined && !used.has(previous) && !reserved.has(previous)) {
-        used.add(previous);
-        return previous;
-      }
-      let id = String(next);
-      do {
-        id = String(next++);
-      } while (used.has(id) || reserved.has(id));
-      assigned.set(key, id);
-      used.add(id);
-      return id;
-    },
-  };
 }
 
 function collectExplicitGroupIds(defs: readonly CompatColDef[]): Set<string> {
@@ -94,17 +68,25 @@ export function projectColumnDefs(
   const used = new Set<string>();
   const usedGroupIds = new Set<string>();
 
-  const walk = (items: readonly CompatColDef[], prefix: string): ProjectedNode[] => {
+  const walk = (
+    items: readonly CompatColDef[],
+    prefix: string,
+    depth: number,
+  ): ProjectedNode[] => {
     const nodes: ProjectedNode[] = [];
     items.forEach((value, index) => {
       if (!isRecord(value)) return;
       const def = value as CompatColDef;
       if (Array.isArray(def.children)) {
-        const children = walk(def.children, fallbackColumnId(prefix, index));
+        const children = walk(def.children, fallbackColumnId(prefix, index), depth + 1);
         const lineage = JSON.stringify(['g', children.map(child => child.lineage).sort()]);
         let order = Number.MAX_SAFE_INTEGER;
         for (const child of children) order = Math.min(order, child.order);
-        nodes.push({ def, order, lineage, group: true, children });
+        nodes.push({
+          def, order, lineage, depth,
+          leaves: children.flatMap(child => child.leaves),
+          group: true, children,
+        });
         return;
       }
       const id = allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds);
@@ -126,6 +108,8 @@ export function projectColumnDefs(
         def: materialized,
         order: positions.get(id) ?? Number.MAX_SAFE_INTEGER,
         lineage: JSON.stringify(['l', id]),
+        depth,
+        leaves: [id],
         group: false,
         children: [],
       });
@@ -133,20 +117,35 @@ export function projectColumnDefs(
     return nodes;
   };
 
-  const roots = walk(list, '');
+  const roots = walk(list, '', 0);
   const occurrences = new Map<string, number>();
-  const assignGroupIds = (nodes: readonly ProjectedNode[]): void => {
+  const autoNodes: ProjectedNode[] = [];
+  const candidates: ColumnGroupCandidate[] = [];
+  const assignExplicitIds = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
       if (!node.group) continue;
-      const occurrence = occurrences.get(node.lineage) ?? 0;
-      occurrences.set(node.lineage, occurrence + 1);
-      node.groupId = typeof node.def.groupId === 'string'
-        ? explicitGroupId(node.def.groupId, usedGroupIds, reservedGroupIds)
-        : groupIds.resolve(node.lineage, occurrence, usedGroupIds, reservedGroupIds);
-      assignGroupIds(node.children);
+      if (typeof node.def.groupId === 'string') {
+        node.groupId = explicitGroupId(node.def.groupId, usedGroupIds, reservedGroupIds);
+      } else {
+        const occurrence = occurrences.get(node.lineage) ?? 0;
+        occurrences.set(node.lineage, occurrence + 1);
+        autoNodes.push(node);
+        candidates.push({
+          key: `${node.lineage}#${occurrence}`,
+          headerName: typeof node.def.headerName === 'string' ? node.def.headerName : undefined,
+          leaves: node.leaves,
+          depth: node.depth,
+        });
+      }
+      assignExplicitIds(node.children);
     }
   };
-  assignGroupIds(roots);
+  assignExplicitIds(roots);
+  const autoIds = groupIds.resolve(candidates, usedGroupIds, reservedGroupIds);
+  autoNodes.forEach((node, index) => {
+    const id = autoIds[index];
+    if (id !== undefined) node.groupId = id;
+  });
 
   const render = (nodes: readonly ProjectedNode[]): Record<string, unknown>[] =>
     [...nodes].sort((a, b) => a.order - b.order).flatMap((node) => {

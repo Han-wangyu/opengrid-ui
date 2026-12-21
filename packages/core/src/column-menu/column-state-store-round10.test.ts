@@ -207,7 +207,7 @@ describe('column state requests', () => {
     expect(emit).toHaveBeenCalledTimes(3);
     expect(columnsFor(emit, 0)).toEqual(['a']);
     expect(columnsFor(emit, 1)).toEqual(['a']);
-    expect(store.getColumnState().find(entry => entry.id === 'a')?.width).toBe(200);
+    expect(store.getColumnState().find(entry => entry.id === 'a')?.width).toBe(140);
   });
 
   it('separates null creation state from reset initial fallbacks', () => {

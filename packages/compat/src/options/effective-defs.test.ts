@@ -112,11 +112,12 @@ describe('resolveEffectiveColumnDefs', () => {
   it('merges defaultColGroupDef only into group nodes with defined overrides winning', () => {
     const defs = [
       { children: [{ colId: 'a' }] },
-      { headerName: 'Own group', marryChildren: false, children: [{ colId: 'b' }] },
+      { headerName: 'Own group', groupId: 'ownGroup', marryChildren: false, children: [{ colId: 'b' }] },
       { headerName: undefined, children: [{ colId: 'c' }] },
     ] as unknown as CompatColDef[];
     const defaults = {
       headerName: 'Default group',
+      groupId: 'defaultGroup',
       marryChildren: true,
       children: [{ colId: 'ghost' }],
     } as unknown as CompatColDef;
@@ -126,7 +127,10 @@ describe('resolveEffectiveColumnDefs', () => {
     } as CompatGridOptions)!;
 
     expect(effective[0]).toMatchObject({ headerName: 'Default group', marryChildren: true });
-    expect(effective[1]).toMatchObject({ headerName: 'Own group', marryChildren: false });
+    expect(effective[0]).not.toHaveProperty('groupId');
+    expect(effective[1]).toMatchObject({
+      headerName: 'Own group', groupId: 'ownGroup', marryChildren: false,
+    });
     expect(effective[2]).toMatchObject({ headerName: 'Default group', marryChildren: true });
     expect(effective[0]!.children).toEqual([{ colId: 'a' }]);
     expect(effective[0]!.children![0]).toEqual({ colId: 'a' });

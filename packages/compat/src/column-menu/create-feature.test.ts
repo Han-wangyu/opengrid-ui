@@ -126,6 +126,43 @@ describe('createColumnMenuHarness', () => {
     ])).toEqual([['e', 190], ['f', 140]]);
   });
 
+  it('keeps committed definition snapshots independent from later caller mutations', () => {
+    const rawLeaf = { colId: 'a', headerName: 'RawLeafInit' };
+    const rawGroup = { headerName: 'RawGrpInit', children: [rawLeaf] };
+    const defaultLeaf = { headerName: 'DefaultLeafInit' };
+    const defaultGroup = { headerName: 'DefaultGrpInit' };
+    let options = {
+      columnDefs: [rawGroup],
+      defaultColDef: defaultLeaf,
+      defaultColGroupDef: defaultGroup,
+    } as unknown as CompatGridOptions;
+    const readOptions = (): CompatGridOptions => options;
+    const harness = createColumnMenuHarness(readOptions);
+    harness.install(api, readOptions, vi.fn(), vi.fn(), vi.fn());
+    const bag = harness.apiMethods({ add: vi.fn() });
+
+    rawGroup.headerName = 'RawGrpMutated';
+    rawLeaf.headerName = 'RawLeafMutated';
+    defaultLeaf.headerName = 'DefaultLeafMutated';
+    defaultGroup.headerName = 'DefaultGrpMutated';
+    expect(bag.getColumnDefs?.()).toMatchObject([{
+      headerName: 'RawGrpInit',
+      children: [{ colId: 'a', headerName: 'RawLeafInit' }],
+    }]);
+    expect(bag.getColumnDef?.('a')).toMatchObject({ headerName: 'RawLeafInit' });
+
+    const nextLeaf = { colId: 'b', headerName: 'NextLeafInit' };
+    const nextGroup = { headerName: 'NextGrpInit', children: [nextLeaf] };
+    options = { ...options, columnDefs: [nextGroup] } as CompatGridOptions;
+    harness.wrapCommit(vi.fn())(options, ['columnDefs']);
+    nextGroup.headerName = 'NextGrpMutated';
+    nextLeaf.headerName = 'NextLeafMutated';
+    expect(bag.getColumnDefs?.()).toMatchObject([{
+      headerName: 'NextGrpInit',
+      children: [{ colId: 'b', headerName: 'NextLeafInit' }],
+    }]);
+  });
+
   it('assigns group ids during definition commits before the first defs read', () => {
     let options = { columnDefs: [] as unknown };
     const readOptions = (): CompatGridOptions => options as CompatGridOptions;

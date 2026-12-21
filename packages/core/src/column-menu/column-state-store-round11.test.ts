@@ -66,6 +66,39 @@ describe('round 11 width reduction', () => {
     expect(payload(emit, 0).flexColumns).toEqual([]);
   });
 
+  it('rejects the whole direct batch when any known width is out of bounds', () => {
+    const { store, emit } = setup([
+      seed('a', { width: 140, minWidth: 100, maxWidth: 200 }),
+      seed('b', { width: 130, minWidth: 80, maxWidth: 200 }),
+      seed('c'),
+    ]);
+    store.setColumnWidths([
+      { key: 'a', newWidth: 160 }, { key: 'b', newWidth: 250 },
+    ]);
+    expect(width(store, 'a')).toBe(140);
+    expect(width(store, 'b')).toBe(130);
+    expect(columnIds(payload(emit, 0))).toEqual(['a', 'b']);
+
+    store.setColumnWidths([
+      { key: 'a', newWidth: 50 }, { key: 'b', newWidth: 150 },
+    ]);
+    expect(width(store, 'a')).toBe(140);
+    expect(width(store, 'b')).toBe(130);
+    expect(columnIds(payload(emit, 1))).toEqual(['a', 'b']);
+
+    store.setColumnWidths([
+      { key: 'a', newWidth: 160 }, { key: 'missing', newWidth: 180 },
+    ]);
+    expect(width(store, 'a')).toBe(160);
+    expect(columnIds(payload(emit, 2))).toEqual(['a']);
+
+    store.setColumnWidths([
+      { key: 'a', newWidth: '180' }, { key: 'b', newWidth: 150 },
+    ]);
+    expect(width(store, 'a')).toBe(180);
+    expect(width(store, 'b')).toBe(150);
+  });
+
   it('accepts empty-string ids for direct width writes', () => {
     const { store } = setup([seed('', { width: 120 }), seed('a')]);
     store.setColumnWidths([{ key: '', newWidth: 222 }]);

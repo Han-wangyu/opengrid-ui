@@ -1,5 +1,5 @@
 import {
-  clampWidth, DEFAULT_WIDTH, normalizeDefinitionWidth,
+  clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, normalizeDefinitionWidth,
 } from './column-state-baseline';
 import type { OgLeafSeed } from './column-seed';
 
@@ -24,6 +24,7 @@ export function resolveWidthChanges(
   const targets = new Map<string, number>();
   const invalid = new Set<string>();
   const ids: string[] = [];
+  let rejected = false;
   if (!Array.isArray(entries)) return { ids, changed: [] };
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object') continue;
@@ -32,18 +33,24 @@ export function resolveWidthChanges(
     const id = typeof idValue === 'string' ? idValue : params.resolveKey(idValue);
     const newWidth = record.newWidth ?? record.width;
     const seed = id !== undefined ? params.getSeed(id) : undefined;
-    if (id === undefined || !seed || typeof newWidth !== 'number') continue;
-    const width = clampWidth(seed, newWidth);
+    if (id === undefined || !seed) continue;
+    if (typeof newWidth !== 'number' && (params.onlyChanged || typeof newWidth !== 'string')) continue;
+    const numericWidth = typeof newWidth === 'number' ? newWidth : Number(newWidth);
     if (!params.onlyChanged) ids.push(id);
+    const withinBounds = !Number.isNaN(numericWidth)
+      && numericWidth >= (seed.minWidth ?? MIN_WIDTH)
+      && numericWidth <= (seed.maxWidth ?? MAX_WIDTH);
+    const width = params.onlyChanged
+      ? clampWidth(seed, numericWidth)
+      : withinBounds ? numericWidth : undefined;
     if (width === undefined) {
-      if (!params.onlyChanged) {
-        invalid.add(id);
-        targets.delete(id);
-      }
+      if (params.onlyChanged) invalid.add(id);
+      else rejected = true;
       continue;
     }
     if (!invalid.has(id)) targets.set(id, width);
   }
+  if (rejected) return { ids, changed: [] };
   const changed = [...targets].filter(([id, width]) => params.currentWidth(id) !== width);
   return { ids: params.onlyChanged ? changed.map(([id]) => id) : ids, changed };
 }
