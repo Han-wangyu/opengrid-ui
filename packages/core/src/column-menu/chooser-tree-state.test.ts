@@ -216,3 +216,68 @@ describe('round40 select-all live locks and detached hidden baseline', () => {
     expect([...state.displayHidden(store.getHidden())]).toEqual(['id']);
   });
 });
+
+describe('round41 detached bulk toggles use displayed visibility', () => {
+  function removedHiddenState(hiddenBeforeRemoval = true) {
+    const context = setup(initialTree);
+    if (hiddenBeforeRemoval) context.store.setColumnsVisible(['id'], false);
+    const state = new ChooserTreeState(
+      initialTree, new Set(['metrics']), false, true, true, context.store.getHidden(),
+    );
+    context.setTree([], [seed('score')]);
+    state.sync([], false, context.store.getHidden());
+    context.emit.mockClear();
+    return { ...context, state };
+  }
+
+  it('does not hide the surviving visible leaf when Select All reveals a detached hidden row', () => {
+    const { store, state, emit } = removedHiddenState();
+    state.toggleAll(store, '');
+    expect(store.getHidden().has('score')).toBe(false);
+    expect(emit.mock.calls.filter(call => call[0] === 'visible')).toEqual([]);
+  });
+
+  it('uses the same displayed direction for group toggles', () => {
+    const { store, state, emit } = removedHiddenState();
+    state.toggleGroup(store, 'metrics', '');
+    expect(store.getHidden().has('score')).toBe(false);
+    expect(emit.mock.calls.filter(call => call[0] === 'visible')).toEqual([]);
+  });
+
+  it('hides only the surviving leaf when a detached-visible row was re-added hidden', () => {
+    const { store, state, emit, setTree } = removedHiddenState(false);
+    setTree(initialTree, ['id', 'score'].map(id => seed(id)));
+    state.sync(initialTree, true, store.getHidden());
+    store.setColumnsVisible(['id'], false);
+    emit.mockClear();
+
+    state.toggleAll(store, '');
+
+    expect([...store.getHidden()]).toEqual(['id', 'score']);
+    const events = emit.mock.calls.filter(call => call[0] === 'visible');
+    expect(events).toHaveLength(1);
+    expect(events[0]?.[1].columns.map((column: { getId(): string }) => column.getId()))
+      .toEqual(['score']);
+  });
+
+  it('retains captured lockVisible when the live seed is removed', () => {
+    const { store, setTree } = setup(initialTree);
+    store.setColumnsVisible(['id'], false);
+    const lockedTree: OgChooserNode[] = [{
+      ...initialTree[0]!,
+      children: [
+        { id: 'id', label: 'Id', lockVisible: true as const },
+        { id: 'score', label: 'Score' },
+      ],
+    }];
+    setTree(lockedTree, [seed('id', true), seed('score')]);
+    const state = new ChooserTreeState(
+      lockedTree, new Set(['metrics']), false, true, true, store.getHidden(),
+    );
+    setTree([], [seed('score')]);
+    state.sync([], false, store.getHidden());
+
+    expect(triState(state.selectAllTree(store), state.displayHidden(store.getHidden())))
+      .toBe('all');
+  });
+});

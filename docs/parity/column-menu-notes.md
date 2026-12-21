@@ -1615,3 +1615,27 @@ Chooser details:
   directions; `sort-cycle-round39.test.ts` covers sparse arrays.
   `column-menu-round40.spec.ts` checks those rules in both v37 and OpenGrid,
   including remove/readd followed by a no-op click.
+
+## 49. Round-41 detached bulk directions and no-op Select All display
+
+- Group and Select All actions use the detached display-hidden snapshot not
+  only for their tri-state and toggle direction, but also when diffing the
+  proposed visibility set. A detached hidden row can therefore make a click a
+  no-op instead of hiding surviving visible leaves; after remove/readd/hide,
+  the displayed baseline can likewise keep the hide direction even though the
+  live readded column is already hidden. Actual visibility mutations and event
+  columns still come from the live store and live `lockVisible` capabilities.
+- Select All lock resolution falls back to the captured row metadata when an
+  active definition seed no longer exists. Removed locked leaves consequently
+  remain excluded from its tri-state and action calculation; only active seeds
+  follow live lock changes.
+- A native click clears the Select All checkbox's `indeterminate` DOM property.
+  When the resulting action emits no store update, no render/ref callback would
+  otherwise restore it. OpenGrid restores the current mixed state synchronously
+  in `onChange`, matching v37 after no-op detached clicks. The detached row's
+  own temporary local checkbox flip remains the display-only residual recorded
+  in §48.
+- `chooser-tree-state.test.ts` covers global/group no-op direction, the
+  remove/readd/hide event diff and removed locked leaves.
+  `column-menu-round41.spec.ts` checks both v37 and OpenGrid for those paths,
+  including the persistent Select All indeterminate state.

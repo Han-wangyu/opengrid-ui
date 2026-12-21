@@ -1,4 +1,3 @@
-import { toggleGroupVisibility } from '../engine/column-chooser';
 import { flushSync } from 'react-dom';
 import type { HeaderMenuSeam } from '../react/types';
 import { measureColumnWidths } from './canvas-measure';
@@ -202,10 +201,7 @@ export class OgColumnMenuFeature {
       hasDefinitionGroups: model.hasDefinitionGroups,
       params: chooserParams,
       onToggleLeaf: (id, visible) => chooser.toggleLeaf(store, id, visible),
-      onToggleGroup: (groupId, search) => {
-        const next = toggleGroupVisibility(chooser.tree, store.getHidden(), groupId, search);
-        chooser.applyHidden(store, next);
-      },
+      onToggleGroup: (groupId, search) => chooser.toggleGroup(store, groupId, search),
       onToggleAll: search => chooser.toggleAll(store, search),
       onExpansionChange: next => {
         chooser.expanded = next;

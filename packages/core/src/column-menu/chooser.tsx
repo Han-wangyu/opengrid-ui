@@ -218,7 +218,10 @@ export function OgColumnChooser({
               }}
               aria-label={labels.selectAll}
               checked={global === 'all'}
-              onChange={() => request.onToggleAll(search)}
+              onChange={event => {
+                event.currentTarget.indeterminate = global === 'mixed';
+                request.onToggleAll(search);
+              }}
             />
           </div>
           <div

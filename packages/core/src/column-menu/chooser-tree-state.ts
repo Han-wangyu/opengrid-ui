@@ -1,4 +1,9 @@
-import { allGroupIds, collectLeafIds, toggleAllVisibility } from '../engine/column-chooser';
+import {
+  allGroupIds,
+  collectLeafIds,
+  toggleAllVisibility,
+  toggleGroupVisibility,
+} from '../engine/column-chooser';
 import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgColumnSeeder } from './column-seed';
@@ -140,7 +145,8 @@ export class ChooserTreeState {
   selectAllTree(store: OgColumnStateStore): readonly OgChooserNode[] {
     const resolve = (nodes: readonly OgChooserNode[]): OgChooserNode[] => nodes.map(node => {
       if (node.children !== undefined) return { ...node, children: resolve(node.children) };
-      const locked = store.getSeed(node.id)?.lockVisible === true;
+      const seed = store.getSeed(node.id);
+      const locked = seed ? seed.lockVisible === true : node.lockVisible === true;
       if (locked === (node.lockVisible === true)) return node;
       return locked
         ? { ...node, lockVisible: true }
@@ -150,17 +156,27 @@ export class ChooserTreeState {
   }
 
   toggleAll(store: OgColumnStateStore, search: string): void {
-    const next = toggleAllVisibility(this.selectAllTree(store), store.getHidden(), search);
-    this.applyHidden(store, next);
+    const display = this.displayHidden(store.getHidden());
+    const next = toggleAllVisibility(this.selectAllTree(store), display, search);
+    this.applyHidden(store, next, display);
   }
 
-  applyHidden(store: OgColumnStateStore, next: ReadonlySet<string>): void {
+  toggleGroup(store: OgColumnStateStore, groupId: string, search: string): void {
+    const display = this.displayHidden(store.getHidden());
+    const next = toggleGroupVisibility(this.tree, display, groupId, search);
+    this.applyHidden(store, next, display);
+  }
+
+  applyHidden(
+    store: OgColumnStateStore,
+    next: ReadonlySet<string>,
+    display: ReadonlySet<string> = store.getHidden(),
+  ): void {
     const show: string[] = [];
     const hide: string[] = [];
-    const hidden = store.getHidden();
     for (const id of collectLeafIds(this.tree)) {
       if (store.getSeed(id)?.lockVisible === true) continue;
-      if (hidden.has(id) === next.has(id)) continue;
+      if (display.has(id) === next.has(id)) continue;
       (next.has(id) ? hide : show).push(id);
     }
     if (show.length) store.setColumnsVisible(show, true, 'chooser');
