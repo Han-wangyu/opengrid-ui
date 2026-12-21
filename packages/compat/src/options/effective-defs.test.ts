@@ -49,13 +49,15 @@ describe('resolveEffectiveColumnDefs', () => {
       hide: true,
       pinned: 'left',
       sortable: true,
-    }))!;
+      minWidth: undefined,
+    } as unknown as CompatColDef))!;
     expect(effective[0]).toMatchObject({
       headerName: 'Default header', hide: true, pinned: 'left', sortable: true,
     });
     expect(effective[1]).toMatchObject({
       hide: false, pinned: null, sortable: false,
     });
+    expect(effective[0]).not.toHaveProperty('minWidth');
   });
 
   it('merges defined chooser params while undefined entries inherit defaults', () => {
@@ -109,7 +111,7 @@ describe('resolveEffectiveColumnDefs', () => {
     expect(group.children![1]).toMatchObject({ field: 'rank', sortable: true });
   });
 
-  it('merges defaultColGroupDef only into group nodes with defined overrides winning', () => {
+  it('merges defaultColGroupDef while explicit own undefined values shadow defaults', () => {
     const defs = [
       { children: [{ colId: 'a' }] },
       { headerName: 'Own group', groupId: 'ownGroup', marryChildren: false, children: [{ colId: 'b' }] },
@@ -131,7 +133,8 @@ describe('resolveEffectiveColumnDefs', () => {
     expect(effective[1]).toMatchObject({
       headerName: 'Own group', groupId: 'ownGroup', marryChildren: false,
     });
-    expect(effective[2]).toMatchObject({ headerName: 'Default group', marryChildren: true });
+    expect(effective[2]).toMatchObject({ marryChildren: true });
+    expect(effective[2]).toHaveProperty('headerName', undefined);
     expect(effective[0]!.children).toEqual([{ colId: 'a' }]);
     expect(effective[0]!.children![0]).toEqual({ colId: 'a' });
     expect(defs[0]).toEqual({ children: [{ colId: 'a' }] });

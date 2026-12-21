@@ -227,4 +227,30 @@ describe('createColumnMenuHarness', () => {
     const groups = bag.getColumnDefs?.() as Array<{ groupId?: string }>;
     expect(groups.map(group => group.groupId)).toEqual(['3', '0', '1', '2']);
   });
+
+  it('strips undefined leaf keys but preserves explicit undefined group keys', () => {
+    const columnDefs = [{
+      headerName: undefined,
+      marryChildren: undefined,
+      customGroupUndef: undefined,
+      children: [{ colId: 'a', headerName: undefined, customUndef: undefined }],
+    }];
+    const options = {
+      columnDefs,
+      defaultColDef: { minWidth: undefined },
+      defaultColGroupDef: { headerName: 'DefaultGroup', marryChildren: true },
+    } as unknown as CompatGridOptions;
+    const harness = createColumnMenuHarness(() => options);
+    harness.install(api, () => options, vi.fn(), vi.fn(), vi.fn());
+    const bag = harness.apiMethods({ add: vi.fn() });
+    const single = bag.getColumnDef?.('a') as Record<string, unknown>;
+    const projected = (bag.getColumnDefs?.() as Array<Record<string, unknown>>)[0]!;
+
+    expect(single).not.toHaveProperty('headerName');
+    expect(single).not.toHaveProperty('customUndef');
+    expect(single).not.toHaveProperty('minWidth');
+    expect(projected).toHaveProperty('headerName', undefined);
+    expect(projected).toHaveProperty('marryChildren', undefined);
+    expect(projected).toHaveProperty('customGroupUndef', undefined);
+  });
 });

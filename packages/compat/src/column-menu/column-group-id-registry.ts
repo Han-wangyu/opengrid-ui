@@ -16,6 +16,7 @@ export interface ColumnGroupIdRegistry {
     groups: readonly ColumnGroupCandidate[],
     used: Set<string>,
     reserved: ReadonlySet<string>,
+    rootLeafIds?: readonly string[],
   ): string[];
 }
 
@@ -42,13 +43,21 @@ function headerCounts(groups: readonly ColumnGroupCandidate[]): Map<string, numb
 
 export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
   let previous: PreviousGroup[] = [];
+  let previousRootLeaves = new Map<string, string>();
   return {
     reset() {
       previous = [];
+      previousRootLeaves = new Map();
     },
-    resolve(groups, used, reserved) {
+    resolve(groups, used, reserved, rootLeafIds = []) {
       const ids = new Array<string | undefined>(groups.length);
       const claimedPrevious = new Set<number>();
+      const occupiedByGroups = new Set(used);
+      const incomingLeafIds = new Set(rootLeafIds);
+      groups.forEach(group => group.leaves.forEach(id => incomingLeafIds.add(id)));
+      for (const [leafId, id] of previousRootLeaves) {
+        if (incomingLeafIds.has(leafId)) used.add(id);
+      }
       const claim = (index: number, previousIndex: number): boolean => {
         const old = previous[previousIndex];
         const id = old?.id;
@@ -82,14 +91,16 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         }
       });
 
-      const owners = new Map<number, number>();
-      groups.forEach((group, index) => {
-        if (ids[index] !== undefined) return;
+      for (let index = groups.length - 1; index >= 0; index -= 1) {
+        if (ids[index] !== undefined) continue;
+        const group = groups[index];
+        if (!group) continue;
         let bestPrevious = -1;
         let bestOverlap = 0;
         let bestFirst = Number.MAX_SAFE_INTEGER;
         previous.forEach((old, previousIndex) => {
           if (claimedPrevious.has(previousIndex) || old.candidate.depth !== group.depth) return;
+          if (!available(old.id, used, reserved)) return;
           const oldLeaves = new Set(old.candidate.leaves);
           let overlap = 0;
           let first = Number.MAX_SAFE_INTEGER;
@@ -106,29 +117,37 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
             bestFirst = first;
           }
         });
-        if (bestPrevious < 0) return;
-        const oldId = previous[bestPrevious]?.id;
-        if (oldId === undefined) return;
-        const ownerIndex = owners.get(bestPrevious);
-        if (ownerIndex !== undefined) {
-          ids[ownerIndex] = undefined;
-          used.delete(oldId);
-        }
-        ids[index] = oldId;
-        used.add(oldId);
-        owners.set(bestPrevious, index);
-      });
+        if (bestPrevious >= 0) claim(index, bestPrevious);
+      }
 
       const resolved = groups.map((group, index) => {
         const existing = ids[index];
         if (existing !== undefined) return existing;
         return lowestFree(used, reserved);
       });
+      resolved.forEach(id => occupiedByGroups.add(id));
       previous = [];
       resolved.forEach((id, index) => {
         const candidate = groups[index];
         if (candidate) previous.push({ candidate, id });
       });
+      const oldRootLeaves = previousRootLeaves;
+      previousRootLeaves = new Map();
+      const retainedRootIds = new Set<string>();
+      if (groups.length > 0) {
+        for (const leafId of rootLeafIds) {
+          const oldId = oldRootLeaves.get(leafId);
+          if (oldId !== undefined && !occupiedByGroups.has(oldId)
+            && !retainedRootIds.has(oldId)) {
+            previousRootLeaves.set(leafId, oldId);
+            retainedRootIds.add(oldId);
+          } else {
+            const id = lowestFree(used, reserved);
+            previousRootLeaves.set(leafId, id);
+            retainedRootIds.add(id);
+          }
+        }
+      }
       return resolved;
     },
   };

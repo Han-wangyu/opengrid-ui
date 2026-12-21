@@ -100,7 +100,7 @@ export function projectColumnDefs(
       const seedDef = leafDefs.get(id);
       const sourceDef = isRecord(seedDef) ? seedDef : def;
       const materialized: Record<string, unknown> = {
-        ...cloneColumnDefProperties(sourceDef),
+        ...cloneColumnDefProperties(sourceDef, true),
         colId: id,
         width: state?.width ?? (typeof def.width === 'number' ? def.width : DEFAULT_WIDTH),
         pinned,
@@ -145,7 +145,12 @@ export function projectColumnDefs(
     }
   };
   assignExplicitIds(roots);
-  const autoIds = groupIds.resolve(candidates, usedGroupIds, reservedGroupIds);
+  const autoIds = groupIds.resolve(
+    candidates,
+    usedGroupIds,
+    reservedGroupIds,
+    roots.filter(node => !node.group).flatMap(node => node.leaves),
+  );
   autoNodes.forEach((node, index) => {
     const id = autoIds[index];
     if (id !== undefined) node.groupId = id;

@@ -134,6 +134,20 @@ describe('round 11 width reduction', () => {
     expect(width(store, '')).toBe(222);
   });
 
+  it('lets a later duplicate apply-state width replace an invalid entry', () => {
+    for (const invalidWidth of [50, Number.NaN]) {
+      const { store } = setup([
+        seed('a', { width: 120, minWidth: 80, maxWidth: 200 }),
+        seed('b', { width: 130, minWidth: 80, maxWidth: 200 }),
+      ]);
+      store.applyColumnState({ entries: [
+        { id: 'a', width: invalidWidth }, { id: 'a', width: 170 },
+      ] });
+      expect(width(store, 'a')).toBe(170);
+      expect(width(store, 'b')).toBe(130);
+    }
+  });
+
   it('keeps user width across initial-only definition updates and follows explicit width changes', () => {
     const { store, setSeeds } = setup();
     store.setColumnWidths([{ key: 'a', newWidth: 130 }]);

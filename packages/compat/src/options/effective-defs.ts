@@ -27,15 +27,17 @@ function mergeNode(
       const definedOverrides = Object.fromEntries(
         Object.entries(def).filter(([, value]) => value !== undefined));
       return {
-        ...def,
         ...groupDefaults,
-        ...definedOverrides,
+        ...def,
         children: children.map(child =>
           isRecord(child) ? mergeNode(child as CompatColDef, defaults, stack) : child),
       };
     }
     if (!defaults.leaf) return def;
-    const { children: _groupChildren, colId: _defaultColId, ...leafDefaults } = defaults.leaf;
+    const { children: _groupChildren, colId: _defaultColId, ...rawLeafDefaults } = defaults.leaf;
+    const leafDefaults = Object.fromEntries(
+      Object.entries(rawLeafDefaults).filter(([, value]) => value !== undefined),
+    ) as CompatColDef;
     const definedOverrides = Object.fromEntries(
       Object.entries(def).filter(([, value]) => value !== undefined));
     const merged = { ...leafDefaults, ...definedOverrides } as CompatColDef;
@@ -71,10 +73,13 @@ export function resolveEffectiveColumnDefs(
     isRecord(def) ? mergeNode(def as CompatColDef, { leaf, group }, stack) : def);
 }
 
-export function cloneColumnDefProperties(def: CompatColDef): CompatColDef {
+export function cloneColumnDefProperties(def: CompatColDef, stripUndefined = false): CompatColDef {
   const clone = { ...def } as Record<string, unknown>;
   for (const [key, value] of Object.entries(def)) {
-    if (key !== 'children') clone[key] = clonePlainProperty(value, new WeakMap());
+    if (key !== 'children') {
+      if (stripUndefined && value === undefined) delete clone[key];
+      else clone[key] = clonePlainProperty(value, new WeakMap());
+    }
   }
   return clone as CompatColDef;
 }
@@ -107,7 +112,7 @@ export function snapshotColumnDefs(defs: unknown): unknown {
     if (previous !== undefined) return previous;
     const clone = Array.isArray(def.children)
       ? { ...def }
-      : cloneColumnDefProperties(def);
+      : cloneColumnDefProperties(def, true);
     seen.set(def, clone);
     if (Array.isArray(def.children)) {
       clone.children = def.children.map(child => snapshotNode(child) as CompatColDef);

@@ -22,7 +22,6 @@ export function resolveWidthChanges(
   params: OgWidthChangeParams,
 ): OgWidthChanges {
   const targets = new Map<string, number>();
-  const invalid = new Set<string>();
   const ids: string[] = [];
   let rejected = false;
   if (!Array.isArray(entries)) return { ids, changed: [] };
@@ -44,11 +43,10 @@ export function resolveWidthChanges(
       ? clampWidth(seed, numericWidth)
       : withinBounds ? numericWidth : undefined;
     if (width === undefined) {
-      if (params.onlyChanged) invalid.add(id);
-      else rejected = true;
+      if (!params.onlyChanged) rejected = true;
       continue;
     }
-    if (!invalid.has(id)) targets.set(id, width);
+    targets.set(id, width);
   }
   if (rejected) return { ids, changed: [] };
   const changed = [...targets].filter(([id, width]) => params.currentWidth(id) !== width);

@@ -2274,3 +2274,63 @@ Chooser details:
   text, nested hidden counter, default width/flex measurement, detached
   Column warming, numeric fallback ids and enterprise-only materialization
   remain separately scoped.
+
+## 69. Round-61 undefined properties, duplicate widths and root-leaf group numbers
+
+- Leaf and group own `undefined` properties do not have the same projection
+  semantics. Leaf seed snapshots and `getColumnDefs()` omit own top-level
+  keys whose final value is `undefined`; `defaultColDef` entries with value
+  `undefined` likewise do not leak into the effective seed. During default
+  merging an explicit leaf `undefined` still falls through to a defined
+  default, and the stripping applies to the final merged value. The visible
+  leaf projection still explicitly materializes its special `hide: undefined`
+  key, so that key is not removed by the generic cleanup.
+- Group nodes retain own `undefined` keys. `defaultColGroupDef` merges beneath
+  the complete own group object rather than filtering those overrides, so
+  explicit `headerName: undefined`, `marryChildren: undefined` and custom
+  `undefined` keys shadow defined group defaults and remain visible in
+  `getColumnDefs()`. The chooser can consequently show a blank group label;
+  its separate expand-glyph text remains a carried presentation difference.
+- Apply-state width validation is per entry, not a permanent per-column
+  rejection for the whole call. An earlier below-min or non-numeric duplicate
+  `colId` entry is skipped, but a later valid entry for that same id still
+  applies and contributes the usual final `columnResized` event. Direct
+  `setColumnWidths` retains its distinct whole-batch rejection semantics.
+- Overlap reconciliation traverses unmatched incoming groups in reverse
+  definition order. A later claimant therefore wins an equally ranked old
+  group, and a displaced earlier claimant can match its next-best remaining
+  old group. Candidate old ids must be available against generated, explicit
+  and reserved group ids; explicit `groupId: '0'` collisions no longer get
+  overwritten by overlap retention. Final lowest-free allocation still runs
+  in forward incoming order.
+- Root-level leaves participate in hidden numeric group-id allocation while
+  at least one group exists. One root leaf skips one number, two root leaves
+  skip two, and hidden leaves behave like visible ones; root position does not
+  matter. Each root leaf keeps a stable hidden number across repeated
+  `getColumnDefs()` reads and ordinary updates while it remains a root leaf.
+  Those previous numbers are reserved at the next reconciliation only while
+  the same leaf survives in the incoming forest, including when it becomes
+  grouped. Removing the leaf releases its number without reserving it. Thus
+  splitting with the root leaf retained starts new groups at `3` or `4`;
+  removing that root leaf in the same split starts at `2`.
+- When a root leaf becomes a group, its old hidden number is reserved for that
+  transition but is not retained by the new group. If the resulting forest has
+  no root leaves, the hidden mapping is released immediately, so a later new
+  group can take the lowest free number. An explicit incoming group id can
+  claim a hidden number first; a root leaf that remains root then receives a
+  different hidden number. With no groups in the current forest, hidden root
+  mappings clear and the next new group starts from the lowest free id. This
+  is separate from the older nested-tree prepend extra-allocation residual.
+- Coverage includes `effective-defs`, `create-feature`,
+  `column-state-store-round11`, `column-group-id-registry-round61` and three
+  dual-end cases in `column-menu-round61.spec.ts`. Browser probes confirm all
+  reported round61 property/state/group-id values after excluding the known
+  chooser glyph and enterprise-only keys; 14 complex canonical group trees
+  match. Full validation results are recorded in
+  `round-61-fixes.md`.
+- The shared-duplicate/rename/swap displayed-order residual remains: one
+  round61 minimal case has the same ids and membership but a different root
+  order in the raw `getColumnDefs()` array. Chooser glyphs, nested hidden-group
+  allocation, default width/flex measurement, detached Column warming,
+  numeric fallback ids and enterprise-only materialization remain separately
+  scoped.
