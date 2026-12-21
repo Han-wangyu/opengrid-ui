@@ -26,6 +26,7 @@
     window.__menuCalls = [];
     window.__mainMenuCalls = [];
     window.__postProcessCalls = [];
+    window.__everythingSources = [];
 
     const postSourceKind = source => {
       if (source === document.body) return 'body';
@@ -68,6 +69,7 @@
       rowData,
       popupParent: document.getElementById('popup-parent'),
       getRowId: params => params.data.id,
+      onColumnEverythingChanged: event => window.__everythingSources.push(event.source),
       defaultColDef: { sortable: true, resizable: true },
       getColumnMenuItems: params => {
         window.__menuCalls.push({

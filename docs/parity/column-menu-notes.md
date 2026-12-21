@@ -1814,11 +1814,12 @@ Chooser details:
 - `columnEverythingChanged` remains observable in v37.0.0 without a runtime
   deprecation warning even though its option declaration is deprecated and
   the parity ledger records that metadata. OpenGrid emits it after subsequent
-  (not initial) definition synchronization, after an effective visibility
-  change, at the end of every `applyColumnState` call including empty or
-  unknown-only state, and immediately before `columnsReset`. Apply and reset
-  suppress the separate visibility everything event inside their batches;
-  no-op visibility and pin/width/move/autosize operations do not emit it.
+  definition synchronization, after an effective visibility change, at the
+  end of every `applyColumnState` call on a non-empty column model including
+  empty or unknown-only state, and immediately before `columnsReset`. Apply
+  and reset suppress the separate visibility everything event inside their
+  batches; no-op visibility and pin/width/move/autosize operations do not emit
+  it.
   Chooser visibility translates its source to `columnMenu`, and both the api
   event bus and `onColumnEverythingChanged` receive the same payload.
 - `chooser-expansion-round48.test.ts` and
@@ -1829,3 +1830,26 @@ Chooser details:
   symmetric 50/50 leaf-swap tie-break: reversing the new leaf order makes the
   two ends agree, so no additional identity rule was inferred from that
   ambiguous case.
+
+## 57. Round-49 empty-model guards and initialization source
+
+- A grid with no leaf columns has no apply/reset everything batch. On
+  `columnDefs: []`, omitted definitions or an all-removal model,
+  `applyColumnState` returns `false` for empty, unknown-only, default-only and
+  empty-object requests and emits nothing; `resetColumnState` also returns
+  without `columnEverythingChanged` or `columnsReset`. This guard is based on
+  the collected leaf model, so an empty group does not keep the operations
+  alive.
+- Initial construction differs from a later `sync`: when the initial
+  `columnDefs` value is an array, including `[]`, one everything event carries
+  `source: 'gridInitializing'`. `undefined`, `null` and absent definitions
+  stay silent. The event is queued during construction before callers can
+  register a post-`createGrid` api listener, so that listener does not receive
+  it; the grid-option callback still receives the asynchronous initial event.
+  Later definition synchronization uses `source: 'api'` even when the current
+  definitions are absent.
+- `column-everything-round48.test.ts` covers the initial-array/absent and
+  empty-model rules, `create-feature.test.ts` checks the compat wiring source,
+  and `column-menu-round49.spec.ts` checks the initial option callback and
+  empty-grid apply/reset behavior on both ends. The round49 empty/init probe
+  matches all previously differing operations.

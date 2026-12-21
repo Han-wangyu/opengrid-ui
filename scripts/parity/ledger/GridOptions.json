@@ -4421,7 +4421,7 @@
       "deprecated": true,
       "source": "/src/entities/gridOptions.d.ts",
       "reason": null,
-      "mappedTo": "Column state store emits everything after effective definition/visibility changes and at the end of apply/reset batches; the column event sink forwards it to the api bus and onColumnEverythingChanged even though upstream marks the option deprecated"
+      "mappedTo": "Column state store emits gridInitializing for array columnDefs at construction, api events after subsequent definition/effective visibility changes and at the end of non-empty apply/reset batches, with empty-model apply/reset guarded; the sink forwards to the api bus and onColumnEverythingChanged even though upstream marks the option deprecated"
     },
     {
       "name": "onColumnsReset",

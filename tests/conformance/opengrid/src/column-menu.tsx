@@ -54,6 +54,7 @@ interface ColumnMenuWindow extends Window {
   __menuCalls?: MenuTrace[];
   __mainMenuCalls?: MainMenuTrace[];
   __postProcessCalls?: PostProcessTrace[];
+  __everythingSources?: string[];
   __columnMenuReady?: boolean;
   __showSuppressedChooser?: () => CompatGridApi;
   __showFlatChooser?: () => CompatGridApi;
@@ -93,6 +94,7 @@ export function ColumnMenuScenario() {
     w.__menuCalls = [];
     w.__mainMenuCalls = [];
     w.__postProcessCalls = [];
+    w.__everythingSources = [];
     w.__resetEvents = () => {
       w.__events = [];
       w.__popupOrder = [];
@@ -103,6 +105,7 @@ export function ColumnMenuScenario() {
       rowData,
       popupParent,
       getRowId: (params: { data: { id: string } }) => params.data.id,
+      onColumnEverythingChanged: event => w.__everythingSources!.push(String(event.source)),
       defaultColDef: { sortable: true, resizable: true },
       getColumnMenuItems: (params) => {
         w.__menuCalls!.push({

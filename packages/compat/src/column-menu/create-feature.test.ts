@@ -36,6 +36,10 @@ describe('createCompatColumnMenu', () => {
     expect([...store.getHidden()]).toEqual(['b']);
     expect(feature.getStore()).toBe(store);
     expect(feature.getPopupParent()).toBeUndefined();
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith('columnEverythingChanged', expect.objectContaining({
+      source: 'gridInitializing',
+    }));
   });
 
   it('opens and closes the chooser through the pure popup state with translated events', () => {
@@ -44,6 +48,8 @@ describe('createCompatColumnMenu', () => {
     const { feature } = createCompatColumnMenu({
       api, liveOptions: liveOptionsOf([{ colId: 'a' }]), emit, emitOption,
     });
+    emit.mockClear();
+    emitOption.mockClear();
     feature.showChooser();
     const request = feature.popup.getRequest();
     expect(request?.kind).toBe('chooser');
@@ -66,6 +72,7 @@ describe('createCompatColumnMenu', () => {
     const { feature, teardown } = createCompatColumnMenu({
       api, liveOptions: liveOptionsOf([{ colId: 'a' }]), emit, emitOption: vi.fn(),
     });
+    emit.mockClear();
     feature.showMenu('a');
     expect(feature.popup.getRequest()).toBeNull();
     expect(emit).not.toHaveBeenCalled();

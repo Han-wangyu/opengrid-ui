@@ -11,11 +11,11 @@ function seed(id: string, extra: Partial<OgLeafSeed> = {}): OgLeafSeed {
   };
 }
 
-function setup(seeds = ['a', 'b'].map(id => seed(id))) {
+function setup(seeds = ['a', 'b'].map(id => seed(id)), initialDefs: unknown = null) {
   const emit = vi.fn();
   let current = seeds;
   const store = new OgColumnStateStore({
-    readDefs: () => null,
+    readDefs: () => initialDefs,
     seeder: {
       collectLeaves: () => current,
       toChooserTree: () => [],
@@ -44,6 +44,30 @@ describe('round48 columnEverythingChanged batches', () => {
     context.setSeeds([seed('a', { definitionHidden: true }), seed('b')]);
     context.store.sync(null);
     expect(context.types()).toEqual(['visible', 'everything']);
+  });
+
+  it('distinguishes array-definition initialization from absent definitions', () => {
+    const withDefs = setup(undefined, []);
+    expect(withDefs.emit.mock.calls).toEqual([
+      ['everything', { source: 'gridInitializing' }],
+    ]);
+    withDefs.store.sync([]);
+    expect(withDefs.emit.mock.calls.at(-1)).toEqual(['everything', { source: 'api' }]);
+
+    const withoutDefs = setup();
+    expect(withoutDefs.types()).toEqual([]);
+    withoutDefs.store.sync(undefined);
+    expect(withoutDefs.emit.mock.calls).toEqual([['everything', { source: 'api' }]]);
+  });
+
+  it('silently rejects apply and reset when there are no columns', () => {
+    const context = setup([]);
+    context.clear();
+    expect(context.store.applyColumnState({ entries: [] })).toBe(false);
+    expect(context.store.applyColumnState({ entries: [{ id: 'x', hidden: true }] })).toBe(false);
+    expect(context.store.applyColumnState({ defaultState: { hidden: true } })).toBe(false);
+    context.store.resetColumnState();
+    expect(context.types()).toEqual([]);
   });
 
   it('follows only effective visibility changes and preserves the source', () => {

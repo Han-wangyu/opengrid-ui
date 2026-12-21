@@ -50,7 +50,7 @@ export class OgColumnStateStore implements OgStateApplier {
 
   sync(defs: unknown): void {
     const next = this.params.seeder.collectLeaves(defs);
-    const notifyEverything = this.ready;
+    const everythingSource = this.ready ? 'api' : Array.isArray(defs) ? 'gridInitializing' : null;
     const nextIds = new Set(next.map(seed => seed.id));
     const treeKey = JSON.stringify(this.params.seeder.toChooserTree(defs));
     const treeChanged = treeKey !== this.chooserTreeKey;
@@ -104,7 +104,7 @@ export class OgColumnStateStore implements OgStateApplier {
       }
       this.bump();
     }
-    if (notifyEverything) this.params.sink.emit('everything', { source: 'api' });
+    if (everythingSource) this.params.sink.emit('everything', { source: everythingSource });
     this.ready = true;
   }
 
@@ -306,11 +306,11 @@ export class OgColumnStateStore implements OgStateApplier {
     });
   }
 
-  applyColumnState(request: OgApplyStateRequest): boolean { const allKnown = applyStateRule(this, request); this.params.sink.emit('everything', { source: 'api' }); return allKnown; }
+  applyColumnState(request: OgApplyStateRequest): boolean { if (!this.seeds.length) return false; const allKnown = applyStateRule(this, request); this.params.sink.emit('everything', { source: 'api' }); return allKnown; }
 
   resetColumnState(source = 'api'): void {
     const baseline = this.baseline;
-    if (!baseline) return;
+    if (!baseline || !this.seeds.length) return;
     const plan = buildResetPlan(this.seeds, baseline, {
       hidden: this.hidden, widths: this.widths, order: this.order, orderDirty: this.orderDirty,
       sorting: this.sortState, memory: this.inactiveSortIndexes,
