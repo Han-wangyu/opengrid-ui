@@ -105,6 +105,7 @@ function toFindColumns(
   getContext: () => unknown,
   columnIds?: ColumnIdSession,
   isHidden?: (colId: string) => boolean | undefined,
+  trackHistory = true,
 ): FindColumnModel[] {
   const out: FindColumnModel[] = [];
   const usedIds = new Set<string>();
@@ -112,7 +113,7 @@ function toFindColumns(
   const allocation = columnIds?.begin(defs);
   defs.forEach((def, index) =>
     walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds, allocation, isHidden));
-  if (allocation) columnIds?.commit(allocation);
+  if (allocation && trackHistory) columnIds?.commit(allocation);
   return out;
 }
 
@@ -122,13 +123,14 @@ export function buildFindModel(
   getContext?: () => unknown,
   columnIds?: ColumnIdSession,
   isHidden?: (colId: string) => boolean | undefined,
+  trackHistory = true,
 ): FindModel {
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const hasColumnDefs = effectiveDefs != null;
   const columns = hasColumnDefs
-    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds, isHidden)
+    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds, isHidden, trackHistory)
     : [];
   return {
     columns,

@@ -84,6 +84,7 @@ export function CompatGrid(
       () => find.liveOptions.context,
       bridge.columnIds,
       id => bridge.state?.getHidden().has(id),
+      false,
     ) : null),
     [liveOptions, api, find, bridge.columnIds],
   );

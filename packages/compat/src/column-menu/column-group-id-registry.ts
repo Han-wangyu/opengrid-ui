@@ -184,7 +184,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
 
       const unmatchedGroups = groups.flatMap((group, index) => ids[index] === undefined ? [index] : []);
       const unmatchedPrevious = previous.flatMap((old, index) =>
-        !claimedPrevious.has(index) && available(old.id, used, reserved) ? [index] : []);
+        !claimedPrevious.has(index) ? [index] : []);
       const onlyGroup = unmatchedGroups[0];
       const onlyPrevious = unmatchedPrevious[0];
       if (unmatchedGroups.length === 1 && unmatchedPrevious.length === 1

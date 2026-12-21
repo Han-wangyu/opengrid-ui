@@ -194,6 +194,7 @@ export function createGridWith<T = CompatRow>(
     onRowModelCommit: columnMenuHarness.wrapCommit(onRowModelCommit),
     columnIds: columnMenuHarness.columnIds,
     isColumnHidden: id => columnMenuHarness.isColumnHidden(id),
+    trackHistory: false,
   });
   const compatOptions = options as CompatGridOptions<CompatRow>;
   const liveOptions = (): CompatGridOptions =>

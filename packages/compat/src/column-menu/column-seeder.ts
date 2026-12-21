@@ -34,7 +34,10 @@ function sortDirection(value: unknown): 'asc' | 'desc' | undefined {
 // the core column-menu feature consumes. DFS id resolution mirrors
 // options/column-id so the state store, chooser tree and rendered grid never
 // disagree on ids.
-export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnSeeder {
+export function createCompatColumnSeeder(
+  columnIds?: ColumnIdSession,
+  trackHistory = true,
+): OgColumnSeeder {
   function collectLeaves(
     defs: unknown,
     prefix = '',
@@ -110,7 +113,7 @@ export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnS
           : {}),
       });
     });
-    if (ownsAllocation && activeAllocation) columnIds?.commit(activeAllocation);
+    if (ownsAllocation && activeAllocation && trackHistory) columnIds?.commit(activeAllocation);
     return out;
   }
 
@@ -169,7 +172,7 @@ export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnS
         ? { id, label, children, ...(groupId === undefined ? {} : { groupId }) }
         : { id, label, ...lockVisible });
     });
-    if (ownsAllocation && activeAllocation && !preserveEmptyGroups) {
+    if (ownsAllocation && activeAllocation && !preserveEmptyGroups && trackHistory) {
       columnIds?.commit(activeAllocation);
     }
     return out;

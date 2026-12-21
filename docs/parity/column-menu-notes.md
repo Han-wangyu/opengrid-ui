@@ -2574,3 +2574,38 @@ Chooser details:
   unmatched headers, explicit-to-field transition, padding competition and
   third-commit depth release, hidden-column Find, chooser continuity and
   full-row editing.
+
+## 77. Round-69 match-tier planning and read-only auxiliary walks
+
+- Incoming field-only leaves are planned across the entire definition forest
+  before any id is allocated. Source identity is considered for every incoming
+  leaf first, then primitive definition equality, then non-empty `headerName`
+  equality, and finally the sole remaining candidate. This prevents an earlier
+  weak header match from consuming the old column needed by a later source or
+  exact match. `undefined` and `''` do not participate in header matching;
+  object and function property values are omitted from the exact-match
+  snapshot, so fresh inline callbacks, params and class instances do not erase
+  otherwise equal primitive definition identity.
+- An incoming leaf with an explicit `colId` does not consume a previous
+  field-history record and does not protect one from another incoming field
+  leaf. It still appears in the next history for subsequent explicit-to-field
+  transitions. Find model builds, rendered-option normalization, React Find
+  builds and production chooser/store seeding now use their allocation plans
+  without committing them. The main definition projection at install and
+  committed `columnDefs` updates remains the authoritative history write;
+  independent mapper calls still commit by default.
+- Unique unmatched-group fallback counts every unclaimed previous group when
+  deciding whether exactly one candidate remains, including a candidate whose
+  old numeric id is currently occupied by an explicit group. Availability is
+  checked only when that sole candidate is claimed. Thus an explicit `3` can
+  prevent an old `2` from being treated as unique and leave `1` as the next
+  fresh id, matching the reference sequence.
+- Round69 probes confirm the explicit-custom-id Find/state desync, phantom
+  Find ids, empty-header reuse, weak-match stealing and blocked-group fallback
+  cases. FM4/FM5/D6 still print different `getColumnState()` order arrays, but
+  their definition-tree `width -> colId` maps are identical on both ends; those
+  remain the carried display/state-order residual rather than incorrect id
+  allocation. HF6 likewise differs only in an extra Find refresh event, with
+  totals, navigation and active ids aligned. Persistent unit and browser
+  regressions cover global tier priority, primitive snapshots, explicit ids,
+  read-only walks, the blocked-group sequence and Find hide navigation.

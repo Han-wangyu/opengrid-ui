@@ -200,7 +200,7 @@ export function normalizeOptions(
   const rows = options.rowData ?? [];
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const baseColumns: GridColumn<CompatRow>[] = effectiveDefs
-    ? toGridColumns(effectiveDefs, { api, context: options.context }, columnIds)
+    ? toGridColumns(effectiveDefs, { api, context: options.context }, columnIds, false)
     : [];
   // The row-number column is appended after find wrapping: its synthetic
   // numbering is not user cell text and must never carry find marks.

@@ -52,6 +52,7 @@ interface FindControllerParams<T> {
   ) => void;
   columnIds?: ColumnIdSession | undefined;
   isColumnHidden?: ((colId: string) => boolean | undefined) | undefined;
+  trackHistory?: boolean | undefined;
 }
 
 interface FiredFlags {
@@ -106,6 +107,7 @@ export class FindController<T = CompatRow> {
         () => this.viewOptionsValue.context,
         params.columnIds,
         params.isColumnHidden,
+        params.trackHistory,
       ) as FindModel<T>,
     );
   }
@@ -233,6 +235,7 @@ export class FindController<T = CompatRow> {
           () => this.viewOptionsValue.context,
           this.params.columnIds,
           this.params.isColumnHidden,
+          this.params.trackHistory,
         ) as FindModel<T>
         : null;
       this.engine.prepare(model, view, fired);

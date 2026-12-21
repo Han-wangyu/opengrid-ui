@@ -78,7 +78,7 @@ export function createColumnMenuHarness(
   let hasCommittedDefs = false;
   const groupIds = createColumnGroupIdRegistry();
   const columnIds = createColumnIdSession();
-  const seeder = createCompatColumnSeeder(columnIds);
+  const seeder = createCompatColumnSeeder(columnIds, false);
   const readCommittedDefs = (): unknown => hasCommittedDefs
     ? committedDefs
     : resolveEffectiveColumnDefs(readOptions()) ?? readOptions().columnDefs;

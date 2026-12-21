@@ -144,6 +144,7 @@ export function toGridColumns(
   defs: readonly CompatColDef[],
   dialect?: ColumnDialect,
   columnIds?: ColumnIdSession,
+  trackHistory = true,
 ): GridColumn<CompatRow>[] {
   // The createGrid assertion gate already rejects non-object entries; filter
   // defensively for direct mapper consumers so indices stay contiguous and no
@@ -155,7 +156,7 @@ export function toGridColumns(
   const allocation = columnIds?.begin(validDefs);
   const columns = validDefs
     .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds, explicitColIds, allocation));
-  if (allocation) columnIds?.commit(allocation);
+  if (allocation && trackHistory) columnIds?.commit(allocation);
   return columns
     .map(pruneEmptyGroups)
     .filter((column): column is GridColumn<CompatRow> => column !== undefined);
