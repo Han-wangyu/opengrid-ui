@@ -216,7 +216,7 @@ export function reconcileDefinitionSorts(
   const automatic = new Map<string, boolean>();
   for (const seed of seeds) {
     if (!previous.has(seed.id)) {
-      if (seed.definitionSort === null) continue;
+      if (!seed.sort && seed.definitionSort === null) continue;
       const item = seed.sort
         ? {
             id: seed.id, desc: seed.sort === 'desc',

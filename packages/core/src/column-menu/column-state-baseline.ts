@@ -48,7 +48,7 @@ export function buildBaseline(seeds: readonly OgLeafSeed[]): OgBaseline {
     if (typeof width === 'number') widths.set(seed.id, normalizeDefinitionWidth(seed, width));
     const pin = seed.resetPin ?? seed.pin;
     if (pin) pinned.set(seed.id, pin);
-    const sort = seed.resetSort ?? seed.sort;
+    const sort = seed.resetSort === undefined ? seed.sort : seed.resetSort;
     if (!sort && typeof seed.sortIndex === 'number') {
       sortIndexes.set(seed.id, seed.sortIndex);
     }

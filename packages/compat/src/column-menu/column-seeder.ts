@@ -36,10 +36,11 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       const id = columnId(def, index, prefix);
       const pin = pinOf((def.pinned !== undefined ? def.pinned : def.initialPinned) as CompatColDef['pinned']);
       const resetPin = pinOf(def.pinned ?? def.initialPinned);
-      const sort = def.sort !== undefined
-        ? sortDirection(def.sort)
-        : sortDirection(def.initialSort);
-      const resetSort = sortDirection(def.sort ?? def.initialSort);
+      const sort = def.sort === null
+        ? undefined
+        : sortDirection(def.sort) ?? sortDirection(def.initialSort);
+      const resetSort = sortDirection(def.sort ?? def.initialSort)
+        ?? (def.sort !== undefined && def.sort !== null ? null : undefined);
       const resetHidden = (def.hide ?? def.initialHide) === true;
       const sortIndex = def.sortIndex !== undefined ? def.sortIndex : def.initialSortIndex;
       const definitionSort = def.sort === undefined ? undefined : sortDirection(def.sort) ?? null;
@@ -61,7 +62,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         ...(pin ? { pin } : {}),
         ...(resetPin ? { resetPin } : {}),
         ...(sort ? { sort } : {}),
-        ...(resetSort ? { resetSort } : {}),
+        ...(resetSort !== undefined ? { resetSort } : {}),
         ...(typeof sortIndex === 'number' || sortIndex === null ? { sortIndex } : {}),
         ...(definitionSort !== undefined ? { definitionSort } : {}),
         ...(typeof def.sortIndex === 'number' || def.sortIndex === null
@@ -69,6 +70,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
           : {}),
         ...(Array.isArray(def.sortingOrder) ? { sortingOrder: def.sortingOrder } : {}),
         sortable: def.sortable !== false,
+        lockVisible: def.lockVisible === true,
         movable: def.suppressMovable !== true
           && def.lockPosition !== true
           && def.lockPosition !== 'left'

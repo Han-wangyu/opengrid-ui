@@ -66,15 +66,17 @@ export function createChooserTreeState(
   model: OgChooserModel,
   contractGroups: boolean,
   freezeLayoutLeaves: boolean,
+  hidden: ReadonlySet<string> = new Set(),
 ): ChooserTreeState {
   const expanded = contractGroups ? new Set<string>() : new Set(allGroupIds(model.tree));
   return new ChooserTreeState(
-    model.tree, expanded, contractGroups, freezeLayoutLeaves, model.hasDefinitionGroups,
+    model.tree, expanded, contractGroups, freezeLayoutLeaves, model.hasDefinitionGroups, hidden,
   );
 }
 
 export class ChooserTreeState {
   private key: string;
+  private readonly detachedHidden = new Map<string, boolean>();
 
   constructor(
     public tree: readonly OgChooserNode[],
@@ -82,12 +84,26 @@ export class ChooserTreeState {
     private readonly contractGroups: boolean,
     private readonly freezeLayoutLeaves: boolean,
     public hasDefinitionGroups: boolean,
+    private lastHidden: ReadonlySet<string> = new Set(),
   ) {
     this.key = JSON.stringify(tree);
   }
 
-  sync(next: readonly OgChooserNode[], hasDefinitionGroups: boolean): boolean {
+  sync(
+    next: readonly OgChooserNode[],
+    hasDefinitionGroups: boolean,
+    hidden: ReadonlySet<string> = this.lastHidden,
+  ): boolean {
     this.hasDefinitionGroups = hasDefinitionGroups;
+    if (this.freezeLayoutLeaves) {
+      const active = new Set(collectLeafIds(next));
+      for (const id of collectLeafIds(this.tree)) {
+        if (!active.has(id) && !this.detachedHidden.has(id)) {
+          this.detachedHidden.set(id, this.lastHidden.has(id));
+        }
+      }
+    }
+    this.lastHidden = new Set(hidden);
     const resolved = this.freezeLayoutLeaves
       ? refreshFrozenLeafLabels(this.tree, next)
       : next;
@@ -107,11 +123,25 @@ export class ChooserTreeState {
     return true;
   }
 
+  displayHidden(hidden: ReadonlySet<string>): Set<string> {
+    const display = new Set(hidden);
+    for (const [id, wasHidden] of this.detachedHidden) {
+      if (wasHidden) display.add(id);
+      else display.delete(id);
+    }
+    return display;
+  }
+
+  toggleLeaf(store: OgColumnStateStore, id: string, visible: boolean): void {
+    if (store.getSeed(id)?.lockVisible !== true) store.setColumnsVisible([id], visible, 'chooser');
+  }
+
   applyHidden(store: OgColumnStateStore, next: ReadonlySet<string>): void {
     const show: string[] = [];
     const hide: string[] = [];
     const hidden = store.getHidden();
     for (const id of collectLeafIds(this.tree)) {
+      if (store.getSeed(id)?.lockVisible === true) continue;
       if (hidden.has(id) === next.has(id)) continue;
       (next.has(id) ? hide : show).push(id);
     }

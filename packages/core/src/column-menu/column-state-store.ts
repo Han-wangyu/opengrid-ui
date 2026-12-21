@@ -280,7 +280,7 @@ export class OgColumnStateStore implements OgStateApplier {
     );
     if (!advanced) return;
     const before = this.sortState;
-    retainUserCyclePositions(this.sortCyclePositions, before, advanced.sorting, advanced.id, multiSort, this.seedById);
+    retainUserCyclePositions(this.sortCyclePositions, before, advanced.sorting, advanced.id, multiSort);
     const memoryIds = [...this.inactiveSortIndexes.keys()];
     this.inactiveSortIndexes.clear();
     this.sortState = sequentialSortIndexes(advanced.sorting);

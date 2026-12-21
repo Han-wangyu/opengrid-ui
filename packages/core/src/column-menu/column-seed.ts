@@ -19,7 +19,7 @@ export interface OgLeafSeed {
   pin?: 'left' | 'right';
   resetPin?: 'left' | 'right';
   sort?: 'asc' | 'desc';
-  resetSort?: 'asc' | 'desc';
+  resetSort?: 'asc' | 'desc' | null;
   sortIndex?: number | null;
   // Explicit reactive ColDef fields for a definition commit. Absent means the
   // new definition preserves the state the user chose after initialization.
@@ -31,6 +31,7 @@ export interface OgLeafSeed {
   sortable: boolean;
   movable: boolean;
   pinnable?: boolean;
+  lockVisible?: boolean;
   autoSize: boolean;
   menuButtonSuppressed: boolean;
   contextMenuSuppressed: boolean;

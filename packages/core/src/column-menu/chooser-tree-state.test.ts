@@ -4,17 +4,18 @@ import { OgColumnStateStore } from './column-state-store';
 import type { OgChooserNode } from '../engine/column-chooser';
 import type { OgLeafSeed } from './column-seed';
 
-function seed(id: string): OgLeafSeed {
+function seed(id: string, lockVisible = false): OgLeafSeed {
   return {
     id, label: id, def: { colId: id }, hidden: false,
     sortable: true, movable: true, autoSize: true,
     menuButtonSuppressed: false, contextMenuSuppressed: false,
+    ...(lockVisible ? { lockVisible: true } : {}),
   };
 }
 
 function setup(initialTree: OgChooserNode[]) {
   let tree = initialTree;
-  let seeds = ['id', 'score'].map(seed);
+  let seeds = ['id', 'score'].map(id => seed(id));
   const emit = vi.fn();
   const store = new OgColumnStateStore({
     readDefs: () => null,
@@ -76,7 +77,7 @@ describe('ChooserTreeState', () => {
         { id: 'rank', label: 'Rank' },
       ],
     }];
-    setTree(next, ['id', 'score', 'rank'].map(seed));
+    setTree(next, ['id', 'score', 'rank'].map(id => seed(id)));
     state.sync(next, true);
     emit.mockClear();
 
@@ -111,8 +112,42 @@ describe('ChooserTreeState', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('freezes custom layout membership and lock metadata while refreshing existing labels', () => {
+  it('enforces live lockVisible even in a frozen custom layout row', () => {
+    const { store, emit, setTree } = setup(initialTree);
     const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
+    setTree(initialTree, [seed('id', true), seed('score')]);
+    emit.mockClear();
+
+    state.toggleLeaf(store, 'id', false);
+    expect(store.getHidden().has('id')).toBe(false);
+    expect(emit).not.toHaveBeenCalled();
+
+    state.applyHidden(store, new Set(['id', 'score']));
+    expect([...store.getHidden()]).toEqual(['score']);
+    const visibleEvents = emit.mock.calls.filter(call => call[0] === 'visible');
+    expect(visibleEvents).toHaveLength(1);
+    expect(visibleEvents[0]?.[1].columns.map((column: { getId(): string }) => column.getId()))
+      .toEqual(['score']);
+  });
+
+  it('freezes visibility of removed custom-layout leaves until the chooser reopens', () => {
+    const state = new ChooserTreeState(
+      initialTree, new Set(['metrics']), false, true, true, new Set(['id']),
+    );
+    state.sync([], false, new Set());
+    expect([...state.displayHidden(new Set())]).toEqual(['id']);
+
+    const readded: OgChooserNode[] = [{
+      id: 'metrics', label: 'Metrics', children: [
+        { id: 'id', label: 'Id' },
+        { id: 'score', label: 'Score' },
+      ],
+    }];
+    state.sync(readded, true, new Set(['score']));
+    expect([...state.displayHidden(new Set(['score']))]).toEqual(['id']);
+  });
+
+  it('freezes custom layout membership and lock metadata while refreshing existing labels', () => {    const state = new ChooserTreeState(initialTree, new Set(['metrics']), false, true, true);
     const next: OgChooserNode[] = [{
       id: 'metrics', label: 'Metrics', children: [
         { id: 'id', label: 'Id Updated', lockVisible: true },

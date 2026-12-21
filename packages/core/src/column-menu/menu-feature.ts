@@ -191,7 +191,7 @@ export class OgColumnMenuFeature {
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
     const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
     const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
-      Array.isArray(chooserParams.columnLayout));
+      Array.isArray(chooserParams.columnLayout), store.getHidden());
     const column = launcherId ? store.getRef(launcherId) : null;
     let chooserMounted = false;
     let handoffPending = hadMenuOpen;
@@ -203,9 +203,7 @@ export class OgColumnMenuFeature {
       expanded: chooser.expanded,
       hasDefinitionGroups: model.hasDefinitionGroups,
       params: chooserParams,
-      onToggleLeaf: (id, visible) => {
-        store.setColumnsVisible([id], visible, 'chooser');
-      },
+      onToggleLeaf: (id, visible) => chooser.toggleLeaf(store, id, visible),
       onToggleGroup: (groupId, search) => {
         const next = toggleGroupVisibility(chooser.tree, store.getHidden(), groupId, search);
         chooser.applyHidden(store, next);
@@ -247,9 +245,9 @@ export class OgColumnMenuFeature {
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
       const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
-      const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups);
+      const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden());
       this.popup.updateChooser({
-        hidden: new Set(store.getHidden()),
+        hidden: chooser.displayHidden(store.getHidden()),
         hasDefinitionGroups: chooser.hasDefinitionGroups,
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),
       });

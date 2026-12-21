@@ -6,15 +6,15 @@ function sameDefinitionValue(
   right: unknown,
   seen: WeakMap<object, WeakSet<object>>,
 ): boolean {
-  if (Object.is(left, right)) return true;
+  if (left === right) return true;
   if (Array.isArray(left) || Array.isArray(right)) {
     if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
     // Fresh layout node objects re-anchor even when their values are equal.
-    return left.every((value, index) => Object.is(value, right[index]));
+    return left.every((value, index) => value === right[index]);
   }
   if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
+  const leftKeys = Object.keys(left).filter(key => left[key] !== undefined);
+  const rightKeys = Object.keys(right).filter(key => right[key] !== undefined);
   if (leftKeys.length !== rightKeys.length) return false;
   let compared = seen.get(left);
   if (compared?.has(right)) return true;
@@ -45,10 +45,6 @@ function snapshotDefinition(value: unknown, seen = new WeakMap<object, unknown>(
   return copy;
 }
 
-function rememberDefinitionSnapshot(seed: OgLeafSeed): void {
-  if (!definitionSnapshots.has(seed)) definitionSnapshots.set(seed, snapshotDefinition(seed.def));
-}
-
 export function reconcileDefinitionCyclePositions(
   positions: Map<string, number>,
   seeds: readonly OgLeafSeed[],
@@ -64,10 +60,7 @@ export function reconcileDefinitionCyclePositions(
     if (!seed || seed.definitionSort !== undefined || !previous
       || !sameDefinitionValue(previousDefinition, seed.def, new WeakMap())) positions.delete(id);
   }
-  for (const id of positions.keys()) {
-    const seed = active.get(id);
-    if (seed) rememberDefinitionSnapshot(seed);
-  }
+  for (const seed of seeds) definitionSnapshots.set(seed, snapshotDefinition(seed.def));
 }
 
 export function retainUserCyclePositions(
@@ -76,20 +69,15 @@ export function retainUserCyclePositions(
   next: readonly SortColumn[],
   toggledId: string,
   multiSort: boolean | undefined,
-  seeds: ReadonlyMap<string, OgLeafSeed>,
 ): void {
   if (!multiSort) {
     for (const id of [...positions.keys()]) {
       if (id !== toggledId) positions.delete(id);
     }
-  } else {
-    const nextIds = new Set(next.map(item => item.id));
-    for (const item of before) {
-      if (item.id !== toggledId && !nextIds.has(item.id)) positions.delete(item.id);
-    }
+    return;
   }
-  for (const id of positions.keys()) {
-    const seed = seeds.get(id);
-    if (seed) rememberDefinitionSnapshot(seed);
+  const nextIds = new Set(next.map(item => item.id));
+  for (const item of before) {
+    if (item.id !== toggledId && !nextIds.has(item.id)) positions.delete(item.id);
   }
 }

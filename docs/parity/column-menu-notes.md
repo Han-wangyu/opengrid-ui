@@ -1527,14 +1527,18 @@ Chooser details:
   inherited value actually changes. A leaf value that overrides that default
   remains unchanged and therefore keeps its cursor.
 - Plain nested definition objects are compared recursively by own properties
-  against a snapshot of the last committed values, so mutating and re-submitting
-  the same object in place is also detected. Arrays use reference/element
-  identity: a fresh array compares length plus each element with `Object.is`,
-  meaning equal fresh arrays of primitive elements preserve the cursor while
-  fresh object nodes in arrays, notably
+  against a snapshot saved for every leaf on every definition commit, including
+  commits before the first header click. Mutating and re-submitting the same
+  object in place is therefore detected even when no cursor was remembered at
+  the earlier commit. Keys whose value is `undefined` are ignored, so a missing
+  key and an explicitly `undefined` key are equivalent at every depth. Arrays
+  use reference/element identity: a fresh array compares length plus each
+  element with `===`, meaning equal fresh arrays of primitive elements preserve
+  the cursor while fresh object nodes in arrays, notably
   `columnChooserParams.columnLayout`, re-anchor it. Reusing the same array
   reference preserves the cursor even when that array is mutated in place.
-  `Object.is` supplies primitive/`NaN` equality, and non-plain objects such as
+  `===` also means unchanged `NaN` re-anchors (`NaN !== NaN`), while `0` and
+  `-0` compare equal and preserve the cursor. Non-plain objects such as
   functions compare by reference.
 - This also supersedes the round-37 provisional `sortIndex`/`initialSortIndex`
   rules: unchanged values preserve the cursor, while adding or changing either
@@ -1551,3 +1555,34 @@ Chooser details:
   `column-seeder.test.ts` covers the invalid definition sort mapping.
   `column-menu-round38.spec.ts` checks both v37 and OpenGrid for effective-def
   synchronization, the invalid-sort event and layout-array identity.
+
+## 47. Round-39 comparator primitives, live chooser locks and creation sort
+
+- The §46 comparator ignores explicitly `undefined` properties and uses `===`,
+  not `Object.is`. Its plain-object snapshots are refreshed for all leaves at
+  every synchronization, rather than only after a click creates a cursor.
+  `sort-cycle-round39.test.ts` and `column-menu-round39.spec.ts` cover pre-click
+  in-place mutation, missing versus `undefined` keys, unchanged `NaN`, signed
+  zero and nested values.
+- In a custom-layout chooser, the captured row's enabled state can remain stale
+  after `lockVisible` changes, but its checkbox and the group/select-all paths
+  still enforce the live leaf capability. A now-locked leaf is a visibility
+  no-op and emits no `columnVisible` event. `chooser-tree-state.test.ts` and the
+  round-39 browser spec exercise direct leaf toggles and batched group/global
+  visibility updates.
+- When a custom-layout leaf disappears from the active definition tree, its
+  displayed checked state is frozen at the value immediately before removal.
+  The captured row remains present; removing and later re-adding the same id
+  does not reconnect that row to subsequent visibility changes. Thus a row can
+  remain checked while `getColumnState()` reports the readded column hidden.
+  This display snapshot applies only to array custom layouts and lasts until
+  that chooser closes; the full tree tracks live removals and hidden state.
+- For a newly created column, an invalid non-null `sort` value falls back to a
+  valid `initialSort`, while explicit `sort: null` suppresses `initialSort`.
+  Reset has a separate rule: an invalid explicit `sort` resets to no sort even
+  when `initialSort` is valid. The compatibility seed therefore preserves the
+  creation fallback without treating it as the reset baseline. Existing-column
+  invalid `sort` commits still clear the current sort as described in §46.
+- `column-seeder.test.ts`, `sort-cycle-round39.test.ts`,
+  `chooser-tree-state.test.ts` and `column-menu-round39.spec.ts` cover the
+  mapping, reset baseline and both v37/OpenGrid browser behavior.
