@@ -1774,3 +1774,24 @@ Chooser details:
   `column-menu-round46.spec.ts` checks the split/label swap/wrap/unwrap and
   occurrence scenarios in both ends, including `contractColumnSelection`.
   Round44/45 `ft/gid/glife/exp` probes remained exact after the new ordering.
+
+## 55. Round-47 remaining-label counts and same-label nesting
+
+- Unique-label eligibility is computed from the groups still unmatched after
+  the unique-explicit-id pass, not from all groups at the start. An explicitly
+  matched `M(id1)` therefore no longer makes an unkeyed `M` ambiguous when the
+  latter splits into `M([a])` and `X([b])`.
+- A second unique-label pass is scoped by bottom-up height before leaf-set
+  matching. Outer and inner groups can both be named `Same`; at their
+  distinct heights each remains a unique label and keeps its own expansion
+  state when the inner group splits or the outer group loses a leaf. If both
+  new fragments repeat `Same` at the inner height, that pass remains
+  ambiguous and the trailing-fragment subset fallback still inherits the old
+  collapsed state.
+- `chooser-expansion-round47.test.ts` covers keyed-label pollution in both
+  orders, nested same-label splits, outer leaf loss, contract defaults and
+  the repeated-label fallback. `column-menu-round47.spec.ts` checks the same
+  behavior through real tree keyboard gestures in both ends. All 18 ambiguity
+  scenarios, `a1b/a1c/a10b/a10c`, `a10d`, and the round44–46 expansion
+  controls matched; only the two registered definition-order/reset cases in
+  the verification probe still differed.

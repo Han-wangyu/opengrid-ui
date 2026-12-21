@@ -66,23 +66,10 @@ export function reconcileExpandedGroups(
   };
   const oldCounts = countDefinitions(oldGroups);
   const newCounts = countDefinitions(newGroups);
-  const countLabels = (groups: readonly GroupInfo[]): Map<string, number> => {
-    const counts = new Map<string, number>();
-    for (const group of groups) {
-      if (group.definitionId !== undefined
-        && (oldCounts.get(group.definitionId) !== 1 || newCounts.get(group.definitionId) !== 1)) continue;
-      counts.set(group.label, (counts.get(group.label) ?? 0) + 1);
-    }
-    return counts;
-  };
-  const oldLabelCounts = countLabels(oldGroups);
-  const newLabelCounts = countLabels(newGroups);
   const uniqueDefinition = (group: GroupInfo): boolean => group.definitionId !== undefined
     && oldCounts.get(group.definitionId) === 1 && newCounts.get(group.definitionId) === 1;
   const semantic = (group: GroupInfo): boolean => group.definitionId === undefined
     || (oldCounts.get(group.definitionId) === 1 && newCounts.get(group.definitionId) === 1);
-  const uniqueLabel = (group: GroupInfo): boolean => semantic(group)
-    && oldLabelCounts.get(group.label) === 1 && newLabelCounts.get(group.label) === 1;
   const assigned = new Map<string, string>();
   const consumed = new Set<string>();
 
@@ -107,8 +94,34 @@ export function reconcileExpandedGroups(
     }
   };
 
+  const matchUniqueBy = (
+    key: (group: GroupInfo) => string,
+    eligible: (group: GroupInfo) => boolean,
+  ): void => {
+    const oldRemaining = oldGroups.filter(group => !consumed.has(group.id) && eligible(group));
+    const newRemaining = newGroups.filter(group => !assigned.has(group.id) && eligible(group));
+    const oldCountsByKey = new Map<string, number>();
+    const newCountsByKey = new Map<string, number>();
+    for (const group of oldRemaining) {
+      const value = key(group);
+      oldCountsByKey.set(value, (oldCountsByKey.get(value) ?? 0) + 1);
+    }
+    for (const group of newRemaining) {
+      const value = key(group);
+      newCountsByKey.set(value, (newCountsByKey.get(value) ?? 0) + 1);
+    }
+    for (const group of newRemaining) {
+      const value = key(group);
+      if (oldCountsByKey.get(value) !== 1 || newCountsByKey.get(value) !== 1) continue;
+      const old = oldRemaining.find(candidate => key(candidate) === value)!;
+      assigned.set(group.id, old.id);
+      consumed.add(old.id);
+    }
+  };
+
   matchBy(group => group.definitionId!, uniqueDefinition);
-  matchBy(group => group.label, uniqueLabel);
+  matchUniqueBy(group => group.label, semantic);
+  matchUniqueBy(group => `${group.height}:${group.label}`, semantic);
   matchBy(group => `${group.height}:${group.leaves}`, semantic);
   matchBy(group => group.leaves, semantic);
   const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
