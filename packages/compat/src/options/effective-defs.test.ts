@@ -109,6 +109,46 @@ describe('resolveEffectiveColumnDefs', () => {
     expect(group.children![1]).toMatchObject({ field: 'rank', sortable: true });
   });
 
+  it('merges defaultColGroupDef only into group nodes with defined overrides winning', () => {
+    const defs = [
+      { children: [{ colId: 'a' }] },
+      { headerName: 'Own group', marryChildren: false, children: [{ colId: 'b' }] },
+      { headerName: undefined, children: [{ colId: 'c' }] },
+    ] as unknown as CompatColDef[];
+    const defaults = {
+      headerName: 'Default group',
+      marryChildren: true,
+      children: [{ colId: 'ghost' }],
+    } as unknown as CompatColDef;
+    const effective = resolveEffectiveColumnDefs({
+      columnDefs: defs,
+      defaultColGroupDef: defaults,
+    } as CompatGridOptions)!;
+
+    expect(effective[0]).toMatchObject({ headerName: 'Default group', marryChildren: true });
+    expect(effective[1]).toMatchObject({ headerName: 'Own group', marryChildren: false });
+    expect(effective[2]).toMatchObject({ headerName: 'Default group', marryChildren: true });
+    expect(effective[0]!.children).toEqual([{ colId: 'a' }]);
+    expect(effective[0]!.children![0]).toEqual({ colId: 'a' });
+    expect(defs[0]).toEqual({ children: [{ colId: 'a' }] });
+    expect(defaults.children).toEqual([{ colId: 'ghost' }]);
+  });
+
+  it('merges leaf and group defaults independently when both are supplied', () => {
+    const defs = [{ headerName: 'Group', children: [{ colId: 'a' }] }] satisfies CompatColDef[];
+    const effective = resolveEffectiveColumnDefs({
+      columnDefs: defs,
+      defaultColDef: { sortable: true, headerName: 'Leaf default' },
+      defaultColGroupDef: { headerName: 'Group default', marryChildren: true },
+    } as CompatGridOptions)!;
+
+    expect(effective[0]).toMatchObject({
+      headerName: 'Group', marryChildren: true,
+    });
+    expect(effective[0]).not.toHaveProperty('sortable');
+    expect(effective[0]!.children![0]).toMatchObject({ colId: 'a', sortable: true });
+  });
+
   it('ignores a children carrier nested inside the defaults object', () => {
     const defs = [{ field: 'id' }] satisfies CompatColDef[];
     const effective = resolveEffectiveColumnDefs(

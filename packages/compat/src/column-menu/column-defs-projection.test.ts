@@ -1,13 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { projectColumnDefs } from './column-defs-projection';
+import type { OgStateEntry } from '@opengrid-ui/core/column-menu';
+import {
+  createColumnGroupIdRegistry,
+  projectColumnDefs,
+} from './column-defs-projection';
 
 interface Node {
   headerName: string;
+  colId?: string;
+  groupId?: string;
+  width?: number;
+  pinned?: 'left' | 'right' | null;
+  hide?: true;
+  sort?: { direction: string; type: string } | null;
+  sortIndex?: number | null;
   children?: Node[];
 }
 
 function tree(defs: unknown, order: string[]): Node[] {
   return projectColumnDefs(defs, order) as Node[];
+}
+
+function withState(
+  defs: unknown,
+  order: string[],
+  entries: OgStateEntry[],
+  registry = createColumnGroupIdRegistry(),
+): Node[] {
+  return projectColumnDefs(defs, order, new Map(entries.map(entry => [entry.id, entry])), registry) as Node[];
 }
 
 function labels(nodes: Node[]): unknown[] {
@@ -47,15 +67,125 @@ describe('round57 getColumnDefs projection', () => {
     const shared = { field: 'name', headerName: 'Name' };
     const z = { colId: 'z', field: 'city', headerName: 'City' };
     const defs = [shared, shared, z];
-    const [first, second, third] = tree(defs, ['name_1', 'z', 'name']) as typeof defs;
-    expect(first).toBe(shared);
-    expect(second).toBe(z);
-    expect(third).toBe(shared);
+    const [first, second, third] = tree(defs, ['name_1', 'z', 'name']);
+    expect(first).toMatchObject({ colId: 'name_1', field: 'name' });
+    expect(second).toMatchObject({ colId: 'z', field: 'city' });
+    expect(third).toMatchObject({ colId: 'name', field: 'name' });
+    expect(first).not.toBe(shared);
+    expect(second).not.toBe(z);
+    expect(third).not.toBe(shared);
+    expect(shared).toEqual({ field: 'name', headerName: 'Name' });
+    expect(z).toEqual({ colId: 'z', field: 'city', headerName: 'City' });
     expect(labels(tree(defs, ['name', 'name_1', 'z']))).toEqual(['Name', 'Name', 'City']);
   });
 
   it('returns only an empty root when every group is leaf-free', () => {
     const defs = [{ headerName: 'Empty', children: [] }];
     expect(tree(defs, [])).toEqual([]);
+  });
+
+  it('materializes allocated ids and live state on fresh leaf and group copies', () => {
+    const rawLeaf = { colId: 'a', headerName: 'A', width: 50, hide: false };
+    const defs = [{ headerName: 'Group', children: [rawLeaf, { colId: 'b', width: 100 }] }];
+    const entries: OgStateEntry[] = [
+      { id: 'a', width: 90, hidden: true, pin: 'left', sort: 'asc', sortIndex: 0 },
+      { id: 'b', width: 177, pin: null, sort: null, sortIndex: null },
+    ];
+    const first = withState(defs, ['a', 'b'], entries);
+    const second = withState(defs, ['a', 'b'], entries);
+    const group = first[0]!;
+    const a = group.children![0]!;
+    const b = group.children![1]!;
+
+    expect(a).toMatchObject({
+      colId: 'a', width: 90, pinned: 'left', hide: true, sortIndex: 0,
+      sort: { direction: 'asc', type: 'default' },
+    });
+    expect(b).toMatchObject({
+      colId: 'b', width: 177, pinned: null, sort: null, sortIndex: null,
+    });
+    expect(Object.prototype.hasOwnProperty.call(b, 'hide')).toBe(true);
+    expect(b.hide).toBeUndefined();
+    expect(group.groupId).toBe('0');
+    expect(first).not.toBe(second);
+    expect(first[0]).not.toBe(second[0]);
+    expect(a).not.toBe(second[0]!.children![0]);
+    expect(a).not.toBe(rawLeaf);
+
+    a.headerName = 'Changed';
+    group.headerName = 'Changed group';
+    expect(rawLeaf.headerName).toBe('A');
+    expect(defs[0]!.headerName).toBe('Group');
+    expect(second[0]!.headerName).toBe('Group');
+    expect(second[0]!.children![0]!.headerName).toBe('A');
+  });
+
+  it('keeps generated group ids stable and restarts them after an empty generation', () => {
+    const registry = createColumnGroupIdRegistry();
+    const defs = [
+      { headerName: 'Zero', groupId: '0', children: [{ colId: 'a' }] },
+      { headerName: 'AutoA', children: [{ colId: 'b' }] },
+      { headerName: 'One', groupId: '1', children: [{ colId: 'c' }] },
+      { headerName: 'AutoB', children: [{ colId: 'd' }] },
+    ];
+    const order = ['a', 'b', 'c', 'd'];
+    expect(withState(defs, order, [], registry).map(group => group.groupId))
+      .toEqual(['0', '2', '1', '3']);
+
+    const renamed = structuredClone(defs).map(group => ({ ...group, headerName: `R${group.headerName}` }));
+    expect(withState(renamed, order, [], registry).map(group => group.groupId))
+      .toEqual(['0', '2', '1', '3']);
+
+    const prepended = [
+      { headerName: 'New', children: [{ colId: 'w' }] },
+      ...renamed,
+    ];
+    expect(withState(prepended, ['w', ...order], [], registry).map(group => group.groupId))
+      .toEqual(['4', '0', '2', '1', '3']);
+
+    registry.reset();
+    expect(withState(defs, order, [], registry).map(group => group.groupId))
+      .toEqual(['0', '2', '1', '3']);
+  });
+
+  it('keeps existing root auto ids when a new group is prepended', () => {
+    const registry = createColumnGroupIdRegistry();
+    const order = ['x', 'y', 'z'];
+    const root = [
+      { headerName: 'Explicit0', groupId: '0', children: [{ colId: 'x' }] },
+      { headerName: 'AutoA', children: [{ colId: 'y' }] },
+      { headerName: 'AutoB', children: [{ colId: 'z' }] },
+    ];
+    expect(withState(root, order, [], registry).map(group => group.groupId))
+      .toEqual(['0', '1', '2']);
+    const prepended = [{ headerName: 'New', children: [{ colId: 'w' }] }, ...root];
+    expect(withState(prepended, ['w', ...order], [], registry).map(group => group.groupId))
+      .toEqual(['3', '0', '1', '2']);
+  });
+
+  it('assigns nested group ids in pre-order while keeping explicit ids', () => {
+    const defs = [{
+      headerName: 'Outer',
+      children: [
+        { headerName: 'Inner1', children: [{ colId: 'a' }, { colId: 'b' }] },
+        { headerName: 'Inner2', groupId: 'explicitInner', children: [{ colId: 'c' }] },
+      ],
+    }, {
+      headerName: 'Sibling', children: [{ colId: 'd' }],
+    }];
+    const result = tree(defs, ['a', 'b', 'c', 'd']);
+    expect(result.map(group => group.groupId)).toEqual(['0', '2']);
+    expect(result[0]!.children!.map(group => group.groupId)).toEqual(['1', 'explicitInner']);
+  });
+
+  it('deduplicates explicit group ids while avoiding every supplied collision', () => {
+    const defs = [
+      { headerName: 'Dup1', groupId: 'dup', children: [{ colId: 'a' }] },
+      { headerName: 'Dup2', groupId: 'dup', children: [{ colId: 'b' }] },
+      { headerName: 'Collision', groupId: 'dup_1', children: [{ colId: 'c' }] },
+      { headerName: 'Auto', children: [{ colId: 'd' }] },
+    ];
+    expect(tree(defs, ['a', 'b', 'c', 'd']).map(group => group.groupId))
+      .toEqual(['dup', 'dup_2', 'dup_1', '0']);
   });
 });

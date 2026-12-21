@@ -5,7 +5,11 @@ import {
   resolveCompatColKeys,
 } from './column-seeder';
 import { toApplyRequest, toCompatState } from './column-state-shape';
-import { projectColumnDefs } from './column-defs-projection';
+import {
+  createColumnGroupIdRegistry,
+  projectColumnDefs,
+  type ColumnGroupIdRegistry,
+} from './column-defs-projection';
 
 // Minimal bus surface the onSortChanged shorthand needs; the harness binds
 // the real deferred bus lazily so the method bag can be built before the api.
@@ -26,6 +30,7 @@ export interface ColumnMethodContext {
     hideChooser(): void;
   } | undefined;
   getDefs(): unknown;
+  groupIds?: ColumnGroupIdRegistry | undefined;
 }
 
 // Column menu/chooser token backing methods plus the state facade the popup
@@ -36,6 +41,7 @@ export function createColumnStateMethods(
   bus: ColumnMethodBus,
 ): Record<string, (...args: unknown[]) => unknown> {
   const store = () => context.state?.controller() ?? null;
+  const groupIds = context.groupIds ?? createColumnGroupIdRegistry();
   const resolveKey = (key: unknown): string | undefined => {
     const id = resolveCompatColKey(key);
     const controller = store();
@@ -60,7 +66,7 @@ export function createColumnStateMethods(
     for (const entry of entries) {
       if (!isRecord(entry) || entry.key === undefined) continue;
       const key = entry.key;
-      const id = typeof key === 'string' ? resolveKey(key) : resolveCompatColKey(key);
+      const id = resolveKey(key);
       if (id === undefined) continue;
       if (entry.id === undefined) {
         mapped.push(key === id ? entry : { ...entry, key: id });
@@ -92,8 +98,10 @@ export function createColumnStateMethods(
     return controller ? wrapColumnRefs(controller.getRefs(true)) : [];
   };
   return {
-    showColumnMenu: (key: unknown) =>
-      context.menu?.showMenu(typeof key === 'string' ? resolveKey(key) : key),
+    showColumnMenu: (key: unknown) => {
+      const resolved = resolveKey(key);
+      context.menu?.showMenu(typeof key === 'string' ? resolved : key);
+    },
     hidePopupMenu: () => context.menu?.hideMenu(),
     showColumnChooser: (params: unknown) => context.menu?.showChooser(params),
     hideColumnChooser: () => context.menu?.hideChooser(),
@@ -102,7 +110,11 @@ export function createColumnStateMethods(
     moveColumnByIndex: (from: unknown, to: unknown) =>
       store()?.moveColumnByIndex(from, to),
     autoSizeColumns: (keys: unknown, skipHeader: unknown) => {
-      const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
+      const values = Array.isArray(keys) ? keys.filter((key) => {
+        if (key !== '') return true;
+        resolveKey(key);
+        return false;
+      }) : keys;
       const ids = resolveCompatColKeys(normalizeKeys(values));
       store()?.autoSize(ids, skipHeader === true, 'autosizeColumns');
     },
@@ -133,7 +145,9 @@ export function createColumnStateMethods(
     getColumnDefs: () => {
       const controller = store();
       const defs = context.getDefs();
-      return controller ? projectColumnDefs(defs, controller.getOrder()) : defs;
+      if (!controller) return defs;
+      const states = new Map(controller.getColumnState().map(entry => [entry.id, entry]));
+      return projectColumnDefs(defs, controller.getOrder(), states, groupIds);
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),

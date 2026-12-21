@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CompatColDef } from '../types';
+import { resolveEffectiveColumnDefs } from '../options/effective-defs';
 import {
   compatColumnSeeder,
   createCompatColumnSeeder,
@@ -32,6 +33,19 @@ describe('compatColumnSeeder.collectLeaves', () => {
       { colId: 'name', field: 'city' },
     ] as CompatColDef[]);
     expect(leaves.map(leaf => leaf.id)).toEqual(['name_1', 'name']);
+  });
+
+  it('keeps raw identity provenance when cloning effective leaf defs', () => {
+    const effective = resolveEffectiveColumnDefs({
+      columnDefs: [{ headerName: 'Inherited field' }, { colId: 'name' }],
+      defaultColDef: { field: 'name' },
+    })!;
+    const leaves = compatColumnSeeder.collectLeaves(effective);
+    expect(leaves.map(leaf => leaf.id)).toEqual(['og-col-0', 'name']);
+    const recollected = compatColumnSeeder.collectLeaves(
+      leaves.map(leaf => leaf.def as CompatColDef),
+    );
+    expect(recollected.map(leaf => leaf.id)).toEqual(['og-col-0', 'name']);
   });
 
   it('flattens groups with prefix-scoped fallback ids and keeps no group leaf', () => {

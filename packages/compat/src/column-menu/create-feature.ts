@@ -16,6 +16,10 @@ import {
 import { createColumnStateMethods, type ColumnMethodBus } from './column-state-api';
 import { compatColumnSeeder } from './column-seeder';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
+import {
+  createColumnGroupIdRegistry,
+  projectColumnDefs,
+} from './column-defs-projection';
 
 export interface CompatColumnMenuParams {
   api: CompatGridApi;
@@ -45,7 +49,11 @@ export interface ColumnMenuHarness {
   ): CompatMenuBridgeFields;
   dismiss(): void;
   apiMethods(bus: ColumnMethodBus): Record<string, (...args: unknown[]) => unknown>;
-  wrapCommit<T extends { columnDefs?: unknown; defaultColDef?: unknown }>(
+  wrapCommit<T extends {
+    columnDefs?: unknown;
+    defaultColDef?: unknown;
+    defaultColGroupDef?: unknown;
+  }>(
     handler: (next: T, modelKeys: readonly string[]) => void,
   ): (next: T, modelKeys: readonly string[], rawNext?: T) => void;
 }
@@ -56,6 +64,7 @@ export function createColumnMenuHarness(
   readOptions: () => CompatGridOptions,
 ): ColumnMenuHarness {
   let current: CompatColumnMenu | null = null;
+  const groupIds = createColumnGroupIdRegistry();
   const state = { controller: () => current?.store ?? null };
   const menu = {
     showMenu: (key: unknown) => current?.feature.showMenu(key),
@@ -72,9 +81,15 @@ export function createColumnMenuHarness(
       return { state: active.store, menu: active.feature };
     },
     dismiss: () => menu.dismiss(),
-    apiMethods: bus => createColumnStateMethods({ state, menu, getDefs: () => resolveEffectiveColumnDefs(readOptions()) ?? null }, bus),
+    apiMethods: bus => createColumnStateMethods({
+      state, menu, groupIds,
+      getDefs: () => resolveEffectiveColumnDefs(readOptions()) ?? null,
+    }, bus),
     wrapCommit: handler => (next, modelKeys, rawNext) => {
-      if (modelKeys.includes('columnDefs') || modelKeys.includes('defaultColDef')) {
+      if (modelKeys.includes('columnDefs')
+        || modelKeys.includes('defaultColDef')
+        || modelKeys.includes('defaultColGroupDef')) {
+        if (Array.isArray(next.columnDefs) && next.columnDefs.length === 0) groupIds.reset();
         const request = current?.feature.popup.getRequest();
         const menuColumnId = request?.kind === 'menu' ? request.columnId : null;
         const dismissRemovedMenu = current !== null && menuColumnId !== null
@@ -82,9 +97,11 @@ export function createColumnMenuHarness(
         const retainedUndefined = rawNext !== undefined && rawNext.columnDefs === undefined
           && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef');
         if (!retainedUndefined) {
-          current?.store.sync(
-            resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs,
-          );
+          const effectiveDefs = resolveEffectiveColumnDefs(next as CompatGridOptions);
+          current?.store.sync(effectiveDefs ?? next.columnDefs);
+          if (current) {
+            projectColumnDefs(effectiveDefs, current.store.getOrder(), new Map(), groupIds);
+          }
         }
         if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {
           current.feature.dismissPopup();

@@ -1,7 +1,13 @@
 import type { OgChooserNode } from '@opengrid-ui/core';
 import type { OgColumnSeeder, OgLeafSeed } from '@opengrid-ui/core/column-menu';
 import { isRecord, resolveKeys } from '@opengrid-ui/core/column-menu';
-import { allocateColumnId, collectColumnIdSets, columnId, fallbackColumnId } from '../options/column-id';
+import {
+  allocateColumnId,
+  collectColumnIdSets,
+  columnId,
+  fallbackColumnId,
+  preserveColumnIdentity,
+} from '../options/column-id';
 import { resolveHeaderName } from '../options/header-name';
 import type { CompatColDef } from '../types';
 
@@ -61,7 +67,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
       out.push({
         id,
         label: resolveHeaderName(def),
-        def,
+        def: preserveColumnIdentity({ ...def }, def),
         hidden: def.hide === undefined ? def.initialHide === true : def.hide === true,
         resetHidden,
         ...(typeof def.hide === 'boolean' || def.hide === null

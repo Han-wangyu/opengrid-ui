@@ -2137,3 +2137,57 @@ Chooser details:
   retains its effective leaf objects and supplied group properties. Tree
   membership/order comparisons match the round57 probes; those extra property
   values and their identity semantics need their own focused pass.
+
+## 66. Round-58 definition materialization, group ids and remaining lookup warming
+
+- `getColumnDefs()` now materializes M7 state instead of exposing effective
+  leaf objects. Every call returns a fresh root array and fresh group/leaf
+  copies; mutating them does not change raw options, the stable column refs or
+  later reads. Each leaf owns its allocated public `colId`, current live
+  `width`, `pinned`, `hide`, `sort` and `sortIndex`. Visible leaves have own
+  `hide: undefined`; hidden leaves have `hide: true`. Active sort is
+  `{ direction: 'asc'|'desc', type: 'default' }`, no sort is `null`, and
+  `sortIndex` is `null` for a single active sort until multiple sorts are
+  active. Widths reflect min/max clamping, explicit/default widths, resize and
+  apply-state updates; default width and flex pixel measurement retain their
+  separately tracked differences.
+- `getColumnDef(id)` is intentionally not this live projection. It returns the
+  stable effective copy captured when the column was seeded, and is the same
+  object as `getColumn(id).getDef()` but not the raw user definition. Its seed
+  clone preserves raw identity provenance, so a field inherited from
+  `defaultColDef.field` supplies values without incorrectly becoming a raw
+  identity for later duplicate/later-explicit-id allocation.
+- Every returned group owns `groupId`. Supplied string ids are preserved except
+  repeated occurrences, which receive `_1`, `_2`, ... while avoiding all raw
+  explicit group ids. Missing ids use numeric strings in pre-order and avoid
+  explicit collisions. Generated ids remain stable across repeated reads,
+  reordering, renames and prepends. Definition commits prime the same registry
+  even when no `getColumnDefs()` call occurred after the previous update, so a
+  newly prepended root group cannot recycle ids from unobserved existing
+  groups. An empty `columnDefs` generation resets the counter.
+- `defaultColGroupDef` applies to group nodes, not leaves. Its defined properties
+  merge beneath defined own group properties, `children` is never inherited
+  from it, and explicit `undefined` on a group falls through to the default.
+  Raw definitions and defaults remain unmodified. `defaultColDef` continues to
+  apply only to leaves.
+- The remaining ordinary-key warming paths now follow the same lazy lookup
+  rule: stale/object keys passed to `showColumnMenu` and width entries warm but
+  are not treated as string field keys; raw `autoSizeColumns([''])` warms before
+  that empty string is filtered from actual sizing. Unknown `applyColumnState`
+  ids also warm the freshly cleared field map before being rejected. Apply
+  state remains strict by allocated `colId`: it returns `false`, skips only
+  unknown entries, and still applies valid same-batch entries, `defaultState`
+  and valid `applyOrder`.
+- `column-defs-projection.test.ts`, `column-seeder.test.ts`,
+  `create-feature.test.ts`, `column-state-api.test.ts`,
+  `column-menu-field-key.test.ts`, `column-state-apply.test.ts`,
+  `effective-defs.test.ts` and `column-menu-round58.spec.ts` cover these rules.
+  Full validation passes with 132 Vitest files / 1314 tests and 529 Playwright
+  tests; `verify:quick` and `verify:matrix` pass.
+- Residual observations: nested-tree prepend has an extra hidden v37 group
+  number allocation in the focused probe (`4` REF versus `3` OpenGrid for the
+  new nested group) while all old visible ids stay stable; root-prepend
+  numbering matches exactly. Definition-rename group ordering, detached
+  Column visibility warming, numeric fallback ids and enterprise-only
+  row-group/pivot/aggFunc/`cellDataType` materialization remain separately
+  scoped.

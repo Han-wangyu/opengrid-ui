@@ -138,6 +138,24 @@ describe('ordinary column key resolution', () => {
     expect(store.getRef).toHaveBeenLastCalledWith('missing');
   });
 
+  it('warms field lookup for stale menu/width keys and autosize empty strings', () => {
+    const { methods, store, menu } = setup();
+    const stale = { colId: 'stale' };
+    methods.showColumnMenu?.(stale);
+    expect(store.resolveField).toHaveBeenCalledWith('stale');
+    expect(menu.showMenu).toHaveBeenCalledWith(stale);
+
+    store.resolveField.mockClear();
+    methods.setColumnWidths?.([{ key: stale, newWidth: 150 }]);
+    expect(store.resolveField).toHaveBeenCalledWith('stale');
+    expect(store.setColumnWidths).toHaveBeenCalledWith([{ key: 'stale', newWidth: 150 }]);
+
+    store.resolveField.mockClear();
+    methods.autoSizeColumns?.(['']);
+    expect(store.resolveField).toHaveBeenCalledWith('');
+    expect(store.autoSize).toHaveBeenCalledWith([], false, 'autosizeColumns');
+  });
+
   it('normalizes mutation keys but leaves applyColumnState strict', () => {
     const { methods, store, menu } = setup();
     methods.showColumnMenu?.('score');

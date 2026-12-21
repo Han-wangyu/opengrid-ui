@@ -125,4 +125,27 @@ describe('createColumnMenuHarness', () => {
       column.colId, column.getWidth(),
     ])).toEqual([['e', 190], ['f', 140]]);
   });
+
+  it('assigns group ids during definition commits before the first defs read', () => {
+    let options = { columnDefs: [] as unknown };
+    const readOptions = (): CompatGridOptions => options as CompatGridOptions;
+    const harness = createColumnMenuHarness(readOptions);
+    harness.install(api, readOptions, vi.fn(), vi.fn(), vi.fn());
+    const wrapped = harness.wrapCommit(vi.fn());
+    const bag = harness.apiMethods({ add: vi.fn() });
+    const commit = (columnDefs: unknown): void => {
+      options = { columnDefs };
+      wrapped({ columnDefs } as CompatGridOptions, ['columnDefs']);
+    };
+    const root = [
+      { headerName: 'Explicit0', groupId: '0', children: [{ colId: 'x' }] },
+      { headerName: 'AutoA', children: [{ colId: 'y' }] },
+      { headerName: 'AutoB', children: [{ colId: 'z' }] },
+    ];
+
+    commit(root);
+    commit([{ headerName: 'New', children: [{ colId: 'w' }] }, ...root]);
+    const groups = bag.getColumnDefs?.() as Array<{ groupId?: string }>;
+    expect(groups.map(group => group.groupId)).toEqual(['3', '0', '1', '2']);
+  });
 });

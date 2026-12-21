@@ -162,7 +162,9 @@ describe('column state reads', () => {
 
   it('reads defs and display names with id fallback', () => {
     const { methods, getDefs, store } = setup();
-    expect(methods.getColumnDefs?.()).toEqual([{ colId: 'a' }]);
+    expect(methods.getColumnDefs?.()).toEqual([{
+      colId: 'a', width: 160, pinned: null, hide: undefined, sort: null, sortIndex: null,
+    }]);
     expect(getDefs).toHaveBeenCalledTimes(1);
     expect(methods.getColumnDef?.('a')).toEqual({ colId: 'a' });
     expect(methods.getDisplayNameForColumn?.('a')).toBe('Column A');

@@ -8,7 +8,8 @@ interface ColumnIdentity {
 const mergedIdentities = new WeakMap<object, ColumnIdentity>();
 
 export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
-  mergedIdentities.set(effective, { colId: raw.colId, field: raw.field });
+  const identity = mergedIdentities.get(raw) ?? raw;
+  mergedIdentities.set(effective, { colId: identity.colId, field: identity.field });
   return effective;
 }
 

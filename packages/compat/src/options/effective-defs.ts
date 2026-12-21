@@ -9,19 +9,29 @@ import { preserveColumnIdentity } from './column-id';
 // Group nodes themselves use defaultColGroupDef; defaultColDef is not applied
 // to them. The view is a shallow copy per node so user objects stay untouched
 // and callback identity outside this resolution is unaffected.
-function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<object>): CompatColDef {
+function mergeNode(
+  def: CompatColDef,
+  defaults: { leaf: CompatColDef | undefined; group: CompatColDef | undefined },
+  stack: WeakSet<object>,
+): CompatColDef {
   if (stack.has(def)) return def;
   stack.add(def);
   try {
     const children = Array.isArray(def.children) ? def.children : undefined;
     if (children) {
+      const { children: _defaultChildren, ...groupDefaults } = defaults.group ?? {};
+      const definedOverrides = Object.fromEntries(
+        Object.entries(def).filter(([, value]) => value !== undefined));
       return {
         ...def,
+        ...groupDefaults,
+        ...definedOverrides,
         children: children.map(child =>
           isRecord(child) ? mergeNode(child as CompatColDef, defaults, stack) : child),
       };
     }
-    const { children: _groupChildren, colId: _defaultColId, ...leafDefaults } = defaults;
+    if (!defaults.leaf) return def;
+    const { children: _groupChildren, colId: _defaultColId, ...leafDefaults } = defaults.leaf;
     const definedOverrides = Object.fromEntries(
       Object.entries(def).filter(([, value]) => value !== undefined));
     const merged = { ...leafDefaults, ...definedOverrides } as CompatColDef;
@@ -38,8 +48,8 @@ function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<obj
   }
 }
 
-// Returns the effective column-definition tree: raw defs when no
-// defaultColDef is supplied, otherwise merged copies for every leaf.
+// Returns the effective column-definition tree: raw defs when neither default
+// object is supplied, otherwise merged copies for the nodes they apply to.
 // Non-object entries pass through unchanged so the createGrid assertion gate
 // remains the single place malformed input is rejected.
 export function resolveEffectiveColumnDefs(
@@ -47,9 +57,12 @@ export function resolveEffectiveColumnDefs(
 ): readonly CompatColDef[] | undefined {
   const defs = options.columnDefs;
   if (!defs) return defs;
-  const defaults = isRecord(options.defaultColDef) ? options.defaultColDef as CompatColDef : undefined;
-  if (!defaults) return defs;
+  const leaf = isRecord(options.defaultColDef) ? options.defaultColDef as CompatColDef : undefined;
+  const group = isRecord(options.defaultColGroupDef)
+    ? options.defaultColGroupDef as CompatColDef
+    : undefined;
+  if (!leaf && !group) return defs;
   const stack = new WeakSet<object>();
   return defs.map(def =>
-    isRecord(def) ? mergeNode(def as CompatColDef, defaults, stack) : def);
+    isRecord(def) ? mergeNode(def as CompatColDef, { leaf, group }, stack) : def);
 }

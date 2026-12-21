@@ -12,6 +12,7 @@ export interface OgPinUpdate {
 // the store implementation and unit-testable with a lightweight stub.
 export interface OgStateApplier {
   has(id: string): boolean;
+  resolveField(field: string): string | undefined;
   getLeafIds(): readonly string[];
   getOrder(): readonly string[];
   setVisibility(
@@ -45,6 +46,7 @@ export function applyStateRule(
   let allKnown = request.hasInvalidId !== true;
   for (const entry of entries) {
     if (!applier.has(entry.id)) {
+      applier.resolveField(entry.id);
       allKnown = false;
       continue;
     }

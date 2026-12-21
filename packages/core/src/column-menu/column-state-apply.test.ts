@@ -3,12 +3,14 @@ import { applyStateRule, type OgStateApplier } from './column-state-apply';
 
 function setup(ids: string[] = ['a', 'b', 'c'], order: string[] = ids) {
   const applySorts = vi.fn();
+  const resolveField = vi.fn();
   const applyOrder = vi.fn();
   const applyPins = vi.fn();
   const setVisible = vi.fn();
   const setWidths = vi.fn();
   const applier: OgStateApplier = {
     has: id => ids.includes(id),
+    resolveField,
     getLeafIds: () => ids,
     getOrder: () => order,
     setVisibility: setVisible,
@@ -18,7 +20,7 @@ function setup(ids: string[] = ['a', 'b', 'c'], order: string[] = ids) {
     applySorts,
     applyOrder,
   };
-  return { applier, applySorts, applyOrder, applyPins, setVisible, setWidths };
+  return { applier, resolveField, applySorts, applyOrder, applyPins, setVisible, setWidths };
 }
 
 describe('applyStateRule batching', () => {
@@ -224,12 +226,13 @@ describe('applyStateRule batching', () => {
   });
 
   it('returns false for unknown ids while still applying known defaults', () => {
-    const { applier, applySorts } = setup();
+    const { applier, resolveField, applySorts } = setup();
     const result = applyStateRule(applier, {
       entries: [{ id: 'missing', sort: 'desc' }],
       defaultState: { sort: null },
     });
     expect(result).toBe(false);
+    expect(resolveField).toHaveBeenCalledWith('missing');
     expect(applySorts).toHaveBeenCalledWith([
       { id: 'a', sort: null, sortIndex: undefined },
       { id: 'b', sort: null, sortIndex: undefined },
