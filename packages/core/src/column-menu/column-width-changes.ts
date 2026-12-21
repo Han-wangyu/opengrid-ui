@@ -31,11 +31,11 @@ export function resolveWidthChanges(
     const record = entry as Record<string, unknown>;
     const idValue = record.id ?? record.key;
     const id = typeof idValue === 'string' ? idValue : params.resolveKey(idValue);
-    const newWidth = record.newWidth ?? record.width;
+    const newWidth = params.onlyChanged ? record.width : record.newWidth;
     const seed = id !== undefined ? params.getSeed(id) : undefined;
     if (id === undefined || !seed) continue;
-    if (typeof newWidth !== 'number' && (params.onlyChanged || typeof newWidth !== 'string')) continue;
-    const numericWidth = typeof newWidth === 'number' ? newWidth : Number(newWidth);
+    if (params.onlyChanged && (newWidth === undefined || newWidth === null)) continue;
+    const numericWidth = Number(newWidth);
     if (!params.onlyChanged) ids.push(id);
     const withinBounds = !Number.isNaN(numericWidth)
       && numericWidth >= (seed.minWidth ?? MIN_WIDTH)

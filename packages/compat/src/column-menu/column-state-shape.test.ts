@@ -132,6 +132,29 @@ describe('toApplyRequest', () => {
     expect(request).toEqual({ entries: [] });
   });
 
+  it('coerces non-nullish width values and leaves nullish widths untouched', () => {
+    const request = toApplyRequest({
+      state: [
+        { colId: 'a', width: '170' },
+        { colId: 'b', width: '   ' },
+        { colId: 'c', width: true },
+        { colId: 'd', width: false },
+        { colId: 'e', width: null },
+        { colId: 'f', width: undefined },
+      ],
+      defaultState: { width: '180' },
+    });
+    expect(request.entries).toEqual([
+      { id: 'a', width: 170 },
+      { id: 'b', width: 0 },
+      { id: 'c', width: 1 },
+      { id: 'd', width: 0 },
+      { id: 'e' },
+      { id: 'f' },
+    ]);
+    expect(request.defaultState).toEqual({ width: 180 });
+  });
+
   it('translates defaultState and allows it without a state array', () => {
     const withState = toApplyRequest({
       state: [{ colId: 'a', sort: 'asc' }],

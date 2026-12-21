@@ -31,7 +31,7 @@ export function toCompatState(entries: readonly OgStateEntry[]): CompatColumnSta
 
 function readStateFields(entry: Record<string, unknown>): Omit<OgStateEntry, 'id'> {
   const out: Omit<OgStateEntry, 'id'> = {};
-  if (typeof entry.width === 'number') out.width = entry.width;
+  if (entry.width !== undefined && entry.width !== null) out.width = Number(entry.width);
   if (entry.hide !== undefined) out.hidden = entry.hide === true;
   const pin = entry.pinned;
   if (pin === true) out.pin = 'left';

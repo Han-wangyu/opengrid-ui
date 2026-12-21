@@ -2236,3 +2236,41 @@ Chooser details:
   not green in this environment: its unrestricted browser step reports 21
   failures in other milestone/non-M7 specs and stops before
   `compat-dist-smoke`; no listed failure is an M7 column-menu spec.
+
+## 68. Round-60 width coercion, group competition and nested definition copies
+
+- Direct `setColumnWidths` reads only `newWidth`; the apply-state path reads
+  `width`. Both coerce with `Number(...)`, but their nullish handling differs:
+  direct calls validate omitted, `undefined` and `null` like other values, so
+  they reject the known batch when the result is non-numeric or outside its
+  bounds. With a zero minimum, `null`, `false` and `true` can become `0`, `0`
+  and `1`. Apply-state ignores nullish widths, while numeric strings and
+  booleans reach the normal per-entry clamp/reject logic.
+- Overlap-based group-id retention first lets each unmatched incoming group
+  choose the same-depth old group with the largest descendant-leaf overlap,
+  breaking equal overlap by the first matched leaf in incoming definition
+  order. When several incoming groups choose the same old group, the later
+  incoming definition wins and displaces the earlier claimant; the displaced
+  group receives the lowest free numeric id. This concerns id continuity, not
+  the still-separate displayed group ordering.
+- Leaf definition commits recursively copy nested plain-object property
+  values. Arrays, functions and class instances keep their references, and
+  separate top-level properties do not preserve sharing through a common
+  nested object. Group commits retain nested property references while still
+  copying the group node and child array.
+- Every `getColumnDefs()` read copies nested plain-object properties on both
+  leaf and group projections. Mutating a returned projection therefore does
+  not alter the committed/seed definition or later reads. Leaf projections
+  start from the stable `getColumnDef(id)` seed, so mutating that seed does
+  affect later `getColumnDef(id)` and `getColumnDefs()` results; array identity
+  remains shared in both APIs.
+- Coverage includes `column-state-shape`, `column-state-store-round11`,
+  `column-defs-projection`, `create-feature` and three dual-end cases in
+  `column-menu-round60.spec.ts`. Column-menu-related validation passes with 48
+  files / 399 tests, the full suite with 132 files / 1324 tests, and the full
+  conformance browser run with 536 passed / 0 failed. `verify:quick`,
+  `verify:matrix`, parity census/check and generated-doc checks pass.
+- The carried shared-duplicate/swap display-order differences, chooser glyph
+  text, nested hidden counter, default width/flex measurement, detached
+  Column warming, numeric fallback ids and enterprise-only materialization
+  remain separately scoped.

@@ -82,34 +82,41 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         }
       });
 
-      const leafSets = groups.map(group => new Set(group.leaves));
-      previous.forEach((old, previousIndex) => {
-        if (claimedPrevious.has(previousIndex)) return;
-        const oldLeaves = old.candidate.leaves;
-        const oldPositions = new Map(oldLeaves.map((id, index) => [id, index]));
-        let bestIndex = -1;
-        let bestLast = -1;
+      const owners = new Map<number, number>();
+      groups.forEach((group, index) => {
+        if (ids[index] !== undefined) return;
+        let bestPrevious = -1;
         let bestOverlap = 0;
-        groups.forEach((group, index) => {
-          if (ids[index] !== undefined || group.depth !== old.candidate.depth) return;
-          const leaves = leafSets[index];
-          if (!leaves) return;
-          let last = -1;
+        let bestFirst = Number.MAX_SAFE_INTEGER;
+        previous.forEach((old, previousIndex) => {
+          if (claimedPrevious.has(previousIndex) || old.candidate.depth !== group.depth) return;
+          const oldLeaves = new Set(old.candidate.leaves);
           let overlap = 0;
-          for (const id of leaves) {
-            const oldPosition = oldPositions.get(id);
-            if (oldPosition === undefined) continue;
+          let first = Number.MAX_SAFE_INTEGER;
+          group.leaves.forEach((id, position) => {
+            if (!oldLeaves.has(id)) return;
             overlap += 1;
-            last = Math.max(last, oldPosition);
-          }
+            first = Math.min(first, position);
+          });
           if (overlap === 0) return;
-          if (last > bestLast || (last === bestLast && overlap > bestOverlap)) {
-            bestIndex = index;
-            bestLast = last;
+          if (overlap > bestOverlap
+            || (overlap === bestOverlap && first < bestFirst)) {
+            bestPrevious = previousIndex;
             bestOverlap = overlap;
+            bestFirst = first;
           }
         });
-        if (bestIndex >= 0) claim(bestIndex, previousIndex);
+        if (bestPrevious < 0) return;
+        const oldId = previous[bestPrevious]?.id;
+        if (oldId === undefined) return;
+        const ownerIndex = owners.get(bestPrevious);
+        if (ownerIndex !== undefined) {
+          ids[ownerIndex] = undefined;
+          used.delete(oldId);
+        }
+        ids[index] = oldId;
+        used.add(oldId);
+        owners.set(bestPrevious, index);
       });
 
       const resolved = groups.map((group, index) => {

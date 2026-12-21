@@ -71,6 +71,32 @@ export function resolveEffectiveColumnDefs(
     isRecord(def) ? mergeNode(def as CompatColDef, { leaf, group }, stack) : def);
 }
 
+export function cloneColumnDefProperties(def: CompatColDef): CompatColDef {
+  const clone = { ...def } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(def)) {
+    if (key !== 'children') clone[key] = clonePlainProperty(value, new WeakMap());
+  }
+  return clone as CompatColDef;
+}
+
+function clonePlainProperty(value: unknown, seen: WeakMap<object, unknown>): unknown {
+  if (!isPlainObject(value)) return value;
+  const previous = seen.get(value);
+  if (previous !== undefined) return previous;
+  const clone: Record<string, unknown> = {};
+  seen.set(value, clone);
+  for (const [key, child] of Object.entries(value)) {
+    clone[key] = clonePlainProperty(child, seen);
+  }
+  return clone;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 export function snapshotColumnDefs(defs: unknown): unknown {
   if (!Array.isArray(defs)) return defs;
   const seen = new WeakMap<object, unknown>();
@@ -79,7 +105,9 @@ export function snapshotColumnDefs(defs: unknown): unknown {
     const def = value as CompatColDef;
     const previous = seen.get(def);
     if (previous !== undefined) return previous;
-    const clone = { ...def } as CompatColDef;
+    const clone = Array.isArray(def.children)
+      ? { ...def }
+      : cloneColumnDefProperties(def);
     seen.set(def, clone);
     if (Array.isArray(def.children)) {
       clone.children = def.children.map(child => snapshotNode(child) as CompatColDef);

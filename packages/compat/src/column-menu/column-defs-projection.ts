@@ -1,6 +1,7 @@
 import { DEFAULT_WIDTH, type OgStateEntry } from '@opengrid-ui/core/column-menu';
 import { allocateColumnId, collectColumnIdSets, fallbackColumnId } from '../options/column-id';
 import { isRecord } from '../guards';
+import { cloneColumnDefProperties } from '../options/effective-defs';
 import type { CompatColDef } from '../types';
 import {
   createColumnGroupIdRegistry,
@@ -59,6 +60,7 @@ export function projectColumnDefs(
   order: readonly string[],
   states: ReadonlyMap<string, OgStateEntry> = new Map(),
   groupIds: ColumnGroupIdRegistry = createColumnGroupIdRegistry(),
+  leafDefs: ReadonlyMap<string, unknown> = new Map(),
 ): unknown {
   if (!Array.isArray(defs)) return defs;
   const list = defs as CompatColDef[];
@@ -95,8 +97,10 @@ export function projectColumnDefs(
       const pinned = state ? state.pin ?? null
         : def.pinned === 'left' || def.pinned === 'right' ? def.pinned : null;
       const sort = state ? state.sort : def.sort;
+      const seedDef = leafDefs.get(id);
+      const sourceDef = isRecord(seedDef) ? seedDef : def;
       const materialized: Record<string, unknown> = {
-        ...def,
+        ...cloneColumnDefProperties(sourceDef),
         colId: id,
         width: state?.width ?? (typeof def.width === 'number' ? def.width : DEFAULT_WIDTH),
         pinned,
@@ -152,7 +156,11 @@ export function projectColumnDefs(
       if (!node.group) return [node.def];
       const children = render(node.children);
       if (!children.length) return [];
-      return [{ ...node.def, groupId: node.groupId, children }];
+      return [{
+        ...cloneColumnDefProperties(node.def as CompatColDef),
+        groupId: node.groupId,
+        children,
+      }];
     });
   return render(roots);
 }

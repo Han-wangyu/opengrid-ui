@@ -14,6 +14,8 @@ interface Node {
   hide?: true;
   sort?: { direction: string; type: string } | null;
   sortIndex?: number | null;
+  columnChooserParams?: { nested: { value: string } };
+  headerGroupComponentParams?: { nested: { value: string } };
   children?: Node[];
 }
 
@@ -243,5 +245,63 @@ describe('round57 getColumnDefs projection', () => {
     ];
     expect(withState(split, ['a', 'b', 'c'], [], splitRegistry).map(group => group.groupId))
       .toEqual(['1', '2', '0']);
+  });
+
+  it('lets overlap and later incoming definition order decide contested old group ids', () => {
+    const initial = [
+      { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+      { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+    ];
+    const projectIds = (before: unknown, after: unknown, order: string[]) => {
+      const registry = createColumnGroupIdRegistry();
+      withState(before, order, [], registry);
+      return Object.fromEntries(withState(after, order, [], registry)
+        .map(group => [group.headerName, group.groupId]));
+    };
+    expect(projectIds(initial, [
+      { headerName: 'M', children: [{ colId: 'a' }, { colId: 'c' }, { colId: 'd' }] },
+    ], ['a', 'b', 'c', 'd'])).toEqual({ M: '1' });
+    expect(projectIds(initial, [
+      { headerName: 'M', children: [{ colId: 'c' }, { colId: 'a' }] },
+    ], ['a', 'b', 'c', 'd'])).toEqual({ M: '1' });
+
+    const split = [{ headerName: 'G1', children: [
+      { colId: 'a' }, { colId: 'b' }, { colId: 'c' },
+    ] }];
+    expect(projectIds(split, [
+      { headerName: 'Big', children: [{ colId: 'a' }, { colId: 'b' }] },
+      { headerName: 'Small', children: [{ colId: 'c' }] },
+    ], ['a', 'b', 'c'])).toEqual({ Big: '1', Small: '0' });
+    expect(projectIds(split, [
+      { headerName: 'Small', children: [{ colId: 'c' }] },
+      { headerName: 'Big', children: [{ colId: 'a' }, { colId: 'b' }] },
+    ], ['a', 'b', 'c'])).toEqual({ Small: '1', Big: '0' });
+  });
+
+  it('copies nested plain objects on every group and leaf projection read', () => {
+    const defs = [{
+      headerName: 'G',
+      headerGroupComponentParams: { nested: { value: 'group-init' } },
+      children: [{
+        colId: 'a',
+        columnChooserParams: { nested: { value: 'leaf-init' } },
+      }],
+    }];
+    const first = tree(defs, ['a'])[0]!;
+    const second = tree(defs, ['a'])[0]!;
+    const firstLeaf = first.children![0]!;
+    const secondLeaf = second.children![0]!;
+    expect(first.headerGroupComponentParams).not.toBe(second.headerGroupComponentParams);
+    expect(first.headerGroupComponentParams!.nested)
+      .not.toBe(second.headerGroupComponentParams!.nested);
+    expect(firstLeaf.columnChooserParams).not.toBe(secondLeaf.columnChooserParams);
+    expect(firstLeaf.columnChooserParams!.nested)
+      .not.toBe(secondLeaf.columnChooserParams!.nested);
+
+    first.headerGroupComponentParams!.nested.value = 'group-projection';
+    firstLeaf.columnChooserParams!.nested.value = 'leaf-projection';
+    const reread = tree(defs, ['a'])[0]!;
+    expect(reread.headerGroupComponentParams!.nested.value).toBe('group-init');
+    expect(reread.children![0]!.columnChooserParams!.nested.value).toBe('leaf-init');
   });
 });

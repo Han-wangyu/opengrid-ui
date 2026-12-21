@@ -84,14 +84,14 @@ export function createColumnMenuHarness(
   };
   return {
     install(api, liveOptions, emit, emitOption, registerTeardown) {
-      const active = createCompatColumnMenu({
-        api, liveOptions, emit, emitOption, readDefs: readCommittedDefs,
-      });
-      current = active;
       const options = liveOptions();
       const initialDefs = resolveEffectiveColumnDefs(options) ?? options.columnDefs;
       committedDefs = snapshotColumnDefs(initialDefs);
       hasCommittedDefs = true;
+      const active = createCompatColumnMenu({
+        api, liveOptions, emit, emitOption, readDefs: readCommittedDefs,
+      });
+      current = active;
       projectColumnDefs(committedDefs, active.store.getOrder(), new Map(), groupIds);
       registerTeardown(() => active.teardown());
       return { state: active.store, menu: active.feature };
@@ -118,7 +118,7 @@ export function createColumnMenuHarness(
           const nextDefs = effectiveDefs ?? next.columnDefs;
           committedDefs = snapshotColumnDefs(nextDefs);
           hasCommittedDefs = true;
-          current?.store.sync(nextDefs);
+          current?.store.sync(committedDefs);
           if (current) {
             projectColumnDefs(committedDefs, current.store.getOrder(), new Map(), groupIds);
           }

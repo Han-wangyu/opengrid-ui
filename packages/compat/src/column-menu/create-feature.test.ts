@@ -163,6 +163,48 @@ describe('createColumnMenuHarness', () => {
     }]);
   });
 
+  it('uses different nested copy boundaries for committed leaves, groups and projections', () => {
+    const headerClass = ['h1'];
+    const leafChooser = { nested: { value: 'leaf-init' } };
+    const groupParams = { nested: { value: 'group-init' } };
+    const rawLeaf = { colId: 'a', headerClass, columnChooserParams: leafChooser };
+    const rawGroup = { headerName: 'G', headerGroupComponentParams: groupParams, children: [rawLeaf] };
+    const options = { columnDefs: [rawGroup] } as unknown as CompatGridOptions;
+    const readOptions = (): CompatGridOptions => options;
+    const harness = createColumnMenuHarness(readOptions);
+    harness.install(api, readOptions, vi.fn(), vi.fn(), vi.fn());
+    const bag = harness.apiMethods({ add: vi.fn() });
+    type NestedNode = {
+      headerClass?: string[];
+      columnChooserParams: { nested: { value: string } };
+      headerGroupComponentParams: { nested: { value: string } };
+      children?: NestedNode[];
+    };
+    const readGroup = (): NestedNode => {
+      const defs = bag.getColumnDefs?.() as unknown as NestedNode[];
+      return defs[0]!;
+    };
+
+    leafChooser.nested.value = 'leaf-raw';
+    groupParams.nested.value = 'group-raw';
+    const first = readGroup();
+    const firstLeaf = first.children![0]!;
+    expect(firstLeaf.columnChooserParams.nested.value).toBe('leaf-init');
+    expect(first.headerGroupComponentParams.nested.value).toBe('group-raw');
+    expect(firstLeaf.headerClass).toBe(headerClass);
+    const single = bag.getColumnDef?.('a') as unknown as NestedNode;
+    expect(single.headerClass).toBe(headerClass);
+
+    firstLeaf.columnChooserParams.nested.value = 'leaf-projection';
+    first.headerGroupComponentParams.nested.value = 'group-projection';
+    const second = readGroup();
+    expect(second.children![0]!.columnChooserParams.nested.value).toBe('leaf-init');
+    expect(second.headerGroupComponentParams.nested.value).toBe('group-raw');
+
+    single.columnChooserParams.nested.value = 'leaf-seed';
+    expect(readGroup().children![0]!.columnChooserParams.nested.value).toBe('leaf-seed');
+  });
+
   it('assigns group ids during definition commits before the first defs read', () => {
     let options = { columnDefs: [] as unknown };
     const readOptions = (): CompatGridOptions => options as CompatGridOptions;

@@ -99,6 +99,35 @@ describe('round 11 width reduction', () => {
     expect(width(store, 'b')).toBe(150);
   });
 
+  it('rejects omitted and object direct widths but coerces null and booleans', () => {
+    const { store, emit } = setup([
+      seed('a', { width: 140, minWidth: 100, maxWidth: 200 }),
+      seed('b', { width: 130, minWidth: 0, maxWidth: 200 }),
+      seed('c'),
+    ]);
+    const invalid: unknown[][] = [
+      [{ key: 'a', newWidth: 160 }, { key: 'b' }],
+      [{ key: 'a', newWidth: 160 }, { key: 'b', newWidth: {} }],
+      [{ key: 'a', width: 180 }],
+    ];
+    invalid.forEach((entries, index) => {
+      store.setColumnWidths(entries);
+      expect(width(store, 'a')).toBe(140);
+      expect(width(store, 'b')).toBe(130);
+      expect(columnIds(payload(emit, index))).toEqual(index === 2 ? ['a'] : ['a', 'b']);
+    });
+
+    store.setColumnWidths([
+      { key: 'a', newWidth: 160 }, { key: 'b', newWidth: null },
+    ]);
+    expect(width(store, 'a')).toBe(160);
+    expect(width(store, 'b')).toBe(0);
+    store.setColumnWidths([{ key: 'b', newWidth: false }]);
+    expect(width(store, 'b')).toBe(0);
+    store.setColumnWidths([{ key: 'b', newWidth: true }]);
+    expect(width(store, 'b')).toBe(1);
+  });
+
   it('accepts empty-string ids for direct width writes', () => {
     const { store } = setup([seed('', { width: 120 }), seed('a')]);
     store.setColumnWidths([{ key: '', newWidth: 222 }]);

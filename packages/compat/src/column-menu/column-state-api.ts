@@ -147,7 +147,9 @@ export function createColumnStateMethods(
       const defs = context.getDefs();
       if (!controller) return defs;
       const states = new Map(controller.getColumnState().map(entry => [entry.id, entry]));
-      return projectColumnDefs(defs, controller.getOrder(), states, groupIds);
+      const leafDefs = new Map<string, unknown>();
+      for (const id of controller.getLeafIds()) leafDefs.set(id, controller.getSeed(id)?.def);
+      return projectColumnDefs(defs, controller.getOrder(), states, groupIds, leafDefs);
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
