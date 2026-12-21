@@ -7,27 +7,44 @@ interface GroupInfo {
   definitionId?: string;
   leaves: string;
   leafIds: ReadonlySet<string>;
-  depth: number;
+  height: number;
+  occurrence: number;
+}
+
+function groupHeight(node: OgChooserNode): number {
+  let childHeight = 0;
+  for (const child of node.children ?? []) {
+    if (child.children !== undefined) childHeight = Math.max(childHeight, groupHeight(child));
+  }
+  return childHeight + 1;
 }
 
 function collectGroups(nodes: readonly OgChooserNode[]): GroupInfo[] {
   const groups: GroupInfo[] = [];
-  const walk = (list: readonly OgChooserNode[], depth: number): void => {
+  const definitions = new Map<string, number>();
+  let unkeyed = 0;
+  const walk = (list: readonly OgChooserNode[]): void => {
     for (const node of list) {
       if (node.children === undefined) continue;
       const leafIds = [...collectLeafIds([node])].sort();
+      const definitionId = node.groupId;
+      const occurrence = definitionId === undefined
+        ? unkeyed++
+        : (definitions.get(definitionId) ?? 0);
+      if (definitionId !== undefined) definitions.set(definitionId, occurrence + 1);
       groups.push({
         id: node.id,
         label: node.label,
-        depth,
-        ...(node.groupId === undefined ? {} : { definitionId: node.groupId }),
+        height: groupHeight(node),
+        occurrence,
+        ...(definitionId === undefined ? {} : { definitionId }),
         leaves: JSON.stringify(leafIds),
         leafIds: new Set(leafIds),
       });
-      walk(node.children, depth + 1);
+      walk(node.children);
     }
   };
-  walk(nodes, 0);
+  walk(nodes);
   return groups;
 }
 
@@ -49,10 +66,23 @@ export function reconcileExpandedGroups(
   };
   const oldCounts = countDefinitions(oldGroups);
   const newCounts = countDefinitions(newGroups);
+  const countLabels = (groups: readonly GroupInfo[]): Map<string, number> => {
+    const counts = new Map<string, number>();
+    for (const group of groups) {
+      if (group.definitionId !== undefined
+        && (oldCounts.get(group.definitionId) !== 1 || newCounts.get(group.definitionId) !== 1)) continue;
+      counts.set(group.label, (counts.get(group.label) ?? 0) + 1);
+    }
+    return counts;
+  };
+  const oldLabelCounts = countLabels(oldGroups);
+  const newLabelCounts = countLabels(newGroups);
   const uniqueDefinition = (group: GroupInfo): boolean => group.definitionId !== undefined
     && oldCounts.get(group.definitionId) === 1 && newCounts.get(group.definitionId) === 1;
   const semantic = (group: GroupInfo): boolean => group.definitionId === undefined
     || (oldCounts.get(group.definitionId) === 1 && newCounts.get(group.definitionId) === 1);
+  const uniqueLabel = (group: GroupInfo): boolean => semantic(group)
+    && oldLabelCounts.get(group.label) === 1 && newLabelCounts.get(group.label) === 1;
   const assigned = new Map<string, string>();
   const consumed = new Set<string>();
 
@@ -78,7 +108,8 @@ export function reconcileExpandedGroups(
   };
 
   matchBy(group => group.definitionId!, uniqueDefinition);
-  matchBy(group => `${group.depth}:${group.leaves}`, semantic);
+  matchBy(group => group.label, uniqueLabel);
+  matchBy(group => `${group.height}:${group.leaves}`, semantic);
   matchBy(group => group.leaves, semantic);
   const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
     [...left].every(id => right.has(id));
@@ -87,14 +118,16 @@ export function reconcileExpandedGroups(
   for (const group of [...newGroups].reverse()) {
     if (assigned.has(group.id) || !semantic(group)) continue;
     const matches = oldGroups.filter(candidate => !consumed.has(candidate.id)
-      && semantic(candidate) && candidate.depth === group.depth
+      && semantic(candidate) && candidate.height === group.height
       && (subset(candidate.leafIds, group.leafIds) || subset(group.leafIds, candidate.leafIds)));
     if (matches.length !== 1) continue;
     assigned.set(group.id, matches[0]!.id);
     consumed.add(matches[0]!.id);
   }
   matchBy(group => group.label, semantic);
-  matchBy(group => `${group.definitionId ?? ''}\0${group.id}`, () => true);
+  matchBy(group => group.definitionId === undefined
+    ? `U:${group.occurrence}`
+    : `K:${group.definitionId}\0${group.occurrence}`, () => true);
 
   const result = new Set<string>();
   for (const group of newGroups) {

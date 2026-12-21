@@ -1720,18 +1720,17 @@ Chooser details:
 - Leaf-set expansion matching is scoped first by tree depth, with a flat
   leaf-set pass as a fallback. This prevents an outer group from inheriting
   the state of a nested group merely because both contain the same only leaf.
-- Before label/path matching, split/merge fragments whose leaf sets are in a
-  subset relation are considered in reverse new-tree order. When one old
-  group corresponds to several later fragments, the retained later sibling
-  inherits its expansion state and the leading sibling behaves as a new
-  group. Native group-id observation confirmed the same `2,0,1` pattern for
-  an inserted leading fragment and a split `M(a), M(b)` update.
-- Final path fallback requires the same explicit `groupId` on both sides, or
-  absence of an explicit id on both sides. Replaced explicit ids and
-  keyed/unkeyed replacements therefore take the unmatched default instead of
-  inheriting collapsed/expanded state from the same tree position. Duplicate
-  explicit ids retain their sequential behavior after the earlier semantic
-  passes.
+- After unique-id and unique-label matching, split/merge fragments whose leaf
+  sets are in a subset relation are considered in reverse new-tree order.
+  When one old group corresponds to several later fragments, a remaining
+  unlabeled/ambiguous trailing sibling inherits its expansion state and the
+  leading sibling behaves as a new group. Native group-id observation
+  confirmed the same `2,0,1` pattern for an inserted leading fragment and a
+  split `M(a), M(b)` update.
+- The round-45 final path fallback was replaced in round 46 by namespace and
+  occurrence-index matching; see §54. Replaced explicit ids and
+  keyed/unkeyed replacements still take the unmatched default instead of
+  inheriting from the same tree position.
 - Chooser `visible:true` is emitted before chooser `postProcessPopup`; menu
   `visible:true` remains after menu post-processing. A menu-to-chooser
   handoff emits chooser true then menu false before running the chooser
@@ -1750,3 +1749,28 @@ Chooser details:
   registered difference from §13. Virtualized focus after a focused group
   reorder and native numeric group-id strings are not copied into the
   OpenGrid row-id contract.
+
+## 54. Round-46 label priority, group height and occurrence identity
+
+- A label occurring exactly once among eligible groups on both sides matches
+  immediately after unique explicit ids and before leaf-set or subset
+  matching. Thus a surviving `M([a])` keeps `M([a,b])`'s state when `X([b])`
+  is added, and `G1`/`G2` keep their own states when their leaves swap.
+  Duplicate or ambiguous labels still fall through to leaf and fragment
+  matching, preserving the `M(a), M(b)` split behavior.
+- Leaf-parent groups have height 1 and each containing group adds one above
+  its tallest child group. Exact leaf-set and subset matching use this
+  bottom-up height rather than absolute tree depth. Wrapping `G1([a,b])` in a
+  new `Outer` therefore creates an expanded outer group while `G1` inherits
+  the collapsed state; unwrapping follows the inner leaf-parent instead of
+  assigning its state to the outer group.
+- Final fallback matches explicit ids by `(groupId, occurrence index)` in
+  traversal order and unkeyed groups by their sequential index among unkeyed
+  groups. It no longer uses full sibling-path indices or conflates
+  `groupId: ''` with an absent id. This preserves duplicate-id expansion
+  across a peer reorder and follows an unkeyed group when a sibling leaf
+  changes its tree-path position.
+- `chooser-expansion-round46.test.ts` adds six identity cases and
+  `column-menu-round46.spec.ts` checks the split/label swap/wrap/unwrap and
+  occurrence scenarios in both ends, including `contractColumnSelection`.
+  Round44/45 `ft/gid/glife/exp` probes remained exact after the new ordering.
