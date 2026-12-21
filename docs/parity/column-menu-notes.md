@@ -2849,3 +2849,35 @@ Chooser details:
   in probe 3. Probe 1 retains only the carried `A8` group-key insertion order
   and `A12` numeric fallback differences; probe 4 retains only the fieldless
   numeric fallback and resulting auto-group numbering difference.
+
+## 86. Round-78 history eligibility, header values and frozen coercion
+
+- Exact, header and per-field fallback matching require both the committed
+  current `field` and the preserved allocation `base` to equal the incoming
+  field, in addition to the existing explicit-colId eligibility. A source
+  column whose field changed can still be reused by the source tier, but a
+  later fresh leaf for the new field cannot inherit the old base through a
+  non-source tier.
+- A suffixed source can cross ordinary id reservation when its own incoming
+  field equals that exact id, such as `name_1` or `c1_1`; earlier claims and
+  already-used ids still take precedence. Successful reuse continues to carry
+  the original base, so this temporary field/id equality does not promote a
+  suffixed history record to an unsuffixed one.
+- Exact header comparison treats `null` and omitted/`undefined` as equal. The
+  header tier accepts every non-null, non-empty header value, not only strings:
+  numbers, booleans and shared object references compare by strict identity.
+  Empty string remains ineligible for header-tier matching.
+- Identity normalization explicitly retains the effective/inherited `field`
+  and source instead of spreading only own enumerable properties. Snapshot
+  preservation also coerces `colId` and `groupId` immediately, freezing their
+  string results for later read-only public projections even if an object's
+  `toString()` subsequently changes.
+- Group reuse classification uses normalized leaf identity, so `colId: null`
+  is omitted just like `undefined` and does not mark a fresh replacement leaf
+  as explicitly identified.
+- Round78 persistent coverage adds fourteen identity/projection tests and four
+  browser tests covering eight dual-end scenarios, including synchronous Find
+  after a prototype-inherited field. Replayed review probes 1 and 5 report 0/14
+  and 0/6 differences. Probes 2–4 retain only the carried prototype-field
+  cell-value/Find visibility distinction and invalid numeric `field` throw
+  difference.

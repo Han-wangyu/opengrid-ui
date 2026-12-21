@@ -81,9 +81,10 @@ export function projectColumnDefs(
       const leafPosition = fieldIds?.leafIndex ?? 0;
       const id = allocateColumnId(def, index, prefix, used, reservedIds, explicitColIds, fieldIds);
       const matchedPrevious = fieldIds?.matches?.[leafPosition] ?? -1;
+      const hasExplicitId = identityOf(def).colId !== undefined;
       const reused = !fieldIds
         || (matchedPrevious >= 0 && fieldIds.previous[matchedPrevious]?.id === id)
-        || ((def.field === undefined || def.colId !== undefined) && groupIds.hasPreviousLeaf(id));
+        || ((def.field === undefined || hasExplicitId) && groupIds.hasPreviousLeaf(id));
       const state = states.get(id);
       const hidden = state ? state.hidden === true : def.hide === true;
       const pinned = state ? state.pin ?? null

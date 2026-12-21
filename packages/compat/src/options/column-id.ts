@@ -31,12 +31,15 @@ export interface ColumnIdSession {
   reset(): void;
 }
 
+function normalizeId(value: unknown): string | undefined { return value == null ? undefined : String(value); }
+
 function eligible(record: FieldColumnRecord, field: string): boolean {
-  return record.field === field && (record.colId === undefined || record.colId === field);
+  return record.field === field && record.base === field && (record.colId === undefined || record.colId === field);
 }
 
-function availablePrevious(record: FieldColumnRecord, explicitColIds: ReadonlySet<string>, reservedIds: ReadonlySet<string>): boolean {
-  return !explicitColIds.has(record.id) && (record.id === record.base || !reservedIds.has(record.id));
+function availablePrevious(record: FieldColumnRecord, explicitColIds: ReadonlySet<string>, reservedIds: ReadonlySet<string>, incomingField?: string): boolean {
+  return !explicitColIds.has(record.id)
+    && (record.id === record.base || record.id === incomingField || !reservedIds.has(record.id));
 }
 
 type MatchTier = 'source' | 'exact' | 'header';
@@ -48,20 +51,20 @@ function matchAtTier(
   source: object,
   definition: Readonly<Record<string, unknown>>,
   tier: MatchTier,
-  isAvailable: (record: FieldColumnRecord) => boolean = () => true,
+  isAvailable: (record: FieldColumnRecord, incomingField?: string) => boolean = () => true,
 ): number {
   const headerName = (source as CompatColDef).headerName;
-  const hasHeader = typeof headerName === 'string' && headerName !== '';
+  const hasHeader = headerName != null && headerName !== '';
   for (const [index, record] of previous.entries()) {
     if (claimed.has(index)) continue;
     if (tier === 'source') {
       const first = previous.findIndex(candidate => candidate.source === source);
-      if (index === first && !claimed.has(index) && isAvailable(record)) return index;
+      if (index === first && !claimed.has(index) && isAvailable(record, field)) return index;
       continue;
     }
-    if (field === undefined || !eligible(record, field) || !isAvailable(record)) continue;
+    if (field === undefined || !eligible(record, field) || !isAvailable(record, field)) continue;
     const previousHeader = (record.source as CompatColDef | undefined)?.headerName;
-    if (tier === 'exact' && previousHeader === headerName
+    if (tier === 'exact' && (previousHeader ?? undefined) === (headerName ?? undefined)
       && sameDefinition(snapshotDefinition(record.source as CompatColDef), definition)) return index;
     if (tier === 'header' && hasHeader && previousHeader === headerName) return index;
   }
@@ -101,8 +104,8 @@ function planFieldMatches(
   const matches: number[] = [];
   const incoming: IncomingField[] = [];
   const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
-  const isAvailable = (record: FieldColumnRecord): boolean =>
-    availablePrevious(record, explicitColIds, reservedIds);
+  const isAvailable = (record: FieldColumnRecord, incomingField?: string): boolean =>
+    availablePrevious(record, explicitColIds, reservedIds, incomingField);
   const seen = new WeakSet<object>();
   const visit = (items: readonly CompatColDef[]): void => {
     for (const def of items) {
@@ -144,7 +147,7 @@ function planFieldMatches(
     const entries = incoming.filter(entry => entry.field === field && matches[entry.position]! < 0);
     const candidates = previous.flatMap((record, index) =>
       !claimed.has(index) && eligible(record, field)
-        && availablePrevious(record, explicitColIds, reservedIds) ? [index] : []);
+        && availablePrevious(record, explicitColIds, reservedIds, field) ? [index] : []);
     if (entries.length !== candidates.length) continue;
     entries.forEach((entry, index) => assign(entry, candidates[index]!));
   }
@@ -175,9 +178,9 @@ export function createColumnIdSession(): ColumnIdSession {
 export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
   const identity = mergedIdentities.get(raw) ?? raw;
   mergedIdentities.set(effective, {
-    colId: identity.colId,
+    colId: normalizeId(identity.colId),
     field: identity.field,
-    groupId: identity.groupId,
+    groupId: normalizeId(identity.groupId),
     source: identity.source ?? raw,
   });
   return effective;
@@ -186,12 +189,13 @@ export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDe
 export function identityOf(
   def: Pick<CompatColDef, 'colId' | 'field'> & { groupId?: string | undefined },
 ): ColumnIdentity {
-  const identity = mergedIdentities.get(def) ?? def;
+  const identity: ColumnIdentity = mergedIdentities.get(def) ?? def;
   if (typeof identity.colId === 'string' && (typeof identity.groupId === 'string' || identity.groupId == null)) return identity;
   return {
-    ...identity,
-    colId: identity.colId == null ? undefined : String(identity.colId),
-    groupId: identity.groupId == null ? undefined : String(identity.groupId),
+    colId: normalizeId(identity.colId),
+    field: identity.field,
+    groupId: normalizeId(identity.groupId),
+    source: identity.source,
   };
 }
 
@@ -313,7 +317,7 @@ export function allocateColumnId(
     if (matchedPrevious >= 0) allocation.claimed.add(matchedPrevious);
     const previous = matchedPrevious >= 0 ? allocation.previous[matchedPrevious] : undefined;
     const available = previous && !used.has(previous.id)
-      && availablePrevious(previous, explicitColIds, reserved);
+      && availablePrevious(previous, explicitColIds, reserved, field);
     if (available) {
       id = previous.id;
       baseId = previous.base;
