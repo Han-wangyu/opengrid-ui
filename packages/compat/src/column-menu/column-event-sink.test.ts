@@ -20,6 +20,7 @@ describe('createColumnEventSink', () => {
       ['moved', 'columnMoved'],
       ['resized', 'columnResized'],
       ['sort', 'sortChanged'],
+      ['everything', 'columnEverythingChanged'],
       ['reset', 'columnsReset'],
       ['menu-visible', 'columnMenuVisibleChanged'],
       ['header-context', 'columnHeaderContextMenu'],
@@ -97,6 +98,18 @@ describe('createColumnEventSink', () => {
     expect(event).not.toHaveProperty('id');
     expect(event).not.toHaveProperty('columnId');
     expect((event.columns as Array<{ colId: string }>).map(c => c.colId)).toEqual(['score', 'rank']);
+  });
+
+  it('translates everything events and the chooser source without column fields', () => {
+    const { sink, emit, emitOption } = setup();
+    sink.emit('everything', { source: 'chooser' });
+    expect(emit.mock.calls[0]![1]).toMatchObject({
+      type: 'columnEverythingChanged', source: 'columnMenu',
+    });
+    expect(emit.mock.calls[0]![1]).not.toHaveProperty('columns');
+    expect(emitOption).toHaveBeenCalledWith(
+      'columnEverythingChanged', emit.mock.calls[0]![1],
+    );
   });
 
   it('translates batched pin payloads to pinned and removes internal fields', () => {

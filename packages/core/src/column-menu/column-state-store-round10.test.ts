@@ -49,11 +49,13 @@ describe('column state requests', () => {
       { id: 'a', width: 180 }, { id: 'a', width: 140 },
     ] });
     store.applyColumnState({ entries: [{ id: 'a', width: 60 }] });
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual([
+      'everything', 'everything', 'everything',
+    ]);
     expect(store.getColumnState().find(entry => entry.id === 'a')?.width).toBe(140);
 
     store.applyColumnState({ entries: [{ id: 'a', width: 280 }] });
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.slice(3).map(call => call[0])).toEqual(['resized', 'everything']);
     expect(store.getColumnState().find(entry => entry.id === 'a')?.width).toBe(200);
   });
 
@@ -110,7 +112,7 @@ describe('column state requests', () => {
 
     expect(store.getVersion()).toBe(version + 1);
     expect([...store.getHidden()]).toEqual(['b']);
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['visible', 'everything']);
     expect(emit.mock.calls[0]?.[0]).toBe('visible');
     expect(emit.mock.calls[0]?.[1]).toMatchObject({
       source: 'api', visible: undefined, column: null,
@@ -127,7 +129,7 @@ describe('column state requests', () => {
     setSeeds(initial.map(item => item.id === 'a' ? { ...item, hidden: true } : item));
     store.sync(null);
     expect([...store.getHidden()]).toEqual(['b']);
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
   });
 
   it('coalesces explicit definition pins and reasserts them after API unpinning', () => {
@@ -146,7 +148,7 @@ describe('column state requests', () => {
     expect(store.getPinnedOf('a')).toBe('left');
     expect(store.getPinnedOf('b')).toBe('right');
     expect(store.getPinnedOf('c')).toBeUndefined();
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['pinned', 'everything']);
     expect(emit.mock.calls[0]?.[0]).toBe('pinned');
     expect(emit.mock.calls[0]?.[1]).toMatchObject({
       source: 'api', pin: null, column: null,
@@ -165,7 +167,7 @@ describe('column state requests', () => {
     store.sync(null);
     expect(store.getPinnedOf('a')).toBe('left');
     expect(store.getPinnedOf('b')).toBe('right');
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
   });
 
   it('emits definition changes in resize, pin, visibility then sort order with one render bump', () => {
@@ -187,7 +189,7 @@ describe('column state requests', () => {
     store.sync(null);
 
     expect(emit.mock.calls.map(call => call[0])).toEqual([
-      'resized', 'pinned', 'visible', 'sort',
+      'resized', 'pinned', 'visible', 'sort', 'everything',
     ]);
     expect(store.getVersion()).toBe(version + 1);
     expect([...store.getHidden()]).toEqual(['a']);
@@ -213,7 +215,7 @@ describe('column state requests', () => {
       definitionHidden: false, definitionPin: null, definitionSort: null,
     })]);
     store.sync(null);
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
     expect(store.getHidden().has('d')).toBe(false);
     expect(store.getPinnedOf('d')).toBeUndefined();
     expect(store.getSorting()).toEqual([]);
@@ -230,7 +232,7 @@ describe('column state requests', () => {
     expect(store.getPinnedOf('d')).toBeUndefined();
     expect(store.getSorting()).toEqual([]);
     expect(emit.mock.calls.map(call => call[0])).toEqual([
-      'pinned', 'visible', 'sort',
+      'pinned', 'visible', 'sort', 'everything',
     ]);
   });
 
@@ -252,7 +254,7 @@ describe('column state requests', () => {
       { id: 'b', desc: true, sortIndex: 5 },
       { id: 'a', desc: false, sortIndex: 6 },
     ]);
-    expect(emit.mock.calls.map(call => call[0])).toEqual(['reset']);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything', 'reset']);
   });
 
   it('reports only columns whose index changed for API applyOrder moves', () => {
@@ -301,17 +303,18 @@ describe('round 10 cross-feature events', () => {
     emit.mockClear();
     store.resetColumnState('columnMenu');
     expect(emit.mock.calls.map(call => call[0])).toEqual([
-      'resized', 'pinned', 'visible', 'sort', 'reset',
+      'resized', 'pinned', 'visible', 'sort', 'everything', 'reset',
     ]);
     expect(columnsFor(emit, 0)).toEqual(['a']);
     expect(columnsFor(emit, 3)).toEqual(['a', 'c']);
     expect(emit.mock.calls[3]?.[1]).toMatchObject({ source: 'columnMenu' });
     expect(emit.mock.calls[4]?.[1]).toEqual({ source: 'columnMenu' });
+    expect(emit.mock.calls[5]?.[1]).toEqual({ source: 'columnMenu' });
 
     emit.mockClear();
     store.resetColumnState();
-    expect(emit.mock.calls.map(call => call[0])).toEqual(['reset']);
-    expect(emit.mock.calls[0]?.[1]).toEqual({ source: 'api' });
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything', 'reset']);
+    expect(emit.mock.calls[1]?.[1]).toEqual({ source: 'api' });
   });
 
   it('writes explicit UI indexes so a later API sort reports only new changes', () => {

@@ -7,6 +7,7 @@ export type OgColumnEventKind =
   | 'moved'
   | 'resized'
   | 'sort'
+  | 'everything'
   | 'reset';
 
 export type OgMenuEventKind = 'menu-visible' | 'header-context';

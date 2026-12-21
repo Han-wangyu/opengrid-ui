@@ -14,7 +14,9 @@ export interface OgStateApplier {
   has(id: string): boolean;
   getLeafIds(): readonly string[];
   getOrder(): readonly string[];
-  setVisibility(updates: readonly OgVisibilityUpdate[]): void;
+  setVisibility(
+    updates: readonly OgVisibilityUpdate[], source?: string, notify?: boolean, everything?: boolean,
+  ): void;
   applyPins(updates: readonly OgPinUpdate[]): void;
   setWidths(updates: readonly { id: string; width: number }[]): void;
   setSort(id: string, sort: 'asc' | 'desc' | null): void;
@@ -82,7 +84,7 @@ export function applyStateRule(
     const visible = desiredVisible.get(id);
     return visible === undefined ? [] : [{ id, visible }];
   });
-  if (visibility.length) applier.setVisibility(visibility);
+  if (visibility.length) applier.setVisibility(visibility, 'api', true, false);
   if (request.applyOrder && entries.length) applier.applyOrder(applyOrderIds);
   applier.applySorts(sorts);
   return allKnown;

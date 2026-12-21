@@ -8,7 +8,7 @@ The `gridOptions` row of the GridOptions section is the container parameter of `
 
 ## GridOptions
 
-Total 491 — active 30, mapped-pending 461, excluded 0; active-or-excluded coverage 6.11%.
+Total 491 — active 31, mapped-pending 460, excluded 0; active-or-excluded coverage 6.31%.
 
 | Name | Status | Milestone | Upstream module | Mapped to | Reason |
 | --- | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Total 491 — active 30, mapped-pending 461, excluded 0; active-or-excluded cove
 | `onCellEditingStarted` | active | M7 | — | RowEditController option-event token onCellEditingStarted fired once per editable column alongside the cellEditingStarted grid events (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onCellEditingStopped` | active | M7 | — | RowEditController option-event token onCellEditingStopped fired once per editable column alongside the cellEditingStopped grid events, including missing-field key omission (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
 | `onCellValueChanged` | active | M7 | — | RowEditController option-event token onCellValueChanged fired per changed field-backed column on full-row commit (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
+| `onColumnEverythingChanged` | active | M7 | — | Column state store emits everything after effective definition/visibility changes and at the end of apply/reset batches; the column event sink forwards it to the api bus and onColumnEverythingChanged even though upstream marks the option deprecated | — |
 | `onColumnMenuVisibleChanged` | active | M7 | — | Column event sink re-emits menu-visible payloads on the onXxx option channel as columnMenuVisibleChanged alongside the api event bus (packages/compat/src/column-menu/column-event-sink.ts) | — |
 | `onFindChanged` | active | M7 | — | FindController dispatch fans findChanged out to the callback and the api EventTarget (packages/compat/src/find/find-controller.ts) | — |
 | `onRowEditingStarted` | active | M7 | — | RowEditController option-event token onRowEditingStarted fired alongside the rowEditingStarted grid event (packages/compat/src/row-edit/row-edit-controller.ts; packages/core/src/engine/row-edit-controller.ts) | — |
@@ -255,7 +256,6 @@ Total 491 — active 30, mapped-pending 461, excluded 0; active-or-excluded cove
 | `onChartDestroyed` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onChartOptionsChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onChartRangeSelectionChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
-| `onColumnEverythingChanged` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7; deprecated upstream |
 | `onColumnGroupOpened` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnHeaderClicked` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |
 | `onColumnHeaderContextMenu` | mapped-pending | M7 | — | — | untagged community surface; compat facade triage scheduled for M7 |

@@ -1765,11 +1765,10 @@ Chooser details:
   the collapsed state; unwrapping follows the inner leaf-parent instead of
   assigning its state to the outer group.
 - Final fallback matches explicit ids by `(groupId, occurrence index)` in
-  traversal order and unkeyed groups by their sequential index among unkeyed
-  groups. It no longer uses full sibling-path indices or conflates
-  `groupId: ''` with an absent id. This preserves duplicate-id expansion
-  across a peer reorder and follows an unkeyed group when a sibling leaf
-  changes its tree-path position.
+  traversal order. The initial unkeyed occurrence fallback was refined to
+  remaining-candidate queue order in round 48; see §56. This preserves
+  duplicate-id expansion across a peer reorder and follows an unkeyed group
+  when a sibling leaf changes its tree-path position.
 - `chooser-expansion-round46.test.ts` adds six identity cases and
   `column-menu-round46.spec.ts` checks the split/label swap/wrap/unwrap and
   occurrence scenarios in both ends, including `contractColumnSelection`.
@@ -1795,3 +1794,38 @@ Chooser details:
   scenarios, `a1b/a1c/a10b/a10c`, `a10d`, and the round44–46 expansion
   controls matched; only the two registered definition-order/reset cases in
   the verification probe still differed.
+
+## 56. Round-48 exact-peer relabeling, remaining unkeyed queues and everything events
+
+- Unique-label matching runs again after exact `height:leaves` and leaf-set
+  matching. Exact same-label peers consumed by those passes no longer make the
+  surviving split fragment ambiguous. For `M(a,b)` plus exact peer `M(c)`,
+  followed by `M(a), X(b), M(c)`, the collapsed old `M(a,b)` is inherited by
+  `M(a)`, while new `X(b)` and peer `M(c)` start expanded. The same rule
+  handles peers on either side of the split, multiple exact peers and nested
+  same-label groups at different heights.
+- Explicit-id fallback still uses `(groupId, occurrence)`. The final unkeyed
+  pass instead pairs only old and new groups left unconsumed after label,
+  height and leaf matching, in their respective traversal orders. Previously
+  computed global unkeyed occurrence indexes could point at a group already
+  matched by another rule; compacting the remaining queues preserves the
+  trailing renamed group's collapsed state without crossing the keyed and
+  unkeyed namespaces.
+- `columnEverythingChanged` remains observable in v37.0.0 without a runtime
+  deprecation warning even though its option declaration is deprecated and
+  the parity ledger records that metadata. OpenGrid emits it after subsequent
+  (not initial) definition synchronization, after an effective visibility
+  change, at the end of every `applyColumnState` call including empty or
+  unknown-only state, and immediately before `columnsReset`. Apply and reset
+  suppress the separate visibility everything event inside their batches;
+  no-op visibility and pin/width/move/autosize operations do not emit it.
+  Chooser visibility translates its source to `columnMenu`, and both the api
+  event bus and `onColumnEverythingChanged` receive the same payload.
+- `chooser-expansion-round48.test.ts` and
+  `column-everything-round48.test.ts` cover the identity and batch rules;
+  `column-menu-round48.spec.ts` checks real chooser gestures and host event
+  sequences on both ends. The round48 expansion/deep/verification probes
+  matched all reported scenarios except the already observed `e12`
+  symmetric 50/50 leaf-swap tie-break: reversing the new leaf order makes the
+  two ends agree, so no additional identity rule was inferred from that
+  ambiguous case.

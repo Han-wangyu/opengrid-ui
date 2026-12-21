@@ -119,11 +119,16 @@ export function reconcileExpandedGroups(
     }
   };
 
+  const matchUniqueLabels = (): void => {
+    matchUniqueBy(group => group.label, semantic);
+    matchUniqueBy(group => `${group.height}:${group.label}`, semantic);
+  };
+
   matchBy(group => group.definitionId!, uniqueDefinition);
-  matchUniqueBy(group => group.label, semantic);
-  matchUniqueBy(group => `${group.height}:${group.label}`, semantic);
+  matchUniqueLabels();
   matchBy(group => `${group.height}:${group.leaves}`, semantic);
   matchBy(group => group.leaves, semantic);
+  matchUniqueLabels();
   const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
     [...left].every(id => right.has(id));
   // The retained fragment of a split is the later sibling; leading fragments
@@ -138,9 +143,15 @@ export function reconcileExpandedGroups(
     consumed.add(matches[0]!.id);
   }
   matchBy(group => group.label, semantic);
-  matchBy(group => group.definitionId === undefined
-    ? `U:${group.occurrence}`
-    : `K:${group.definitionId}\0${group.occurrence}`, () => true);
+  matchBy(group => `K:${group.definitionId}\0${group.occurrence}`,
+    group => group.definitionId !== undefined);
+  const oldUnkeyed = oldGroups.filter(group => group.definitionId === undefined && !consumed.has(group.id));
+  const newUnkeyed = newGroups.filter(group => group.definitionId === undefined && !assigned.has(group.id));
+  for (let index = 0; index < Math.min(oldUnkeyed.length, newUnkeyed.length); index += 1) {
+    const old = oldUnkeyed[index]!;
+    const group = newUnkeyed[index]!;
+    assigned.set(group.id, old.id);
+  }
 
   const result = new Set<string>();
   for (const group of newGroups) {

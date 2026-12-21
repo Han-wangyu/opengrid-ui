@@ -34,7 +34,7 @@ export class OgColumnStateStore implements OgStateApplier {
   private sortState: SortColumn[] = [];
   private inactiveSortIndexes = new Map<string, number | null>(); private sortCyclePositions = new Map<string, number>();
   private baseline: OgBaseline | null = null; private chooserTreeKey = '';
-  private versionValue = 0;
+  private versionValue = 0; private ready = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly params: OgStateStoreParams) {
@@ -50,6 +50,7 @@ export class OgColumnStateStore implements OgStateApplier {
 
   sync(defs: unknown): void {
     const next = this.params.seeder.collectLeaves(defs);
+    const notifyEverything = this.ready;
     const nextIds = new Set(next.map(seed => seed.id));
     const treeKey = JSON.stringify(this.params.seeder.toChooserTree(defs));
     const treeChanged = treeKey !== this.chooserTreeKey;
@@ -89,7 +90,7 @@ export class OgColumnStateStore implements OgStateApplier {
       });
     }
     const pinChanged = this.applyPins(definitionPinUpdates(next, previous), 'api', false);
-    const visibilityChanged = this.setVisibility(definitionVisibilityUpdates(next, previous), 'api', false);
+    const visibilityChanged = this.setVisibility(definitionVisibilityUpdates(next, previous), 'api', false, false);
     this.sortState = reconcileDefinitionSorts(this.sortState, next, previous, this.baseline.sorting, this.inactiveSortIndexes);
     const sameModel = sameSorts(previousSort, this.sortState);
     const memoryBefore = new Map(this.inactiveSortIndexes);
@@ -103,11 +104,12 @@ export class OgColumnStateStore implements OgStateApplier {
       }
       this.bump();
     }
+    if (notifyEverything) this.params.sink.emit('everything', { source: 'api' });
+    this.ready = true;
   }
 
   getLeafIds(): readonly string[] { return this.seeds.map(seed => seed.id); } getOrder(): readonly string[] { return this.order; }
-  getSeed(id: string): OgLeafSeed | undefined { return this.seedById.get(id); }
-  has(id: string): boolean { return this.seedById.has(id); }
+  getSeed(id: string): OgLeafSeed | undefined { return this.seedById.get(id); } has(id: string): boolean { return this.seedById.has(id); }
   visibleOrder(): string[] { return this.order.filter(id => !this.hidden.has(id)); }
   getHidden(): ReadonlySet<string> { return this.hidden; }
   getWidths(): Readonly<Record<string, number>> { return Object.fromEntries(this.widths); }
@@ -141,7 +143,7 @@ export class OgColumnStateStore implements OgStateApplier {
     this.setVisibility(resolveKeys(this.params.seeder, keys).map(id => ({ id, visible })), source);
   }
 
-  setVisibility(updates: readonly OgVisibilityUpdate[], source = 'api', notify = true): boolean {
+  setVisibility(updates: readonly OgVisibilityUpdate[], source = 'api', notify = true, everything = true): boolean {
     const { ids, visible } = resolveVisibilityChanges(this, updates);
     if (!ids.length) return false;
     for (const id of ids) {
@@ -155,6 +157,7 @@ export class OgColumnStateStore implements OgStateApplier {
       column: ids.length === 1 ? columns[0] : null,
       columns,
     });
+    if (everything) this.params.sink.emit('everything', { source });
     if (notify) this.bump(); return true;
   }
 
@@ -243,8 +246,7 @@ export class OgColumnStateStore implements OgStateApplier {
     this.setColumnWidths(normalizeAutoSizeWidths(measured, id => this.seedById.get(id)), source);
   }
 
-  // Menu-token sorting replaces the whole sort model; header-click and
-  // applyColumnState keep multi-column models via applyUserSort/mergeSort.
+  // Menu-token sorting replaces the whole model; header-click and apply keep multi-column models.
   setSort(id: string, dir: 'asc' | 'desc' | null, source = 'columnMenu'): void {
     if (!this.seedById.has(id)) return;
     const before = this.sortState;
@@ -304,7 +306,7 @@ export class OgColumnStateStore implements OgStateApplier {
     });
   }
 
-  applyColumnState(request: OgApplyStateRequest): boolean { return applyStateRule(this, request); }
+  applyColumnState(request: OgApplyStateRequest): boolean { const allKnown = applyStateRule(this, request); this.params.sink.emit('everything', { source: 'api' }); return allKnown; }
 
   resetColumnState(source = 'api'): void {
     const baseline = this.baseline;
@@ -315,16 +317,14 @@ export class OgColumnStateStore implements OgStateApplier {
     });
     this.setColumnWidths(plan.widths, source, true);
     this.applyPins(plan.pins, source);
-    this.setVisibility(plan.visibility, source);
+    this.setVisibility(plan.visibility, source, true, false);
     this.order = plan.order; this.orderDirty = false;
     if (plan.movedIds.length) this.commitMoved(plan.movedIds, undefined, source);
     this.inactiveSortIndexes = new Map(plan.memory); this.sortCyclePositions.clear();
     this.sortState = plan.sorting;
-    if (plan.sortIds.length) {
-      this.emitSort(source, plan.sortIds);
-      this.bump();
-    }
+    if (plan.sortIds.length) { this.emitSort(source, plan.sortIds); this.bump(); }
     if (plan.orderChanged) this.bump();
+    this.params.sink.emit('everything', { source });
     this.params.sink.emit('reset', { source });
   }
   applyExternalOrder(ids: readonly string[], emitMoved = false): void {

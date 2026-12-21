@@ -70,7 +70,8 @@ describe('setColumnsVisible event coalescing', () => {
     emit.mockClear();
 
     store.setColumnsVisible(['a', 'b', 'b'], false);
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.filter(call => call[0] === 'visible')).toHaveLength(1);
+    expect(emit.mock.calls.filter(call => call[0] === 'everything')).toHaveLength(1);
     const payload = visiblePayload(emit);
     expect(payload.visible).toBe(false);
     expect(payload.column?.getId()).toBe('b');
@@ -187,7 +188,7 @@ describe('definition sort baselines', () => {
     emit.mockClear();
     const changedVersion = store.getVersion();
     setSeeds([seed('a'), seed('b')]);
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
     expect(store.getVersion()).toBe(changedVersion);
 
     setSeeds([

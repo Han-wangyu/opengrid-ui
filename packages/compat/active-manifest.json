@@ -17,6 +17,7 @@
     "onCellEditingStarted",
     "onCellEditingStopped",
     "onCellValueChanged",
+    "onColumnEverythingChanged",
     "onColumnMenuVisibleChanged",
     "onFindChanged",
     "onRowEditingStarted",

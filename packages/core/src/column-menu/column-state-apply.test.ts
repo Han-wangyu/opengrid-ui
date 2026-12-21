@@ -29,7 +29,7 @@ describe('applyStateRule batching', () => {
     ] });
     expect(setVisible).toHaveBeenCalledWith([
       { id: 'c', visible: false }, { id: 'a', visible: false },
-    ]);
+    ], 'api', true, false);
   });
 
   it('orders visibility updates by the final applyOrder sequence before mutating order', () => {
@@ -42,7 +42,7 @@ describe('applyStateRule batching', () => {
     });
     expect(setVisible).toHaveBeenCalledWith([
       { id: 'c', visible: false }, { id: 'b', visible: true }, { id: 'a', visible: false },
-    ]);
+    ], 'api', true, false);
     expect(setVisible.mock.invocationCallOrder[0]).toBeLessThan(applyOrder.mock.invocationCallOrder[0]!);
   });
 
@@ -110,7 +110,7 @@ describe('applyStateRule batching', () => {
       ],
     });
     expect(setVisible.mock.calls).toEqual([[
-      [{ id: 'a', visible: true }, { id: 'b', visible: false }],
+      [{ id: 'a', visible: true }, { id: 'b', visible: false }], 'api', true, false,
     ]]);
   });
 
@@ -199,6 +199,7 @@ describe('applyStateRule batching', () => {
         { id: 'b', visible: false },
         { id: 'c', visible: false },
       ],
+      'api', true, false,
     ]]);
     expect(applyPins).toHaveBeenCalledWith([
       { keys: ['a'], pin: 'right' },

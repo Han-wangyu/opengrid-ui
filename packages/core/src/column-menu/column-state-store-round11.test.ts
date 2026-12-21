@@ -38,7 +38,7 @@ describe('round 11 width reduction', () => {
   it('rejects NaN and does not impose a 960px default maximum', () => {
     const { store, emit } = setup();
     store.applyColumnState({ entries: [{ id: 'a', width: Number.NaN }] });
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
     expect(width(store, 'a')).toBe(140);
 
     store.applyColumnState({ entries: [{ id: 'b', width: 1200 }] });
@@ -89,7 +89,7 @@ describe('round 11 visibility and movement', () => {
     store.applyColumnState({ entries: [
       { id: 'a', hidden: true }, { id: 'b', hidden: false },
     ] });
-    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['visible', 'everything']);
     expect(emit.mock.calls[0]?.[0]).toBe('visible');
     expect(payload(emit, 0).visible).toBeUndefined();
     expect('visible' in payload(emit, 0)).toBe(true);
@@ -220,11 +220,11 @@ describe('round 11 sort and reset memory', () => {
     ]);
     emit.mockClear();
     store.resetColumnState();
-    expect(emit.mock.calls.map(call => call[0])).toEqual(['reset']);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything', 'reset']);
 
     emit.mockClear();
     store.sync(null);
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['everything']);
   });
 });
 

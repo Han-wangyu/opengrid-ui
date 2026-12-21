@@ -222,6 +222,7 @@ export interface CompatGridOptions<T = CompatRow> {
   onColumnMoved?: (event: Record<string, unknown>) => void;
   onColumnResized?: (event: Record<string, unknown>) => void;
   onSortChanged?: (event: Record<string, unknown>) => void;
+  onColumnEverythingChanged?: (event: Record<string, unknown>) => void;
   onColumnHeaderContextMenu?: (event: Record<string, unknown>) => void;
   onColumnsReset?: (event: Record<string, unknown>) => void;
   [key: string]: unknown;

@@ -14,6 +14,7 @@ const EVENT_NAMES: Record<EventKind, string> = {
   moved: 'columnMoved',
   resized: 'columnResized',
   sort: 'sortChanged',
+  everything: 'columnEverythingChanged',
   reset: 'columnsReset',
   'menu-visible': 'columnMenuVisibleChanged',
   'header-context': 'columnHeaderContextMenu',
@@ -65,6 +66,7 @@ export function createColumnEventSink(params: CompatEventSinkParams): OgEventSin
         if ('column' in payload) translated.column = wrapColumn(payload.column);
         if (typeof payload.id === 'string') translated.columnId = payload.id;
       }
+      if (kind === 'everything' && payload.source === 'chooser') translated.source = 'columnMenu';
       if (kind === 'menu-visible'
         && typeof translated.key === 'string'
         && MENU_VISIBLE_KEYS[translated.key] !== undefined) {
