@@ -33,11 +33,10 @@ export interface ColumnIdSession {
 function snapshotDefinition(def: CompatColDef): Readonly<Record<string, unknown>> {
   const snapshot: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(def)) {
-    if (key !== 'colId'
-      && (value === null || (typeof value !== 'object' && typeof value !== 'function'))) {
-      snapshot[key] = value;
-    }
+    const primitive = value === null || (typeof value !== 'object' && typeof value !== 'function');
+    if ((key !== 'colId' || value !== undefined) && primitive) snapshot[key] = value;
   }
+  for (const key of ['colId', 'headerName'] as const) if (!Object.prototype.hasOwnProperty.call(def, key) && def[key] !== undefined) snapshot[key] = def[key];
   return snapshot;
 }
 
@@ -197,7 +196,7 @@ export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDe
   return effective;
 }
 
-function identityOf(def: Pick<CompatColDef, 'colId' | 'field'>): ColumnIdentity {
+export function identityOf(def: Pick<CompatColDef, 'colId' | 'field'>): ColumnIdentity {
   return mergedIdentities.get(def) ?? def;
 }
 

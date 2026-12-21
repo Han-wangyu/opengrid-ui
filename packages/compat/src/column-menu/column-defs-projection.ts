@@ -4,6 +4,7 @@ import {
   allocateGroupId,
   collectColumnIdSets,
   fallbackColumnId,
+  identityOf,
   type ColumnIdSession,
 } from '../options/column-id';
 import { isRecord } from '../guards';
@@ -25,6 +26,7 @@ interface ProjectedNode {
   depth: number;
   dfsOrder: number;
   leaves: string[];
+  reusedLeaves: string[];
   group: boolean;
   reused?: boolean | undefined;
   children: ProjectedNode[];
@@ -70,6 +72,7 @@ export function projectColumnDefs(
         nodes.push({
           def, order, lineage, depth, dfsOrder,
           leaves: children.flatMap(child => child.leaves),
+          reusedLeaves: children.flatMap(child => child.reusedLeaves),
           group: true, children,
           ...(groupId === undefined ? {} : { groupId }),
         });
@@ -104,8 +107,8 @@ export function projectColumnDefs(
         depth,
         dfsOrder,
         leaves: [id],
+        reusedLeaves: reused ? [id] : [],
         group: false,
-        reused,
         children: [],
       });
     });
@@ -121,13 +124,17 @@ export function projectColumnDefs(
     for (const node of nodes) {
       if (!node.group) continue;
       if (typeof node.def.groupId !== 'string') {
+        const identity = identityOf(node.def as CompatColDef);
+        const source = identity.source as CompatColDef | undefined;
+        const headerName = node.def.headerName ?? source?.headerName;
         const occurrence = occurrences.get(node.lineage) ?? 0;
         occurrences.set(node.lineage, occurrence + 1);
         autoNodes.push(node);
         candidates.push({
           key: `${node.lineage}#${occurrence}`,
-          headerName: typeof node.def.headerName === 'string' ? node.def.headerName : undefined,
+          headerName: typeof headerName === 'string' ? headerName : undefined,
           leaves: node.leaves,
+          reusedLeaves: node.reusedLeaves,
           depth: node.depth,
           dfsOrder: node.dfsOrder,
         });
@@ -147,7 +154,7 @@ export function projectColumnDefs(
           maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
         } else if (node.children.every(child => !child.group)) {
           const leaves = node.children.flatMap(child => child.leaves);
-          const reusedLeaves = node.children.flatMap(child => child.reused ? child.leaves : []);
+          const reusedLeaves = node.reusedLeaves;
           const first = node.children[0];
           if (first && leaves[0] !== undefined) {
             leafDepths.push({ leaves, reusedLeaves, depth: node.depth + 1, dfsOrder: first.dfsOrder });
@@ -159,7 +166,7 @@ export function projectColumnDefs(
       } else if (node.leaves[0] !== undefined) {
         leafDepths.push({
           leaves: [node.leaves[0]],
-          reusedLeaves: node.reused ? [node.leaves[0]] : [],
+          reusedLeaves: node.reusedLeaves,
           depth: node.depth,
           dfsOrder: node.dfsOrder,
         });

@@ -2702,3 +2702,35 @@ Chooser details:
   probes match after the fixes; probe8's remaining `stateAfterHide` difference
   is the already-carried column-state display order, not a visibility or id
   mismatch.
+
+## 81. Round-73 fresh group leaves, explicit colId exactness and prototypes
+
+- Group matching applies the same leaf-continuity distinction as padding in
+  §80. An incoming group's overlap count includes only leaf ids that were
+  actually reused from previous field/leaf identity, not a fresh allocation
+  that merely has the old unsuffixed id string. Exact-key matching is skipped
+  for a group containing any non-reused descendant leaf; its previous group is
+  not claimed in that tier. The previous group can still be consumed by a
+  later overlap or equal-cardinality fallback under the blocked-pair rules.
+  Direct registry callers that omit `reusedLeaves` retain the all-ids behavior.
+- Raw field-definition snapshots include a defined `colId`. Consequently an old
+  explicit `colId === field` leaf does not exact-match a later field-only leaf
+  with otherwise equal properties. It remains eligible for source, non-empty
+  header and equal-cardinality fallback matching. An own `colId: undefined` is
+  still omitted from the snapshot and behaves like an omitted `colId`.
+- Primitive identity properties inherited through the prototype chain are
+  included when absent as own properties, including `headerName` and `colId`.
+  This lets inherited leaf headers participate in the header tier. Group
+  unique-header matching likewise reads the identity source, but the public
+  definition projection keeps its prior enumerable-own-property shape: an
+  inherited group header is not copied into `getColumnDefs()` output. A header
+  produced by `defaultColGroupDef` remains an effective own header and takes
+  precedence; merging with a non-header group default does not resurrect the
+  prototype header.
+- Round73 persistent coverage adds three registry tests, four field-session
+  tests and three browser tests covering seven dual-end scenarios. The combined
+  identity, field and projection run passes **20 files / 93 tests**. `PR3` is
+  not a separate id defect: its complete leaf sequences match, while the
+  probe's width-keyed object collapses two OpenGrid `160` widths and the
+  REF/OG default widths remain carried. `P2` remains the numeric fallback-id
+  residual.

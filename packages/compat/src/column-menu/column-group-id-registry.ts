@@ -2,6 +2,7 @@ export interface ColumnGroupCandidate {
   key: string;
   headerName: string | undefined;
   leaves: readonly string[];
+  reusedLeaves?: readonly string[] | undefined;
   depth: number;
   dfsOrder: number;
 }
@@ -158,7 +159,9 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       const exact = new Map<string, number>();
       previous.forEach((old, index) => exact.set(old.candidate.key, index));
       groups.forEach((group, index) => {
-        if (matchedGroups.has(index)) return;
+        const fullyReused = group.reusedLeaves === undefined
+          || group.reusedLeaves.length === group.leaves.length;
+        if (matchedGroups.has(index) || !fullyReused) return;
         const previousIndex = exact.get(group.key);
         if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
           claim(index, previousIndex);
@@ -173,13 +176,15 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         let bestOverlap = 0;
         let bestDepth = -1;
         let bestFirst = Number.MAX_SAFE_INTEGER;
+        const reusedLeaves = group.reusedLeaves === undefined
+          ? undefined : new Set(group.reusedLeaves);
         previous.forEach((old, previousIndex) => {
           if (claimedPrevious.has(previousIndex)) return;
           const oldLeaves = new Set(old.candidate.leaves);
           let overlap = 0;
           let first = Number.MAX_SAFE_INTEGER;
           group.leaves.forEach((id, position) => {
-            if (!oldLeaves.has(id)) return;
+            if (!oldLeaves.has(id) || (reusedLeaves && !reusedLeaves.has(id))) return;
             overlap += 1;
             first = Math.min(first, position);
           });
