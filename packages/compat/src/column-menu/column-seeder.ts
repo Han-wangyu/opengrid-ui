@@ -94,10 +94,10 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     return list.map((def, index) => {
-      const id = columnId(def, index, prefix);
-      const label = resolveHeaderName(def);
       const hasChildren = Array.isArray(def.children)
         && (def.children.length > 0 || preserveEmptyGroups);
+      const id = hasChildren ? fallbackColumnId(prefix, index) : columnId(def, index, prefix);
+      const label = resolveHeaderName(def);
       const children = hasChildren
         ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups)
         : undefined;

@@ -228,8 +228,18 @@ describe('compatColumnSeeder.toChooserTree', () => {
       { id: 'empty', label: 'Empty' },
     ]);
     expect(compatColumnSeeder.toChooserLayoutTree!(defs)).toEqual([
-      { id: 'empty', label: 'Empty', children: [] },
+      { id: 'og-col-0', label: 'Empty', children: [] },
     ]);
+  });
+
+  it('gives groups unique path ids when their colIds collide', () => {
+    const tree = compatColumnSeeder.toChooserTree([
+      { colId: 'dupG', headerName: 'G1', children: [{ colId: 'a' }] },
+      { colId: 'dupG', headerName: 'G2', children: [{ colId: 'b' }] },
+    ] as CompatColDef[]);
+    expect(tree.map(group => group.id)).toEqual(['og-col-0', 'og-col-1']);
+    expect(tree[0]!.children![0]!.id).toBe('a');
+    expect(tree[1]!.children![0]!.id).toBe('b');
   });
 });
 

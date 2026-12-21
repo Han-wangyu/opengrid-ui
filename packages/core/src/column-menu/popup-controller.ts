@@ -1,4 +1,9 @@
-import type { OgChooserNode, OgChooserRow, OgGroupLockSnapshots } from '../engine/column-chooser';
+import type {
+  OgChooserNode,
+  OgChooserRow,
+  OgGroupLockSnapshots,
+  OgGroupOverrides,
+} from '../engine/column-chooser';
 import type { OgResolvedMenuItem } from '../engine/column-menu';
 
 export interface OgChooserParams {
@@ -33,6 +38,7 @@ export interface OgChooserRequest {
   tree: readonly OgChooserNode[];
   selectAllTree: readonly OgChooserNode[];
   groupLocks: OgGroupLockSnapshots;
+  groupOverrides: OgGroupOverrides;
   hidden: ReadonlySet<string>;
   expanded: ReadonlySet<string>;
   hasDefinitionGroups: boolean;
@@ -42,6 +48,7 @@ export interface OgChooserRequest {
   onToggleLeaf(id: string, visible: boolean): void;
   onToggleGroup(groupId: string, search: string): void;
   onToggleAll(search: string): void;
+  onSearchChange(): void;
   onExpansionChange(expanded: Set<string>): void;
   // Fires from a layout effect after the dialog DOM is connected, carrying the
   // root dialog element for post-process DOM mutation.
@@ -92,7 +99,8 @@ export class OgPopupController {
   // Chooser-only state replacement that keeps the dialog open and avoids
   // close/open churn while the caller applies a visibility or expansion set.
   updateChooser(patch: Partial<Pick<OgChooserRequest,
-    'tree' | 'selectAllTree' | 'groupLocks' | 'hidden' | 'expanded' | 'hasDefinitionGroups'>>): void {
+    'tree' | 'selectAllTree' | 'groupLocks' | 'groupOverrides' |
+    'hidden' | 'expanded' | 'hasDefinitionGroups'>>): void {
     if (this.requestValue?.kind !== 'chooser') return;
     this.requestValue = { ...this.requestValue, ...patch };
     this.bump();

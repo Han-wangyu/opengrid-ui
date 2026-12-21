@@ -86,7 +86,9 @@ export function OgColumnChooser({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
   useFixedViewportPosition(layerRef, 0, 0, true, positionVersion);
-  const { tree, selectAllTree, hidden, params, hasDefinitionGroups, groupLocks } = request;
+  const {
+    tree, selectAllTree, hidden, params, hasDefinitionGroups, groupLocks, groupOverrides,
+  } = request;
   const positionContainer = positionParent ?? parent;
   const placement = useMemo(
     () => chooseDialogPlacement(positionContainer),
@@ -125,8 +127,8 @@ export function OgColumnChooser({
   }, []);
 
   const rows = useMemo(
-    () => buildOgChooserRows(tree, { hidden, expanded, search }, groupLocks),
-    [tree, hidden, expanded, search, groupLocks],
+    () => buildOgChooserRows(tree, { hidden, expanded, search }, groupLocks, groupOverrides),
+    [tree, hidden, expanded, search, groupLocks, groupOverrides],
   );
   const rowFocus = useChooserRowFocus(rows);
   const global = triState(selectAllTree, hidden, search);
@@ -240,7 +242,10 @@ export function OgColumnChooser({
                 aria-label={labels.searchColumns}
                 placeholder={labels.searchPlaceholder}
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  request.onSearchChange();
+                }}
               />
               {search !== '' && (
                 <button
@@ -249,6 +254,7 @@ export function OgColumnChooser({
                   aria-label={labels.clear}
                   onClick={() => {
                     setSearch('');
+                    request.onSearchChange();
                     searchInputRef.current?.focus();
                   }}
                 >

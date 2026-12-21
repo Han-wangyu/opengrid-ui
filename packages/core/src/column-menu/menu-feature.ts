@@ -189,21 +189,28 @@ export class OgColumnMenuFeature {
     const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
       Array.isArray(chooserParams.columnLayout), store.getHidden());
     const column = launcherId ? store.getRef(launcherId) : null;
-    let chooserMounted = false;
-    let handoffPending = hadMenuOpen;
+    let chooserMounted = false; let handoffPending = hadMenuOpen;
     const request: OgChooserRequest = {
       kind: 'chooser',
       ...(restoreTarget ? { restoreTarget } : {}),
       tree: chooser.tree,
       selectAllTree: chooser.selectAllTree(store),
       groupLocks: chooser.groupLocks,
+      groupOverrides: chooser.groupOverrides,
       hidden: new Set(store.getHidden()),
       expanded: chooser.expanded,
       hasDefinitionGroups: model.hasDefinitionGroups,
       params: chooserParams,
       onToggleLeaf: (id, visible) => chooser.toggleLeaf(store, id, visible),
-      onToggleGroup: (groupId, search) => chooser.toggleGroup(store, groupId, search),
+      onToggleGroup: (groupId, search) => {
+        chooser.toggleGroup(store, groupId, search);
+        const current = this.popup.getRequest();
+        if (current?.kind === 'chooser' && current.onToggleGroup === request.onToggleGroup) {
+          this.popup.updateChooser({ groupOverrides: chooser.groupOverrides });
+        }
+      },
       onToggleAll: search => chooser.toggleAll(store, search),
+      onSearchChange: () => this.popup.updateChooser(chooser.refreshSearch(store)),
       onExpansionChange: next => {
         chooser.expanded = next;
         this.popup.updateChooser({ expanded: next });
@@ -241,6 +248,7 @@ export class OgColumnMenuFeature {
       this.popup.updateChooser({
         selectAllTree: chooser.selectAllTree(store),
         groupLocks: chooser.groupLocks,
+        groupOverrides: chooser.groupOverrides,
         hidden: chooser.displayHidden(store.getHidden()),
         hasDefinitionGroups: chooser.hasDefinitionGroups,
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),

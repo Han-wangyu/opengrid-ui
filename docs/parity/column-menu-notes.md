@@ -1659,3 +1659,32 @@ Chooser details:
   The group checkbox's native DOM `indeterminate` property can still differ
   transiently; the semantic `aria-checked`, operations and emitted columns
   match.
+
+## 51. Round-43 group identity, detached clicks and search remounts
+
+- Group nodes use stable tree-path ids even when their definition `colId`
+  collides; leaf rows keep the real column id. Duplicate group ids therefore
+  have independent toggles, expansion state, snapshots and React keys, while
+  repeated leaf ids across groups retain their existing behavior.
+- When a searched group has no actionable matching leaf in its stale lock
+  snapshot, its reveal/hide direction falls back to every matching leaf,
+  including currently locked metadata. A hidden matching leaf reveals and a
+  visible one hides; an empty actionable set must not implicitly reveal.
+- A detached row keeps its captured identity after the same id is readded.
+  Its visibility changes do not refresh ancestor lock snapshots, and snapshot
+  rebuilding, Select All and final show/hide filtering continue to use the
+  captured lock rather than the readded live seed.
+- A group click records the resulting checked direction. If no active
+  descendant visibility change occurs, that direction survives no-op clicks
+  and detached-only events, so a second click hides the currently displayed
+  visible leaves. An active descendant visibility synchronization clears the
+  override for that group and its refreshed ancestors. This also restores the
+  normal mixed state after a surviving sibling changes.
+- Changing the chooser search remounts matching rows and resolves lock metadata
+  once from current active seeds, or from captured metadata for detached rows.
+  The refreshed leaf values and all group snapshots remain after clearing the
+  search. A later lock-only definition update is again stale until a scoped
+  visibility change or another search remount.
+- `chooser-group-round43.test.ts` and `column-seeder.test.ts` cover direction,
+  detached repeated clicks, search refresh and colliding group ids.
+  `column-menu-round43.spec.ts` checks the same sequences in v37 and OpenGrid.
