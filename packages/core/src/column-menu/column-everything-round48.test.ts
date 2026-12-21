@@ -33,8 +33,8 @@ function setup(seeds = ['a', 'b'].map(id => seed(id)), initialDefs: unknown = nu
 
 describe('round48 columnEverythingChanged batches', () => {
   it('stays silent during initial sync and follows later definition updates', () => {
-    const context = setup();
-    expect(context.types()).toEqual([]);
+    const context = setup(['a', 'b'].map(id => seed(id)), []);
+    context.clear();
 
     context.store.sync(null);
     expect(context.types()).toEqual(['everything']);
@@ -46,7 +46,7 @@ describe('round48 columnEverythingChanged batches', () => {
     expect(context.types()).toEqual(['visible', 'everything']);
   });
 
-  it('distinguishes array-definition initialization from absent definitions', () => {
+  it('waits for the first array definitions before enabling api everything events', () => {
     const withDefs = setup(undefined, []);
     expect(withDefs.emit.mock.calls).toEqual([
       ['everything', { source: 'gridInitializing' }],
@@ -57,7 +57,15 @@ describe('round48 columnEverythingChanged batches', () => {
     const withoutDefs = setup();
     expect(withoutDefs.types()).toEqual([]);
     withoutDefs.store.sync(undefined);
-    expect(withoutDefs.emit.mock.calls).toEqual([['everything', { source: 'api' }]]);
+    withoutDefs.store.sync(null);
+    expect(withoutDefs.types()).toEqual([]);
+    withoutDefs.store.sync([]);
+    expect(withoutDefs.emit.mock.calls).toEqual([
+      ['everything', { source: 'gridInitializing' }],
+    ]);
+    withoutDefs.clear();
+    withoutDefs.store.sync([{ colId: 'a' }]);
+    expect(withoutDefs.emit.mock.calls.at(-1)).toEqual(['everything', { source: 'api' }]);
   });
 
   it('silently rejects apply and reset when there are no columns', () => {

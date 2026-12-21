@@ -83,10 +83,10 @@ describe('buildFindModel', () => {
     expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
   });
 
-  it('treats an empty children array as a leaf instead of an empty group', () => {
-    const defs = [{ colId: 'leaf', children: [] }] as unknown as CompatColDef[];
+  it('ignores empty groups in the find column model', () => {
+    const defs = [{ colId: 'group', children: [] }] as unknown as CompatColDef[];
     const model = buildFindModel({ columnDefs: defs }, api);
-    expect(model.columns.map((column) => column.colId)).toEqual(['leaf']);
+    expect(model.columns).toEqual([]);
   });
 
   it('allocates positional ids through three levels of nested groups', () => {

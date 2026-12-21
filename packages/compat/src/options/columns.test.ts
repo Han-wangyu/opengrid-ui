@@ -125,10 +125,20 @@ describe('toGridColumn', () => {
       .toThrow(/"children" must be an array/);
   });
 
-  it('treats an empty children array as a leaf column', () => {
-    const leaf = toGridColumn({ headerName: 'Empty', children: [] }, 2);
-    expect(leaf.columns).toBeUndefined();
-    expect(leaf.id).toBe('og-col-2');
+  it('treats an empty children array as a group with no rendered columns', () => {
+    const group = toGridColumn({ headerName: 'Empty', children: [] }, 2);
+    expect(group.columns).toEqual([]);
+    expect(group.id).toBe('og-col-2');
+    expect(toGridColumns([{ headerName: 'Empty', children: [] }])).toEqual([]);
+  });
+
+  it('keeps original root indexes when empty groups are pruned', () => {
+    const columns = toGridColumns([
+      { headerName: 'Empty', children: [] },
+      { headerName: 'Nested', children: [{ headerName: 'Inner', children: [] }] },
+      {},
+    ]);
+    expect(columns.map(column => column.id)).toEqual(['og-col-2']);
   });
 
   it('rejects cyclic children with a wrapped error instead of overflowing', () => {

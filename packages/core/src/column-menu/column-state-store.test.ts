@@ -14,7 +14,7 @@ function setup(initial: OgLeafSeed[] = ['a', 'b'].map(id => seed(id))) {
   const emit = vi.fn();
   let seeds = initial;
   const store = new OgColumnStateStore({
-    readDefs: () => null,
+    readDefs: () => [],
     seeder: {
       collectLeaves: () => seeds,
       toChooserTree: () => [],
@@ -22,6 +22,7 @@ function setup(initial: OgLeafSeed[] = ['a', 'b'].map(id => seed(id))) {
     },
     sink: { emit },
   });
+  emit.mockClear();
   return {
     store,
     emit,

@@ -71,7 +71,7 @@ function walkFindDef(
   seen.add(def);
   try {
     const id = columnId(def, index, prefix);
-    if (Array.isArray(def.children) && def.children.length > 0) {
+    if (Array.isArray(def.children)) {
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
         walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext);

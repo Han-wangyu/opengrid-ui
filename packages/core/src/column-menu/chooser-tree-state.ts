@@ -23,7 +23,8 @@ export function resolveChooserModel(
   seeder: OgColumnSeeder,
 ): OgChooserModel {
   const fullTree = seeder.toChooserTree(defs);
-  const hasDefinitionGroups = allGroupIds(fullTree).length > 0;
+  const hasDefinitionGroups = seeder.hasDefinitionGroups?.(defs)
+    ?? allGroupIds(fullTree).length > 0;
   if (!Array.isArray(layout)) return { tree: fullTree, hasDefinitionGroups };
   const layoutTree = seeder.toChooserLayoutTree?.(layout) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();

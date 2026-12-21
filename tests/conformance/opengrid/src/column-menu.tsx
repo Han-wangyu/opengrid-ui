@@ -58,6 +58,11 @@ interface ColumnMenuWindow extends Window {
   __columnMenuReady?: boolean;
   __showSuppressedChooser?: () => CompatGridApi;
   __showFlatChooser?: () => CompatGridApi;
+  __createDeferredGrid?: () => {
+    sources: string[];
+    setOption(key: string, value: unknown): void;
+    destroy(): void;
+  };
 }
 
 const rowData = [
@@ -175,6 +180,22 @@ export function ColumnMenuScenario() {
       return flatApi;
     };
 
+    w.__createDeferredGrid = () => {
+      const holder = document.createElement('div');
+      holder.style.height = '200px';
+      document.body.appendChild(holder);
+      const sources: string[] = [];
+      const deferredApi = createGrid(holder, {
+        rowData: [],
+        onColumnEverythingChanged: event => sources.push(String(event.source)),
+      });
+      return {
+        sources,
+        setOption: (key, value) => deferredApi.setGridOption(key as 'columnDefs', value as never),
+        destroy: () => { deferredApi.destroy?.(); holder.remove(); },
+      };
+    };
+
     return () => {
       api.destroy?.();
       delete w.__api;
@@ -186,6 +207,7 @@ export function ColumnMenuScenario() {
       delete w.__columnMenuReady;
       delete w.__showSuppressedChooser;
       delete w.__showFlatChooser;
+      delete w.__createDeferredGrid;
     };
   }, []);
 

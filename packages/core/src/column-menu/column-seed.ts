@@ -46,8 +46,9 @@ export interface OgColumnSeeder {
   collectLeaves(defs: unknown): OgLeafSeed[];
   toChooserTree(defs: unknown): OgChooserNode[];
   // Layout arrays preserve explicit empty groups; regular definition trees
-  // treat an empty children array as a leaf, as the grid does.
+  // omit groups with no leaf descendants.
   toChooserLayoutTree?(defs: unknown): OgChooserNode[];
+  hasDefinitionGroups?(defs: unknown): boolean;
   resolveKey(value: unknown): string | undefined;
 }
 

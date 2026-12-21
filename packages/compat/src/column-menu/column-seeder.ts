@@ -5,6 +5,11 @@ import { columnId, fallbackColumnId } from '../options/column-id';
 import { resolveHeaderName } from '../options/header-name';
 import type { CompatColDef } from '../types';
 
+function hasDefinitionGroups(defs: unknown): boolean {
+  return Array.isArray(defs) && defs.some(def => isRecord(def) &&
+    (Array.isArray(def.children) || hasDefinitionGroups(def.children)));
+}
+
 function pinOf(value: CompatColDef['pinned']): 'left' | 'right' | undefined {
   if (value === true) return 'left';
   if (value === 'left' || value === 'right') return value;
@@ -29,7 +34,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     const out: OgLeafSeed[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children) ? def.children : undefined;
-      if (children && children.length > 0) {
+      if (children) {
         out.push(...collectLeaves(children, fallbackColumnId(prefix, index)));
         return;
       }
@@ -93,28 +98,31 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     preserveEmptyGroups = false,
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
-    return list.map((def, index) => {
-      const hasChildren = Array.isArray(def.children)
-        && (def.children.length > 0 || preserveEmptyGroups);
-      const id = hasChildren ? fallbackColumnId(prefix, index) : columnId(def, index, prefix);
-      const label = resolveHeaderName(def);
-      const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
-      const children = hasChildren
+    const out: OgChooserNode[] = [];
+    list.forEach((def, index) => {
+      const children = Array.isArray(def.children)
         ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups)
         : undefined;
+      const isGroup = children !== undefined;
+      if (children && !preserveEmptyGroups && children.length === 0) return;
+      const id = isGroup ? fallbackColumnId(prefix, index) : columnId(def, index, prefix);
+      const label = resolveHeaderName(def);
+      const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
       const lockVisible = children === undefined && def.lockVisible === true
         ? { lockVisible: true as const }
         : {};
-      return children !== undefined
+      out.push(children !== undefined
         ? { id, label, children, ...(groupId === undefined ? {} : { groupId }) }
-        : { id, label, ...lockVisible };
+        : { id, label, ...lockVisible });
     });
+    return out;
   }
 
   return {
     collectLeaves,
     toChooserTree,
     toChooserLayoutTree(defs) { return toChooserTree(defs, '', true); },
+    hasDefinitionGroups,
     // colKey accepts a string id or a column-shaped object; anything else is
     // an unresolvable key rather than a thrown contract error.
     resolveKey(value: unknown): string | undefined {

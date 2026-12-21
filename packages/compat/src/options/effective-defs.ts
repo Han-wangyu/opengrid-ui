@@ -13,7 +13,7 @@ function mergeNode(def: CompatColDef, defaults: CompatColDef, stack: WeakSet<obj
   stack.add(def);
   try {
     const children = Array.isArray(def.children) ? def.children : undefined;
-    if (children && children.length > 0) {
+    if (children) {
       return {
         ...def,
         children: children.map(child =>

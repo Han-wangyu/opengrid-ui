@@ -19,7 +19,7 @@ function setup(seeds?: OgLeafSeed[]) {
     seed('b'), seed('c'),
   ];
   const store = new OgColumnStateStore({
-    readDefs: () => null,
+    readDefs: () => [],
     seeder: {
       collectLeaves: () => current,
       toChooserTree: () => [],
@@ -27,6 +27,7 @@ function setup(seeds?: OgLeafSeed[]) {
     },
     sink: { emit },
   });
+  emit.mockClear();
   return {
     store,
     emit,

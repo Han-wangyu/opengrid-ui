@@ -1846,10 +1846,40 @@ Chooser details:
   stay silent. The event is queued during construction before callers can
   register a post-`createGrid` api listener, so that listener does not receive
   it; the grid-option callback still receives the asynchronous initial event.
-  Later definition synchronization uses `source: 'api'` even when the current
-  definitions are absent.
+  Later definition synchronization uses `source: 'api'` once the first array
+  definitions have appeared, even when the current definitions are absent.
+  Before that first array, `undefined`, `null`, absent definitions and
+  `defaultColDef` updates remain silent.
 - `column-everything-round48.test.ts` covers the initial-array/absent and
   empty-model rules, `create-feature.test.ts` checks the compat wiring source,
   and `column-menu-round49.spec.ts` checks the initial option callback and
   empty-grid apply/reset behavior on both ends. The round49 empty/init probe
   matches all previously differing operations.
+
+## 58. Round-50 empty children are groups, not leaf columns
+
+- Every definition whose `children` is an array is a group, including
+  `children: []` and a group that also carries `field` or `colId`. Empty and
+  recursively leaf-free groups contribute no grid header, state entry,
+  chooser row, find column or apply/reset leaf. `defaultColDef` leaf defaults
+  and pending-key diagnostics likewise use group semantics for these nodes.
+  Root fallback ids still use the original definition index, so pruning an
+  empty root does not renumber later `og-col-N` columns.
+- Regular chooser trees omit leaf-free groups, but an array `columnLayout`
+  retains explicit empty and unknown-only group rows and their disabled
+  checkboxes as before. Expand/Collapse All visibility is based on the
+  original definition tree, not on the pruned visible tree: a grid containing
+  only empty groups has zero chooser rows but still shows that control.
+- Initialization readiness means that an array `columnDefs` has been observed,
+  not that any option synchronization ran. Creating with no definitions and
+  then updating `defaultColDef`, `columnDefs: undefined` or `null` emits no
+  everything event. The first later array, including `[]`, emits
+  `gridInitializing`; subsequent array or absent-definition synchronization
+  uses `api`.
+- `column-seeder.test.ts`, `columns.test.ts`, `effective-defs.test.ts`,
+  `normalize.test.ts`, `find-model.test.ts` and
+  `column-everything-round48.test.ts` cover these mappings.
+  `column-menu-round50.spec.ts` checks mixed/nested/only-empty trees and the
+  deferred initialization sequence on both ends. AGY's round50 M1/M2 and
+  i01–i10 probes match; the separate `rowNumbers: true` plus empty-defs case
+  remains the registered synthetic row-number column boundary.

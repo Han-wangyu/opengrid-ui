@@ -117,10 +117,10 @@ describe('resolveEffectiveColumnDefs', () => {
     expect(effective[0]!.children).toBeUndefined();
   });
 
-  it('treats an empty children array as a mergeable leaf node', () => {
+  it('does not merge leaf defaults onto an empty group', () => {
     const defs = [{ field: 'id', children: [] }] as unknown as CompatColDef[];
     const effective = resolveEffectiveColumnDefs(options(defs, { sortable: true }))!;
-    expect(effective[0]).toMatchObject({ field: 'id', sortable: true, children: [] });
+    expect(effective[0]).toEqual({ field: 'id', children: [] });
   });
 
   it('passes non-object entries through untouched', () => {

@@ -23,7 +23,7 @@ function setup(measured?: Record<string, number> | Measure, seeds?: OgLeafSeed[]
   ];
   let current = initial;
   const store = new OgColumnStateStore({
-    readDefs: () => null,
+    readDefs: () => [],
     ...(measured === undefined ? {} : { measure }),
     seeder: {
       collectLeaves: () => current,
@@ -32,6 +32,7 @@ function setup(measured?: Record<string, number> | Measure, seeds?: OgLeafSeed[]
     },
     sink: { emit },
   });
+  emit.mockClear();
   return {
     store,
     emit,

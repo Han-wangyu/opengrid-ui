@@ -220,15 +220,17 @@ describe('compatColumnSeeder.toChooserTree', () => {
       { id: 'c', label: 'C' },
     ]);
   });
-  it('preserves empty groups only for custom layout trees', () => {
+  it('omits leaf-free groups only from regular definition trees', () => {
     const defs = [
       { colId: 'empty', headerName: 'Empty', children: [] },
+      { headerName: 'Outer', children: [{ headerName: 'Inner', children: [] }] },
+      { field: 'a' },
     ] as unknown as CompatColDef[];
-    expect(compatColumnSeeder.toChooserTree(defs)).toEqual([
-      { id: 'empty', label: 'Empty' },
-    ]);
-    expect(compatColumnSeeder.toChooserLayoutTree!(defs)).toEqual([
-      { id: 'og-col-0', label: 'Empty', children: [] },
+    expect(compatColumnSeeder.toChooserTree(defs)).toEqual([{ id: 'a', label: 'A' }]);
+    expect(compatColumnSeeder.toChooserLayoutTree!(defs)).toHaveLength(3);
+    expect(compatColumnSeeder.hasDefinitionGroups!(defs)).toBe(true);
+    expect(compatColumnSeeder.collectLeaves(defs)).toEqual([
+      expect.objectContaining({ id: 'a' }),
     ]);
   });
 

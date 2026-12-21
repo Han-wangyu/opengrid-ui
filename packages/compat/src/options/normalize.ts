@@ -99,9 +99,7 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
       if (!isRecord(def) || seen.has(def)) continue;
       seen.add(def);
       try {
-        // Mirror columns.ts: an empty children array renders as a leaf column,
-        // so its pending keys must be checked against the leaf key set.
-        const isGroup = Array.isArray(def.children) && def.children.length > 0;
+        const isGroup = Array.isArray(def.children);
         const activeKeys = isGroup ? ACTIVE_GROUP_DEF_KEYS : ACTIVE_COL_DEF_KEYS;
         for (const name of Object.keys(def)) {
           if (name === 'children') continue;

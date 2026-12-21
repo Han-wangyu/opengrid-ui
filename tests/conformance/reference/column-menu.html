@@ -150,6 +150,21 @@
       flatApi.showColumnChooser();
       return flatApi;
     };
+    window.__createDeferredGrid = () => {
+      const holder = document.createElement('div');
+      holder.style.height = '200px';
+      document.body.appendChild(holder);
+      const sources = [];
+      const deferredApi = agGrid.createGrid(holder, {
+        rowData: [],
+        onColumnEverythingChanged: event => sources.push(event.source),
+      });
+      return {
+        sources,
+        setOption: (key, value) => deferredApi.setGridOption(key, value),
+        destroy: () => { deferredApi.destroy(); holder.remove(); },
+      };
+    };
   </script>
 </body>
 </html>

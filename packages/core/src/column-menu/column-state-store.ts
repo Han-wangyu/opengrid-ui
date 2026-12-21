@@ -105,7 +105,7 @@ export class OgColumnStateStore implements OgStateApplier {
       this.bump();
     }
     if (everythingSource) this.params.sink.emit('everything', { source: everythingSource });
-    this.ready = true;
+    if (Array.isArray(defs)) this.ready = true;
   }
 
   getLeafIds(): readonly string[] { return this.seeds.map(seed => seed.id); } getOrder(): readonly string[] { return this.order; }

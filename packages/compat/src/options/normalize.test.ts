@@ -223,15 +223,13 @@ describe('normalizeOptions', () => {
     warn.mockRestore();
   });
 
-  it('treats empty children as a leaf column in both diagnostics and rendering', () => {
+  it('omits empty children groups from rendering while diagnosing them as groups', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const props = normalizeOptions({
       rowData: [{ a: 1 }],
       columnDefs: [{ field: 'a', headerName: 'A', children: [] }],
     }, api);
-    expect(props.columns).toHaveLength(1);
-    expect(props.columns[0]?.id).toBe('a');
-    expect(props.columns[0]).not.toHaveProperty('columns');
+    expect(props.columns).toEqual([]);
     warn.mockRestore();
   });
 

@@ -85,7 +85,7 @@ export function toGridColumn(
     if (children !== undefined && !Array.isArray(children)) {
       throw new Error('"children" must be an array');
     }
-    if (Array.isArray(children) && children.length > 0) {
+    if (Array.isArray(children)) {
       const childPrefix = fallbackColumnId(prefix, index);
       return {
         id,
@@ -119,6 +119,14 @@ export function toGridColumn(
   }
 }
 
+function pruneEmptyGroups(column: GridColumn<CompatRow>): GridColumn<CompatRow> | undefined {
+  if (column.columns === undefined) return column;
+  const columns = column.columns
+    .map(pruneEmptyGroups)
+    .filter((child): child is GridColumn<CompatRow> => child !== undefined);
+  return columns.length ? { ...column, columns } : undefined;
+}
+
 export function toGridColumns(
   defs: readonly CompatColDef[],
   dialect?: ColumnDialect,
@@ -127,9 +135,12 @@ export function toGridColumns(
   // defensively for direct mapper consumers so indices stay contiguous and no
   // raw TypeError escapes option normalization. Each root gets its own cycle
   // guard, so reusing one def object across separate roots stays a valid DAG.
-  return defs
+  const columns = defs
     .filter((def): def is CompatColDef => isRecord(def))
     .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect));
+  return columns
+    .map(pruneEmptyGroups)
+    .filter((column): column is GridColumn<CompatRow> => column !== undefined);
 }
 
 export function columnsFromRows(rows: readonly CompatRow[]): GridColumn<CompatRow>[] {
