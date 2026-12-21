@@ -2532,3 +2532,45 @@ Chooser details:
   occupied previous ids and empty-forest reset. All substantive round67
   padding and live-consumer probes match; T7/T9 remain the carried
   displayed-order-only differences.
+
+## 76. Round-68 definition-level field identity and hidden-column Find
+
+- Duplicate `field` leaves are matched as individual columns, not by field
+  occurrence index. Each history record retains the actual allocated id,
+  original explicit `colId`, source definition and a shallow definition snapshot
+  with `colId` omitted. A whole-forest matching pass runs before allocation and
+  tries source identity, exact non-`colId` definition equality, `headerName`,
+  then the sole remaining eligible same-field candidate. Thus dropping,
+  swapping or inserting duplicates preserves the surviving definition's id;
+  an unrelated new header with multiple old candidates receives the unsuffixed
+  id rather than an arbitrary old suffix. A previous explicit custom `colId`
+  is not field-matchable, while an explicit `colId` equal to its field can carry
+  history after collision suffixing.
+- Matched old ids are protected for their incoming columns before any suffix
+  loop, including when a newly introduced group or leaf occupies the unsuffixed
+  name. Effective/default-merged definitions and definition snapshots retain
+  the raw source identity. Find, chooser seeding, projection, rendered columns
+  and row-edit enumeration share the pre-match plan; row-edit enumeration does
+  not commit its temporary allocation, so a local callback walk cannot overwrite
+  full-tree history.
+- Padding preservation first handles pure subset matches without new leaves,
+  then matches with new leaves. A positive-count overall depth contraction no
+  longer retains the old chain; the temporary cross-depth claim remains only
+  for a grouped multi-leaf `count = 0` shrink. When exactly one unmatched old
+  automatic group and one unmatched incoming group remain, the incoming group
+  inherits that old visible id across depth changes, while multiple candidates
+  do not get a fallback match. Read-only `getColumnDefs()` projections use the
+  same allocators without committing field or group history.
+- Find excludes currently hidden leaf columns when extracting text, but their
+  ids still participate in normal column allocation and history. Visibility
+  changes refresh the existing match model synchronously; removing a collision
+  or dropping another duplicate therefore preserves Find navigation, chooser
+  hide state and full-row edit targeting instead of resurrecting a renamed id.
+- Stable row ids are required when reusing rows across these long differential
+  sequences. Without `getRowId`, repeated `columnDefs`/`rowData` commits can
+  invalidate AG Grid's positional row identity and produce Find/edit drift
+  unrelated to column-id allocation. Round68 adds focused field and registry
+  tests plus dual-end browser specs for swap, drop, insertion, collision shift,
+  unmatched headers, explicit-to-field transition, padding competition and
+  third-commit depth release, hidden-column Find, chooser continuity and
+  full-row editing.

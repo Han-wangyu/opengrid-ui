@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { OgColumnRef, OgColumnStateStore } from '@opengrid-ui/core/column-menu';
 import { createColumnStateMethods, type ColumnMethodBus, type ColumnMethodContext } from './column-state-api';
+import { createColumnGroupIdRegistry } from './column-defs-projection';
+import { createColumnIdSession } from '../options/column-id';
 import type { CompatColumn } from './column-ref-v37';
 
 function columnsOf(call: unknown): CompatColumn[] {
@@ -18,7 +20,7 @@ function fakeRef(id: string): OgColumnRef {
   } as OgColumnRef;
 }
 
-function setup() {
+function setup(overrides: Partial<ColumnMethodContext> = {}) {
   const store = {
     getRef: vi.fn((id: string) => fakeRef(id)),
     has: vi.fn(() => true),
@@ -49,6 +51,7 @@ function setup() {
     state: { controller: () => store },
     menu,
     getDefs,
+    ...overrides,
   };
   return {
     store: store as unknown as Record<string, ReturnType<typeof vi.fn>>,
@@ -173,6 +176,24 @@ describe('column state reads', () => {
     expect(methods.getDisplayNameForColumn?.(undefined)).toBe('');
     expect(methods.getDisplayNameForColumn?.({ colId: '' })).toBe('Column A');
     expect(store.getSeed).toHaveBeenCalled();
+  });
+
+  it('does not advance field or group history while reading defs', () => {
+    const columnIds = createColumnIdSession();
+    const groupIds = createColumnGroupIdRegistry();
+    const commit = vi.spyOn(columnIds, 'commit');
+    const resolve = vi.spyOn(groupIds, 'resolve');
+    const getDefs = () => [{
+      headerName: 'Group', children: [{ field: 'name', headerName: 'Name' }],
+    }];
+    const { methods } = setup({ getDefs, columnIds, groupIds });
+    const first = methods.getColumnDefs?.();
+    const second = methods.getColumnDefs?.();
+    expect(second).toEqual(first);
+    expect(commit).not.toHaveBeenCalled();
+    expect(resolve).toHaveBeenLastCalledWith(
+      expect.any(Array), expect.any(Set), expect.any(Set), expect.any(Array), false,
+    );
   });
 
   it('preserves empty-string ids for column reads and reveal', () => {

@@ -39,11 +39,12 @@ export function projectColumnDefs(
   groupIds: ColumnGroupIdRegistry = createColumnGroupIdRegistry(),
   leafDefs: ReadonlyMap<string, unknown> = new Map(),
   columnIds?: ColumnIdSession,
+  trackHistory = true,
 ): unknown {
   if (!Array.isArray(defs)) return defs;
   const list = defs as CompatColDef[];
   const { reservedIds, explicitColIds } = collectColumnIdSets(list);
-  const fieldIds = columnIds?.begin();
+  const fieldIds = columnIds?.begin(list);
   const positions = new Map(order.map((id, index) => [id, index]));
   const used = new Set<string>();
   let nextDfsOrder = 0;
@@ -105,7 +106,7 @@ export function projectColumnDefs(
   };
 
   const roots = walk(list, '', 0);
-  if (fieldIds) columnIds?.commit(fieldIds);
+  if (fieldIds && trackHistory) columnIds?.commit(fieldIds);
   const occurrences = new Map<string, number>();
   const autoNodes: ProjectedNode[] = [];
   const candidates: ColumnGroupCandidate[] = [];
@@ -162,6 +163,7 @@ export function projectColumnDefs(
       count: Math.max(0, maxDefinitionDepth - leaf.depth),
       dfsOrder: leaf.dfsOrder,
     })),
+    trackHistory,
   );
   autoNodes.forEach((node, index) => {
     const id = autoIds[index];

@@ -21,6 +21,7 @@ export interface ColumnGroupLeafPadding {
 interface PreviousPadding {
   ids: string[];
   maxDepth: number;
+  depth: number;
   leaves: readonly string[];
 }
 
@@ -31,6 +32,7 @@ export interface ColumnGroupIdRegistry {
     used: Set<string>,
     reserved: ReadonlySet<string>,
     leafPadding?: readonly ColumnGroupLeafPadding[],
+    trackHistory?: boolean,
   ): string[];
 }
 
@@ -67,27 +69,38 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       previous = [];
       previousPadding = [];
     },
-    resolve(groups, used, reserved, leafPadding = []) {
+    resolve(groups, used, reserved, leafPadding = [], trackHistory = true) {
       const ids = new Array<string | undefined>(groups.length);
       const claimedPrevious = new Set<number>();
       const preserved = new Map<number, PreviousPadding>();
       const claimedPadding = new Set<number>();
-      const preserveMatches = (positive: boolean, retainable: boolean): void => {
+      const preserveMatches = (
+        positive: boolean,
+        retainable: boolean,
+        pureSubsetOnly = false,
+      ): void => {
         leafPadding.forEach((next, index) => {
-          if ((next.count > 0) !== positive) return;
+          if (preserved.has(index) || (next.count > 0) !== positive) return;
           const nextMaxDepth = next.depth + next.count;
           const nextLeaves = new Set(next.leaves);
           let bestIndex = -1;
           let bestOverlap = 0;
           let bestHasNewLeaves = false;
           previousPadding.forEach((old, oldIndex) => {
-            if (claimedPadding.has(oldIndex) || old.maxDepth !== nextMaxDepth) return;
+            if (claimedPadding.has(oldIndex)) return;
+            const shrinkZeroRetained = nextMaxDepth < old.maxDepth
+              && next.count === 0
+              && old.depth > 0
+              && next.depth > 0
+              && old.leaves.length > 1;
+            if (old.maxDepth !== nextMaxDepth && !shrinkZeroRetained) return;
             if (retainable && old.ids.length < next.count) return;
             if (old.ids.some(id => used.has(id))) return;
             const oldLeaves = new Set(old.leaves);
             const overlap = old.leaves.reduce(
               (total, id) => total + (nextLeaves.has(id) ? 1 : 0), 0);
             const hasNewLeaves = next.leaves.some(id => !oldLeaves.has(id));
+            if (pureSubsetOnly && hasNewLeaves) return;
             if (overlap > bestOverlap
               || (overlap === bestOverlap && bestIndex >= 0 && !hasNewLeaves && bestHasNewLeaves)) {
               bestIndex = oldIndex;
@@ -103,6 +116,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           if (!bestHasNewLeaves) preserved.set(index, old);
         });
       };
+      preserveMatches(true, true, true);
       preserveMatches(true, true);
       preserveMatches(true, false);
       preserveMatches(false, true);
@@ -168,7 +182,17 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (bestPrevious >= 0) claim(index, bestPrevious);
       }
 
-      previousPadding = [];
+      const unmatchedGroups = groups.flatMap((group, index) => ids[index] === undefined ? [index] : []);
+      const unmatchedPrevious = previous.flatMap((old, index) =>
+        !claimedPrevious.has(index) && available(old.id, used, reserved) ? [index] : []);
+      const onlyGroup = unmatchedGroups[0];
+      const onlyPrevious = unmatchedPrevious[0];
+      if (unmatchedGroups.length === 1 && unmatchedPrevious.length === 1
+        && onlyGroup !== undefined && onlyPrevious !== undefined) {
+        claim(onlyGroup, onlyPrevious);
+      }
+
+      const nextPadding: PreviousPadding[] = [];
       const allocatePadding = (next: ColumnGroupLeafPadding, index: number): void => {
         const { depth, count, leaves } = next;
         if (count <= 0) return;
@@ -182,7 +206,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         while (retained.length < count) {
           retained.push(lowestFree(used, reserved, groups.length));
         }
-        previousPadding.push({ ids: retained, maxDepth: depth + count, leaves });
+        nextPadding.push({ ids: retained, maxDepth: depth + count, depth, leaves });
       };
 
       const pending: { dfsOrder: number; allocate: () => void }[] = [];
@@ -206,11 +230,15 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (existing !== undefined) return existing;
         return lowestFree(used, reserved);
       });
-      previous = [];
+      const nextPrevious: PreviousGroup[] = [];
       resolved.forEach((id, index) => {
         const candidate = groups[index];
-        if (candidate) previous.push({ candidate, id });
+        if (candidate) nextPrevious.push({ candidate, id });
       });
+      if (trackHistory) {
+        previous = nextPrevious;
+        previousPadding = nextPadding;
+      }
       return resolved;
     },
   };

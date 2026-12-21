@@ -51,6 +51,7 @@ interface FindControllerParams<T> {
     next: CompatGridOptions<T>, modelKeys: readonly string[], rawNext: CompatGridOptions<T>,
   ) => void;
   columnIds?: ColumnIdSession | undefined;
+  isColumnHidden?: ((colId: string) => boolean | undefined) | undefined;
 }
 
 interface FiredFlags {
@@ -104,6 +105,7 @@ export class FindController<T = CompatRow> {
         params.api,
         () => this.viewOptionsValue.context,
         params.columnIds,
+        params.isColumnHidden,
       ) as FindModel<T>,
     );
   }
@@ -230,6 +232,7 @@ export class FindController<T = CompatRow> {
           this.params.api,
           () => this.viewOptionsValue.context,
           this.params.columnIds,
+          this.params.isColumnHidden,
         ) as FindModel<T>
         : null;
       this.engine.prepare(model, view, fired);

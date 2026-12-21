@@ -193,6 +193,7 @@ export function createGridWith<T = CompatRow>(
     scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
     onRowModelCommit: columnMenuHarness.wrapCommit(onRowModelCommit),
     columnIds: columnMenuHarness.columnIds,
+    isColumnHidden: id => columnMenuHarness.isColumnHidden(id),
   });
   const compatOptions = options as CompatGridOptions<CompatRow>;
   const liveOptions = (): CompatGridOptions =>
@@ -218,6 +219,21 @@ export function createGridWith<T = CompatRow>(
     }
     sessionWasActive = active;
   });
+  const menuFields = columnMenuHarness.install(
+    api,
+    liveOptions,
+    emitEvent,
+    dispatchOption,
+    registerTeardown,
+  );
+  let hiddenIds = new Set(menuFields.state.getHidden());
+  registerTeardown(menuFields.state.subscribe(() => {
+    const next = menuFields.state.getHidden();
+    if (next.size === hiddenIds.size && [...hiddenIds].every(id => next.has(id))) return;
+    hiddenIds = new Set(next);
+    findController?.engine.refresh(true);
+  }));
+  findController?.engine.refresh(true);
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
       // A late ref(instance) after destroy must never resurrect the handle;
@@ -227,13 +243,7 @@ export function createGridWith<T = CompatRow>(
     },
     batch: batchController,
     rowEdit: rowEditBridge,
-    ...columnMenuHarness.install(
-      api,
-      liveOptions,
-      emitEvent,
-      dispatchOption,
-      registerTeardown,
-    ),
+    ...menuFields,
   };
   const guard = { isDestroyed: () => destroyed };
 

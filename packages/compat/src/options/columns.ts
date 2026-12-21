@@ -152,7 +152,7 @@ export function toGridColumns(
   const validDefs = defs.filter((def): def is CompatColDef => isRecord(def));
   const usedIds = new Set<string>();
   const { reservedIds, explicitColIds } = collectColumnIdSets(validDefs);
-  const allocation = columnIds?.begin();
+  const allocation = columnIds?.begin(validDefs);
   const columns = validDefs
     .map((def, index) => toGridColumn(def, index, '', new WeakSet(), dialect, usedIds, reservedIds, explicitColIds, allocation));
   if (allocation) columnIds?.commit(allocation);

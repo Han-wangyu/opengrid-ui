@@ -78,7 +78,13 @@ export function CompatGrid(
   // The live context accessor mirrors FindController's own builds so a render
   // rebind can never replace dynamic context resolution with a static closure.
   const model = useMemo(
-    () => (find ? buildFindModel(liveOptions, api, () => find.liveOptions.context, bridge.columnIds) : null),
+    () => (find ? buildFindModel(
+      liveOptions,
+      api,
+      () => find.liveOptions.context,
+      bridge.columnIds,
+      id => bridge.state?.getHidden().has(id),
+    ) : null),
     [liveOptions, api, find, bridge.columnIds],
   );
   // Bind after the subscription effect so the first bind's version bump is

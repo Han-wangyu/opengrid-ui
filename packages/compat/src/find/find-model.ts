@@ -28,12 +28,14 @@ function makeLeaf(
   colId: string,
   api: CompatGridApi,
   getContext: () => unknown,
+  isHidden?: (colId: string) => boolean | undefined,
 ): FindColumnModel {
   const field = def.field;
   const getFindText = def.getFindText;
   return {
     colId,
     getText: (row: CompatRow, node) => {
+      if (isHidden?.(colId) ?? def.hide === true) return null;
       const value = field ? row[field] : undefined;
       if (typeof getFindText === 'function') {
         return getFindText({
@@ -74,6 +76,7 @@ function walkFindDef(
   reservedIds: ReadonlySet<string>,
   explicitColIds: ReadonlySet<string>,
   allocation?: FieldIdAllocation,
+  isHidden?: (colId: string) => boolean | undefined,
 ): void {
   if (!isRecord(def)) return;
   if (seen.has(def)) {
@@ -85,12 +88,12 @@ function walkFindDef(
       allocateGroupId(def, usedIds, reservedIds);
       const childPrefix = fallbackColumnId(prefix, index);
       def.children.forEach((child, childIndex) => {
-        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds, allocation);
+        walkFindDef(child, childIndex, childPrefix, seen, out, api, getContext, usedIds, reservedIds, explicitColIds, allocation, isHidden);
       });
       return;
     }
     const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds, allocation);
-    out.push(makeLeaf(def, id, api, getContext));
+    out.push(makeLeaf(def, id, api, getContext, isHidden));
   } finally {
     seen.delete(def);
   }
@@ -101,13 +104,14 @@ function toFindColumns(
   api: CompatGridApi,
   getContext: () => unknown,
   columnIds?: ColumnIdSession,
+  isHidden?: (colId: string) => boolean | undefined,
 ): FindColumnModel[] {
   const out: FindColumnModel[] = [];
   const usedIds = new Set<string>();
   const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
-  const allocation = columnIds?.begin();
+  const allocation = columnIds?.begin(defs);
   defs.forEach((def, index) =>
-    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds, allocation));
+    walkFindDef(def, index, '', new WeakSet(), out, api, getContext, usedIds, reservedIds, explicitColIds, allocation, isHidden));
   if (allocation) columnIds?.commit(allocation);
   return out;
 }
@@ -117,13 +121,14 @@ export function buildFindModel(
   api: CompatGridApi,
   getContext?: () => unknown,
   columnIds?: ColumnIdSession,
+  isHidden?: (colId: string) => boolean | undefined,
 ): FindModel {
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const hasColumnDefs = effectiveDefs != null;
   const columns = hasColumnDefs
-    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds)
+    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds, isHidden)
     : [];
   return {
     columns,

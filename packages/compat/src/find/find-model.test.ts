@@ -83,6 +83,24 @@ describe('buildFindModel', () => {
     expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
   });
 
+  it('excludes current hidden columns while retaining their allocated ids', () => {
+    const hidden = new Set(['b']);
+    const model = buildFindModel(
+      { columnDefs: [{ field: 'a' }, { field: 'b' }] },
+      api,
+      undefined,
+      undefined,
+      id => hidden.has(id),
+    );
+    const row: Row = { id: '1', a: 'Alice', b: 'Alice' };
+    const node = { data: row, rowIndex: 0, rowPinned: null } as const;
+    expect(model.columns.map(column => column.colId)).toEqual(['a', 'b']);
+    expect(model.columns[0]?.getText(row, node)).toBe('Alice');
+    expect(model.columns[1]?.getText(row, node)).toBeNull();
+    hidden.delete('b');
+    expect(model.columns[1]?.getText(row, node)).toBe('Alice');
+  });
+
   it('does not read a row property for an empty field', () => {
     const model = buildFindModel({ columnDefs: [{ colId: 'blank', field: '' }] }, api);
     const node = { data: { '': 'Blank' }, rowIndex: 0, rowPinned: null };

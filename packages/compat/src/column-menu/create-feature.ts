@@ -58,6 +58,7 @@ export interface ColumnMenuHarness {
   ): CompatMenuBridgeFields;
   dismiss(): void;
   apiMethods(bus: ColumnMethodBus): Record<string, (...args: unknown[]) => unknown>;
+  isColumnHidden(colId: string): boolean | undefined;
   wrapCommit<T extends {
     columnDefs?: unknown;
     defaultColDef?: unknown;
@@ -105,6 +106,7 @@ export function createColumnMenuHarness(
       return { state: active.store, menu: active.feature, columnIds };
     },
     dismiss: () => menu.dismiss(),
+    isColumnHidden: (colId) => current?.store.getHidden().has(colId),
     apiMethods: bus => createColumnStateMethods({
       state, menu, groupIds, columnIds,
       getDefs: readCommittedDefs,

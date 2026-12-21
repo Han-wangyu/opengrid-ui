@@ -44,8 +44,8 @@ export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnS
     allocation?: FieldIdAllocation,
   ): OgLeafSeed[] {
     const ownsAllocation = allocation === undefined;
-    const activeAllocation = allocation ?? columnIds?.begin();
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+    const activeAllocation = allocation ?? columnIds?.begin(list);
     const sets = reservedIds === undefined || explicitColIds === undefined
       ? collectColumnIdSets(list)
       : undefined;
@@ -127,10 +127,10 @@ export function createCompatColumnSeeder(columnIds?: ColumnIdSession): OgColumnS
     allocation?: FieldIdAllocation,
   ): OgChooserNode[] {
     const ownsAllocation = allocation === undefined;
+    const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     const activeAllocation = preserveEmptyGroups
       ? allocation
-      : allocation ?? columnIds?.begin();
-    const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
+      : allocation ?? columnIds?.begin(list);
     const sets = reservedIds === undefined || explicitColIds === undefined
       ? collectColumnIdSets(list)
       : undefined;

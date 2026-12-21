@@ -38,7 +38,7 @@ export function buildRowEditConfig(
     controller,
     columnDefs: () => {
       usedIds = new Set();
-      fieldAllocation = columnIds?.begin();
+      fieldAllocation = columnIds?.begin(options.columnDefs ?? []);
       ({ reservedIds, explicitColIds } = collectColumnIdSets(options.columnDefs ?? []));
       return options.columnDefs;
     },
