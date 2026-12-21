@@ -2818,3 +2818,34 @@ Chooser details:
   dual-grid isolation check have no remaining differences; probe 5's `S6` has
   matching field/width-to-id maps and only the carried public definition order
   difference.
+
+## 85. Round-77 id coercion, source baselines and exact presence
+
+- Leaf `colId` uses the same normalization as `groupId`: nullish values are
+  omitted and every other own or inherited value is stringified, including
+  `0`, `false`, object `toString()` results and `1n`. Public definitions and
+  state therefore contain string ids, and numeric ids collide correctly with
+  same-named field and group ids instead of bypassing reservation or state
+  serialization.
+- Field history retains the unsuffixed allocation `base` separately from the
+  current committed `field`/`colId`. An unsuffixed source id can reclaim that
+  id from an ordinary incoming field reservation even after its field changes
+  and across repeated projections. A suffixed id such as `name_1` or `c1_1`
+  cannot bypass an incoming field or group reservation for that exact string.
+  Incoming explicit leaf/group ids continue to block source reuse, and other
+  incoming leaves cannot steal an id already claimed by a planned match.
+- When one raw source object occurs more than once in committed definitions,
+  only its first history record participates in the source tier. If that first
+  record is claimed or blocked, later duplicates may still use exact, header or
+  fallback matching but cannot source-match the second record.
+- Exact snapshots skip both `null` and `undefined`, so those values compare as
+  omitted. Every non-null object, array and function on a given key shares one
+  non-primitive presence sentinel regardless of reference or contents, while
+  remaining distinct from omission, nullish values and primitives. SameValueZero
+  primitive comparison from §84 is unchanged.
+- Round77 persistent coverage adds twenty-seven identity tests and three
+  browser tests covering twenty-one dual-end scenarios. Replayed review probes
+  report 0/33 differences in probe 5, 0/9 in probe 6, 0/23 in probe 2 and 0/20
+  in probe 3. Probe 1 retains only the carried `A8` group-key insertion order
+  and `A12` numeric fallback differences; probe 4 retains only the fieldless
+  numeric fallback and resulting auto-group numbering difference.

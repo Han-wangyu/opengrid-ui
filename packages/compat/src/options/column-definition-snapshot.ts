@@ -1,10 +1,13 @@
 import type { CompatColDef } from '../types';
 
+const NON_PRIMITIVE = Symbol('non-primitive');
+
 export function snapshotDefinition(def: CompatColDef): Readonly<Record<string, unknown>> {
   const snapshot: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(def)) {
-    const primitive = value === null || (typeof value !== 'object' && typeof value !== 'function');
-    if (value !== undefined && primitive) snapshot[key] = value;
+    if (value == null) continue;
+    const nonPrimitive = typeof value === 'object' || typeof value === 'function';
+    snapshot[key] = nonPrimitive ? NON_PRIMITIVE : value;
   }
   return snapshot;
 }
