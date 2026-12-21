@@ -2096,11 +2096,44 @@ Chooser details:
   B1/B2 replays match; A2/A3 remain the registered raw-string
   `getDisplayNameForColumn` and invalid-argument defensive differences, and B3
   remains the separately scoped `lockPosition` move-clamping difference.
-- Separate residual isolated by the round-56 follow-up probe, not changed in
-  this round: v37 `getColumnDefs()` returns an effective definition tree whose
-  group membership and sibling order follow moves and `applyOrder`, including
-  leaves moving across groups, while `getGridOption('columnDefs')` retains the
-  original option array. Reset restores the original tree. OpenGrid currently
-  returns the retained raw definition tree from `getColumnDefs()`, so a flat
-  `store.getOrder()` sort is not sufficient; this needs explicit group
-  projection rules and its own regression coverage.
+- Separate residual isolated by the round-56 follow-up probe: after moves or
+  `applyOrder`, v37 `getColumnDefs()` does not return the raw option tree; it
+  prunes empty groups and recursively orders siblings by current leaf order.
+  Round57 established the precise projection in §65 and implemented it. The
+  initial suspicion that leaves change groups was disproved; group membership
+  is preserved.
+
+## 65. Round-57 cache warming side effects and effective definition tree order
+
+- Opening a custom layout performs its normal field-key resolution, but later
+  store notifications for an already-open frozen layout must not re-project
+  that layout or resolve its field keys again. The refresh uses only the live
+  full definition tree for labels, locks and membership. Consequently a reset,
+  apply-state or definition update invalidates the lazy field map without
+  immediately re-warming it; a subsequent move before the next field read can
+  still change first-match resolution.
+- An unmatched empty string and an unmatched real/stale Column object both
+  perform the reference's cache-warming lookup before the public read returns
+  null. The empty string still has no non-empty field match, and an object id
+  extracted from a Column never becomes a second string field fallback. Nullish
+  keys, absent controllers and exact allocated ids remain early returns.
+- `getColumnDefs()` projects the effective definition tree using the same DFS
+  id allocation as the store, including duplicate/shared definitions and later
+  explicit-id suffix avoidance. Leaves remain in their original parent groups;
+  moving a leaf does not move it into another group. Empty and recursively
+  leaf-free groups are omitted. At the root and inside every surviving group,
+  siblings are sorted by the minimum current `store.getOrder()` index of their
+  descendant leaves. Hidden leaves stay present, pinning alone does not change
+  this order, reset restores definition order, and `getGridOption('columnDefs')`
+  keeps the original option array. Group nodes are cloned for projected
+  `children`; the raw option tree is not mutated.
+- `column-defs-projection.test.ts`, `column-menu-field-key.test.ts` and
+  `column-menu-round57.spec.ts` cover cache warming, update-triggered rewarming,
+  recursive ordering, empty-group pruning, reset, raw-option identity and
+  duplicate/shared id allocation.
+- Separate object-materialization residual: v37 also returns fresh leaf objects
+  with allocated `colId` and computed/current `width`, and can add generated
+  `groupId` values to groups that lacked one. OpenGrid's projection currently
+  retains its effective leaf objects and supplied group properties. Tree
+  membership/order comparisons match the round57 probes; those extra property
+  values and their identity semantics need their own focused pass.

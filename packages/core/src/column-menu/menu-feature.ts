@@ -243,7 +243,7 @@ export class OgColumnMenuFeature {
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
-      const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder, field => store.resolveField(field));
+      const model = resolveChooserModel(readDefs(), Array.isArray(chooserParams.columnLayout) ? undefined : chooserParams.columnLayout, seeder);
       const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden(), model.liveTree);
       this.popup.updateChooser({
         selectAllTree: chooser.selectAllTree(store),

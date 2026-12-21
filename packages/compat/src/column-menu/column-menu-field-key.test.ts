@@ -128,6 +128,16 @@ describe('ordinary column key resolution', () => {
     expect(store.resolveField).not.toHaveBeenCalled();
   });
 
+  it('warms the field map for unmatched empty and object ids without object fallback', () => {
+    const { methods, store } = setup();
+    expect(methods.getColumn?.('')).toBeNull();
+    expect(store.resolveField).toHaveBeenCalledWith('');
+    store.resolveField.mockClear();
+    expect(methods.getColumn?.({ colId: 'missing' })).toBeNull();
+    expect(store.resolveField).toHaveBeenCalledWith('missing');
+    expect(store.getRef).toHaveBeenLastCalledWith('missing');
+  });
+
   it('normalizes mutation keys but leaves applyColumnState strict', () => {
     const { methods, store, menu } = setup();
     methods.showColumnMenu?.('score');

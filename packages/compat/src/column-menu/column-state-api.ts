@@ -5,6 +5,7 @@ import {
   resolveCompatColKeys,
 } from './column-seeder';
 import { toApplyRequest, toCompatState } from './column-state-shape';
+import { projectColumnDefs } from './column-defs-projection';
 
 // Minimal bus surface the onSortChanged shorthand needs; the harness binds
 // the real deferred bus lazily so the method bag can be built before the api.
@@ -38,8 +39,9 @@ export function createColumnStateMethods(
   const resolveKey = (key: unknown): string | undefined => {
     const id = resolveCompatColKey(key);
     const controller = store();
-    if (typeof key !== 'string' || id === undefined || id === '' || !controller || controller.has(id)) return id;
-    return controller.resolveField(id) ?? id;
+    if (key == null || id === undefined || !controller || controller.has(id)) return id;
+    const matched = controller.resolveField(id);
+    return typeof key === 'string' && id !== '' ? matched ?? id : id;
   };
   const normalizeKeys = (keys: unknown): unknown => {
     if (!Array.isArray(keys)) return keys;
@@ -128,7 +130,11 @@ export function createColumnStateMethods(
     getAllDisplayedColumns: getDisplayedColumns,
     getAllDisplayedVirtualColumns: getDisplayedColumns,
     getColumnDef: (key: unknown) => seedOf(key)?.def ?? null,
-    getColumnDefs: () => context.getDefs(),
+    getColumnDefs: () => {
+      const controller = store();
+      const defs = context.getDefs();
+      return controller ? projectColumnDefs(defs, controller.getOrder()) : defs;
+    },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
     ensureColumnVisible: (key: unknown) => {

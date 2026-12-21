@@ -23,6 +23,7 @@ function setup() {
     getRef: vi.fn((id: string) => fakeRef(id)),
     has: vi.fn(() => true),
     getLeafIds: vi.fn(() => ['a', 'b']),
+    getOrder: vi.fn(() => ['a', 'b']),
     getSeed: vi.fn((id: string) => ({ id, label: 'Column A', def: { colId: id } })),
     getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
     getPinnedRefs: vi.fn(() => [fakeRef('p')]),
