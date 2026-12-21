@@ -82,7 +82,10 @@ export function createColumnMenuHarness(
         const retainedUndefined = rawNext !== undefined && rawNext.columnDefs === undefined
           && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef');
         if (!retainedUndefined) {
-          current?.store.sync(resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs);
+          current?.store.sync(
+            resolveEffectiveColumnDefs(next as CompatGridOptions) ?? next.columnDefs,
+            modelKeys.includes('defaultColDef'),
+          );
         }
         if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {
           current.feature.dismissPopup();

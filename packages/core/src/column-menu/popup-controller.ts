@@ -6,6 +6,7 @@ export interface OgChooserParams {
   suppressColumnSelectAll?: boolean;
   suppressColumnExpandAll?: boolean;
   contractColumnSelection?: boolean;
+  columnLayout?: unknown;
 }
 
 export interface OgMenuRequest {

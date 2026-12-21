@@ -9,8 +9,8 @@ export function toNativeMouseEvent(event: unknown): MouseEvent | undefined {
 }
 
 export function resolveChooserParams(apiArg: unknown, seedValue: unknown): OgChooserParams {
-  const pick = (value: unknown): Record<string, boolean> =>
-    value && typeof value === 'object' ? value as Record<string, boolean> : {};
+  const pick = (value: unknown): Record<string, unknown> =>
+    value && typeof value === 'object' ? value as Record<string, unknown> : {};
   return { ...pick(seedValue), ...pick(apiArg) } as OgChooserParams;
 }
 

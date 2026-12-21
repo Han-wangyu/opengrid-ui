@@ -25,7 +25,7 @@ import {
   toNativeMouseEvent,
 } from './popup-open-utils';
 import type { OgColumnStateStore } from './column-state-store';
-import { ChooserTreeState } from './chooser-tree-state';
+import { ChooserTreeState, resolveChooserTree } from './chooser-tree-state';
 
 export type PopupKind = 'menu' | 'chooser';
 
@@ -188,9 +188,9 @@ export class OgColumnMenuFeature {
         ? activeRequest.anchor
         : activeRequest.eventSource)
       : undefined;
-    const tree = seeder.toChooserTree(readDefs());
     const launcherSeed = launcherId ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
+    const tree = resolveChooserTree(readDefs(), chooserParams.columnLayout, seeder);
     const expanded = chooserParams.contractColumnSelection === true
       ? new Set<string>()
       : new Set(allGroupIds(tree));
@@ -248,7 +248,7 @@ export class OgColumnMenuFeature {
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
-      const treeChanged = chooser.sync(seeder.toChooserTree(readDefs()));
+      const treeChanged = chooser.sync(resolveChooserTree(readDefs(), chooserParams.columnLayout, seeder));
       this.popup.updateChooser({
         hidden: new Set(store.getHidden()),
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),

@@ -1438,3 +1438,31 @@ Chooser details:
   transitions, including public-option separation, explicit empty arrays,
   duplicate/null cycles, API and cross-column re-anchoring and stable chooser
   focus.
+
+## 44. Round-36 cursor invalidation scope and custom chooser layout
+
+- The repeated-slot cursor policy is narrower than “any write re-anchors”.
+  A plain header click on another column clears every other cursor, including
+  an inactive column parked on a `null` stage. Shift+click preserves other
+  inactive cursors and drops only a previously active companion removed from
+  the multi-sort model. `applyColumnState` clears a cursor only for a known id
+  whose entry explicitly writes `sort` (`null` included); another column's
+  sort update, an index-only update and `sortIndex: NaN` leave it intact.
+  Ordinary `columnDefs` synchronization also preserves surviving cursors
+  unless that definition explicitly writes `sort` or removes the column.
+  A `defaultColDef` commit clears all cursors even when it only changes width.
+- `columnChooserParams.columnLayout` now supplies the chooser tree for both
+  `showColumnChooser(params)` and the launching column's menu handoff; the API
+  value overrides the ColDef value. Custom group labels and nesting/order are
+  retained, while leaves are resolved against the active grid definitions.
+  Unknown ids and groups left without known leaves are omitted, and live leaf
+  labels/`lockVisible` state replace placeholder layout metadata. Select-all
+  and group toggles therefore act only on leaves in the projected custom tree;
+  omitted columns keep their visibility. An explicit `[]` is an empty chooser,
+  while an absent/non-array layout uses the full definition tree.
+- `sort-cycle-round36.test.ts`, `chooser-layout-round36.test.ts` and
+  `column-menu-round36.spec.ts` cover the cursor boundaries, API/definition
+  invalidation and both custom-layout entry paths. The earlier dynamic-row
+  replacement `Home` discrepancy was reproduced as a timing artifact and is
+  discarded: after settled focus both sides follow `ColX -> End: ColD ->
+  Home: ColA`.
