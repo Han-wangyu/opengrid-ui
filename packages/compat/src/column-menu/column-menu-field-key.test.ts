@@ -5,8 +5,12 @@ import { createColumnStateMethods } from './column-state-api';
 
 const seeder = createCompatColumnSeeder();
 
-function layoutIds(columns: unknown, layout: unknown): string[] {
-  return seeder.toChooserLayoutTree!(layout, columns).map(node => node.id);
+function layoutIds(
+  columns: unknown,
+  layout: unknown,
+  resolveField?: (field: string) => string | undefined,
+): string[] {
+  return seeder.toChooserLayoutTree!(layout, columns, resolveField).map(node => node.id);
 }
 
 describe('custom layout key resolution', () => {
@@ -43,6 +47,18 @@ describe('custom layout key resolution', () => {
     expect(layoutIds(columns, layout)).toEqual(['name', 'other', 'name', 'name']);
   });
 
+  it('uses the shared field resolver for duplicate field matches', () => {
+    const columns = [
+      { colId: 'alpha', field: 'name' },
+      { colId: 'beta', field: 'name' },
+    ];
+    const resolveField = vi.fn((field: string) => field === 'name' ? 'beta' : undefined);
+    expect(layoutIds(columns, [{ field: 'name' }, { colId: 'alpha' }], resolveField))
+      .toEqual(['beta', 'alpha']);
+    expect(resolveField).toHaveBeenCalledTimes(1);
+    expect(resolveField).toHaveBeenCalledWith('name');
+  });
+
   it('does not let an empty field match unless an empty allocated id exists', () => {
     const columns = [{ colId: 'nonEmpty', field: '' }];
     expect(layoutIds(columns, [{ field: '' }, { colId: '', field: '' }])).toEqual([]);
@@ -70,7 +86,10 @@ function setup() {
   const store = {
     has: vi.fn((id: string) => byId.has(id)),
     getLeafIds: vi.fn(() => seeds.map(seed => seed.id)),
+    getOrder: vi.fn(() => seeds.map(seed => seed.id)),
     getSeed: vi.fn((id: string) => byId.get(id)),
+    resolveField: vi.fn((field: string) => seeds.find(seed =>
+      (seed.def as { field?: unknown }).field === field)?.id),
     getRef: vi.fn((id: string) => byId.has(id) ? fakeRef(id) : null),
     moveColumns: vi.fn(),
     autoSize: vi.fn(),
@@ -94,15 +113,19 @@ function columnId(value: unknown): string | null {
 }
 
 describe('ordinary column key resolution', () => {
-  it('reads by id first and falls back to the first non-empty effective field', () => {
-    const { methods } = setup();
+  it('resolves unknown string keys through the shared field lookup', () => {
+    const { methods, store } = setup();
     expect(columnId(methods.getColumn?.('score'))).toBe('other');
     expect(methods.getColumnDef?.('score')).toMatchObject({ headerName: 'OtherScore' });
     expect(columnId(methods.getColumn?.('name'))).toBe('alpha');
+    expect(store.resolveField).toHaveBeenCalledWith('name');
     expect(columnId(methods.getColumn?.('inheritedField'))).toBe('inh1');
     expect(columnId(methods.getColumn?.('x'))).toBe('x');
     expect(columnId(methods.getColumn?.('y'))).toBe('y');
     expect(methods.getColumnDef?.('')).toBeNull();
+    store.resolveField.mockClear();
+    expect(columnId(methods.getColumn?.('alpha'))).toBe('alpha');
+    expect(store.resolveField).not.toHaveBeenCalled();
   });
 
   it('normalizes mutation keys but leaves applyColumnState strict', () => {
@@ -114,7 +137,8 @@ describe('ordinary column key resolution', () => {
     methods.setColumnsPinned?.(['score'], 'left');
     methods.setColumnWidths?.([
       { key: 'score', newWidth: 230 },
-      { id: 'score', newWidth: 240 },
+      { id: 'city', key: 'score', newWidth: 240 },
+      { id: 'score', newWidth: 205 },
       { key: 'other', newWidth: 100 },
     ]);
     methods.ensureColumnVisible?.('score');
@@ -122,11 +146,13 @@ describe('ordinary column key resolution', () => {
     expect(menu.showMenu).toHaveBeenCalledWith('other');
     expect(store.moveColumns).toHaveBeenCalledWith(['other', 'alpha'], 2);
     expect(store.autoSize).toHaveBeenCalledWith(['other'], true, 'autosizeColumns');
+    methods.autoSizeColumns?.([{ colId: 'score' }], false);
+    expect(store.autoSize).toHaveBeenLastCalledWith(['score'], false, 'autosizeColumns');
     expect(store.setColumnsVisible).toHaveBeenCalledWith(['other'], false);
     expect(store.setColumnsPinned).toHaveBeenCalledWith(['other'], 'left');
     expect(store.setColumnWidths).toHaveBeenCalledWith([
       { key: 'other', newWidth: 230 },
-      { id: 'other', newWidth: 240 },
+      { id: 'other', key: 'score', newWidth: 240 },
       { key: 'other', newWidth: 100 },
     ]);
     expect(store.ensureVisible).toHaveBeenCalledWith('other');

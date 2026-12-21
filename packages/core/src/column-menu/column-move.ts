@@ -28,13 +28,11 @@ export function planIndexMove(
   from: unknown,
   to: unknown,
 ): (OgOrderMove & { id: string }) | null {
-  if (typeof from !== 'number' || typeof to !== 'number'
-    || !Number.isInteger(from) || !Number.isInteger(to)) return null;
-  if (from < 0 || from >= order.length || to < 0 || to >= order.length) return null;
-  const next = [...order];
-  const [id] = next.splice(from, 1);
-  next.splice(to, 0, id!);
-  return { order: next, toIndex: to, id: id! };
+  if (typeof from !== 'number' || !Number.isInteger(from)
+    || from < 0 || from >= order.length || typeof to !== 'number') return null;
+  const id = order[from]!;
+  const plan = planColumnsMove(order, [id], to);
+  return plan ? { ...plan, id } : null;
 }
 
 export function planNeighborMove(

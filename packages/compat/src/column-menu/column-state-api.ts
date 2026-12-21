@@ -39,11 +39,7 @@ export function createColumnStateMethods(
     const id = resolveCompatColKey(key);
     const controller = store();
     if (typeof key !== 'string' || id === undefined || id === '' || !controller || controller.has(id)) return id;
-    for (const candidate of controller.getLeafIds()) {
-      const def = controller.getSeed(candidate)?.def;
-      if (isRecord(def) && def.field === id) return candidate;
-    }
-    return id;
+    return controller.resolveField(id) ?? id;
   };
   const normalizeKeys = (keys: unknown): unknown => {
     if (!Array.isArray(keys)) return keys;
@@ -58,17 +54,19 @@ export function createColumnStateMethods(
   };
   const normalizeWidthEntries = (entries: unknown): unknown => {
     if (!Array.isArray(entries)) return entries;
-    let changed = false;
-    const mapped = entries.map((entry) => {
-      if (!isRecord(entry)) return entry;
-      const key = entry.id ?? entry.key;
-      if (typeof key !== 'string') return entry;
-      const id = resolveKey(key);
-      if (id === undefined || id === key) return entry;
-      changed = true;
-      return entry.id !== undefined ? { ...entry, id } : { ...entry, key: id };
-    });
-    return changed ? mapped : entries;
+    const mapped: unknown[] = [];
+    for (const entry of entries) {
+      if (!isRecord(entry) || entry.key === undefined) continue;
+      const key = entry.key;
+      const id = typeof key === 'string' ? resolveKey(key) : resolveCompatColKey(key);
+      if (id === undefined) continue;
+      if (entry.id === undefined) {
+        mapped.push(key === id ? entry : { ...entry, key: id });
+      } else {
+        mapped.push({ ...entry, id });
+      }
+    }
+    return mapped;
   };
   const refOf = (key: unknown) => {
     const id = resolveKey(key);
@@ -103,7 +101,7 @@ export function createColumnStateMethods(
       store()?.moveColumnByIndex(from, to),
     autoSizeColumns: (keys: unknown, skipHeader: unknown) => {
       const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
-      const ids = resolveCompatColKeys(values).map(id => resolveKey(id) ?? id);
+      const ids = resolveCompatColKeys(normalizeKeys(values));
       store()?.autoSize(ids, skipHeader === true, 'autosizeColumns');
     },
     autoSizeAllColumns: (skipHeader: unknown) => {

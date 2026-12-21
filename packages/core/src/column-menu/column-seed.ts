@@ -47,7 +47,9 @@ export interface OgColumnSeeder {
   toChooserTree(defs: unknown): OgChooserNode[];
   // Layout arrays preserve explicit empty groups; regular definition trees
   // omit groups with no leaf descendants.
-  toChooserLayoutTree?(defs: unknown, columnDefs?: unknown): OgChooserNode[];
+  toChooserLayoutTree?(
+    defs: unknown, columnDefs?: unknown, resolveField?: (field: string) => string | undefined,
+  ): OgChooserNode[];
   hasDefinitionGroups?(defs: unknown): boolean;
   resolveKey(value: unknown): string | undefined;
 }

@@ -109,6 +109,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     explicitColIds?: ReadonlySet<string>,
     fieldIds?: ReadonlyMap<string, string>,
     knownIds?: ReadonlySet<string>,
+    resolveField?: (field: string) => string | undefined,
   ): OgChooserNode[] {
     const list = Array.isArray(defs) ? (defs as CompatColDef[]) : [];
     const sets = reservedIds === undefined || explicitColIds === undefined
@@ -119,7 +120,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
     const out: OgChooserNode[] = [];
     list.forEach((def, index) => {
       const children = Array.isArray(def.children)
-        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds, knownIds)
+        ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups, usedIds, allReservedIds, allExplicitColIds, fieldIds, knownIds, resolveField)
         : undefined;
       const isGroup = children !== undefined;
       if (children && !preserveEmptyGroups && children.length === 0) return;
@@ -128,12 +129,14 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         : preserveEmptyGroups
           ? columnId(def, index, prefix)
           : allocateColumnId(def, index, prefix, usedIds, allReservedIds, allExplicitColIds);
-      if (!isGroup && preserveEmptyGroups && knownIds && fieldIds) {
+      if (!isGroup && preserveEmptyGroups && knownIds) {
         const key = typeof def.colId === 'string' && def.colId !== ''
           ? def.colId
           : typeof def.field === 'string' ? def.field : undefined;
         if (key === undefined) return;
-        const resolved = knownIds.has(key) ? key : key !== '' ? fieldIds.get(key) : undefined;
+        const resolved = knownIds.has(key) ? key : key !== ''
+          ? resolveField?.(key) ?? fieldIds?.get(key)
+          : undefined;
         if (resolved === undefined) return;
         id = resolved;
       }
@@ -152,19 +155,22 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
   return {
     collectLeaves,
     toChooserTree,
-    toChooserLayoutTree(defs, columnDefs) {
+    toChooserLayoutTree(defs, columnDefs, resolveField) {
       let fieldIds: Map<string, string> | undefined;
       let knownIds: Set<string> | undefined;
       if (columnDefs !== undefined) {
-        fieldIds = new Map<string, string>();
         knownIds = new Set<string>();
-        for (const leaf of collectLeaves(columnDefs)) {
-          knownIds.add(leaf.id);
-          const field = isRecord(leaf.def) ? leaf.def.field : undefined;
-          if (typeof field === 'string' && field && !fieldIds.has(field)) fieldIds.set(field, leaf.id);
+        const leaves = collectLeaves(columnDefs);
+        for (const leaf of leaves) knownIds.add(leaf.id);
+        if (resolveField === undefined) {
+          fieldIds = new Map<string, string>();
+          for (const leaf of leaves) {
+            const field = isRecord(leaf.def) ? leaf.def.field : undefined;
+            if (typeof field === 'string' && field && !fieldIds.has(field)) fieldIds.set(field, leaf.id);
+          }
         }
       }
-      return toChooserTree(defs, '', true, new Set(), undefined, undefined, fieldIds, knownIds);
+      return toChooserTree(defs, '', true, new Set(), undefined, undefined, fieldIds, knownIds, resolveField);
     },
     hasDefinitionGroups,
     // colKey accepts a string id or a column-shaped object; anything else is

@@ -13,6 +13,7 @@ import {
 } from './column-visibility';
 import { createColumnRef, type OgColumnRef, type OgFacadeReader } from './column-facade';
 import { resolveKeys, type OgLeafSeed } from './column-seed';
+import { OgColumnFieldLookup } from './column-field-lookup';
 import { neighborSwap, zoneEdges as zoneEdgesOf } from './pin-zone-order';
 import { planColumnsMove, planIndexMove, planNeighborMove } from './column-move';
 import {
@@ -33,7 +34,7 @@ export class OgColumnStateStore implements OgStateApplier {
   private pinnedMap = new Map<string, 'left' | 'right'>();
   private sortState: SortColumn[] = [];
   private inactiveSortIndexes = new Map<string, number | null>(); private sortCyclePositions = new Map<string, number>();
-  private baseline: OgBaseline | null = null; private chooserTreeKey = '';
+  private baseline: OgBaseline | null = null; private chooserTreeKey = ''; private fieldLookup = new OgColumnFieldLookup(() => this.order, id => this.seedById.get(id));
   private versionValue = 0; private ready = false;
   private readonly listeners = new Set<() => void>();
 
@@ -56,7 +57,7 @@ export class OgColumnStateStore implements OgStateApplier {
     const treeChanged = treeKey !== this.chooserTreeKey;
     this.chooserTreeKey = treeKey; const previousSeeds = this.seedById;
     reconcileDefinitionCyclePositions(this.sortCyclePositions, next, previousSeeds); const previous = new Set(this.order); const previousSort = this.sortState;
-    this.seeds = next;
+    this.seeds = next; this.fieldLookup.clear();
     this.seedById = new Map(next.map(seed => [seed.id, seed]));
     this.baseline = buildBaseline(next);
     const preference = this.order.filter(id => nextIds.has(id));
@@ -109,7 +110,7 @@ export class OgColumnStateStore implements OgStateApplier {
   }
 
   getLeafIds(): readonly string[] { return this.seeds.map(seed => seed.id); } getOrder(): readonly string[] { return this.order; }
-  getSeed(id: string): OgLeafSeed | undefined { return this.seedById.get(id); } has(id: string): boolean { return this.seedById.has(id); }
+  getSeed(id: string): OgLeafSeed | undefined { return this.seedById.get(id); } has(id: string): boolean { return this.seedById.has(id); } resolveField(field: string): string | undefined { return this.fieldLookup.resolve(field); }
   visibleOrder(): string[] { return this.order.filter(id => !this.hidden.has(id)); }
   getHidden(): ReadonlySet<string> { return this.hidden; }
   getWidths(): Readonly<Record<string, number>> { return Object.fromEntries(this.widths); }
@@ -123,9 +124,7 @@ export class OgColumnStateStore implements OgStateApplier {
     visibleIndex: id => this.visibleOrder().indexOf(id),
   };
 
-  getRef(id: string): OgColumnRef | null {
-    return createColumnRef(id, this.facadeReader);
-  }
+  getRef(id: string): OgColumnRef | null { return createColumnRef(id, this.facadeReader); }
 
   private emitSort(source: string, ids: string[]): void {
     const affected = [...new Set(ids)];
@@ -306,10 +305,10 @@ export class OgColumnStateStore implements OgStateApplier {
     });
   }
 
-  applyColumnState(request: OgApplyStateRequest): boolean { if (!this.seeds.length) return false; const allKnown = applyStateRule(this, request); this.params.sink.emit('everything', { source: 'api' }); return allKnown; }
+  applyColumnState(request: OgApplyStateRequest): boolean { this.fieldLookup.clear(); if (!this.seeds.length) return false; const allKnown = applyStateRule(this, request); this.params.sink.emit('everything', { source: 'api' }); return allKnown; }
 
   resetColumnState(source = 'api'): void {
-    const baseline = this.baseline;
+    const baseline = this.baseline; this.fieldLookup.clear();
     if (!baseline || !this.seeds.length) return;
     const plan = buildResetPlan(this.seeds, baseline, {
       hidden: this.hidden, widths: this.widths, order: this.order, orderDirty: this.orderDirty,

@@ -2036,18 +2036,19 @@ Chooser details:
 - Ordinary string column keys use the same two-stage lookup in `getColumn`,
   `getColumnDef`, `getDisplayNameForColumn`, menu opening, visibility, pinning,
   width, move, auto-size and reveal paths. An exact allocated `colId` wins;
-  otherwise the first leaf in definition order with the same non-empty
-  effective `field` supplies the id. This includes inherited
-  `defaultColDef.field` and duplicate explicit ids, while swapped `x`/`y`
-  fixtures still resolve `x` to id `x` and `y` to id `y`. Empty `field` values
+  otherwise the first leaf in the order captured by the lazy field map on its
+  first build supplies the id (see §64; this is not always the latest order).
+  This includes inherited `defaultColDef.field` and duplicate explicit ids,
+  while swapped `x`/`y` fixtures still resolve `x` to id `x` and `y` to id `y`. Empty `field` values
   do not participate, and an empty key keeps its distinct empty-id behavior.
   `applyColumnState` deliberately does not use this fallback: an unknown state
   `colId` such as `score` remains invalid even when another column has
   `field: 'score'`.
 - Custom layouts choose one lookup key per leaf: a non-empty string `colId`,
   otherwise `field`. They first test that same key against allocated ids and
-  then against the first matching non-empty effective field. A missing
-  `colId` does not switch lookup to the layout item's separate `field`, so
+  then against the first matching non-empty effective field in that same lazy
+  map. A missing `colId` does not switch lookup to the layout item's separate
+  `field`, so
   `{ colId: 'missing', field: 'score' }` stays omitted when neither an id nor a
   field is literally `missing`, while `{ colId: 'score' }` can select the column
   whose field is `score`. Duplicate fields are first-wins, including grouped
@@ -2061,3 +2062,45 @@ Chooser details:
   inherited-default case now has the same rows and visibility, with only the
   registered numeric-versus-`og-col-N` fallback id difference. Full validation
   passes with 128 Vitest files / 1293 tests and 520 Playwright tests.
+
+## 64. Round-56 lazy field-map lifetime and live chooser leaves
+
+- The ordinary key resolver and custom-layout projection share one lazy,
+  whole-map field index. An exact allocated id returns without building it;
+  the first unresolved non-empty string key (including a layout `field` or a
+  `colId` used as a field) builds the map from the order at that moment. Every
+  field then keeps that first-match choice until invalidated. Ordinary
+  `moveColumns` / `moveColumnByIndex`, pinning, visibility and width changes do
+  not invalidate it. Every `applyColumnState` call clears it even when no entry
+  changes a value, and `resetColumnState` and definition rebuilds also clear
+  it. Thus moving `beta` before the first field read selects `beta`, while
+  warming `name` on `alpha` and then moving `beta` keeps `alpha`; after reset,
+  another move before the next field read can select `beta` again. This
+  supersedes the initial round-55 wording that treated definition order or
+  `store.getOrder()` as a universal fallback order.
+- An already-open custom layout keeps its frozen row occurrences, but label,
+  lock, liveness and external-hidden refreshes use the complete live definition
+  tree rather than only the latest layout projection. Prepending another
+  duplicate-field column therefore does not make the still-existing frozen
+  leaf detached, stale-labelled or immune to external visibility changes.
+- A real/stale `Column` object contributes only its own id; extracting that id
+  does not run a second string field fallback. Public `setColumnWidths` entries
+  select through `key`; an `id`-only entry is ignored by the compat boundary,
+  while an explicitly supplied core `id` still takes precedence internally.
+  `moveColumnByIndex` validates `from` as an integer in range but delegates
+  negative, `NaN`, truncation and out-of-range `to` behavior to the shared
+  column-move planner.
+- `column-field-lookup-round56.test.ts`, `chooser-live-tree-round56.test.ts`,
+  `column-move-round56.test.ts`, `column-menu-field-key.test.ts` and
+  `column-menu-round56.spec.ts` cover these rules. The AGY V1/V2/V3, A1/A4 and
+  B1/B2 replays match; A2/A3 remain the registered raw-string
+  `getDisplayNameForColumn` and invalid-argument defensive differences, and B3
+  remains the separately scoped `lockPosition` move-clamping difference.
+- Separate residual isolated by the round-56 follow-up probe, not changed in
+  this round: v37 `getColumnDefs()` returns an effective definition tree whose
+  group membership and sibling order follow moves and `applyOrder`, including
+  leaves moving across groups, while `getGridOption('columnDefs')` retains the
+  original option array. Reset restores the original tree. OpenGrid currently
+  returns the retained raw definition tree from `getColumnDefs()`, so a flat
+  `store.getOrder()` sort is not sufficient; this needs explicit group
+  projection rules and its own regression coverage.

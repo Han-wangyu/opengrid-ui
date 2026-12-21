@@ -185,7 +185,7 @@ export class OgColumnMenuFeature {
       : undefined;
     const launcherSeed = launcherId !== undefined ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
-    const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
+    const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder, field => store.resolveField(field));
     const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
       Array.isArray(chooserParams.columnLayout), store.getHidden());
     const column = launcherId !== undefined ? store.getRef(launcherId) : null;
@@ -243,8 +243,8 @@ export class OgColumnMenuFeature {
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
-      const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder);
-      const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden());
+      const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder, field => store.resolveField(field));
+      const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden(), model.liveTree);
       this.popup.updateChooser({
         selectAllTree: chooser.selectAllTree(store),
         groupLocks: chooser.groupLocks,

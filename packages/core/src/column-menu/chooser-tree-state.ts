@@ -14,6 +14,7 @@ import { reconcileExpandedGroups } from './chooser-expansion';
 
 interface OgChooserModel {
   tree: readonly OgChooserNode[];
+  liveTree: readonly OgChooserNode[];
   hasDefinitionGroups: boolean;
 }
 
@@ -21,12 +22,13 @@ export function resolveChooserModel(
   defs: unknown,
   layout: unknown,
   seeder: OgColumnSeeder,
+  resolveField?: (field: string) => string | undefined,
 ): OgChooserModel {
   const fullTree = seeder.toChooserTree(defs);
   const hasDefinitionGroups = seeder.hasDefinitionGroups?.(defs)
     ?? allGroupIds(fullTree).length > 0;
-  if (!Array.isArray(layout)) return { tree: fullTree, hasDefinitionGroups };
-  const layoutTree = seeder.toChooserLayoutTree?.(layout, defs) ?? seeder.toChooserTree(layout);
+  if (!Array.isArray(layout)) return { tree: fullTree, liveTree: fullTree, hasDefinitionGroups };
+  const layoutTree = seeder.toChooserLayoutTree?.(layout, defs, resolveField) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();
   const collect = (nodes: readonly OgChooserNode[]): void => {
     for (const node of nodes) {
@@ -47,7 +49,7 @@ export function resolveChooserModel(
     }
     return out;
   };
-  return { tree: project(layoutTree), hasDefinitionGroups };
+  return { tree: project(layoutTree), liveTree: fullTree, hasDefinitionGroups };
 }
 
 function refreshFrozenLeafLabels(
@@ -125,13 +127,14 @@ export class ChooserTreeState {
     next: readonly OgChooserNode[],
     hasDefinitionGroups: boolean,
     hidden: ReadonlySet<string> = this.lastHidden,
+    liveTree: readonly OgChooserNode[] = next,
   ): boolean {
     this.hasDefinitionGroups = hasDefinitionGroups;
     const changed = this.freezeLayoutLeaves
-      ? this.refreshGroupLocks(next, hidden)
+      ? this.refreshGroupLocks(liveTree, hidden)
       : new Set<string>();
     if (this.freezeLayoutLeaves) {
-      const active = new Set(collectLeafIds(next));
+      const active = new Set(collectLeafIds(liveTree));
       for (const id of collectLeafIds(this.tree)) {
         if (!active.has(id) && !this.detachedHidden.has(id)) {
           this.detachedHidden.set(id, this.lastHidden.has(id));
@@ -140,7 +143,7 @@ export class ChooserTreeState {
     }
     this.lastHidden = new Set(hidden);
     const resolved = this.freezeLayoutLeaves
-      ? refreshFrozenLeafLabels(this.tree, next, changed)
+      ? refreshFrozenLeafLabels(this.tree, liveTree, changed)
       : next;
     const key = JSON.stringify(resolved);
     if (key === this.key) return false;
