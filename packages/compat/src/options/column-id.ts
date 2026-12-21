@@ -1,4 +1,5 @@
 import type { CompatColDef } from '../types';
+import { sameDefinition, snapshotDefinition } from './column-definition-snapshot';
 
 interface ColumnIdentity {
   colId?: string | undefined; field?: string | undefined;
@@ -8,7 +9,7 @@ interface ColumnIdentity {
 
 interface FieldColumnRecord {
   id: string;
-  field: string;
+  field: string | undefined;
   colId: string | undefined;
   source: object;
 }
@@ -29,26 +30,6 @@ export interface ColumnIdSession {
   reset(): void;
 }
 
-function snapshotDefinition(def: CompatColDef): Readonly<Record<string, unknown>> {
-  const snapshot: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(def)) {
-    const primitive = value === null || (typeof value !== 'object' && typeof value !== 'function');
-    if (value !== undefined && primitive) snapshot[key] = value;
-  }
-  return snapshot;
-}
-
-function sameDefinition(
-  left: Readonly<Record<string, unknown>>,
-  right: Readonly<Record<string, unknown>>,
-): boolean {
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  if (leftKeys.length !== rightKeys.length) return false;
-  return leftKeys.every(key => Object.prototype.hasOwnProperty.call(right, key)
-    && Object.is(left[key], right[key]));
-}
-
 function eligible(record: FieldColumnRecord, field: string): boolean {
   return record.field === field && (record.colId === undefined || record.colId === field);
 }
@@ -67,18 +48,22 @@ type MatchTier = 'source' | 'exact' | 'header';
 function matchAtTier(
   previous: readonly FieldColumnRecord[],
   claimed: ReadonlySet<number>,
-  field: string,
+  field: string | undefined,
   source: object,
   definition: Readonly<Record<string, unknown>>,
   tier: MatchTier,
-  isAvailable: (record: FieldColumnRecord) => boolean = () => true,
+  isAvailable: (record: FieldColumnRecord, tier: MatchTier) => boolean = () => true,
 ): number {
   const headerName = (source as CompatColDef).headerName;
   const hasHeader = typeof headerName === 'string' && headerName !== '';
   for (const [index, record] of previous.entries()) {
-    if (claimed.has(index) || !eligible(record, field) || !isAvailable(record)) continue;
+    if (claimed.has(index)) continue;
+    if (tier === 'source') {
+      if (record.source === source && isAvailable(record, tier)) return index;
+      continue;
+    }
+    if (field === undefined || !eligible(record, field) || !isAvailable(record, tier)) continue;
     const previousHeader = (record.source as CompatColDef | undefined)?.headerName;
-    if (tier === 'source' && record.source === source) return index;
     if (tier === 'exact' && previousHeader === headerName
       && sameDefinition(snapshotDefinition(record.source as CompatColDef), definition)) return index;
     if (tier === 'header' && hasHeader && previousHeader === headerName) return index;
@@ -89,14 +74,16 @@ function matchAtTier(
 function matchPrevious(
   previous: readonly FieldColumnRecord[],
   claimed: ReadonlySet<number>,
-  field: string,
+  field: string | undefined,
   source: object,
   definition: Readonly<Record<string, unknown>>,
 ): number {
   for (const tier of ['source', 'exact', 'header'] as const) {
+    if (field === undefined && tier !== 'source') continue;
     const match = matchAtTier(previous, claimed, field, source, definition, tier);
     if (match >= 0) return match;
   }
+  if (field === undefined) return -1;
   const candidates = previous.flatMap((record, index) =>
     !claimed.has(index) && eligible(record, field) ? [index] : []);
   return candidates.length === 1 ? candidates[0]! : -1;
@@ -104,7 +91,7 @@ function matchPrevious(
 
 interface IncomingField {
   position: number;
-  field: string;
+  field: string | undefined;
   source: object;
   definition: Readonly<Record<string, unknown>>;
 }
@@ -117,8 +104,9 @@ function planFieldMatches(
   const matches: number[] = [];
   const incoming: IncomingField[] = [];
   const { reservedIds, explicitColIds } = collectColumnIdSets(defs);
-  const isAvailable = (record: FieldColumnRecord): boolean =>
-    availablePrevious(record, record.field, explicitColIds, reservedIds);
+  const isAvailable = (record: FieldColumnRecord, tier: MatchTier): boolean =>
+    tier === 'source' ? !explicitColIds.has(record.id)
+      : availablePrevious(record, record.field ?? '', explicitColIds, reservedIds);
   const seen = new WeakSet<object>();
   const visit = (items: readonly CompatColDef[]): void => {
     for (const def of items) {
@@ -132,7 +120,7 @@ function planFieldMatches(
         const identity = identityOf(def);
         const position = matches.length;
         matches.push(-1);
-        if (identity.field === undefined || identity.colId !== undefined) continue;
+        if (identity.colId !== undefined) continue;
         const source = identity.source ?? def;
         const definition = snapshotDefinition(source as CompatColDef);
         incoming.push({ position, field: identity.field, source, definition });
@@ -156,9 +144,11 @@ function planFieldMatches(
   }
   const fields = new Set(incoming.map(entry => entry.field));
   for (const field of fields) {
+    if (field === undefined) continue;
     const entries = incoming.filter(entry => entry.field === field && matches[entry.position]! < 0);
     const candidates = previous.flatMap((record, index) =>
-      !claimed.has(index) && eligible(record, field) && isAvailable(record) ? [index] : []);
+      !claimed.has(index) && eligible(record, field)
+        && availablePrevious(record, field, explicitColIds, reservedIds) ? [index] : []);
     if (entries.length !== candidates.length) continue;
     entries.forEach((entry, index) => assign(entry, candidates[index]!));
   }
@@ -200,7 +190,9 @@ export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDe
 export function identityOf(
   def: Pick<CompatColDef, 'colId' | 'field'> & { groupId?: string | undefined },
 ): ColumnIdentity {
-  return mergedIdentities.get(def) ?? def;
+  const identity = mergedIdentities.get(def) ?? def;
+  if (typeof identity.groupId === 'string') return identity;
+  return { ...identity, groupId: identity.groupId == null ? undefined : String(identity.groupId) };
 }
 
 // Keep rendered and find-model column ids identical.
@@ -313,21 +305,24 @@ export function allocateColumnId(
   let matchedPrevious = -1;
   const leafPosition = allocation?.leafIndex ?? 0;
   if (allocation) allocation.leafIndex += 1;
-  if (field !== undefined && allocation && !explicit) {
+  if (allocation && !explicit) {
     matchedPrevious = allocation.matches
       ? allocation.matches[leafPosition] ?? -1
       : matchPrevious(allocation.previous, allocation.claimed, field, source, definition);
     if (matchedPrevious >= 0) allocation.claimed.add(matchedPrevious);
     const previous = matchedPrevious >= 0 ? allocation.previous[matchedPrevious] : undefined;
-    if (!explicit && previous && !used.has(previous.id) && !reserved.has(previous.id)) {
+    const available = previous && !used.has(previous.id)
+      && (previous.source === source
+        ? !explicitColIds.has(previous.id) : !reserved.has(previous.id));
+    if (available) {
       id = previous.id;
       reused = previous.id;
     }
   }
   const protectedFromOtherFieldColumn = (candidate: string): boolean => {
-    if (explicit || field === undefined || !allocation) return false;
+    if (explicit || !allocation) return false;
     return allocation.previous.some((record, index) => {
-      if (index === matchedPrevious || !eligible(record, field) || record.id !== candidate) return false;
+      if (index === matchedPrevious || record.id !== candidate) return false;
       if (!allocation.matches) return allocation.claimed.has(index);
       return allocation.matches.some((match, position) =>
         position !== leafPosition && match === index);
@@ -343,7 +338,7 @@ export function allocateColumnId(
     } while (used.has(id) || reserved.has(id) || protectedFromOtherFieldColumn(id));
   }
   used.add(id);
-  if (field !== undefined && allocation) {
+  if (allocation) {
     allocation.next.push({ id, field, colId: identity.colId, source });
   }
   return id;

@@ -2791,3 +2791,30 @@ Chooser details:
   Replayed review probes have no remaining id-allocation difference apart from
   the already-carried public definition/state display ordering and default
   width residuals.
+
+## 84. Round-76 source reuse, numeric group ids and zero comparison
+
+- Every committed leaf is retained in field/source history, including explicit
+  `colId`-only and fieldless columns. An incoming leaf without an explicit
+  `colId` can therefore reuse the previous id by raw source identity even when
+  its `field` changed or was deleted, or when the old commit had an explicit
+  `colId`. Source matching does not require equal field eligibility. It still
+  skips an old id blocked by any incoming explicit leaf/group id; a successful
+  source match may reclaim its old id despite an ordinary same-name field
+  reservation. Other incoming leaves cannot steal an id claimed by another
+  source/exact/header match. Exact, header and equal-cardinality fallback tiers
+  retain their committed-field eligibility rules.
+- `groupId` normalization treats `null` and `undefined` as omitted and applies
+  `String(value)` to every other own or prototype-inherited value. Numeric zero
+  and boolean `false` therefore become `"0"` and `"false"` for duplicate suffix
+  allocation, shared-namespace reservation, public projection and chooser
+  metadata.
+- Primitive exact snapshots use SameValueZero: `+0` and `-0` compare equal and
+  `NaN` compares equal to `NaN`. Snapshot construction and comparison live in
+  `column-definition-snapshot.ts`; this does not change own-enumerable-primitive
+  filtering or live-source rereading from §83.
+- Round76 persistent coverage adds twelve identity tests and three browser
+  tests covering eight dual-end scenarios. Review probes 1, 3 and 4 and the
+  dual-grid isolation check have no remaining differences; probe 5's `S6` has
+  matching field/width-to-id maps and only the carried public definition order
+  difference.
