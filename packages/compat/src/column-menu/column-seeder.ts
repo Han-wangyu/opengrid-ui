@@ -98,6 +98,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         && (def.children.length > 0 || preserveEmptyGroups);
       const id = hasChildren ? fallbackColumnId(prefix, index) : columnId(def, index, prefix);
       const label = resolveHeaderName(def);
+      const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
       const children = hasChildren
         ? toChooserTree(def.children, fallbackColumnId(prefix, index), preserveEmptyGroups)
         : undefined;
@@ -105,7 +106,7 @@ export function createCompatColumnSeeder(): OgColumnSeeder {
         ? { lockVisible: true as const }
         : {};
       return children !== undefined
-        ? { id, label, children }
+        ? { id, label, children, ...(groupId === undefined ? {} : { groupId }) }
         : { id, label, ...lockVisible };
     });
   }

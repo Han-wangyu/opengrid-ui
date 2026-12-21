@@ -232,6 +232,13 @@ describe('compatColumnSeeder.toChooserTree', () => {
     ]);
   });
 
+  it('retains explicit groupId for expansion reconciliation', () => {
+    const tree = compatColumnSeeder.toChooserTree([
+      { groupId: 'metrics', headerName: 'Metrics', children: [{ colId: 'a' }] },
+    ] as CompatColDef[]);
+    expect(tree[0]).toMatchObject({ id: 'og-col-0', groupId: 'metrics' });
+  });
+
   it('gives groups unique path ids when their colIds collide', () => {
     const tree = compatColumnSeeder.toChooserTree([
       { colId: 'dupG', headerName: 'G1', children: [{ colId: 'a' }] },

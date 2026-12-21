@@ -10,6 +10,7 @@ import type {
 } from '../engine/column-chooser';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgColumnSeeder } from './column-seed';
+import { reconcileExpandedGroups } from './chooser-expansion';
 
 interface OgChooserModel {
   tree: readonly OgChooserNode[];
@@ -142,15 +143,10 @@ export class ChooserTreeState {
       : next;
     const key = JSON.stringify(resolved);
     if (key === this.key) return false;
-    const previousGroups = new Set(allGroupIds(this.tree));
-    const groups = allGroupIds(resolved);
-    const groupIds = new Set(groups);
-    this.expanded = new Set([...this.expanded].filter(id => groupIds.has(id)));
-    if (!this.contractGroups) {
-      for (const id of groups) {
-        if (!previousGroups.has(id)) this.expanded.add(id);
-      }
-    }
+    const previousTree = this.tree;
+    this.expanded = reconcileExpandedGroups(
+      previousTree, resolved, this.expanded, this.contractGroups,
+    );
     this.tree = resolved;
     this.key = key;
     return true;
@@ -162,18 +158,20 @@ export class ChooserTreeState {
     groupOverrides: Map<string, { search: string; checked: boolean }>;
   } {
     const live = this.selectAllTree(store);
-    const resolved = refreshFrozenLeafLabels(
-      this.tree, live, new Set(collectLeafIds(live)),
-    );
+    const resolved = this.freezeLayoutLeaves
+      ? refreshFrozenLeafLabels(this.tree, live, new Set(collectLeafIds(live)))
+      : live;
     const groupLocks = new Map<string, OgLeafLockSnapshot>();
-    const walk = (nodes: readonly OgChooserNode[]): void => {
-      for (const node of nodes) {
-        if (node.children === undefined) continue;
-        groupLocks.set(node.id, collectLeafLocks([node]));
-        walk(node.children);
-      }
-    };
-    walk(resolved);
+    if (this.freezeLayoutLeaves) {
+      const walk = (nodes: readonly OgChooserNode[]): void => {
+        for (const node of nodes) {
+          if (node.children === undefined) continue;
+          groupLocks.set(node.id, collectLeafLocks([node]));
+          walk(node.children);
+        }
+      };
+      walk(resolved);
+    }
     this.tree = resolved;
     this.key = JSON.stringify(resolved);
     this.groupLocks = groupLocks;
@@ -258,8 +256,10 @@ export class ChooserTreeState {
       this.groupLocks.get(groupId), this.selectAllTree(store),
       manual?.search === search ? manual.checked : undefined,
     );
-    this.groupOverrides = new Map(this.groupOverrides);
-    this.groupOverrides.set(groupId, { search, checked: reveal });
+    if (this.freezeLayoutLeaves) {
+      this.groupOverrides = new Map(this.groupOverrides);
+      this.groupOverrides.set(groupId, { search, checked: reveal });
+    }
     this.applyHidden(store, next, display);
   }
 

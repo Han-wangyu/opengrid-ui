@@ -1688,3 +1688,31 @@ Chooser details:
 - `chooser-group-round43.test.ts` and `column-seeder.test.ts` cover direction,
   detached repeated clicks, search refresh and colliding group ids.
   `column-menu-round43.spec.ts` checks the same sequences in v37 and OpenGrid.
+
+## 52. Round-44 live full-tree state and group expansion identity
+
+- The frozen lock/detached model applies only to custom chooser layouts with
+  an array `columnLayout`. A full-tree chooser uses the live definition tree:
+  leaf toggles clear the temporary group direction on the next render, search
+  does not retain a group-lock snapshot, and later lock/visibility changes are
+  reflected immediately.
+- Tree-path ids remain the unique row identity. Expansion reconciliation uses
+  an explicit `groupId` only when it occurs exactly once in both old and new
+  trees, then descendant leaf-id sets, then group label, and finally the path
+  id. Duplicate explicit ids retain positional/path behavior. Unmatched new
+  groups start expanded unless `contractColumnSelection` is true; matched
+  groups inherit their previous expansion state across reorder, insertion and
+  removal.
+- Focusing a checkbox transfers focus to its `role="treeitem"` row, so the
+  active accessible label is the column/group label rather than the checkbox
+  hint. The checkbox itself keeps the visibility hint.
+- The first chooser mount always publishes `columnMenuVisibleChanged` after
+  `postProcessPopup`; a request clone caused by a synchronous store update no
+  longer suppresses it. Column visibility events emitted from inside popup
+  post-processing are flushed in a microtask after the mount announcement,
+  matching v37's cross-channel order. Other visibility events remain
+  synchronous.
+- `chooser-expansion.ts`, `chooser-group-round44.test.ts` and
+  `column-seeder.test.ts` cover identity matching and live full-tree state.
+  `column-menu-round44.spec.ts` checks the two-sided click, search, reorder,
+  focus and popup-event sequences.

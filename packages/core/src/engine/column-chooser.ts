@@ -5,6 +5,7 @@
 export interface OgChooserNode {
   id: string;
   label: string;
+  groupId?: string;
   lockVisible?: true;
   children?: readonly OgChooserNode[];
 }

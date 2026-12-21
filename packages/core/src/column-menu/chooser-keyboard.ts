@@ -77,6 +77,7 @@ export function useChooserRowFocus(rows: readonly unknown[]) {
         return;
       }
       const items = Array.from(tree.querySelectorAll<HTMLElement>('[role="treeitem"]'));
+      if (event.target instanceof HTMLInputElement && event.target !== target) target.focus();
       indexRef.current = items.indexOf(target);
     },
     onBlur(event: { relatedTarget: EventTarget | null; target: EventTarget }): void {

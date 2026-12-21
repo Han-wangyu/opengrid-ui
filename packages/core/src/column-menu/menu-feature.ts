@@ -228,7 +228,7 @@ export class OgColumnMenuFeature {
             // direct API chooser falls back to the body, matching the host.
             eventSource: handoffAnchor === undefined ? body : handoffAnchor,
           });
-          if (this.popup.getRequest() === request) this.emitVisible(true, 'chooser', column);
+          this.emitVisible(true, 'chooser', column);
           if (handoffPending) {
             handoffPending = false;
             this.emitVisible(false, 'menu');
