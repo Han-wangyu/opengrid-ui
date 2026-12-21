@@ -17,7 +17,7 @@ interface ProjectedNode {
   order: number;
   lineage: string;
   depth: number;
-  rootIndex: number;
+  dfsOrder: number;
   leaves: string[];
   group: boolean;
   children: ProjectedNode[];
@@ -38,26 +38,27 @@ export function projectColumnDefs(
   const { reservedIds, explicitColIds } = collectColumnIdSets(list);
   const positions = new Map(order.map((id, index) => [id, index]));
   const used = new Set<string>();
+  let nextDfsOrder = 0;
 
   const walk = (
     items: readonly CompatColDef[],
     prefix: string,
     depth: number,
-    parentRootIndex?: number,
   ): ProjectedNode[] => {
     const nodes: ProjectedNode[] = [];
     items.forEach((value, index) => {
       if (!isRecord(value)) return;
       const def = value as CompatColDef;
-      const rootIndex = depth === 0 ? index : parentRootIndex ?? index;
+      const dfsOrder = nextDfsOrder;
+      nextDfsOrder += 1;
       if (Array.isArray(def.children)) {
         const groupId = allocateGroupId(def, used, reservedIds);
-        const children = walk(def.children, fallbackColumnId(prefix, index), depth + 1, rootIndex);
+        const children = walk(def.children, fallbackColumnId(prefix, index), depth + 1);
         const lineage = JSON.stringify(['g', children.map(child => child.lineage).sort()]);
         let order = Number.MAX_SAFE_INTEGER;
         for (const child of children) order = Math.min(order, child.order);
         nodes.push({
-          def, order, lineage, depth, rootIndex,
+          def, order, lineage, depth, dfsOrder,
           leaves: children.flatMap(child => child.leaves),
           group: true, children,
           ...(groupId === undefined ? {} : { groupId }),
@@ -86,7 +87,7 @@ export function projectColumnDefs(
         order: positions.get(id) ?? Number.MAX_SAFE_INTEGER,
         lineage: JSON.stringify(['l', id]),
         depth,
-        rootIndex,
+        dfsOrder,
         leaves: [id],
         group: false,
         children: [],
@@ -111,14 +112,14 @@ export function projectColumnDefs(
           headerName: typeof node.def.headerName === 'string' ? node.def.headerName : undefined,
           leaves: node.leaves,
           depth: node.depth,
-          rootIndex: node.rootIndex,
+          dfsOrder: node.dfsOrder,
         });
       }
       assignExplicitIds(node.children);
     }
   };
   assignExplicitIds(roots);
-  const leafDepths: { id: string; depth: number; rootIndex: number }[] = [];
+  const leafDepths: { id: string; depth: number; dfsOrder: number }[] = [];
   let maxDefinitionDepth = 0;
   const collectLeafDepths = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
@@ -126,7 +127,7 @@ export function projectColumnDefs(
         if (node.children.length === 0) maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
         collectLeafDepths(node.children);
       } else if (node.leaves[0] !== undefined) {
-        leafDepths.push({ id: node.leaves[0], depth: node.depth, rootIndex: node.rootIndex });
+        leafDepths.push({ id: node.leaves[0], depth: node.depth, dfsOrder: node.dfsOrder });
         maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth);
       }
     }
@@ -140,7 +141,7 @@ export function projectColumnDefs(
       id: leaf.id,
       depth: leaf.depth,
       count: Math.max(0, maxDefinitionDepth - leaf.depth),
-      rootIndex: leaf.rootIndex,
+      dfsOrder: leaf.dfsOrder,
     })),
   );
   autoNodes.forEach((node, index) => {

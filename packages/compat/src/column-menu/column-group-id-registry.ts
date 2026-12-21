@@ -3,7 +3,7 @@ export interface ColumnGroupCandidate {
   headerName: string | undefined;
   leaves: readonly string[];
   depth: number;
-  rootIndex: number;
+  dfsOrder: number;
 }
 
 interface PreviousGroup {
@@ -15,7 +15,7 @@ export interface ColumnGroupLeafPadding {
   id: string;
   depth: number;
   count: number;
-  rootIndex: number;
+  dfsOrder: number;
 }
 
 interface PreviousPadding {
@@ -161,31 +161,21 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         previousRootLeaves.set(leafId, { ids: retained, maxDepth: depth + count });
       };
 
-      const roots = new Map<number, {
-        groupIndices: number[];
-        padding: ColumnGroupLeafPadding[];
-      }>();
-      const rootEntry = (rootIndex: number) => {
-        const existing = roots.get(rootIndex);
-        if (existing) return existing;
-        const created = { groupIndices: [], padding: [] };
-        roots.set(rootIndex, created);
-        return created;
-      };
+      const pending: { dfsOrder: number; allocate: () => void }[] = [];
       groups.forEach((group, index) => {
         if (ids[index] !== undefined) return;
-        rootEntry(group.rootIndex).groupIndices.push(index);
+        pending.push({
+          dfsOrder: group.dfsOrder,
+          allocate: () => {
+            ids[index] = lowestFree(used, reserved);
+          },
+        });
       });
       leafPadding.forEach(next => {
-        rootEntry(next.rootIndex).padding.push(next);
+        pending.push({ dfsOrder: next.dfsOrder, allocate: () => allocatePadding(next) });
       });
-      [...roots.keys()].sort((a, b) => a - b).forEach(rootIndex => {
-        const root = rootEntry(rootIndex);
-        root.groupIndices.forEach(index => {
-          ids[index] = lowestFree(used, reserved);
-        });
-        root.padding.forEach(allocatePadding);
-      });
+      pending.sort((a, b) => a.dfsOrder - b.dfsOrder);
+      pending.forEach(entry => entry.allocate());
 
       const resolved = groups.map((group, index) => {
         const existing = ids[index];

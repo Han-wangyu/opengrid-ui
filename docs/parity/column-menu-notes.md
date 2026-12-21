@@ -2475,3 +2475,30 @@ Chooser details:
   state/reset/sort/pin, group-identity, padding and namespace probes match;
   the remaining probe1 Move Left/Right disabled-state output is the already
   carried adjacent-column/lock-position residual rather than an id mismatch.
+
+## 74. Round-66 pre-order DFS interleaving for fresh ids
+
+- The root-bucket wording in §73 is only the cross-root consequence of a more
+  specific rule. Every valid definition node receives a pre-order DFS sequence
+  number: a group is ordered before its children, and explicit groups still
+  participate in relative ordering even though they do not consume automatic
+  candidate ids.
+- After global header/exact/overlap group matching and old-padding
+  preservation, unmatched automatic groups and all leaf-padding records are
+  merged by that sequence number and processed in one pass. An unmatched group
+  takes its lowest free numeric id at its own position; a leaf retains eligible
+  old ids or allocates its missing padding at the leaf's position. Processing
+  all groups in a root before that root's leaves is therefore incorrect when a
+  shallow leaf precedes a later inner group.
+- Only the leaf's actual positive padding count consumes fresh numbers. For
+  example, a leaf directly inside an explicit depth-one group has count zero
+  when the deepest branch reaches depth two, so it does not shift a following
+  sibling group. Numeric leaf ids remain in the same shared used set and can
+  shift group allocation without themselves becoming padding records.
+- Round66 coverage adds five registry tests and two dual-end specs for
+  shallow-leaf/inner-group interleaving, explicit nested leaves, multi-level
+  numeric ids, cross-root order and a multi-commit addition. All substantive
+  round66 probe1/3/5 id sequences and the probe2/4 namespace, Find, row-edit
+  and real-click chooser flows match after the change; displayed-order resets,
+  find fixture row access and the separate row-edit fixture limitation remain
+  carried or probe-specific.
