@@ -2,13 +2,10 @@ import { isRecord } from '../guards';
 import type { CompatColDef, CompatGridOptions } from '../types';
 import { preserveColumnIdentity } from './column-id';
 
-// v37 applies defaultColDef to every leaf column with per-definition
-// precedence: a defined own property on the ColDef (including false or null)
-// wins, while an explicit undefined falls through to the default.
-// columnChooserParams additionally merges its defined entries per property.
-// Group nodes themselves use defaultColGroupDef; defaultColDef is not applied
-// to them. The view is a shallow copy per node so user objects stay untouched
-// and callback identity outside this resolution is unaffected.
+// Plain-object leaf properties merge recursively; defined own values win and
+// explicit undefined falls through at each object level. Arrays, functions and
+// class instances are values, not merge containers. Group nodes use
+// defaultColGroupDef without this recursive merge.
 function mergeNode(
   def: CompatColDef,
   defaults: { leaf: CompatColDef | undefined; group: CompatColDef | undefined },
@@ -40,15 +37,14 @@ function mergeNode(
     ) as CompatColDef;
     const definedOverrides = Object.fromEntries(
       Object.entries(def).filter(([, value]) => value !== undefined));
-    const merged = { ...leafDefaults, ...definedOverrides } as CompatColDef;
-    if (isRecord(leafDefaults.columnChooserParams) && isRecord(def.columnChooserParams)) {
-      merged.columnChooserParams = {
-        ...leafDefaults.columnChooserParams,
-        ...Object.fromEntries(Object.entries(def.columnChooserParams)
-          .filter(([, value]) => value !== undefined)),
-      };
+    const merged = { ...leafDefaults, ...definedOverrides } as Record<string, unknown>;
+    for (const [key, ownValue] of Object.entries(def)) {
+      const defaultValue = leafDefaults[key as keyof CompatColDef];
+      if (ownValue === undefined || !isPlainObject(defaultValue) || !isPlainObject(ownValue)) continue;
+      const mergeSeen = new WeakMap<object, WeakMap<object, Record<string, unknown>>>();
+      merged[key] = mergeLeafObjects(defaultValue, ownValue, mergeSeen);
     }
-    return preserveColumnIdentity(merged, def);
+    return preserveColumnIdentity(merged as CompatColDef, def);
   } finally {
     stack.delete(def);
   }
@@ -73,25 +69,59 @@ export function resolveEffectiveColumnDefs(
     isRecord(def) ? mergeNode(def as CompatColDef, { leaf, group }, stack) : def);
 }
 
+type MergeSeen = WeakMap<object, WeakMap<object, Record<string, unknown>>>;
+
+function mergeLeafObjects(
+  defaults: Record<string, unknown>,
+  overrides: Record<string, unknown>,
+  seen: MergeSeen,
+): Record<string, unknown> {
+  let byOverride = seen.get(defaults);
+  const previous = byOverride?.get(overrides);
+  if (previous) return previous;
+  const merged: Record<string, unknown> = {};
+  if (!byOverride) {
+    byOverride = new WeakMap();
+    seen.set(defaults, byOverride);
+  }
+  byOverride.set(overrides, merged);
+  for (const [key, defaultValue] of Object.entries(defaults)) {
+    if (defaultValue !== undefined) merged[key] = defaultValue;
+  }
+  for (const [key, overrideValue] of Object.entries(overrides)) {
+    if (overrideValue === undefined) continue;
+    const defaultValue = defaults[key];
+    merged[key] = isPlainObject(defaultValue) && isPlainObject(overrideValue)
+      ? mergeLeafObjects(defaultValue, overrideValue, seen)
+      : overrideValue;
+  }
+  return merged;
+}
+
 export function cloneColumnDefProperties(def: CompatColDef, stripUndefined = false): CompatColDef {
   const clone = { ...def } as Record<string, unknown>;
   for (const [key, value] of Object.entries(def)) {
     if (key !== 'children') {
       if (stripUndefined && value === undefined) delete clone[key];
-      else clone[key] = clonePlainProperty(value, new WeakMap());
+      else clone[key] = clonePlainProperty(value, new WeakMap(), stripUndefined);
     }
   }
   return clone as CompatColDef;
 }
 
-function clonePlainProperty(value: unknown, seen: WeakMap<object, unknown>): unknown {
+function clonePlainProperty(
+  value: unknown,
+  seen: WeakMap<object, unknown>,
+  stripUndefined = false,
+): unknown {
   if (!isPlainObject(value)) return value;
   const previous = seen.get(value);
   if (previous !== undefined) return previous;
   const clone: Record<string, unknown> = {};
   seen.set(value, clone);
   for (const [key, child] of Object.entries(value)) {
-    clone[key] = clonePlainProperty(child, seen);
+    if (stripUndefined && child === undefined) continue;
+    clone[key] = clonePlainProperty(child, seen, stripUndefined);
   }
   return clone;
 }

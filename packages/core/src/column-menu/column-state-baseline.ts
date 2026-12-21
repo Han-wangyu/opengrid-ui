@@ -16,9 +16,14 @@ export interface OgStateEntry {
   sortIndex?: number | null;
 }
 
+export type OgStateRequestEntry = Omit<OgStateEntry, 'width'> & {
+  // Null shadows defaultState without writing a width.
+  width?: number | null;
+};
+
 export interface OgApplyStateRequest {
-  entries?: readonly OgStateEntry[];
-  defaultState?: Omit<OgStateEntry, 'id'>;
+  entries?: readonly OgStateRequestEntry[];
+  defaultState?: Omit<OgStateRequestEntry, 'id'>;
   applyOrder?: boolean;
   hasInvalidId?: boolean;
 }

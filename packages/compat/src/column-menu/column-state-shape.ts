@@ -2,6 +2,7 @@ import {
   isRecord,
   type OgApplyStateRequest,
   type OgStateEntry,
+  type OgStateRequestEntry,
 } from '@opengrid-ui/core/column-menu';
 
 // v37 getColumnState entry shape. The neutral store uses id/hidden; the host
@@ -24,14 +25,15 @@ export function toCompatState(entries: readonly OgStateEntry[]): CompatColumnSta
       sort: entry.sort ?? null,
       sortIndex: entry.sortIndex ?? null,
     };
-    if (entry.width !== undefined) out.width = entry.width;
+    if (typeof entry.width === 'number') out.width = entry.width;
     return out;
   });
 }
 
-function readStateFields(entry: Record<string, unknown>): Omit<OgStateEntry, 'id'> {
-  const out: Omit<OgStateEntry, 'id'> = {};
-  if (entry.width !== undefined && entry.width !== null) out.width = Number(entry.width);
+function readStateFields(entry: Record<string, unknown>): Omit<OgStateRequestEntry, 'id'> {
+  const out: Omit<OgStateRequestEntry, 'id'> = {};
+  if (entry.width === null) out.width = null;
+  else if (entry.width !== undefined) out.width = Number(entry.width);
   if (entry.hide !== undefined) out.hidden = entry.hide === true;
   const pin = entry.pinned;
   if (pin === true) out.pin = 'left';
@@ -51,7 +53,7 @@ export function toApplyRequest(value: unknown): OgApplyStateRequest {
   const state = Array.isArray(value.state) ? value.state : undefined;
   if (!state && !isRecord(value.defaultState)) return {};
   let hasInvalidId = false;
-  const entries: OgStateEntry[] = (state ?? []).flatMap((raw) => {
+  const entries: OgStateRequestEntry[] = (state ?? []).flatMap((raw) => {
     const entry = isRecord(raw) ? raw : {};
     if (entry.colId === undefined || entry.colId === null) {
       hasInvalidId = true;

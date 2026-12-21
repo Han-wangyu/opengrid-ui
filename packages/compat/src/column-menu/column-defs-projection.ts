@@ -100,7 +100,7 @@ export function projectColumnDefs(
       const seedDef = leafDefs.get(id);
       const sourceDef = isRecord(seedDef) ? seedDef : def;
       const materialized: Record<string, unknown> = {
-        ...cloneColumnDefProperties(sourceDef, true),
+        ...cloneColumnDefProperties(sourceDef),
         colId: id,
         width: state?.width ?? (typeof def.width === 'number' ? def.width : DEFAULT_WIDTH),
         pinned,
@@ -145,11 +145,23 @@ export function projectColumnDefs(
     }
   };
   assignExplicitIds(roots);
+  const leafDepths: { id: string; depth: number }[] = [];
+  const collectLeafDepths = (nodes: readonly ProjectedNode[]): void => {
+    for (const node of nodes) {
+      if (node.group) collectLeafDepths(node.children);
+      else if (node.leaves[0] !== undefined) leafDepths.push({ id: node.leaves[0], depth: node.depth });
+    }
+  };
+  collectLeafDepths(roots);
+  const maxLeafDepth = Math.max(0, ...leafDepths.map(leaf => leaf.depth));
   const autoIds = groupIds.resolve(
     candidates,
     usedGroupIds,
     reservedGroupIds,
-    roots.filter(node => !node.group).flatMap(node => node.leaves),
+    leafDepths.flatMap(leaf => {
+      const count = maxLeafDepth - leaf.depth;
+      return count > 0 ? [{ id: leaf.id, count }] : [];
+    }),
   );
   autoNodes.forEach((node, index) => {
     const id = autoIds[index];

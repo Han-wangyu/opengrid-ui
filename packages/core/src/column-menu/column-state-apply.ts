@@ -1,4 +1,4 @@
-import { reorderToFront, type OgApplyStateRequest, type OgStateEntry } from './column-state-baseline';
+import { reorderToFront, type OgApplyStateRequest, type OgStateRequestEntry } from './column-state-baseline';
 import type { OgSortUpdate } from './sort-cycle';
 import type { OgLeafSeed } from './column-seed';
 import type { OgVisibilityUpdate } from './column-visibility';
@@ -41,7 +41,7 @@ export function applyStateRule(
   request: OgApplyStateRequest,
 ): boolean {
   const entries = request.entries ?? [];
-  const stateEntries: OgStateEntry[] = [];
+  const stateEntries: OgStateRequestEntry[] = [];
   const listed = new Set<string>();
   let allKnown = request.hasInvalidId !== true;
   for (const entry of entries) {

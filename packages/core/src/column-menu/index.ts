@@ -34,6 +34,7 @@ export type {
   OgBaseline,
   OgSnapshotReader,
   OgStateEntry,
+  OgStateRequestEntry,
 } from './column-state-baseline';
 export { applyStateRule } from './column-state-apply';
 export type { OgStateApplier } from './column-state-apply';

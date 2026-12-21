@@ -240,6 +240,26 @@ describe('applyStateRule batching', () => {
     ]);
   });
 
+  it('does not let an explicit null width restore defaultState', () => {
+    const { applier, setWidths } = setup();
+    applyStateRule(applier, {
+      entries: [{ id: 'a', width: 170 }, { id: 'a', width: null }],
+      defaultState: { width: 222 },
+    });
+    expect(setWidths).toHaveBeenCalledWith([
+      { id: 'a', width: 170 }, { id: 'b', width: 222 }, { id: 'c', width: 222 },
+    ]);
+
+    const nullOnly = setup();
+    applyStateRule(nullOnly.applier, {
+      entries: [{ id: 'a', width: null }],
+      defaultState: { width: 222 },
+    });
+    expect(nullOnly.setWidths).toHaveBeenCalledWith([
+      { id: 'b', width: 222 }, { id: 'c', width: 222 },
+    ]);
+  });
+
   it('returns false for dropped nullish ids while applying valid entries and defaults', () => {
     const { applier, setWidths, applyOrder } = setup(['123', 'a', 'b']);
     const result = applyStateRule(applier, {

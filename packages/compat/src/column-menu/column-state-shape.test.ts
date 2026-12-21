@@ -132,7 +132,7 @@ describe('toApplyRequest', () => {
     expect(request).toEqual({ entries: [] });
   });
 
-  it('coerces non-nullish width values and leaves nullish widths untouched', () => {
+  it('coerces non-nullish widths and preserves explicit null width placeholders', () => {
     const request = toApplyRequest({
       state: [
         { colId: 'a', width: '170' },
@@ -149,7 +149,7 @@ describe('toApplyRequest', () => {
       { id: 'b', width: 0 },
       { id: 'c', width: 1 },
       { id: 'd', width: 0 },
-      { id: 'e' },
+      { id: 'e', width: null },
       { id: 'f' },
     ]);
     expect(request.defaultState).toEqual({ width: 180 });

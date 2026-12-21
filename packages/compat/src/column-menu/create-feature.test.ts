@@ -233,7 +233,12 @@ describe('createColumnMenuHarness', () => {
       headerName: undefined,
       marryChildren: undefined,
       customGroupUndef: undefined,
-      children: [{ colId: 'a', headerName: undefined, customUndef: undefined }],
+      children: [{
+        colId: 'a',
+        headerName: undefined,
+        customUndef: undefined,
+        customNested: { removed: undefined, kept: 1 },
+      }],
     }];
     const options = {
       columnDefs,
@@ -248,9 +253,20 @@ describe('createColumnMenuHarness', () => {
 
     expect(single).not.toHaveProperty('headerName');
     expect(single).not.toHaveProperty('customUndef');
+    expect(single.customNested).toEqual({ kept: 1 });
     expect(single).not.toHaveProperty('minWidth');
     expect(projected).toHaveProperty('headerName', undefined);
     expect(projected).toHaveProperty('marryChildren', undefined);
     expect(projected).toHaveProperty('customGroupUndef', undefined);
+
+    single.addedUndef = undefined;
+    (single.customNested as Record<string, unknown>).laterUndef = undefined;
+    const projectedLeaf = (projected.children as Array<Record<string, unknown>>)[0]!;
+    expect(projectedLeaf).not.toHaveProperty('addedUndef');
+    expect(projectedLeaf.customNested).not.toHaveProperty('laterUndef');
+    const rereadLeaf = ((bag.getColumnDefs?.() as Array<Record<string, unknown>>)[0]!
+      .children as Array<Record<string, unknown>>)[0]!;
+    expect(rereadLeaf).toHaveProperty('addedUndef', undefined);
+    expect(rereadLeaf.customNested).toHaveProperty('laterUndef', undefined);
   });
 });

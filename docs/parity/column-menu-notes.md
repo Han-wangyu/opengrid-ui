@@ -2334,3 +2334,46 @@ Chooser details:
   allocation, default width/flex measurement, detached Column warming,
   numeric fallback ids and enterprise-only materialization remain separately
   scoped.
+
+## 70. Round-62 recursive object defaults, null width and depth padding
+
+- Every plain-object property on a leaf definition participates in recursive
+  `defaultColDef` merging, not only `columnChooserParams`. At each object level
+  defined own values win and explicit `undefined` falls through to the default.
+  Arrays, functions and class instances remain atomic values, and separate
+  top-level properties still merge independently. Group definitions keep the
+  shallow `defaultColGroupDef` spread: an own plain object such as `groupObj`
+  replaces the default object instead of recursively combining its keys.
+- The final leaf definition commit recursively removes own `undefined` keys
+  from plain-object nested properties as well as the top level. This cleanup
+  does not run again on every `getColumnDefs()` read. Consequently, adding
+  `addedUndef: undefined` to the stable seed returned by `getColumnDef(id)`
+  after commit makes that own key visible in the next `getColumnDefs()`
+  projection. Group nested `undefined` values remain exempt from leaf cleanup.
+  This refines the read-time wording in §69.
+- Apply-state input preserves an explicit `width: null` as a field that shadows
+  `defaultState.width` but contributes no width write. A null-only entry leaves
+  the column at its current width while other columns still receive the
+  default; after a valid duplicate width, a later null does not restore the
+  default. `width: undefined` is different: it is omitted from the entry and
+  the default width still applies. Public `getColumnState()` width output
+  remains numeric.
+- Hidden group-number padding follows leaf depth. For each leaf at depth `d`,
+  the forest reserves `maxLeafDepth - d` numbers, including multiple numbers
+  for a root leaf beside a depth-two group. This applies even when every group
+  has an explicit `groupId` and there are no automatic-group candidates. A
+  nested leaf sibling at depth one therefore skips one number when another
+  leaf-parent group reaches depth two.
+- Previous hidden numbers remain stable across repeated reads. They are
+  reserved on the next reconciliation for surviving leaves, including a leaf
+  that moves into a group, but mappings are retained only for leaves that
+  still need positive padding. Thus a grouped shallow leaf's old number is
+  unavailable for that transition and becomes free on the following commit;
+  removing the leaf releases it immediately. The older nested-tree prepend
+  allocation and displayed-order differences remain separately scoped.
+- Round62 coverage adds recursive merge/group-control tests, nested commit
+  cleanup and post-commit seed mutation checks, null-width request/application
+  tests, `column-group-id-registry-round62`, and three dual-end cases in
+  `column-menu-round62.spec.ts`. All four unchanged AGY probes match their
+  target scenarios after the fix; the undefined-default probe retains only
+  the known numeric versus `og-col-N` fallback-id difference.

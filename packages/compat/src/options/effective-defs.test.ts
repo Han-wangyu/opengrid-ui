@@ -89,6 +89,37 @@ describe('resolveEffectiveColumnDefs', () => {
     });
   });
 
+  it('recursively merges plain object leaf properties but treats arrays as values', () => {
+    const defs = [{
+      colId: 'a',
+      cellStyle: { fontWeight: 'bold', nested: { own: 2, missing: undefined } },
+      customList: [1],
+    }] as unknown as CompatColDef[];
+    const effective = resolveEffectiveColumnDefs(options(defs, {
+      cellStyle: { color: 'red', nested: { fallback: 1, missing: 3 } },
+      customList: [2, 3],
+    } as unknown as CompatColDef))!;
+
+    expect(effective[0]!.cellStyle).toEqual({
+      color: 'red',
+      fontWeight: 'bold',
+      nested: { fallback: 1, own: 2, missing: 3 },
+    });
+    expect(effective[0]!.customList).toEqual([1]);
+    expect(defs[0]!.cellStyle).toEqual({ fontWeight: 'bold', nested: { own: 2 } });
+  });
+
+  it('does not recursively merge defaultColGroupDef object properties', () => {
+    const defs = [{
+      headerName: 'G', groupObj: { own: 2 }, children: [{ colId: 'a' }],
+    }] as unknown as CompatColDef[];
+    const effective = resolveEffectiveColumnDefs({
+      columnDefs: defs,
+      defaultColGroupDef: { groupObj: { fallback: 1 } },
+    } as unknown as CompatGridOptions)!;
+    expect(effective[0]!.groupObj).toEqual({ own: 2 });
+  });
+
   it('never mutates the user definitions or the defaults', () => {
     const defs = [{ field: 'id' }] as CompatColDef[];
     const defaults = { sortable: true } as CompatColDef;
