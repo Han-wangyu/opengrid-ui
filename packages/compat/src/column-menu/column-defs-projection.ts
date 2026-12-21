@@ -123,8 +123,8 @@ export function projectColumnDefs(
   const assignExplicitIds = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
       if (!node.group) continue;
-      if (typeof node.def.groupId !== 'string') {
-        const identity = identityOf(node.def as CompatColDef);
+      const identity = identityOf(node.def as CompatColDef);
+      if (typeof identity.groupId !== 'string') {
         const source = identity.source as CompatColDef | undefined;
         const headerName = source ? source.headerName : node.def.headerName;
         const occurrence = occurrences.get(node.lineage) ?? 0;
@@ -133,6 +133,7 @@ export function projectColumnDefs(
         candidates.push({
           key: `${node.lineage}#${occurrence}`,
           headerName: typeof headerName === 'string' ? headerName : undefined,
+          headerSource: source ?? node.def,
           leaves: node.leaves,
           reusedLeaves: node.reusedLeaves,
           depth: node.depth,

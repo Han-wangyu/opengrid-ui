@@ -1,8 +1,8 @@
 import type { CompatColDef } from '../types';
 
 interface ColumnIdentity {
-  colId?: string | undefined;
-  field?: string | undefined;
+  colId?: string | undefined; field?: string | undefined;
+  groupId?: string | undefined;
   source?: object | undefined;
 }
 
@@ -10,8 +10,7 @@ interface FieldColumnRecord {
   id: string;
   field: string;
   colId: string | undefined;
-  source: object | undefined;
-  definition: Readonly<Record<string, unknown>>;
+  source: object;
 }
 
 const mergedIdentities = new WeakMap<object, ColumnIdentity>();
@@ -81,7 +80,7 @@ function matchAtTier(
     const previousHeader = (record.source as CompatColDef | undefined)?.headerName;
     if (tier === 'source' && record.source === source) return index;
     if (tier === 'exact' && previousHeader === headerName
-      && sameDefinition(record.definition, definition)) return index;
+      && sameDefinition(snapshotDefinition(record.source as CompatColDef), definition)) return index;
     if (tier === 'header' && hasHeader && previousHeader === headerName) return index;
   }
   return -1;
@@ -192,18 +191,19 @@ export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDe
   mergedIdentities.set(effective, {
     colId: identity.colId,
     field: identity.field,
+    groupId: identity.groupId,
     source: identity.source ?? raw,
   });
   return effective;
 }
 
-export function identityOf(def: Pick<CompatColDef, 'colId' | 'field'>): ColumnIdentity {
+export function identityOf(
+  def: Pick<CompatColDef, 'colId' | 'field'> & { groupId?: string | undefined },
+): ColumnIdentity {
   return mergedIdentities.get(def) ?? def;
 }
 
-// Single source of truth for synthetic column identity: the rendered grid
-// (options/columns.ts) and the find model (find/find-model.ts) must never
-// disagree about a column's id.
+// Keep rendered and find-model column ids identical.
 export function fallbackColumnId(prefix: string, index: number): string {
   return prefix ? `${prefix}-${index}` : `og-col-${index}`;
 }
@@ -224,9 +224,10 @@ export function collectColumnIdSets(defs: readonly CompatColDef[]): {
     if (typeof def !== 'object' || def === null || visited.has(def)) return;
     visited.add(def);
     if (Array.isArray(def.children)) {
-      if (typeof def.groupId === 'string') {
-        explicitColIds.add(def.groupId);
-        reservedIds.add(def.groupId);
+      const groupId = identityOf(def).groupId;
+      if (typeof groupId === 'string') {
+        explicitColIds.add(groupId);
+        reservedIds.add(groupId);
       }
       def.children.forEach(visit);
       return;
@@ -275,11 +276,11 @@ export function findColumnDefById(
 }
 
 export function allocateGroupId(
-  def: { groupId?: unknown },
+  def: CompatColDef,
   used: Set<string>,
   reserved: ReadonlySet<string>,
 ): string | undefined {
-  const base = def.groupId;
+  const base = identityOf(def).groupId;
   if (typeof base !== 'string') return undefined;
   let id = base;
   if (used.has(id)) {
@@ -343,7 +344,7 @@ export function allocateColumnId(
   }
   used.add(id);
   if (field !== undefined && allocation) {
-    allocation.next.push({ id, field, colId: identity.colId, source, definition });
+    allocation.next.push({ id, field, colId: identity.colId, source });
   }
   return id;
 }

@@ -2766,3 +2766,28 @@ Chooser details:
   REF `200` / OG `160` default-width difference. The additional cardinality,
   occurrence-order and precedence probes match in ids; some OpenGrid public
   definition arrays retain their known display-order differences.
+
+## 83. Round-75 live definitions and inherited group ids
+
+- Exact leaf matching no longer compares a definition snapshot frozen at the
+  preceding commit. It regenerates the own-primitive snapshot from the retained
+  raw source on every match, while still comparing live raw `headerName`.
+  Eligibility and available-previous checks continue to use the field and
+  explicit `colId` recorded at commit time, so mutating those raw properties
+  afterward does not rewrite the old column's match eligibility. Source-object
+  identity remains the first matching tier.
+- Each previous group candidate retains its raw header source. Same-header
+  exact keys, overlap filtering and header affinity all read that source live;
+  omitted, own `undefined`, `null` and `''` still share the empty-header bucket.
+  This applies equally to own and prototype-inherited headers. Public effective
+  group definitions and default-group-header projection are unchanged.
+- `groupId` is part of preserved column identity, including when inherited from
+  a prototype. It participates in explicit/reserved shared column-tree ids,
+  group allocation and chooser metadata. Thus an inherited group id such as
+  `name` reserves that string against a same-named field leaf, which becomes
+  `name_1`; default leaf/group definitions do not erase the inherited value.
+- Round75 persistent coverage adds six field-session tests, three group
+  registry tests and three browser tests covering five dual-end scenarios.
+  Replayed review probes have no remaining id-allocation difference apart from
+  the already-carried public definition/state display ordering and default
+  width residuals.

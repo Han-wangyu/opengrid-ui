@@ -1,6 +1,7 @@
 export interface ColumnGroupCandidate {
   key: string;
   headerName: string | undefined;
+  headerSource?: { headerName?: string | null | undefined } | undefined;
   leaves: readonly string[];
   reusedLeaves?: readonly string[] | undefined;
   depth: number;
@@ -53,6 +54,11 @@ function lowestFree(
   const id = String(next);
   used.add(id);
   return id;
+}
+
+function groupHeader(group: ColumnGroupCandidate): string {
+  const header = group.headerSource ? group.headerSource.headerName : group.headerName;
+  return header ?? '';
 }
 
 export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
@@ -139,7 +145,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       previous.forEach((old, index) => {
         exact.set(old.candidate.key, index);
         exactByHeader.set(
-          JSON.stringify([old.candidate.headerName ?? '', old.candidate.key]), index);
+          JSON.stringify([groupHeader(old.candidate), old.candidate.key]), index);
       });
       const matchExact = (sameHeaderOnly: boolean): void => {
         groups.forEach((group, index) => {
@@ -147,7 +153,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
             || group.reusedLeaves.length === group.leaves.length;
           if (matchedGroups.has(index) || !fullyReused) return;
           const key = sameHeaderOnly
-            ? JSON.stringify([group.headerName ?? '', group.key]) : group.key;
+            ? JSON.stringify([groupHeader(group), group.key]) : group.key;
           const previousIndex = (sameHeaderOnly ? exactByHeader : exact).get(key);
           if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
             claim(index, previousIndex);
@@ -169,7 +175,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           previous.forEach((old, previousIndex) => {
             if (claimedPrevious.has(previousIndex)) return;
             if (sameHeaderOnly
-              && (old.candidate.headerName ?? '') !== (group.headerName ?? '')) return;
+              && groupHeader(old.candidate) !== groupHeader(group)) return;
             const oldLeaves = new Set(old.candidate.leaves);
             let overlap = 0;
             let first = Number.MAX_SAFE_INTEGER;
@@ -199,7 +205,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (matchedGroups.has(index)) return;
         const previousIndex = previous.findIndex((old, oldIndex) =>
           !claimedPrevious.has(oldIndex)
-          && (old.candidate.headerName ?? '') === (group.headerName ?? ''));
+          && groupHeader(old.candidate) === groupHeader(group));
         if (previousIndex >= 0) claim(index, previousIndex);
       });
       matchExact(false);

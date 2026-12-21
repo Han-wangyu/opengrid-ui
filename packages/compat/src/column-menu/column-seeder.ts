@@ -7,6 +7,7 @@ import {
   collectColumnIdSets,
   columnId,
   fallbackColumnId,
+  identityOf,
   preserveColumnIdentity,
   type ColumnIdSession,
   type FieldIdAllocation,
@@ -164,7 +165,7 @@ export function createCompatColumnSeeder(
         id = resolved;
       }
       const label = resolveHeaderName(def);
-      const groupId = typeof def.groupId === 'string' ? def.groupId : undefined;
+      const groupId = identityOf(def).groupId;
       const lockVisible = children === undefined && def.lockVisible === true
         ? { lockVisible: true as const }
         : {};
