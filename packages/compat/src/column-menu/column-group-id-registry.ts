@@ -35,8 +35,12 @@ function available(id: string, used: ReadonlySet<string>, reserved: ReadonlySet<
   return !used.has(id) && !reserved.has(id);
 }
 
-function lowestFree(used: Set<string>, reserved: ReadonlySet<string>): string {
-  let next = 0;
+function lowestFree(
+  used: Set<string>,
+  reserved: ReadonlySet<string>,
+  start = 0,
+): string {
+  let next = start;
   while (!available(String(next), used, reserved)) next += 1;
   const id = String(next);
   used.add(id);
@@ -164,7 +168,9 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         } else {
           retained = [];
         }
-        while (retained.length < count) retained.push(lowestFree(used, reserved));
+        while (retained.length < count) {
+          retained.push(lowestFree(used, reserved, groups.length));
+        }
         previousRootLeaves.set(leafId, { ids: retained, maxDepth: depth + count });
       }
       return resolved;

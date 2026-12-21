@@ -138,7 +138,7 @@ describe('round63 padding lifecycle', () => {
     expect(ids([group('Outer', [
       group('Inner', [leaf('a')]), group('InnerNew', [leaf('b')]),
       group('InnerNew2', [leaf('c')]), group('InnerNew3', [leaf('d')]),
-    ]), leaf('e')], root)).toMatchObject({ InnerNew3: '3' });
+    ]), leaf('e')], root)).toMatchObject({ InnerNew3: '2' });
   });
 
   it('invalidates all old hidden ids when an explicit group claims one', () => {

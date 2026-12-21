@@ -2415,3 +2415,32 @@ Chooser details:
   scenarios and `O3_sharedIdentity`; their remaining `O2`, `C1`, chooser-glyph
   and invalid-coercion output is already classified as an intentional atomic
   value rule, probe-selector artifact or carried residual.
+
+## 72. Round-64 low-gap floor for fresh hidden padding
+
+- Fresh hidden padding searches for free numeric ids starting at the number of
+  automatic visible-group candidates in the current commit, not at zero.
+  Visible automatic groups still allocate from zero and can reclaim low gaps
+  such as `"0"` or `"1"`. Explicit group ids are not candidates and therefore
+  do not raise this floor; retained old padding is handled by the reservation
+  rules in §71 rather than by this fresh-allocation start index.
+- The distinction is observable after removing a low group or contracting a
+  nested branch. For example, with only `G1: "1"` surviving, a newly added root
+  leaf starts looking for padding at `"1"`, skips the used id and takes `"2"`.
+  A later `New1` can consequently claim `"0"`, while `New2` takes `"3"`. With
+  `G2: "2"` surviving and one current auto candidate, the same rule lets the
+  leaf take `"1"` rather than `"0"`; leaving `"0"` free for the next visible
+  group. Multiple fresh padding numbers advance from that same floor while
+  updating the used set.
+- This also resolves a round63 unit expectation that had not been checked
+  against the exact simultaneous-add sequence. When `InnerNew` and
+  `InnerNew2` are introduced together while the leaf moves from root to depth
+  one, the later root-return `InnerNew3` receives `"2"` on both sides. When
+  `InnerNew2` is instead introduced in a separate earlier commit, the
+  previously observed delayed sequence still produces `"3"`.
+- Round64 coverage adds `column-group-id-registry-round64` for delayed and
+  double flat gaps, nested multi-id gaps and explicit-group exclusion, plus
+  three dual-end cases in `column-menu-round64.spec.ts`. All substantive
+  round64 padding probes match after the change; the synthetic-click chooser
+  probe still differs only through its DOM click method, while the real
+  Playwright-click merged-parameter scenario matches.
