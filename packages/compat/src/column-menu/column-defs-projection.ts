@@ -146,22 +146,28 @@ export function projectColumnDefs(
   };
   assignExplicitIds(roots);
   const leafDepths: { id: string; depth: number }[] = [];
+  let maxDefinitionDepth = 0;
   const collectLeafDepths = (nodes: readonly ProjectedNode[]): void => {
     for (const node of nodes) {
-      if (node.group) collectLeafDepths(node.children);
-      else if (node.leaves[0] !== undefined) leafDepths.push({ id: node.leaves[0], depth: node.depth });
+      if (node.group) {
+        if (node.children.length === 0) maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth + 1);
+        collectLeafDepths(node.children);
+      } else if (node.leaves[0] !== undefined) {
+        leafDepths.push({ id: node.leaves[0], depth: node.depth });
+        maxDefinitionDepth = Math.max(maxDefinitionDepth, node.depth);
+      }
     }
   };
   collectLeafDepths(roots);
-  const maxLeafDepth = Math.max(0, ...leafDepths.map(leaf => leaf.depth));
   const autoIds = groupIds.resolve(
     candidates,
     usedGroupIds,
     reservedGroupIds,
-    leafDepths.flatMap(leaf => {
-      const count = maxLeafDepth - leaf.depth;
-      return count > 0 ? [{ id: leaf.id, count }] : [];
-    }),
+    leafDepths.map(leaf => ({
+      id: leaf.id,
+      depth: leaf.depth,
+      count: Math.max(0, maxDefinitionDepth - leaf.depth),
+    })),
   );
   autoNodes.forEach((node, index) => {
     const id = autoIds[index];

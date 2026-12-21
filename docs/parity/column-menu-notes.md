@@ -2377,3 +2377,41 @@ Chooser details:
   `column-menu-round62.spec.ts`. All four unchanged AGY probes match their
   target scenarios after the fix; the undefined-default probe retains only
   the known numeric versus `og-col-N` fallback-id difference.
+
+## 71. Round-63 padding transition invalidation and DAG copies
+
+- Reconciliation receives every surviving leaf, including leaves whose new
+  depth needs zero padding. A zero-count leaf still reserves its previous
+  hidden numbers during the transition into an explicit or automatic group;
+  the retained mapping is then dropped, so the numbers become available on the
+  following commit. This refines the positive-count-only wording in §70.
+- Padding state records the leaf depth and overall tree depth associated with
+  the old ids. During group matching, all old ids for a surviving leaf remain
+  reserved. Moving the leaf deeper while tree depth stays fixed retains the
+  deepest suffix, which is the id at the still-needed inner level. When the
+  overall tree depth contracts, the old mapping is instead discarded after
+  group matching and the remaining padding ids are allocated from the current
+  visible-group occupancy. Consequently, a new group introduced in the same
+  commit as the contraction takes the lowest free number, whereas one added
+  after a separate contraction commit sees the newly allocated padding id.
+- A depth increase, a padding-count increase (including return to the root),
+  or an explicit group claiming any old hidden id invalidates the whole old
+  set for group matching. New automatic groups can then use those numbers in
+  that commit. Fresh padding allocation still avoids the stale ids until the
+  following reconciliation, producing the observed delayed reuse. Removed
+  leaves do not reserve their old sets.
+- Tree depth includes childless group levels, not only actual leaf depths.
+  Empty groups can therefore leave hidden numbers that affect a real sibling
+  group introduced later, even though the empty groups themselves do not
+  render or appear in `getColumnDefs()`.
+- Plain-property cloning uses an active-ancestor cycle guard rather than a
+  permanent WeakMap memo. A cyclic reference still points at the clone of its
+  active ancestor, but repeated references to the same non-cyclic object in
+  sibling positions receive independent copies. This applies to both
+  `getColumnDef(id)` seeds and later `getColumnDefs()` projections.
+- Round63 coverage adds `column-group-id-registry-round63`, two clone/cycle
+  tests in `effective-defs.test.ts`, and four dual-end cases in
+  `column-menu-round63.spec.ts`. The unchanged round63 probes match all M1/M2
+  scenarios and `O3_sharedIdentity`; their remaining `O2`, `C1`, chooser-glyph
+  and invalid-coercion output is already classified as an intentional atomic
+  value rule, probe-selector artifact or carried residual.

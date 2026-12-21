@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEffectiveColumnDefs } from './effective-defs';
+import { cloneColumnDefProperties, resolveEffectiveColumnDefs } from './effective-defs';
 import type { CompatColDef, CompatGridOptions } from '../types';
 
 function options(
@@ -217,5 +217,36 @@ describe('resolveEffectiveColumnDefs', () => {
     const second = resolveEffectiveColumnDefs(opts)!;
     expect(first[0]).not.toBe(second[0]);
     expect(first[0]).toEqual(second[0]);
+  });
+});
+
+describe('cloneColumnDefProperties', () => {
+  it('does not alias repeated non-cyclic object references', () => {
+    const shared = { nested: { value: 1 } };
+    const clone = cloneColumnDefProperties({
+      colId: 'a', first: shared, second: shared,
+    } as unknown as CompatColDef) as unknown as {
+      first: typeof shared;
+      second: typeof shared;
+    };
+
+    expect(clone.first).not.toBe(clone.second);
+    expect(clone.first).not.toBe(shared);
+    expect(clone.first.nested).not.toBe(clone.second.nested);
+    expect(clone.first.nested).not.toBe(shared.nested);
+  });
+
+  it('preserves cycle safety while unwinding active ancestors', () => {
+    const cyclic: Record<string, unknown> = { value: 1 };
+    cyclic.self = cyclic;
+    const clone = cloneColumnDefProperties({
+      colId: 'a', cyclic, repeated: cyclic,
+    } as unknown as CompatColDef) as unknown as {
+      cyclic: Record<string, unknown>;
+      repeated: Record<string, unknown>;
+    };
+
+    expect(clone.cyclic.self).toBe(clone.cyclic);
+    expect(clone.repeated).not.toBe(clone.cyclic);
   });
 });

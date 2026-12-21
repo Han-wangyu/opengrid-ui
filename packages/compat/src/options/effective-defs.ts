@@ -119,11 +119,15 @@ function clonePlainProperty(
   if (previous !== undefined) return previous;
   const clone: Record<string, unknown> = {};
   seen.set(value, clone);
-  for (const [key, child] of Object.entries(value)) {
-    if (stripUndefined && child === undefined) continue;
-    clone[key] = clonePlainProperty(child, seen, stripUndefined);
+  try {
+    for (const [key, child] of Object.entries(value)) {
+      if (stripUndefined && child === undefined) continue;
+      clone[key] = clonePlainProperty(child, seen, stripUndefined);
+    }
+    return clone;
+  } finally {
+    seen.delete(value);
   }
-  return clone;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
