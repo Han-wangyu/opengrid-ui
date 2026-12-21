@@ -2718,15 +2718,14 @@ Chooser details:
   with otherwise equal properties. It remains eligible for source, non-empty
   header and equal-cardinality fallback matching. An own `colId: undefined` is
   still omitted from the snapshot and behaves like an omitted `colId`.
-- Primitive identity properties inherited through the prototype chain are
-  included when absent as own properties, including `headerName` and `colId`.
-  This lets inherited leaf headers participate in the header tier. Group
+- Primitive identity properties inherited through the prototype chain were
+  initially copied into the raw snapshot. Round74 §82 replaces that mechanism
+  with own-property snapshots plus live source-header comparison. Group
   unique-header matching likewise reads the identity source, but the public
   definition projection keeps its prior enumerable-own-property shape: an
   inherited group header is not copied into `getColumnDefs()` output. A header
-  produced by `defaultColGroupDef` remains an effective own header and takes
-  precedence; merging with a non-header group default does not resurrect the
-  prototype header.
+  produced by `defaultColGroupDef` remains visible publicly; §82 clarifies that
+  it does not mask the raw source header during internal identity matching.
 - Round73 persistent coverage adds three registry tests, four field-session
   tests and three browser tests covering seven dual-end scenarios. The combined
   identity, field and projection run passes **20 files / 93 tests**. `PR3` is
@@ -2734,3 +2733,36 @@ Chooser details:
   probe's width-keyed object collapses two OpenGrid `160` widths and the
   REF/OG default widths remain carried. `P2` remains the numeric fallback-id
   residual.
+
+## 82. Round-74 own snapshots, live headers and remaining group candidates
+
+- Leaf exact snapshots contain only enumerable own primitive values whose value
+  is not `undefined`; this applies to every key, including `colId`, `headerName`
+  and width-like properties. Inherited values are not copied into the frozen
+  snapshot. Exact matching additionally requires strict equality between the
+  old and new raw source objects' live `headerName`, so inherited versus own
+  headers and prototype mutation between commits prevent an exact match. The
+  non-empty header tier also reads the live raw source header. Source-object
+  identity remains the first tier and is unaffected by header inequality.
+- Group merging preserves the raw identity source even when `defaultColDef` or
+  `defaultColGroupDef` creates a new effective object. Internal group-header
+  matching reads that raw source, while public effective definitions continue
+  to expose the default group header. Omitted, `undefined`, `null` and `''`
+  group headers all normalize to the same empty-header bucket for identity.
+- Duplicate group headers do not require global uniqueness or equal counts.
+  Matching first runs same-header exact-key and leaf-overlap passes with the
+  existing overlap ranking and reverse-incoming-DFS order. Each still-unmatched
+  incoming group then takes the first unclaimed previous group with the same
+  normalized header, in incoming definition order. Already consumed previous
+  groups are skipped, which lets a later fresh group inherit the remaining
+  same-header id after an exact or overlap match. Only then do cross-header
+  exact/overlap and equal-cardinality fallback run. Blocked header matches
+  still consume both sides without allowing lower-tier reuse of the previous
+  group.
+- Round74 persistent coverage adds nine registry tests and seven field-session
+  tests, plus four browser tests covering twelve dual-end scenarios. All six
+  original review probes now have only carried residuals: `P9`, `D7` and `L3`
+  are display-order differences with matching id maps, and `D10` is the
+  REF `200` / OG `160` default-width difference. The additional cardinality,
+  occurrence-order and precedence probes match in ids; some OpenGrid public
+  definition arrays retain their known display-order differences.

@@ -126,7 +126,7 @@ export function projectColumnDefs(
       if (typeof node.def.groupId !== 'string') {
         const identity = identityOf(node.def as CompatColDef);
         const source = identity.source as CompatColDef | undefined;
-        const headerName = node.def.headerName ?? source?.headerName;
+        const headerName = source ? source.headerName : node.def.headerName;
         const occurrence = occurrences.get(node.lineage) ?? 0;
         occurrences.set(node.lineage, occurrence + 1);
         autoNodes.push(node);

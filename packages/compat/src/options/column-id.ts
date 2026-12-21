@@ -34,9 +34,8 @@ function snapshotDefinition(def: CompatColDef): Readonly<Record<string, unknown>
   const snapshot: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(def)) {
     const primitive = value === null || (typeof value !== 'object' && typeof value !== 'function');
-    if ((key !== 'colId' || value !== undefined) && primitive) snapshot[key] = value;
+    if (value !== undefined && primitive) snapshot[key] = value;
   }
-  for (const key of ['colId', 'headerName'] as const) if (!Object.prototype.hasOwnProperty.call(def, key) && def[key] !== undefined) snapshot[key] = def[key];
   return snapshot;
 }
 
@@ -75,13 +74,15 @@ function matchAtTier(
   tier: MatchTier,
   isAvailable: (record: FieldColumnRecord) => boolean = () => true,
 ): number {
-  const headerName = definition.headerName;
+  const headerName = (source as CompatColDef).headerName;
   const hasHeader = typeof headerName === 'string' && headerName !== '';
   for (const [index, record] of previous.entries()) {
     if (claimed.has(index) || !eligible(record, field) || !isAvailable(record)) continue;
+    const previousHeader = (record.source as CompatColDef | undefined)?.headerName;
     if (tier === 'source' && record.source === source) return index;
-    if (tier === 'exact' && sameDefinition(record.definition, definition)) return index;
-    if (tier === 'header' && hasHeader && record.definition.headerName === headerName) return index;
+    if (tier === 'exact' && previousHeader === headerName
+      && sameDefinition(record.definition, definition)) return index;
+    if (tier === 'header' && hasHeader && previousHeader === headerName) return index;
   }
   return -1;
 }

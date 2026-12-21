@@ -55,15 +55,6 @@ function lowestFree(
   return id;
 }
 
-function headerCounts(groups: readonly ColumnGroupCandidate[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const group of groups) {
-    if (group.headerName === undefined) continue;
-    counts.set(group.headerName, (counts.get(group.headerName) ?? 0) + 1);
-  }
-  return counts;
-}
-
 export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
   let previous: PreviousGroup[] = [];
   let previousPadding: PreviousPadding[] = [];
@@ -143,64 +134,76 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         used.add(id);
       };
 
-      const oldHeaders = headerCounts(previous.map(old => old.candidate));
-      const newHeaders = headerCounts(groups);
-      const byHeader = new Map<string, number>();
-      previous.forEach((old, index) => {
-        if (old.candidate.headerName !== undefined) byHeader.set(old.candidate.headerName, index);
-      });
-      groups.forEach((group, index) => {
-        if (group.headerName === undefined) return;
-        if (newHeaders.get(group.headerName) !== 1 || oldHeaders.get(group.headerName) !== 1) return;
-        const previousIndex = byHeader.get(group.headerName);
-        if (previousIndex !== undefined) claim(index, previousIndex);
-      });
-
       const exact = new Map<string, number>();
-      previous.forEach((old, index) => exact.set(old.candidate.key, index));
-      groups.forEach((group, index) => {
-        const fullyReused = group.reusedLeaves === undefined
-          || group.reusedLeaves.length === group.leaves.length;
-        if (matchedGroups.has(index) || !fullyReused) return;
-        const previousIndex = exact.get(group.key);
-        if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
-          claim(index, previousIndex);
-        }
+      const exactByHeader = new Map<string, number>();
+      previous.forEach((old, index) => {
+        exact.set(old.candidate.key, index);
+        exactByHeader.set(
+          JSON.stringify([old.candidate.headerName ?? '', old.candidate.key]), index);
       });
-
-      for (let index = groups.length - 1; index >= 0; index -= 1) {
-        if (matchedGroups.has(index)) continue;
-        const group = groups[index];
-        if (!group) continue;
-        let bestPrevious = -1;
-        let bestOverlap = 0;
-        let bestDepth = -1;
-        let bestFirst = Number.MAX_SAFE_INTEGER;
-        const reusedLeaves = group.reusedLeaves === undefined
-          ? undefined : new Set(group.reusedLeaves);
-        previous.forEach((old, previousIndex) => {
-          if (claimedPrevious.has(previousIndex)) return;
-          const oldLeaves = new Set(old.candidate.leaves);
-          let overlap = 0;
-          let first = Number.MAX_SAFE_INTEGER;
-          group.leaves.forEach((id, position) => {
-            if (!oldLeaves.has(id) || (reusedLeaves && !reusedLeaves.has(id))) return;
-            overlap += 1;
-            first = Math.min(first, position);
-          });
-          if (overlap === 0) return;
-          if (overlap > bestOverlap
-            || (overlap === bestOverlap && old.candidate.depth > bestDepth)
-            || (overlap === bestOverlap && old.candidate.depth === bestDepth
-              && first < bestFirst)) {
-            bestPrevious = previousIndex;
-            bestOverlap = overlap;
-            bestDepth = old.candidate.depth;
-            bestFirst = first;
+      const matchExact = (sameHeaderOnly: boolean): void => {
+        groups.forEach((group, index) => {
+          const fullyReused = group.reusedLeaves === undefined
+            || group.reusedLeaves.length === group.leaves.length;
+          if (matchedGroups.has(index) || !fullyReused) return;
+          const key = sameHeaderOnly
+            ? JSON.stringify([group.headerName ?? '', group.key]) : group.key;
+          const previousIndex = (sameHeaderOnly ? exactByHeader : exact).get(key);
+          if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
+            claim(index, previousIndex);
           }
         });
-        if (bestPrevious >= 0) claim(index, bestPrevious);
-      }
+      };
+
+      const matchOverlap = (sameHeaderOnly: boolean): void => {
+        for (let index = groups.length - 1; index >= 0; index -= 1) {
+          if (matchedGroups.has(index)) continue;
+          const group = groups[index];
+          if (!group) continue;
+          let bestPrevious = -1;
+          let bestOverlap = 0;
+          let bestDepth = -1;
+          let bestFirst = Number.MAX_SAFE_INTEGER;
+          const reusedLeaves = group.reusedLeaves === undefined
+            ? undefined : new Set(group.reusedLeaves);
+          previous.forEach((old, previousIndex) => {
+            if (claimedPrevious.has(previousIndex)) return;
+            if (sameHeaderOnly
+              && (old.candidate.headerName ?? '') !== (group.headerName ?? '')) return;
+            const oldLeaves = new Set(old.candidate.leaves);
+            let overlap = 0;
+            let first = Number.MAX_SAFE_INTEGER;
+            group.leaves.forEach((id, position) => {
+              if (!oldLeaves.has(id) || (reusedLeaves && !reusedLeaves.has(id))) return;
+              overlap += 1;
+              first = Math.min(first, position);
+            });
+            if (overlap === 0) return;
+            if (overlap > bestOverlap
+              || (overlap === bestOverlap && old.candidate.depth > bestDepth)
+              || (overlap === bestOverlap && old.candidate.depth === bestDepth
+                && first < bestFirst)) {
+              bestPrevious = previousIndex;
+              bestOverlap = overlap;
+              bestDepth = old.candidate.depth;
+              bestFirst = first;
+            }
+          });
+          if (bestPrevious >= 0) claim(index, bestPrevious);
+        }
+      };
+
+      matchExact(true);
+      matchOverlap(true);
+      groups.forEach((group, index) => {
+        if (matchedGroups.has(index)) return;
+        const previousIndex = previous.findIndex((old, oldIndex) =>
+          !claimedPrevious.has(oldIndex)
+          && (old.candidate.headerName ?? '') === (group.headerName ?? ''));
+        if (previousIndex >= 0) claim(index, previousIndex);
+      });
+      matchExact(false);
+      matchOverlap(false);
 
       const unmatchedGroups = groups.flatMap((group, index) => !matchedGroups.has(index) ? [index] : []);
       const unmatchedPrevious = previous.flatMap((old, index) =>

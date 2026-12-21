@@ -21,14 +21,13 @@ function mergeNode(
         groupId: _defaultGroupId,
         ...groupDefaults
       } = defaults.group ?? {};
-      const definedOverrides = Object.fromEntries(
-        Object.entries(def).filter(([, value]) => value !== undefined));
-      return {
+      const merged = {
         ...groupDefaults,
         ...def,
         children: children.map(child =>
           isRecord(child) ? mergeNode(child as CompatColDef, defaults, stack) : child),
       };
+      return preserveColumnIdentity(merged, def);
     }
     if (!defaults.leaf) return def;
     const { children: _groupChildren, colId: _defaultColId, ...rawLeafDefaults } = defaults.leaf;
