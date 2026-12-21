@@ -2030,3 +2030,34 @@ Chooser details:
   remaining replay differences are the already-mapped `valueParser` pending
   behavior, unsupported duck-typed argument wrappers, and registered glyph or
   header-text extraction residuals.
+
+## 63. Round-55 first-field lookup and unified layout key resolution
+
+- Ordinary string column keys use the same two-stage lookup in `getColumn`,
+  `getColumnDef`, `getDisplayNameForColumn`, menu opening, visibility, pinning,
+  width, move, auto-size and reveal paths. An exact allocated `colId` wins;
+  otherwise the first leaf in definition order with the same non-empty
+  effective `field` supplies the id. This includes inherited
+  `defaultColDef.field` and duplicate explicit ids, while swapped `x`/`y`
+  fixtures still resolve `x` to id `x` and `y` to id `y`. Empty `field` values
+  do not participate, and an empty key keeps its distinct empty-id behavior.
+  `applyColumnState` deliberately does not use this fallback: an unknown state
+  `colId` such as `score` remains invalid even when another column has
+  `field: 'score'`.
+- Custom layouts choose one lookup key per leaf: a non-empty string `colId`,
+  otherwise `field`. They first test that same key against allocated ids and
+  then against the first matching non-empty effective field. A missing
+  `colId` does not switch lookup to the layout item's separate `field`, so
+  `{ colId: 'missing', field: 'score' }` stays omitted when neither an id nor a
+  field is literally `missing`, while `{ colId: 'score' }` can select the column
+  whose field is `score`. Duplicate fields are first-wins, including grouped
+  and inherited definitions. This refines §62's initial non-empty-`colId`
+  rule. Bare `{ colId: '' }` remains omitted, `{ field: '' }` selects an
+  existing empty id, and explicit empty/unknown-only groups still survive.
+- `column-menu-field-key.test.ts`, `column-state-api.test.ts`,
+  `column-seeder.test.ts` and `column-menu-round55.spec.ts` cover these rules.
+  AGY's field-key and deep ordinary probes match; the layout stress probe
+  matches duplicate, collision, empty-field and interaction cases. Its
+  inherited-default case now has the same rows and visibility, with only the
+  registered numeric-versus-`og-col-N` fallback id difference. Full validation
+  passes with 128 Vitest files / 1293 tests and 520 Playwright tests.

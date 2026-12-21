@@ -1,4 +1,4 @@
-import type { OgColumnStateStore } from '@opengrid-ui/core/column-menu';
+import { isRecord, type OgColumnStateStore } from '@opengrid-ui/core/column-menu';
 import { wrapColumnRef, wrapColumnRefs } from './column-ref-v37';
 import {
   resolveCompatColKey,
@@ -35,13 +35,48 @@ export function createColumnStateMethods(
   bus: ColumnMethodBus,
 ): Record<string, (...args: unknown[]) => unknown> {
   const store = () => context.state?.controller() ?? null;
-  const refOf = (key: unknown) => {
+  const resolveKey = (key: unknown): string | undefined => {
     const id = resolveCompatColKey(key);
+    const controller = store();
+    if (typeof key !== 'string' || id === undefined || id === '' || !controller || controller.has(id)) return id;
+    for (const candidate of controller.getLeafIds()) {
+      const def = controller.getSeed(candidate)?.def;
+      if (isRecord(def) && def.field === id) return candidate;
+    }
+    return id;
+  };
+  const normalizeKeys = (keys: unknown): unknown => {
+    if (!Array.isArray(keys)) return keys;
+    let changed = false;
+    const mapped = keys.map((key) => {
+      const id = resolveKey(key);
+      if (typeof key !== 'string' || id === undefined || id === key) return key;
+      changed = true;
+      return id;
+    });
+    return changed ? mapped : keys;
+  };
+  const normalizeWidthEntries = (entries: unknown): unknown => {
+    if (!Array.isArray(entries)) return entries;
+    let changed = false;
+    const mapped = entries.map((entry) => {
+      if (!isRecord(entry)) return entry;
+      const key = entry.id ?? entry.key;
+      if (typeof key !== 'string') return entry;
+      const id = resolveKey(key);
+      if (id === undefined || id === key) return entry;
+      changed = true;
+      return entry.id !== undefined ? { ...entry, id } : { ...entry, key: id };
+    });
+    return changed ? mapped : entries;
+  };
+  const refOf = (key: unknown) => {
+    const id = resolveKey(key);
     const ref = id !== undefined ? store()?.getRef(id) ?? null : null;
     return ref ? wrapColumnRef(ref) : null;
   };
   const seedOf = (key: unknown) => {
-    const id = resolveCompatColKey(key);
+    const id = resolveKey(key);
     return id !== undefined ? store()?.getSeed(id) : undefined;
   };
   const visibleRefs = (pin: 'left' | 'right' | null) => {
@@ -57,29 +92,31 @@ export function createColumnStateMethods(
     return controller ? wrapColumnRefs(controller.getRefs(true)) : [];
   };
   return {
-    showColumnMenu: (key: unknown) => context.menu?.showMenu(key),
+    showColumnMenu: (key: unknown) =>
+      context.menu?.showMenu(typeof key === 'string' ? resolveKey(key) : key),
     hidePopupMenu: () => context.menu?.hideMenu(),
     showColumnChooser: (params: unknown) => context.menu?.showChooser(params),
     hideColumnChooser: () => context.menu?.hideChooser(),
     moveColumns: (keys: unknown, toIndex: unknown) =>
-      store()?.moveColumns(keys, typeof toIndex === 'number' ? toIndex : -1),
+      store()?.moveColumns(normalizeKeys(keys), typeof toIndex === 'number' ? toIndex : -1),
     moveColumnByIndex: (from: unknown, to: unknown) =>
       store()?.moveColumnByIndex(from, to),
     autoSizeColumns: (keys: unknown, skipHeader: unknown) => {
       const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
-      store()?.autoSize(resolveCompatColKeys(values), skipHeader === true, 'autosizeColumns');
+      const ids = resolveCompatColKeys(values).map(id => resolveKey(id) ?? id);
+      store()?.autoSize(ids, skipHeader === true, 'autosizeColumns');
     },
     autoSizeAllColumns: (skipHeader: unknown) => {
       const controller = store();
       controller?.autoSize(controller.visibleOrder(), skipHeader === true, 'autosizeColumns');
     },
     setColumnsVisible: (keys: unknown, visible: unknown) =>
-      store()?.setColumnsVisible(keys, visible === true),
+      store()?.setColumnsVisible(normalizeKeys(keys), visible === true),
     setColumnsPinned: (keys: unknown, pinned: unknown) => {
       const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
-      store()?.setColumnsPinned(values, pinned);
+      store()?.setColumnsPinned(normalizeKeys(values), pinned);
     },
-    setColumnWidths: (entries: unknown) => store()?.setColumnWidths(entries),
+    setColumnWidths: (entries: unknown) => store()?.setColumnWidths(normalizeWidthEntries(entries)),
     applyColumnState: (params: unknown): boolean =>
       store()?.applyColumnState(toApplyRequest(params)) ?? false,
     resetColumnState: () => store()?.resetColumnState(),
@@ -97,7 +134,7 @@ export function createColumnStateMethods(
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
     ensureColumnVisible: (key: unknown) => {
-      const id = resolveCompatColKey(key);
+      const id = resolveKey(key);
       if (id !== undefined) store()?.ensureVisible(id);
     },
     isPinning: () => store()?.hasPinning() ?? false,

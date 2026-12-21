@@ -21,6 +21,8 @@ function fakeRef(id: string): OgColumnRef {
 function setup() {
   const store = {
     getRef: vi.fn((id: string) => fakeRef(id)),
+    has: vi.fn(() => true),
+    getLeafIds: vi.fn(() => ['a', 'b']),
     getSeed: vi.fn((id: string) => ({ id, label: 'Column A', def: { colId: id } })),
     getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
     getPinnedRefs: vi.fn(() => [fakeRef('p')]),
@@ -150,7 +152,7 @@ describe('column state reads', () => {
   });
 
   it('returns null for unresolvable or missing columns', () => {
-    const store = { getRef: vi.fn(() => null) } as unknown as OgColumnStateStore;
+    const store = { getRef: vi.fn(() => null), has: () => true } as unknown as OgColumnStateStore;
     const context: ColumnMethodContext = { state: { controller: () => store }, getDefs: () => null };
     const methods = createColumnStateMethods(context, { add: vi.fn() });
     expect(methods.getColumn?.('missing')).toBeNull();
