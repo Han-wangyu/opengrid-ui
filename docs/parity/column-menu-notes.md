@@ -2999,3 +2999,34 @@ Chooser details:
   replay reports 0/8, 0/12 and 0/6 differences for probes 1–3; probe 4's
   Chooser/Find/manifest checks remain equivalent. The compat entry is 9998 B
   gzip and core remains 44924 B under the unchanged budgets.
+
+## 91. Round-83 failed Find reactions and definition supersession
+
+- A definition-snapshot error retains the incoming raw option map, but the
+  frozen view keeps every uncommitted model key: row containers,
+  `defaultColDef` and `defaultColGroupDef`. Later context, row-data and Find
+  commits therefore promote only defaults that belonged to a successful
+  model reaction. Find search/options from the failed batch still reach the
+  engine, and search-change detection compares against the previous frozen
+  view so repeating the same value is not swallowed by the polluted raw map.
+- After snapshotting, a changed `currentView.columnDefs` means a reentrant
+  definition commit completed. The outer projection keeps that inner view,
+  drops its own column/default model keys and suppresses the corresponding
+  Find/menu rebuild; outer row-container keys remain eligible for the normal
+  row-model commit path.
+- Manifest generation emits an empty array directly for an empty active or
+  inactive name list while retaining the sorted known-API union. Row-id
+  validation walks only the supplied model keys in one pass and preserves the
+  existing empty-container, invalid-callback and pinned-side behavior.
+- Throw-time recovery of an old group tree remains a narrow residual. The
+  reference re-coerces previous group/leaf ids and can apply the failed
+  batch's new group/leaf defaults to that recovered tree; OpenGrid retains
+  the frozen previous tree. Thus MB2's new group header is absent and PG10/
+  PG11/D5 retain their old id counters while subsequent coercion order still
+  matches. RE7 also retains the carried P6 rollback difference for a
+  reentrant context followed by an outer `getRowId` failure.
+- Round83 adds four controller cases and three dual-browser regressions.
+  Review-probe replay is 1/6 for probe 1 (MB2 only), 1/7 for probe 2 (RE7
+  only), 2/11 for probe 3 (PG10/PG11 counter offsets only), 1/5 for probe 5
+  (D5 only), with probe 4's three browser flows and ten manifest checks all
+  matching. The compat entry is 9999 B gzip under the unchanged 10000 B budget.

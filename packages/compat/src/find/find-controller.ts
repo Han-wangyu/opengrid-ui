@@ -19,8 +19,8 @@ import type {
 // The find model must be rebound synchronously in the same option commit so
 // api reads never observe stale totals and the batch still emits exactly once.
 const MODEL_OPTION_KEYS: readonly string[] = [
-  ...ROW_MODEL_KEYS,
   'columnDefs',
+  ...ROW_MODEL_KEYS,
   'defaultColDef',
   'defaultColGroupDef',
 ];
@@ -57,28 +57,28 @@ interface FiredFlags {
 export class FindController<T = CompatRow> {
   readonly engine: FindEngine<T>;
 
-  private optionsValue: CompatGridOptions<T>;
+  private raw: CompatGridOptions<T>;
 
-  private viewOptionsValue: CompatGridOptions<T>;
+  private view: CompatGridOptions<T>;
 
-  private activeRawColumnDefs: CompatGridOptions<T>['columnDefs'];
+  private defs: CompatGridOptions<T>['columnDefs'];
 
-  private readonly params: FindControllerParams<T>;
+  private readonly p: FindControllerParams<T>;
 
-  private destroyed = false;
+  private gone = false;
 
   // Option-snapshot changes (generic presentation keys, ...) do not bump the
   // engine, so CompatGrid needs a second notification channel to re-render on
   // them. Every commit notifies exactly one of the two channels, never both.
-  private readonly optionListeners = new Set<() => void>();
+  private readonly subs = new Set<() => void>();
 
   constructor(params: FindControllerParams<T>) {
     const initialOptions = { ...params.options };
     if ((initialOptions as CompatGridOptions<T>).columnDefs === null) delete initialOptions.columnDefs;
-    this.params = params;
-    this.optionsValue = initialOptions;
-    this.activeRawColumnDefs = initialOptions.columnDefs;
-    this.viewOptionsValue = initialOptions.columnDefs !== undefined
+    this.p = params;
+    this.raw = initialOptions;
+    this.defs = initialOptions.columnDefs;
+    this.view = initialOptions.columnDefs !== undefined
       ? {
         ...initialOptions,
         columnDefs: snapshotColumnDefs(initialOptions.columnDefs),
@@ -99,9 +99,9 @@ export class FindController<T = CompatRow> {
     // pure data and needs no DOM.
     this.engine.bindModel(
       buildFindModel(
-        this.viewOptionsValue as CompatGridOptions<CompatRow>,
+        this.view as CompatGridOptions<CompatRow>,
         params.api,
-        () => this.optionsValue.context,
+        () => this.raw.context,
         params.columnIds,
         params.isColumnHidden,
         params.trackHistory,
@@ -110,19 +110,19 @@ export class FindController<T = CompatRow> {
   }
 
   get liveOptions(): CompatGridOptions<T> {
-    return this.viewOptionsValue;
+    return this.view;
   }
 
   // One subscription for CompatGrid. A per-subscription wrapper goes into each
   // channel so registering the same callback twice yields two independent
   // subscriptions (each unsubscribe removes only its own wrapper).
   subscribe = (listener: () => void): (() => void) => {
-    if (this.destroyed) return () => undefined;
+    if (this.gone) return () => undefined;
     const channel = (): void => listener();
-    this.optionListeners.add(channel);
+    this.subs.add(channel);
     const unsubscribeEngine = this.engine.subscribe(channel);
     return () => {
-      this.optionListeners.delete(channel);
+      this.subs.delete(channel);
       unsubscribeEngine();
     };
   };
@@ -130,7 +130,7 @@ export class FindController<T = CompatRow> {
   getVersion = (): number => this.engine.getVersion();
 
   setGridOption(name: unknown, value: unknown): void {
-    if (this.destroyed) return;
+    if (this.gone) return;
     if (typeof name !== 'string') {
       throw new TypeError('key must be a string');
     }
@@ -138,7 +138,7 @@ export class FindController<T = CompatRow> {
   }
 
   updateGridOptions(partial: unknown): void {
-    if (this.destroyed) return;
+    if (this.gone) return;
     if (!isRecord(partial)) {
       throw new Error('requires an object');
     }
@@ -146,7 +146,10 @@ export class FindController<T = CompatRow> {
   }
 
   private applyPartial(partial: Record<string, unknown>, update = false): void {
-    const previous = this.optionsValue;
+    const previous = this.raw;
+    const previousView = this.view;
+    const previousRawDefs = this.defs;
+    const engine = this.engine;
     const next = { ...previous, ...partial } as CompatGridOptions<T>;
     if ((update || 'findSearchValue' in partial) && next.findSearchValue == null) {
       // The typed option omits nullish clears; fired search flags still carry the reaction.
@@ -156,61 +159,72 @@ export class FindController<T = CompatRow> {
     // Validate the merged raw snapshot before model construction or state mutation.
     assertNoExcludedOptions(next);
     const keys = Object.keys(partial);
-    const modelKeys = keys.filter(name => MODEL_OPTION_KEYS.includes(name)
+    let modelKeys = keys.filter(name => MODEL_OPTION_KEYS.includes(name)
       && !(name[0] === 'd' && partial[name] === undefined
         && previous[name as keyof CompatGridOptions<T>] === undefined));
     const fired: FiredFlags = {
       search: 'findSearchValue' in partial
-        && (partial.findSearchValue === null || partial.findSearchValue !== previous.findSearchValue),
+        && (partial.findSearchValue === null
+          || partial.findSearchValue !== previousView.findSearchValue),
       options: 'findOptions' in partial,
       model: modelKeys.length > 0,
     };
-    const previousView = this.viewOptionsValue;
-    const previousRawDefs = this.activeRawColumnDefs;
     const nextRawDefs = next.columnDefs ?? previousRawDefs;
     const resnapshot = (modelKeys.includes('columnDefs') && next.columnDefs !== undefined)
-      || ((modelKeys + '').includes('default') && nextRawDefs !== undefined);
+      || ((modelKeys + '').includes('default') && nextRawDefs);
     // Raw options commit before coercion; a snapshot throw retains them with the previous view.
-    this.optionsValue = next;
-    this.activeRawColumnDefs = nextRawDefs;
-    const defs = resnapshot
-      ? snapshotColumnDefs(nextRawDefs, previousView.columnDefs)
-      : previousView.columnDefs;
-    const currentView = this.viewOptionsValue;
+    this.raw = next;
+    this.defs = nextRawDefs;
+    let defs: unknown = previousView.columnDefs;
+    try {
+      if (resnapshot) defs = snapshotColumnDefs(nextRawDefs, previousView.columnDefs);
+    } catch (error) {
+      engine.commit(null, next, fired);
+      throw error;
+    }
+    const currentView = this.view;
+    if (currentView.columnDefs !== previousView.columnDefs) {
+      modelKeys = modelKeys.filter(key =>
+        ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number]));
+      fired.model = modelKeys.length > 0;
+      defs = currentView.columnDefs;
+    }
     const view = {
-      ...this.optionsValue,
+      ...this.raw,
       columnDefs: defs,
     } as CompatGridOptions<T>;
-    for (const key of ROW_MODEL_KEYS) {
-      if (!modelKeys.includes(key)) view[key] = currentView[key]!;
+    for (const key of MODEL_OPTION_KEYS.slice(1)) {
+      if (!modelKeys.includes(key)) {
+        (view as Record<string, unknown>)[key] = (currentView as Record<string, unknown>)[key];
+      }
     }
-    this.viewOptionsValue = view;
-    const versionBefore = this.engine.getVersion();
+    this.view = view;
+    const versionBefore = engine.getVersion();
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
-      assertModelIdResolution(next, modelKeys, this.params.api);
+      assertModelIdResolution(next, modelKeys, this.p.api);
       const model = fired.model
         ? buildFindModel(
           view as CompatGridOptions<CompatRow>,
-          this.params.api,
-          () => this.optionsValue.context,
-          this.params.columnIds,
-          this.params.isColumnHidden,
-          this.params.trackHistory,
+          this.p.api,
+          () => this.raw.context,
+          this.p.columnIds,
+          this.p.isColumnHidden,
+          this.p.trackHistory,
         ) as FindModel<T>
         : null;
-      this.engine.prepare(model, view, fired);
+      engine.prepare(model, view, fired);
     } catch (error) {
-      this.optionsValue = previous;
-      this.viewOptionsValue = previousView;
-      this.activeRawColumnDefs = previousRawDefs;
+      this.raw = previous;
+      this.view = previousView;
+      this.defs = previousRawDefs;
       throw error;
     }
-    if (modelKeys.length > 0) this.params.onRowModelCommit?.(view, modelKeys, next);
+    if (modelKeys.length > 0) this.p.onRowModelCommit?.(view, modelKeys, next);
     // A reentrant commit owns the notification flush when it parked this one.
-    const parked = this.engine.notify.flush();
-    if (this.engine.getVersion() === versionBefore && !parked) {
-      for (const listener of this.optionListeners) listener();
+    const parked = engine.notify.flush();
+    if (engine.getVersion() === versionBefore && !parked) {
+      for (const listener of this.subs) listener();
     }
     for (const name of keys) {
       if (!ACTIVE_OPTION_KEYS.includes(name)) emitOptionDiagnostic(name);
@@ -219,26 +233,26 @@ export class FindController<T = CompatRow> {
 
   getGridOption(name: unknown): unknown {
     if (typeof name !== 'string') return undefined;
-    return this.optionsValue[name];
+    return this.raw[name];
   }
 
   destroy(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    this.optionListeners.clear();
+    if (this.gone) return;
+    this.gone = true;
+    this.subs.clear();
     this.engine.destroy();
   }
 
   private dispatch(event: CompatFindChangedEvent<T>): void {
-    if (this.destroyed) return;
+    if (this.gone) return;
     const payload: Record<string, unknown> = {
       ...event,
-      api: this.params.api,
-      context: this.optionsValue.context,
+      api: this.p.api,
+      context: this.raw.context,
     };
     // Both channels are snapshot-at-dispatch, flush-later deliveries: the bus
     // owns listener invocation and every destroy-time liveness gate.
-    this.params.emitEvent('findChanged', payload);
-    this.params.emitOption?.('findChanged', payload);
+    this.p.emitEvent('findChanged', payload);
+    this.p.emitOption?.('findChanged', payload);
   }
 }

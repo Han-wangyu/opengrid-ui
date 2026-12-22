@@ -143,9 +143,6 @@ export function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi):
   });
 }
 
-const pinnedSideOf = (key: string): 'top' | 'bottom' | undefined =>
-  (key === 'pinnedTopRowData' ? 'top' : key === 'pinnedBottomRowData' ? 'bottom' : undefined);
-
 // Containers whose commits create row nodes. columnDefs commits rebuild columns
 // but never nodes, so id resolution must ignore them even when a caller passes
 // the broader find-model key set into assertModelIdResolution.
@@ -165,22 +162,16 @@ export function assertModelIdResolution<T = CompatRow>(
 ): void {
   const upstream = options.getRowId;
   if (upstream === undefined) return;
-  const rowKeys = modelKeys.filter((key) => (ROW_MODEL_KEYS as readonly string[]).includes(key));
-  const readContainer = (key: string): readonly T[] | undefined => {
+  for (const key of modelKeys) {
+    if (!(ROW_MODEL_KEYS as readonly string[]).includes(key)) continue;
     const container = (options as Record<string, unknown>)[key];
-    return Array.isArray(container) && container.length > 0 ? container as readonly T[] : undefined;
-  };
-  if (typeof upstream !== 'function') {
-    if (rowKeys.some((key) => readContainer(key) !== undefined)) {
+    if (!Array.isArray(container) || !container.length) continue;
+    if (typeof upstream !== 'function') {
       throw new TypeError(!upstream ? 'getRowId is not a function' : 'callback is not a function');
     }
-    return;
-  }
-  for (const key of rowKeys) {
-    const container = readContainer(key);
-    if (!container) continue;
-    const rowPinned = pinnedSideOf(key);
-    for (const row of container) {
+    const rowPinned = key === ROW_MODEL_KEYS[1] ? 'top'
+      : key === ROW_MODEL_KEYS[2] ? 'bottom' : undefined;
+    for (const row of container as T[]) {
       upstream({ data: row, level: 0, rowPinned, parentKeys: undefined, api, context: options.context });
     }
   }
