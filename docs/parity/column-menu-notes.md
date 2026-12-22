@@ -3807,3 +3807,32 @@ Chooser details:
   lines, 139/139 product-browser tests, 644/644 differential tests, core/compat
   44992/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
+
+## 112. Round-104 bottom-anchored header row identity
+
+- Header group depth changes previously keyed React header rows by their
+  top-down index. Hiding or revealing a deep group moved the leaf row to a
+  different key and remounted every still-visible leaf header, even though its
+  column remained present. The disconnected restore target made the anchor
+  guard dismiss a live menu and sent chooser Close/Escape focus to `body`, so
+  the following Enter no longer sorted the launcher column.
+- Header rows now use the bottom-anchored key `rows.length - row`. The leaf row
+  keeps a stable key when depth grows or shrinks; intermediate rows may still
+  mount or unmount. Visual order and `aria-rowindex` remain top-down, and the
+  anchor guard and popup focus logic are unchanged.
+- `column-menu-round104.spec.ts` covers button/API/contextmenu menu survival
+  and visibility-event silence across depth shrink, chooser grow/shrink with
+  Escape, Close and subsequent Enter sorting, and a sibling-column definition
+  wrap. It asserts both the connected state and exact DOM-node identity of the
+  launching header on both hosts.
+- The unmodified AGY confirmation probe now reports exact REF/OG matches for
+  C1 depth changes from all routes, C2 locked/select-all keyboard controls, C3
+  same-tick API compositions and C4 sibling wrapping. Focused verification
+  passed 17 unit tests and 29 adjacent Chromium tests.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1608 tests,
+  coverage 99.17% statements / 97.24% branches / 98.84% functions / 99.17%
+  lines, 139/139 product-browser tests, 647/647 differential tests, core/compat
+  44996/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. The two
+  carried residuals from round104 remain chooser definition order after
+  `moveColumns` and the OpenGrid close button's Tab-stop participation.

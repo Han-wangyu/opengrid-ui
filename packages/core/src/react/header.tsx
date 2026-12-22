@@ -109,7 +109,8 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
     })}
   >
     {rows.map((window, row) => (
-      <div className="og-header-row" role="row" aria-rowindex={row + 1} key={row} style={{ height: HEADER_HEIGHT }}>
+      // Bottom-anchored keys preserve leaf headers when group depth changes.
+      <div className="og-header-row" role="row" aria-rowindex={row + 1} key={rows.length - row} style={{ height: HEADER_HEIGHT }}>
         {window.map(({ header, columnId, columnIndex, first, last }) => {
           const definition = columns.get(columnId);
           if (!definition) return null;
