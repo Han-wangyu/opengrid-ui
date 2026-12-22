@@ -6,7 +6,7 @@ import { columnAt, columnWindow, leadingColumnIndex, revealRowOffset, rowWindow 
 import { variableRowAt, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
-import { PinnedRows, TreeControls, useRowModel } from './advanced-rows'; import { basicFocus, basicGuard, basicKeyDown, basicPointerDown, basicRowsChanged } from './basic-keyboard';
+import { PinnedRows, TreeControls, useRowModel } from './advanced-rows'; import { basicBlur, basicFocus, basicGuard, basicKeyDown, basicPointerDown, basicRowsChanged } from './basic-keyboard';
 import { useColumns } from './columns';
 import { useGridBatch } from './grid-batch';
 import { useGridRowEdit } from './grid-row-edit';
@@ -197,7 +197,7 @@ export function Grid<T>(props: GridProps<T>) {
       return { id: gridData.getRowId(value, index), value };
     },
   });
-  useLayoutEffect(() => { if (!sheet.enabled && !rowApi.enabled && element) basicRowsChanged(element, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length); });
+  useLayoutEffect(() => { if (!sheet.enabled && !rowApi.enabled && element) basicRowsChanged(element, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length); });
   useImperativeHandle(props.handle, () => ({
     table,
     scrollToRow: reveal,
@@ -223,7 +223,7 @@ export function Grid<T>(props: GridProps<T>) {
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
       })}
       {...(props.rowEdit && { onPointerDown: rowApi.rootPointerDown })}
-      {...(!sheet.enabled && !rowApi.enabled && { onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length), onPointerDown: (event: React.PointerEvent<HTMLElement>) => basicPointerDown(event.currentTarget) })}
+      {...(!sheet.enabled && !rowApi.enabled && { onBlur: basicBlur, onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length), onPointerDown: (event: React.PointerEvent<HTMLElement>) => basicPointerDown(event.currentTarget) })}
       {...((sheet.enabled || props.onRowMove) && {
         onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.move(event); sheet.move(event); },
         onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.end(event); sheet.end(event); },
@@ -231,8 +231,8 @@ export function Grid<T>(props: GridProps<T>) {
         onLostPointerCapture: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.cancel(event); sheet.cancelGesture(event); },
       })}
     >
-      <div className="og-scroll" data-og-scroll="" tabIndex={sheet.enabled ? -1 : undefined}
-        ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
+      <div className="og-scroll" data-og-scroll=""
+        ref={ref} onScroll={onScroll} style={{ maxHeight: height }} tabIndex={rowApi.enabled ? undefined : -1}>
         <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>{!sheet.enabled && !rowApi.enabled && <span {...basicGuard('top', headers, length, pinnedTop.length, pinnedBottom.length, ensureColumnVisible, ensureRow)} />}
           <div className="og-sticky-top">
             <HeaderRows headers={headers} boxes={boxes} columns={columnsById}

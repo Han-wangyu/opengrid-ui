@@ -3964,3 +3964,63 @@ Chooser details:
   Public compat does not activate detail/tree/row-group options, and core
   spreadsheet mode is not wired through that harness, so those areas remain
   unverified here. H3 and the two round104 chooser residuals remain open.
+
+## 116. Round-108 external focus traversal and row-identity replacement
+
+- Boundary Tab/Shift+Tab now walks outward through candidate controls and
+  accepts a candidate only when the browser actually focuses it. Hidden,
+  `display:none`, `visibility:hidden`, hidden-input and fieldset-disabled
+  neighbors no longer cause a prevented default to strand focus in the grid.
+  If no external candidate can receive focus, the existing blur fallback
+  remains.
+- Basic root blur distinguishes an intentional move out of the grid (or into
+  a column header) from removal of the focused cell during a row replacement.
+  The former cancels pending reveals and clears the previous-cell claim; the
+  latter leaves that claim available for connectedness-based recovery. This
+  prevents a background click or explicit `.blur()` followed by data shrink
+  from pulling focus back into the grid.
+- Row recovery no longer requires the old row index to be out of range. When
+  the previous node disconnected, equal-length and longer replacements with
+  new row ids restore the same area/row/column; ordinary shrink still clamps
+  to `rowCount - 1`. Pinned-top and pinned-bottom replacements restore their
+  coordinate only while that row remains in range. A pinned-area shrink below
+  the old index retains the established drop-to-`body` behavior, and zero
+  ordinary rows still prefer the last pinned-top cell before header fallback.
+- With no visible column paths, both guards become non-tabbable and the
+  ordinary scroll container is explicitly removed from the sequential focus
+  order, avoiding Chromium's scrollable-div focus stop. Row-edit keeps its
+  prior scroll-container behavior.
+- `keyboard-round108.spec.ts` adds four both-host cases for hidden/disabled
+  external neighbors, explicit and pointer blur followed by shrink, body and
+  pinned new-id replacements plus `getRowId` changes, and all-columns-hidden
+  Tab/Shift+Tab pass-through. The three unmodified AGY probes replay the
+  reported H1/H2/M1/M2 sequences in agreement, including scrolled row 45 and
+  pinned-bottom replacement.
+- The first full gate caught four scaled row-drag auto-scroll failures:
+  replacement recovery was refocusing the cell after the originating grip
+  unmounted. A round107 matrix A/B passed 8/8, confirming the regression; root
+  blur now also relinquishes the previous cell when focus moves into an inner
+  `button`, including the row grip. The two scaled-drop cases explicitly
+  prefocus the source cell before dragging. Rebuilt-matrix row-order
+  verification then passed **8/8**.
+- Focused verification passed **18/18** round105–108 keyboard tests, **21/21**
+  keyboard/full-row/pointer/retarget/batch-adjacent tests and **2 files / 8**
+  header/focus unit tests. `grid.tsx` remains **350 lines**,
+  `basic-keyboard.ts` is **307 lines**, and the new spec is **175 lines**;
+  limits were not raised. Final focused core/compat gzip is
+  **44991/9704 B** after removing the redundant active-element scan in favor
+  of the blur ownership rule.
+- Full `verify:m7` result: **PASS**, exit 0. Vitest **174 files / 1611 tests**,
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **668/668**;
+  core/compat gzip **44991/9704 B**; DAG **437 modules / 1652 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers and
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, 120/116/118
+  package license checks, compat-dist smoke, vendor provenance and SSRM wire
+  conformance passed. `generate:llms --check`, ESLint, TypeScript build and
+  dead-code checks passed inside the gate.
+- The remaining batch-editor Enter close focus difference belongs to M6 and
+  is unchanged. Public compat does not activate custom cell/header renderers,
+  `headerValueGetter`, detail/tree/row-group options, and core spreadsheet mode
+  is not wired through that harness, so those areas remain unverified here. H3
+  and the two round104 chooser residuals remain open.

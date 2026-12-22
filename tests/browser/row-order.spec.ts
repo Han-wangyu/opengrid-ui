@@ -61,6 +61,7 @@ for (const mode of ['scaled', 'source']) {
     const bottom = await grid.locator('[data-og-pinned-row=bottom]').evaluate(node => node.getBoundingClientRect().top - 6);
     const first = grip(grid, 0);
     await expect(first).toBeVisible();
+    await grid.getByRole('gridcell', { name: /Row 0$/ }).click();
     const start = await center(first);
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();

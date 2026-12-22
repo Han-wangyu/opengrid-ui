@@ -33,6 +33,15 @@ export function basicPointerDown(root: HTMLElement): void {
   positions.delete(root);
 }
 
+export function basicBlur(event: FocusEvent<HTMLElement>): void {
+  const root = event.currentTarget;
+  const next = event.relatedTarget as HTMLElement | null;
+  if (event.target.isConnected && (!root.contains(next) || next?.closest('[role="columnheader"],button'))) {
+    cancel(root);
+    previous.delete(root);
+  }
+}
+
 function cellNav(node: HTMLElement): Nav | undefined {
   const pinned = node.closest<HTMLElement>('[data-og-pinned-row]');
   if (pinned) {
@@ -113,26 +122,20 @@ function focusCell(
 
 export function basicRowsChanged<T>(
   scroller: HTMLElement, headers: HeaderIndex<T>, rowCount: number,
-  revealColumn: (id: string) => void, revealRow: (row: number) => void, topRows = 0,
+  revealColumn: (id: string) => void, revealRow: (row: number) => void, topRows = 0, bottomRows = 0,
 ): void {
   const root = scroller.closest<HTMLElement>('.og-grid')!;
-  const doc = root.ownerDocument;
-  const active = doc.activeElement;
   const pendingNav = pendingCell.get(root);
   const last = previous.get(root);
   const nav = pendingNav ?? last?.nav;
-  if (!nav || nav.area !== 'body' || nav.row < rowCount || (!pendingNav && last?.node.isConnected)) return;
-  const guard = active?.matches('[data-og-basic-guard]') && active.closest('.og-grid') === root;
-  if (active && active !== doc.body && active !== last?.node && !guard) {
-    cancel(root);
-    previous.delete(root);
-    return;
-  }
-  if (rowCount > 0 || topRows > 0) {
+  if (!nav || (!pendingNav && last?.node.isConnected)) return;
+  if (nav.area !== 'body') {
+    const count = nav.area === 'top' ? topRows : bottomRows;
+    if (nav.row < count) focusCell(root, nav, revealColumn, revealRow);
+  } else if (rowCount > 0 || topRows > 0) {
     const next: Nav = rowCount > 0
-      ? { ...nav, row: rowCount - 1 }
+      ? { ...nav, row: Math.min(nav.row, rowCount - 1) }
       : { area: 'top', row: topRows - 1, id: nav.id };
-    if (last) previous.set(root, { nav: next, node: last.node });
     focusCell(root, next, revealColumn, revealRow);
   } else {
     const path = headers.paths.get(nav.id);
@@ -144,15 +147,18 @@ function leave(root: HTMLElement, forward: boolean): boolean {
   const guards = root.querySelectorAll<HTMLElement>('[data-og-basic-guard]');
   const anchor = forward ? guards[guards.length - 1] : guards[0];
   if (!anchor) return false;
+  const doc = root.ownerDocument;
   const focusable = 'a[href],button,input,select,textarea,[tabindex]';
-  const nodes = Array.from(root.ownerDocument.querySelectorAll<HTMLElement>(focusable))
-    .filter(node => node.tabIndex === 0 && !node.hasAttribute('disabled'));
+  const nodes = Array.from(doc.querySelectorAll<HTMLElement>(focusable))
+    .filter(node => node.tabIndex === 0);
   const at = nodes.indexOf(anchor);
-  const outside = nodes[at + (forward ? 1 : -1)];
-  previous.delete(root);
-  if (!outside) return false;
-  outside.focus();
-  return true;
+  const step = forward ? 1 : -1;
+  for (let index = at + step; nodes[index]; index += step) {
+    const outside = nodes[index]!;
+    outside.focus();
+    if (doc.activeElement === outside) return true;
+  }
+  return false;
 }
 
 export function basicKeyDown<T>(
@@ -278,7 +284,7 @@ export function basicGuard<T>(
   revealColumn: (id: string) => void, revealRow: (row: number) => void,
 ) {
   return {
-    tabIndex: 0,
+    tabIndex: headers.paths.size ? 0 : -1,
     style: { position: 'absolute' as const, width: 1, height: 1, overflow: 'hidden', clip: 'rect(0, 0, 0, 0)' },
     'data-og-basic-guard': side,
     onFocus: (event: FocusEvent<HTMLElement>) => {
