@@ -70,13 +70,13 @@ describe('FindController row-model commit seam', () => {
     });
     find.setGridOption('columnDefs', undefined);
     expect(find.getGridOption('columnDefs')).toBeUndefined();
-    expect(find.liveOptions.columnDefs).toBe(defs);
-    expect(onRowModelCommit.mock.calls.at(-1)?.[0].columnDefs).toBe(defs);
+    expect(find.liveOptions.columnDefs).toEqual(defs);
+    expect(onRowModelCommit.mock.calls.at(-1)?.[0].columnDefs).toEqual(defs);
     expect(onRowModelCommit.mock.calls.at(-1)?.[2].columnDefs).toBeUndefined();
 
     find.updateGridOptions({ columnDefs: null } as never);
     expect(find.getGridOption('columnDefs')).toBeUndefined();
-    expect(find.liveOptions.columnDefs).toBe(defs);
+    expect(find.liveOptions.columnDefs).toEqual(defs);
 
     find.setGridOption('columnDefs', []);
     expect(find.liveOptions.columnDefs).toEqual([]);

@@ -3,6 +3,7 @@ import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
 import { assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
+import { snapshotColumnDefs } from '../options/effective-defs';
 import type { ColumnIdSession } from '../options/column-id';
 import type { CompatGridApi, CompatGridOptions, EmitGridEvent } from '../types';
 import type { CompatRow } from '../row';
@@ -31,9 +32,7 @@ const MODEL_OPTION_KEYS: readonly string[] = [
 // fire only when the value actually changes, while object-typed values (null
 // included: typeof null === 'object') are force-fired on every api call.
 function searchReactionFired(previous: string | undefined, next: unknown): boolean {
-  if (next === undefined) return previous !== undefined;
-  if (next === null) return true;
-  return next !== previous;
+  return next === undefined ? previous !== undefined : next === null || next !== previous;
 }
 
 interface FindControllerParams<T> {
@@ -86,7 +85,12 @@ export class FindController<T = CompatRow> {
     if ((initialOptions as CompatGridOptions<T>).columnDefs === null) delete initialOptions.columnDefs;
     this.params = params;
     this.optionsValue = initialOptions;
-    this.viewOptionsValue = initialOptions;
+    this.viewOptionsValue = initialOptions.columnDefs !== undefined
+      ? {
+        ...initialOptions,
+        columnDefs: snapshotColumnDefs(initialOptions.columnDefs),
+      } as CompatGridOptions<T>
+      : initialOptions;
     ensureFindStyles();
     this.engine = new FindEngine<T>({
       emit: (event) => this.dispatch(event),
@@ -102,7 +106,7 @@ export class FindController<T = CompatRow> {
     // pure data and needs no DOM.
     this.engine.bindModel(
       buildFindModel(
-        initialOptions as CompatGridOptions<CompatRow>,
+        this.viewOptionsValue as CompatGridOptions<CompatRow>,
         params.api,
         () => this.viewOptionsValue.context,
         params.columnIds,
@@ -216,9 +220,15 @@ export class FindController<T = CompatRow> {
   private commitOptions(next: CompatGridOptions<T>, fired: FiredFlags, modelKeys: readonly string[]): void {
     const previous = this.optionsValue;
     const previousView = this.viewOptionsValue;
-    const view = next.columnDefs === undefined && previousView.columnDefs !== undefined
-      ? { ...next, columnDefs: previousView.columnDefs }
-      : next;
+    const replacesColumnDefs = modelKeys.includes('columnDefs') && next.columnDefs !== undefined;
+    const view = replacesColumnDefs
+      ? {
+        ...next,
+        columnDefs: snapshotColumnDefs(next.columnDefs),
+      } as CompatGridOptions<T>
+      : previousView.columnDefs !== undefined
+        ? { ...next, columnDefs: previousView.columnDefs }
+        : next;
     this.optionsValue = next;
     this.viewOptionsValue = view;
     const versionBefore = this.engine.getVersion();

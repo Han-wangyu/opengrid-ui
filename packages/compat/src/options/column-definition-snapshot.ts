@@ -2,6 +2,10 @@ import type { CompatColDef } from '../types';
 
 const NON_PRIMITIVE = Symbol('non-primitive');
 
+export function sameValueZero(left: unknown, right: unknown): boolean {
+  return left === right || (left !== left && right !== right);
+}
+
 export function snapshotDefinition(def: CompatColDef): Readonly<Record<string, unknown>> {
   const snapshot: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(def)) {
@@ -20,5 +24,5 @@ export function sameDefinition(
   const rightKeys = Object.keys(right);
   if (leftKeys.length !== rightKeys.length) return false;
   return leftKeys.every(key => Object.prototype.hasOwnProperty.call(right, key)
-    && (left[key] === right[key] || (left[key] !== left[key] && right[key] !== right[key])));
+    && sameValueZero(left[key], right[key]));
 }

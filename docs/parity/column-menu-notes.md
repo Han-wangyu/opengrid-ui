@@ -2881,3 +2881,30 @@ Chooser details:
   and 0/6 differences. Probes 2–4 retain only the carried prototype-field
   cell-value/Find visibility distinction and invalid numeric `field` throw
   difference.
+
+## 87. Round-79 immutable option views and normalized identities
+
+- Find and subsequent grid rendering now retain a frozen projection of
+  `columnDefs` from initialization and from each explicit defined-definition
+  commit. Row-data, Find and unrelated option commits reuse that projection
+  instead of rereading mutable raw definitions. Public option reads still
+  return the raw option map, and `columnDefs: null` keeps the existing removal
+  and retention semantics.
+- Column identity is shared across the main compat entry and the column-menu
+  subentry through a process-wide internal `WeakMap`. This prevents separately
+  bundled modules from losing normalized `colId`, `groupId`, inherited `field`
+  and source metadata at their boundary.
+- Auto-group reuse reads preserved normalized identity rather than own
+  properties of a frozen clone. Find construction and ordinary cell value
+  access prefer the effective own field and fall back to that identity, so
+  prototype-inherited fields retain their previous behavior through
+  snapshotting without making default-column fields part of column identity.
+- Exact/header leaf matching and group-header overlap use SameValueZero, so
+  `NaN` headers can reuse their prior column or group while `+0` and `-0`
+  remain equivalent.
+- Persistent coverage adds six identity/projection unit tests and three browser
+  tests for mutable definitions, inherited fields, `NaN` group headers and
+  chooser-driven Find updates. Replayed round79 probes report 0/17, 0/10 and
+  0/7 target differences for probes 1, 2 and 4. Probe 3 differs only in the
+  menu affordance's visible text and probe 5 only in carried group display
+  order; their ids, state, visibility and Find behavior agree.

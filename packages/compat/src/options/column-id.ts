@@ -1,11 +1,6 @@
 import type { CompatColDef } from '../types';
-import { sameDefinition, snapshotDefinition } from './column-definition-snapshot';
-
-interface ColumnIdentity {
-  colId?: string | undefined; field?: string | undefined;
-  groupId?: string | undefined;
-  source?: object | undefined;
-}
+import { sameDefinition, sameValueZero, snapshotDefinition } from './column-definition-snapshot';
+import { columnIdentities as mergedIdentities, type ColumnIdentity } from './column-identity-store';
 
 interface FieldColumnRecord {
   id: string;
@@ -14,8 +9,6 @@ interface FieldColumnRecord {
   colId: string | undefined;
   source: object;
 }
-
-const mergedIdentities = new WeakMap<object, ColumnIdentity>();
 
 export interface FieldIdAllocation {
   readonly previous: readonly FieldColumnRecord[];
@@ -64,9 +57,9 @@ function matchAtTier(
     }
     if (field === undefined || !eligible(record, field) || !isAvailable(record, field)) continue;
     const previousHeader = (record.source as CompatColDef | undefined)?.headerName;
-    if (tier === 'exact' && (previousHeader ?? undefined) === (headerName ?? undefined)
+    if (tier === 'exact' && sameValueZero(previousHeader ?? undefined, headerName ?? undefined)
       && sameDefinition(snapshotDefinition(record.source as CompatColDef), definition)) return index;
-    if (tier === 'header' && hasHeader && previousHeader === headerName) return index;
+    if (tier === 'header' && hasHeader && sameValueZero(previousHeader, headerName)) return index;
   }
   return -1;
 }

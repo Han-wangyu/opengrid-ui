@@ -6,6 +6,7 @@ import {
   allocateGroupId,
   collectColumnIdSets,
   fallbackColumnId,
+  identityOf,
   type ColumnIdSession,
   type FieldIdAllocation,
 } from './column-id';
@@ -64,7 +65,7 @@ function valueAccessor(def: CompatColDef, dialect: ColumnDialect | undefined): G
       context: dialect?.context,
     });
   }
-  const field = def.field;
+  const field = def.field ?? identityOf(def).field;
   return field ? (row: CompatRow) => row[field] : undefined;
 }
 

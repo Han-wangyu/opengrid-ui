@@ -1,7 +1,9 @@
+import { sameValueZero } from '../options/column-definition-snapshot';
+
 export interface ColumnGroupCandidate {
   key: string;
-  headerName: string | undefined;
-  headerSource?: { headerName?: string | null | undefined } | undefined;
+  headerName: unknown;
+  headerSource?: { headerName?: unknown } | undefined;
   leaves: readonly string[];
   reusedLeaves?: readonly string[] | undefined;
   depth: number;
@@ -56,7 +58,7 @@ function lowestFree(
   return id;
 }
 
-function groupHeader(group: ColumnGroupCandidate): string {
+function groupHeader(group: ColumnGroupCandidate): unknown {
   const header = group.headerSource ? group.headerSource.headerName : group.headerName;
   return header ?? '';
 }
@@ -175,7 +177,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
           previous.forEach((old, previousIndex) => {
             if (claimedPrevious.has(previousIndex)) return;
             if (sameHeaderOnly
-              && groupHeader(old.candidate) !== groupHeader(group)) return;
+              && !sameValueZero(groupHeader(old.candidate), groupHeader(group))) return;
             const oldLeaves = new Set(old.candidate.leaves);
             let overlap = 0;
             let first = Number.MAX_SAFE_INTEGER;
@@ -205,7 +207,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         if (matchedGroups.has(index)) return;
         const previousIndex = previous.findIndex((old, oldIndex) =>
           !claimedPrevious.has(oldIndex)
-          && groupHeader(old.candidate) === groupHeader(group));
+          && sameValueZero(groupHeader(old.candidate), groupHeader(group)));
         if (previousIndex >= 0) claim(index, previousIndex);
       });
       matchExact(false);

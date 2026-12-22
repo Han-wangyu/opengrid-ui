@@ -11,6 +11,7 @@ import {
   allocateGroupId,
   collectColumnIdSets,
   fallbackColumnId,
+  identityOf,
   type ColumnIdSession,
   type FieldIdAllocation,
 } from '../options/column-id';
@@ -30,7 +31,7 @@ function makeLeaf(
   getContext: () => unknown,
   isHidden?: (colId: string) => boolean | undefined,
 ): FindColumnModel {
-  const field = def.field;
+  const field = def.field ?? identityOf(def).field;
   const getFindText = def.getFindText;
   return {
     colId,
