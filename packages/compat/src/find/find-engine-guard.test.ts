@@ -20,10 +20,10 @@ function harness() {
 
 function model(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
-    columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+    columns: [{ colId: 'a', g: (row: Row) => row.a }],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
     ...extra,
   };
 }
@@ -100,7 +100,7 @@ describe('FindEngine destruction while user callbacks run', () => {
     const destroyingModel = model(rows, {
       columns: [{
         colId: 'a',
-        getText: (row: Row) => {
+        g: (row: Row) => {
           engine.D();
           return row.a ?? '';
         },
@@ -213,7 +213,7 @@ describe('FindEngine pinned navigation routing', () => {
     const { engine, scrollToRow } = harness();
     const pinned: Row[] = [{ id: 'b1', a: 'alpha' }];
     engine.j({ searchValue: 'alpha' });
-    engine.b(model([], { pinnedBottom: pinned }));
+    engine.b(model([], { bottom: pinned }));
     engine.next();
     expect(engine.B?.node).toEqual({ data: pinned[0], rowIndex: 0, rowPinned: 'bottom' });
     expect(engine.B?.numOverall).toBe(1);
@@ -278,7 +278,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     engine.b(model(rows, {
       columns: [{
         colId: 'a',
-        getText: (row: Row) => {
+        g: (row: Row) => {
           if (armed) {
             armed = false;
             engine.u(null, { findSearchValue: 'beta' }, { s: true, o: false });
@@ -307,7 +307,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     const nextModel = model([second], {
       columns: [{
         colId: 'a',
-        getText: (row: Row) => {
+        g: (row: Row) => {
           if (throwNow) throw new Error('bind boom');
           return row.a ?? '';
         },

@@ -13,10 +13,10 @@ interface Row extends CompatRow {
 
 function fieldModel(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
-    columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+    columns: [{ colId: 'a', g: (row: Row) => row.a }],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
     ...extra,
   };
 }
@@ -69,10 +69,10 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     const rows: Row[] = [{ id: '1', a: 'Alpha' }];
     engine.j({});
     engine.b({
-      columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
+      columns: [{ colId: 'a', g: () => { throw new Error('boom'); } }],
       center: rows,
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     });
     expect(() => engine.u(
       null,
@@ -101,10 +101,10 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     const baseline = events.length;
     const newRows: Row[] = [{ id: '9', a: 'alpha' }];
     const throwing: FindModel<Row> = {
-      columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
+      columns: [{ colId: 'a', g: () => { throw new Error('boom'); } }],
       center: newRows,
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     };
     expect(() => engine.u(
       throwing,
@@ -141,10 +141,10 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     const oldRows: Row[] = [{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }];
     engine.b(fieldModel(oldRows));
     const failed: FindModel<Row> = {
-      columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
+      columns: [{ colId: 'a', g: () => { throw new Error('boom'); } }],
       center: [{ id: '9', a: 'alpha' }],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     };
     expect(() => engine.u(
       failed,

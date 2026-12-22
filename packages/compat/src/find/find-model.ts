@@ -35,8 +35,10 @@ function makeLeaf(
   const getFindText = def.getFindText;
   return {
     colId,
-    getText: (row: CompatRow, node) => {
-      const value = field ? row[field] : undefined;
+    g: (row: CompatRow, node) => {
+      const value = typeof def.valueGetter === 'function'
+        ? def.valueGetter({ data: row, node: null, colDef: def, api, context: getContext() })
+        : field ? row[field] : undefined;
       if (typeof getFindText === 'function') {
         return getFindText({
           value,
@@ -125,20 +127,18 @@ export function buildFindModel(
   isHidden?: (colId: string) => boolean | undefined,
   trackHistory = true,
 ): FindModel {
-  const rows = options.rowData ?? EMPTY_ROWS;
-  const readContext = getContext ?? (() => options.context);
   const effectiveDefs = resolveEffectiveColumnDefs(options);
   const columns = effectiveDefs
-    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds, isHidden, trackHistory)
+    ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, getContext ?? (() => options.context), columnIds, isHidden, trackHistory)
     : [];
   const rank = new Map((api.getAllDisplayedColumns?.() ?? [])
     .map((column, index) => [column.getId(), index]));
   columns.sort((a, b) => rank.get(a.colId)! - rank.get(b.colId)!);
   return {
     columns,
-    center: rows,
-    pinnedTop: options.pinnedTopRowData ?? EMPTY_ROWS,
-    pinnedBottom: options.pinnedBottomRowData ?? EMPTY_ROWS,
+    center: options.rowData ?? EMPTY_ROWS,
+    top: options.pinnedTopRowData ?? EMPTY_ROWS,
+    bottom: options.pinnedBottomRowData ?? EMPTY_ROWS,
     ...(effectiveDefs ? { r: options.columnDefs } : {}),
     ...(typeof options.getRowId === 'function'
       ? { d: resolveGetRowId(options, api) }

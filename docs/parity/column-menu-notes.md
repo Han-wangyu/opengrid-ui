@@ -3476,3 +3476,42 @@ Chooser details:
   and compatibility matrices, compat-dist smoke, parity and wire provenance.
   Parity remains 1034 total / 101 active / 933 mapped-pending with zero dirty
   ledgers and zero errors.
+
+## 103. Round-95 computed Find text and fixed-budget cleanup
+
+- `makeLeaf` now evaluates a function `valueGetter` before reading the raw
+  row field. Its params use the same v37 shape as normal cell rendering:
+  `data`, `node: null`, effective merged `colDef`, `api` and live `context`.
+  The resulting value feeds both matching and `getFindText`; inherited
+  `defaultColDef.valueGetter` therefore works without a second inheritance
+  implementation. Non-function values retain the raw-field fallback.
+- Two model regressions cover computed-only text, divergent raw/rendered
+  values, `getFindText.value`, inherited effective colDefs and live context.
+  Focused Find and column-value verification passes **27 files / 302 tests**.
+- To stay within the unchanged gzip budgets, the internal text accessor and
+  row-container fields were shortened to `g`, `top` and `bottom`; public Find
+  events, options and column tokens are unchanged. Container counting and
+  total accumulation now share one ordered top/center/bottom loop with the
+  same callback order and rollback boundary.
+- Unmodified AGY probes replay **U1** and **VG2** as MATCH, including total 3,
+  computed-only and wrapped values, zero raw-field phantom matches and correct
+  rendered-text marks. VG1 matches every total, mark, active-mark, inherited
+  context and `getFindText` input assertion. Its remaining `hits` array
+  difference is isolated to direct `findGoTo(2, true)` after a top-row active
+  match: REF leaves active match 1 at `top:t1`, while OpenGrid selects match 2
+  at `center:r1`; a main-session probe confirms this immediate and after
+  300 ms, and REF `findNext()` then reaches the center row. This narrow direct
+  `findGoTo` behavior is a new carried observation for the next review, not a
+  valueGetter text/count failure.
+- The invalid `getRowId` returning `undefined`, duplicate ids, simultaneous
+  getRowId/rowData replacement and the other round95 invalid-input and
+  reference-side notes remain carried as recorded in its review.
+- Full `verify:m7` passes: **171 Vitest files / 1594 tests**, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  coverage (99.17 statements / 97.21 branches / 98.83 functions / 99.17
+  lines), both size budgets, dependency DAG, dead-code, isolated npm-pack and
+  compatibility matrices, compat-dist smoke, parity and wire provenance.
+  Final gzip sizes are core **44963/45000 B** and compat **10000/10000 B**.
+  `find-engine.ts` is 325 lines and `find-model.test.ts` 250. Parity remains
+  1034 total / 101 active / 933 mapped-pending with zero dirty ledgers and
+  zero errors.

@@ -19,10 +19,10 @@ function controller(onRowModelCommit: (next: CompatGridOptions<Row>, keys: reado
     c: onRowModelCommit,
   });
   find.E.b({
-    columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+    columns: [{ colId: 'a', g: (row: Row) => row.a }],
     center: [{ id: '1', a: 'Alpha' }],
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
   });
   return find;
 }

@@ -15,15 +15,15 @@ interface Row extends CompatRow {
 }
 
 function fieldColumn(colId: 'a' | 'b') {
-  return { colId, getText: (row: Row) => row[colId] };
+  return { colId, g: (row: Row) => row[colId] };
 }
 
 function model(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
     columns: [fieldColumn('a'), fieldColumn('b')],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
     ...extra,
   };
 }
@@ -285,10 +285,10 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     engine.goTo(2);
     const eventsBefore = events.length;
     const throwing: FindModel<Row> = {
-      columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
+      columns: [{ colId: 'a', g: () => { throw new Error('boom'); } }],
       center: rows,
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     };
     expect(() => engine.u(
       throwing,

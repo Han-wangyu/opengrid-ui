@@ -24,15 +24,15 @@ export interface FindColumnModel<T> {
   colId: string;
   // Cell text to search. Raw values are stringified by the caller's matching
   // pipeline; returning null excludes the cell.
-  getText(row: T, node: FindNode<T>): unknown;
+  g(row: T, node: FindNode<T>): unknown;
 }
 
 export interface FindTextModel<T> {
   // Visible leaf columns in column order.
   columns: readonly FindColumnModel<T>[];
   center: readonly T[];
-  pinnedTop: readonly T[];
-  pinnedBottom: readonly T[];
+  top: readonly T[];
+  bottom: readonly T[];
   // Identity of the source column definition array: a replaced array (even one
   // with identical colIds) must rebind because text accessors may have changed.
   // Undefined for the rows-derived fallback model.
@@ -147,7 +147,7 @@ export function countContainerMatches<T>(
     seen.add(row);
     const node: FindNode<T> = { data: row, rowIndex, rowPinned: container.pinned };
     for (const column of columns) {
-      const numMatches = countMatches(searchValue, caseFormat, column.getText(row, node));
+      const numMatches = countMatches(searchValue, caseFormat, column.g(row, node));
       if (!numMatches) continue;
       let rowMatches = container.matches.get(row);
       if (!rowMatches) {
@@ -173,9 +173,9 @@ export function isSameFindModel<T>(previous: FindTextModel<T>, model: FindTextMo
   }
   const sameRows = (previousRows: readonly T[], nextRows: readonly T[]): boolean =>
     previousRows === nextRows || !(previousRows.length + nextRows.length);
-  return sameRows(previous.pinnedTop, model.pinnedTop)
+  return sameRows(previous.top, model.top)
     && sameRows(previous.center, model.center)
-    && sameRows(previous.pinnedBottom, model.pinnedBottom);
+    && sameRows(previous.bottom, model.bottom);
 }
 
 export function containerOffset<T>(containers: ContainerMap<T>, pinned: FindPinned): number {

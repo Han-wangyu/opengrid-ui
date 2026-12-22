@@ -242,11 +242,13 @@ export class FindEngine<T = CompatRow> {
     const nextSearchValue = nextCaseFormat(this.q?.trim());
     const missing = !nextSearchValue;
     const nextContainers = createContainers<T>();
+    let nextTotal = 0;
     const model = this.M.model;
     if (!missing && model) {
-      countContainerMatches(nextContainers.top, model.pinnedTop, model.columns, nextSearchValue, nextCaseFormat);
-      countContainerMatches(nextContainers.center, model.center, model.columns, nextSearchValue, nextCaseFormat);
-      countContainerMatches(nextContainers.bottom, model.pinnedBottom, model.columns, nextSearchValue, nextCaseFormat);
+      for (const key of ['top', 'center', 'bottom'] as const) {
+        countContainerMatches(nextContainers[key], model[key], model.columns, nextSearchValue, nextCaseFormat);
+        nextTotal += nextContainers[key].numMatches;
+      }
     }
     // jsonEquals stringifies user findOptions (toJSON/getters); it and the
     // counting callbacks finish while only locals exist, so a throw leaves
@@ -269,7 +271,7 @@ export class FindEngine<T = CompatRow> {
     // Empty string stays '' on the event; only null collapses to undefined.
     this.f = nextSearchValue ?? undefined;
     Object.assign(this.C, nextContainers);
-    this.m = nextContainers.top.numMatches + nextContainers.center.numMatches + nextContainers.bottom.numMatches;
+    this.m = nextTotal;
     this.z = !missing;
     // Direct assignment avoids scroll/event; resetActiveMatch only resolves
     // the match, and the queue below emits once for the whole recomputation.

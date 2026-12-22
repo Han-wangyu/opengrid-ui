@@ -14,15 +14,15 @@ interface Row extends CompatRow {
 }
 
 function fieldColumn(colId: 'a' | 'b') {
-  return { colId, getText: (row: Row) => row[colId] };
+  return { colId, g: (row: Row) => row[colId] };
 }
 
 function model(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
     columns: [fieldColumn('a'), fieldColumn('b')],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
     ...extra,
   };
 }
@@ -123,8 +123,8 @@ describe('FindEngine navigation', () => {
     const h = harness();
     h.engine.j({ searchValue: 'x' });
     h.engine.b(model([{ id: 'c', a: 'x' }], {
-      pinnedTop: [{ id: 't', a: 'x' }] as Row[],
-      pinnedBottom: [{ id: 'b', a: 'x' }] as Row[],
+      top: [{ id: 't', a: 'x' }] as Row[],
+      bottom: [{ id: 'b', a: 'x' }] as Row[],
     }));
     h.engine.goTo(1);
     expect(h.scrollToRow).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe('FindEngine parts and cell queries', () => {
     const top: Row = { id: 't', a: 'x' };
     const center: Row = { id: 'c', a: 'x' };
     const bottom: Row = { id: 'b', a: 'x' };
-    const rebuilt = () => model([...[center]], { pinnedTop: [...[top]], pinnedBottom: [...[bottom]] });
+    const rebuilt = () => model([...[center]], { top: [...[top]], bottom: [...[bottom]] });
     h.engine.b(rebuilt());
     h.engine.goTo(1);
     h.engine.b(rebuilt());
@@ -214,10 +214,10 @@ describe('FindEngine parts and cell queries', () => {
     engine.b(model([row]));
     engine.goTo(1);
     engine.b({
-      columns: [{ colId: 'c', getText: (item: Row) => item.a }],
+      columns: [{ colId: 'c', g: (item: Row) => item.a }],
       center: [row],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     });
     expect(engine.B).toBeUndefined();
   });
@@ -238,8 +238,8 @@ describe('FindEngine parts and cell queries', () => {
     const h = harness();
     h.engine.j({ searchValue: 'x' });
     h.engine.b(model([{ id: 'c', a: 'x' }], {
-      pinnedTop: [{ id: 't', a: 'x' }] as Row[],
-      pinnedBottom: [{ id: 'b', a: 'x' }] as Row[],
+      top: [{ id: 't', a: 'x' }] as Row[],
+      bottom: [{ id: 'b', a: 'x' }] as Row[],
     }));
     h.engine.goTo(2);
     h.engine.next();

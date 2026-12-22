@@ -15,15 +15,15 @@ interface Row extends CompatRow {
 }
 
 function fieldColumn(colId: 'a' | 'b') {
-  return { colId, getText: (row: Row) => row[colId] };
+  return { colId, g: (row: Row) => row[colId] };
 }
 
 function model(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
     columns: [fieldColumn('a'), fieldColumn('b')],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
     ...extra,
   };
 }
@@ -164,7 +164,7 @@ describe('FindEngine match numbering', () => {
     const top: Row[] = [{ id: 't1', a: 'x' }];
     const center: Row[] = [{ id: 'c1', a: 'x' }, { id: 'c2', b: 'x' }];
     const bottom: Row[] = [{ id: 'b1', a: 'x' }];
-    engine.b(model(center, { pinnedTop: top, pinnedBottom: bottom }));
+    engine.b(model(center, { top: top, bottom: bottom }));
     expect(engine.T).toBe(4);
     const sequence: Array<[string, string | null | undefined, number]> = [];
     for (let num = 1; num <= 4; num += 1) {
@@ -185,12 +185,12 @@ describe('FindEngine match numbering', () => {
     engine.j({ searchValue: 'x' });
     engine.b({
       columns: [
-        { colId: 'a', getText: (row: Row) => row.a },
-        { colId: 'b', getText: () => null },
+        { colId: 'a', g: (row: Row) => row.a },
+        { colId: 'b', g: () => null },
       ],
       center: [{ id: '1', a: 'x', b: 'x' }] as Row[],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     });
     expect(engine.T).toBe(1);
   });
@@ -310,7 +310,7 @@ describe('FindEngine subscriptions and identity', () => {
     const center: Row = { id: 'c', a: 'x' };
     const bottom: Row = { id: 'b', a: 'x' };
     engine.j({ searchValue: 'x' });
-    engine.b(model([center], { pinnedTop: [top], pinnedBottom: [bottom] }));
+    engine.b(model([center], { top: [top], bottom: [bottom] }));
     expect(engine.R(top)).toEqual({ data: top, rowIndex: 0, rowPinned: 'top' });
     expect(engine.R(center)).toEqual({ data: center, rowIndex: 0, rowPinned: null });
     expect(engine.R(bottom)).toEqual({ data: bottom, rowIndex: 0, rowPinned: 'bottom' });

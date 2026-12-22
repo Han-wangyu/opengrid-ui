@@ -27,12 +27,12 @@ function controller(options: CompatGridOptions<Row> = {}) {
   ];
   find.E.b({
     columns: [
-      { colId: 'a', getText: (row: Row) => row.a },
-      { colId: 'b', getText: (row: Row) => row.b },
+      { colId: 'a', g: (row: Row) => row.a },
+      { colId: 'b', g: (row: Row) => row.b },
     ],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
   });
   return { find, events, emitEvent, emitOption, scrollToRow, rows };
 }
@@ -51,10 +51,10 @@ describe('FindController', () => {
     // still emits once before any external bindModel call.
     expect(emitEvent).toHaveBeenCalledOnce();
     find.E.b({
-      columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+      columns: [{ colId: 'a', g: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     });
     expect(find.E.T).toBe(1);
     expect(emitEvent).toHaveBeenCalledTimes(2);
@@ -94,10 +94,10 @@ describe('FindController', () => {
   it('clears the search when setGridOption receives a non-string value', () => {
     const { find } = controller({ findSearchValue: 'al' });
     find.E.b({
-      columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+      columns: [{ colId: 'a', g: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     });
     expect(find.E.A).toBe(true);
     find.S('findSearchValue', null);

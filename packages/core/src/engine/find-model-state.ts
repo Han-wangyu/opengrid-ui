@@ -88,9 +88,9 @@ export class FindModelState<T> {
       if (!tokens.has(column.colId)) tokens.set(column.colId, { colId: column.colId });
     }
     const indexes: RowIndexMap<T> = emptyRowIndexes();
-    rebuildRowIndex(indexes.top, next.pinnedTop);
+    rebuildRowIndex(indexes.top, next.top);
     rebuildRowIndex(indexes.center, next.center);
-    rebuildRowIndex(indexes.bottom, next.pinnedBottom);
+    rebuildRowIndex(indexes.bottom, next.bottom);
     this.modelValue = next;
     this.columnTokens = tokens;
     this.rowIndexes = indexes;

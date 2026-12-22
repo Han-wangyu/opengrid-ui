@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import type { CompatColDef, CompatGridApi, CompatGridOptions, CompatRow } from '../types';
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  CompatColDef,
+  CompatGetFindTextParams,
+  CompatGridApi,
+  CompatGridOptions,
+  CompatRow,
+  CompatValueGetterParams,
+} from '../types';
 import type { FindModel } from './find-types';
 import { isSameFindModel } from './find-match';
 import { buildFindModel } from './find-model';
@@ -13,15 +20,15 @@ interface Row extends CompatRow {
 }
 
 const sharedRows: Row[] = [{ id: '1', a: 'x' }];
-const sharedColumns = [{ colId: 'a', getText: (row: Row) => row.a }];
+const sharedColumns = [{ colId: 'a', g: (row: Row) => row.a }];
 const sharedEmpty: Row[] = [];
 
 function handModel(partial: Partial<FindModel<Row>> = {}): FindModel<Row> {
   return {
     columns: sharedColumns,
     center: sharedRows,
-    pinnedTop: sharedEmpty,
-    pinnedBottom: sharedEmpty,
+    top: sharedEmpty,
+    bottom: sharedEmpty,
     ...partial,
   };
 }
@@ -43,8 +50,8 @@ describe('buildFindModel', () => {
     // Fresh [] literals per render would make isSameFindModel always false for
     // grids without pinned rows, forcing a rebind and an extra findChanged.
     expect(first.center).toBe(second.center);
-    expect(first.pinnedTop).toBe(second.pinnedTop);
-    expect(first.pinnedBottom).toBe(second.pinnedBottom);
+    expect(first.top).toBe(second.top);
+    expect(first.bottom).toBe(second.bottom);
     expect(isSameFindModel(first, second)).toBe(true);
   });
 
@@ -80,7 +87,7 @@ describe('buildFindModel', () => {
   it('builds a getFindText accessor that reports undefined without a field', () => {
     const model = buildFindModel({ columnDefs: [{ colId: 'solo', getFindText: (p) => String(p.value) }] }, api);
     const node = { data: { solo: 'x' }, rowIndex: 0, rowPinned: null };
-    expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
+    expect(model.columns[0]?.g({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
   });
 
   it('excludes currently hidden columns and restores them after a rebuild', () => {
@@ -96,11 +103,11 @@ describe('buildFindModel', () => {
     const node = { data: row, rowIndex: 0, rowPinned: null } as const;
     const model = build();
     expect(model.columns.map(column => column.colId)).toEqual(['a']);
-    expect(model.columns[0]?.getText(row, node)).toBe('Alice');
+    expect(model.columns[0]?.g(row, node)).toBe('Alice');
     hidden.delete('b');
     const visible = build();
     expect(visible.columns.map(column => column.colId)).toEqual(['a', 'b']);
-    expect(visible.columns[1]?.getText(row, node)).toBe('Alice');
+    expect(visible.columns[1]?.g(row, node)).toBe('Alice');
   });
 
   it('excludes definition-hidden leaves until their definitions become visible', () => {
@@ -122,10 +129,45 @@ describe('buildFindModel', () => {
     expect(build().columns.map(column => column.colId)).toEqual(['a']);
   });
 
+  it('uses valueGetter output instead of the raw field for matching and getFindText', () => {
+    const getFindText = vi.fn(({ value }: CompatGetFindTextParams) => `WRAPPED_${String(value)}`);
+    const model = buildFindModel({
+      columnDefs: [
+        { colId: 'masked', field: 'a', valueGetter: () => 'PUBLIC' },
+        { colId: 'wrapped', valueGetter: () => 'BASE', getFindText },
+      ],
+    }, api);
+    const row: Row = { id: '1', a: 'SECRET' };
+    const node = { data: row, rowIndex: 0, rowPinned: null } as const;
+
+    expect(model.columns[0]?.g(row, node)).toBe('PUBLIC');
+    expect(model.columns[1]?.g(row, node)).toBe('WRAPPED_BASE');
+    expect(getFindText).toHaveBeenCalledWith(expect.objectContaining({ value: 'BASE' }));
+  });
+
+  it('evaluates inherited valueGetter with the effective colDef and live context', () => {
+    const valueGetter = vi.fn(({ data, context }: CompatValueGetterParams) =>
+      `${(context as { prefix: string }).prefix}_${String(data?.a ?? '')}`);
+    const model = buildFindModel({
+      defaultColDef: { valueGetter },
+      columnDefs: [{ colId: 'computed', field: 'a' }],
+    }, api, () => ({ prefix: 'CTX2' }));
+    const row: Row = { id: '1', a: 'ONE' };
+    const node = { data: row, rowIndex: 0, rowPinned: 'top' } as const;
+
+    expect(model.columns[0]?.g(row, node)).toBe('CTX2_ONE');
+    expect(valueGetter).toHaveBeenCalledWith(expect.objectContaining({
+      data: row,
+      node: null,
+      colDef: expect.objectContaining({ colId: 'computed', field: 'a' }),
+      context: { prefix: 'CTX2' },
+    }));
+  });
+
   it('does not read a row property for an empty field', () => {
     const model = buildFindModel({ columnDefs: [{ colId: 'blank', field: '' }] }, api);
     const node = { data: { '': 'Blank' }, rowIndex: 0, rowPinned: null };
-    expect(model.columns[0]?.getText({ '': 'Blank' } as unknown as Row, node)).toBeUndefined();
+    expect(model.columns[0]?.g({ '': 'Blank' } as unknown as Row, node)).toBeUndefined();
   });
 
   it('ignores empty groups in the find column model', () => {
@@ -151,7 +193,7 @@ describe('buildFindModel', () => {
       () => ({ tenant: 't2' }),
     );
     const node = { data: { a: 'alpha' }, rowIndex: 0, rowPinned: null };
-    expect(model.columns[0]?.getText({ a: 'alpha' } as Row, node)).toBe('fallback');
+    expect(model.columns[0]?.g({ a: 'alpha' } as Row, node)).toBe('fallback');
     expect(seen).toEqual({ tenant: 't2' });
   });
 });
@@ -168,7 +210,7 @@ describe('isSameFindModel', () => {
 
   it('treats distinct empty containers as equal without ignoring replaced non-empty rows', () => {
     const first = handModel();
-    expect(isSameFindModel(first, handModel({ pinnedTop: [], pinnedBottom: [] }))).toBe(true);
+    expect(isSameFindModel(first, handModel({ top: [], bottom: [] }))).toBe(true);
     const newRows = handModel({ center: [{ id: '2', a: 'y' }] });
     expect(isSameFindModel(first, newRows)).toBe(false);
   });
@@ -181,8 +223,8 @@ describe('isSameFindModel', () => {
     expect(isSameFindModel(first, newRows)).toBe(false);
     const extraColumn = handModel({
       columns: [
-        { colId: 'a', getText: (row: Row) => row.a },
-        { colId: 'b', getText: (row: Row) => row.b },
+        { colId: 'a', g: (row: Row) => row.a },
+        { colId: 'b', g: (row: Row) => row.b },
       ],
     });
     expect(isSameFindModel(first, extraColumn)).toBe(false);

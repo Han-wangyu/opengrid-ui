@@ -48,22 +48,22 @@ describe('containerFor and containerOffset pinned routing', () => {
 
 describe('isSameFindModel shape guards', () => {
   const base = (): FindTextModel<Row> => ({
-    columns: [{ colId: 'a', getText: () => null }],
+    columns: [{ colId: 'a', g: () => null }],
     center: [{ id: '1' }],
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
   });
 
   it('accepts equal shape and rejects colId or row changes', () => {
     const first = base();
     expect(isSameFindModel(first, { ...first })).toBe(true);
-    const renamed = { ...first, columns: [{ colId: 'b', getText: () => null }] };
+    const renamed = { ...first, columns: [{ colId: 'b', g: () => null }] };
     expect(isSameFindModel(first, renamed)).toBe(false);
     const otherRows = { ...first, center: [{ id: '2' }] };
     expect(isSameFindModel(first, otherRows)).toBe(false);
-    const pinned = { ...first, pinnedTop: [{ id: 'p' }] };
+    const pinned = { ...first, top: [{ id: 'p' }] };
     expect(isSameFindModel(first, pinned)).toBe(false);
-    const pinnedBottom = { ...first, pinnedBottom: [{ id: 'q' }] };
+    const pinnedBottom = { ...first, bottom: [{ id: 'q' }] };
     expect(isSameFindModel(first, pinnedBottom)).toBe(false);
   });
 });
@@ -83,7 +83,7 @@ describe('countContainerMatches repeated row identity', () => {
   it('counts the same row object repeated in one container once at its first position', () => {
     const containers = createContainers<Row>();
     const duplicated: Row = { id: 'dup' };
-    const columns = [{ colId: 'a', getText: (row: Row) => `text-${row.id}` }];
+    const columns = [{ colId: 'a', g: (row: Row) => `text-${row.id}` }];
     countContainerMatches(
       containers.center,
       [duplicated, duplicated, { id: 'other' }],
@@ -104,7 +104,7 @@ describe('countContainerMatches repeated row identity', () => {
     const other: Row = { id: 'other' };
     const columns = [{
       colId: 'a',
-      getText: (row: Row, node: { rowIndex: number }) =>
+      g: (row: Row, node: { rowIndex: number }) =>
         (node.rowIndex === 0 ? 'miss' : `text-${row.id}`),
     }];
     countContainerMatches(
@@ -125,7 +125,7 @@ describe('countContainerMatches repeated row identity', () => {
   it('skips identity dedupe across separate containers', () => {
     const containers = createContainers<Row>();
     const shared: Row = { id: 'shared' };
-    const columns = [{ colId: 'a', getText: (row: Row) => row.id }];
+    const columns = [{ colId: 'a', g: (row: Row) => row.id }];
     countContainerMatches(containers.top, [shared], columns, 'shared', defaultCaseFormat);
     countContainerMatches(containers.center, [shared], columns, 'shared', defaultCaseFormat);
     expect(containers.top.numMatches).toBe(1);

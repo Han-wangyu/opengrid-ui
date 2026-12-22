@@ -9,10 +9,10 @@ interface Row {
 
 function fieldModel(rows: Row[]): FindTextModel<Row> {
   return {
-    columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+    columns: [{ colId: 'a', g: (row: Row) => row.a }],
     center: rows,
-    pinnedTop: [],
-    pinnedBottom: [],
+    top: [],
+    bottom: [],
   };
 }
 
@@ -33,10 +33,10 @@ describe('FindModelState direct contract', () => {
     const center: Row = { id: 'c', a: 'x' };
     const bottom: Row = { id: 'b', a: 'x' };
     state.swap({
-      columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+      columns: [{ colId: 'a', g: (row: Row) => row.a }],
       center: [center],
-      pinnedTop: [top],
-      pinnedBottom: [bottom],
+      top: [top],
+      bottom: [bottom],
     }, false);
     expect(state.tokenFor('a')).toBe(state.tokenFor('a'));
     expect(state.resolveNode(center)).toEqual({ data: center, rowIndex: 0, rowPinned: null });
@@ -76,18 +76,18 @@ describe('FindModelState direct contract', () => {
     const state = new FindModelState<Row>();
     const goodRow: Row = { id: '1', a: 'x' };
     const good: FindTextModel<Row> = {
-      columns: [{ colId: 'a', getText: (row: Row) => row.a }],
+      columns: [{ colId: 'a', g: (row: Row) => row.a }],
       center: [goodRow],
-      pinnedTop: [],
-      pinnedBottom: [],
+      top: [],
+      bottom: [],
     };
     state.swap(good, false);
     const priorToken = state.tokenFor('a');
     const bad = {
-      columns: [{ colId: 'b', getText: (row: Row) => row.a }],
+      columns: [{ colId: 'b', g: (row: Row) => row.a }],
       center: [],
-      pinnedTop: {} as unknown as Row[],
-      pinnedBottom: [],
+      top: {} as unknown as Row[],
+      bottom: [],
     } as FindTextModel<Row>;
     expect(() => state.swap(bad, true)).toThrow(TypeError);
     // Strong exception safety: model, tokens, indexes and the bound flag all
