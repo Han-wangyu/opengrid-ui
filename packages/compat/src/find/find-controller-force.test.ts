@@ -35,13 +35,13 @@ describe('FindController forced model rebind (v37 api object force-fire)', () =>
       columnDefs: [{ field: 'a' }],
       findSearchValue: 'alpha',
     });
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     rows.push({ id: '2', a: 'alpha' });
     // Same array identity: without the force flag isSameFindModel would skip
     // the rebind and the pushed row would stay invisible to find.
-    find.setGridOption('rowData', rows);
-    expect(find.engine.totalMatches).toBe(2);
-    expect(find.getGridOption('rowData')).toBe(rows);
+    find.S('rowData', rows);
+    expect(find.E.T).toBe(2);
+    expect(find.G('rowData')).toBe(rows);
   });
 
   it('rebinds mutated same-reference pinned arrays through updateGridOptions', () => {
@@ -52,10 +52,10 @@ describe('FindController forced model rebind (v37 api object force-fire)', () =>
       columnDefs: [{ field: 'a' }],
       findSearchValue: 'alpha',
     });
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     pinned.push({ id: 'p1', a: 'alpha' });
-    find.updateGridOptions({ pinnedTopRowData: pinned });
-    expect(find.engine.totalMatches).toBe(2);
+    find.u({ pinnedTopRowData: pinned });
+    expect(find.E.T).toBe(2);
   });
 });
 
@@ -75,10 +75,10 @@ describe('FindController live context accessor', () => {
       findSearchValue: 'alpha',
     });
     expect(seenContexts.at(-1)).toEqual({ tenant: 'v1' });
-    find.setGridOption('context', { tenant: 'v2' });
+    find.S('context', { tenant: 'v2' });
     // A new search forces a recount; the callback must read v2 even though no
     // columnDefs/rowData reaction (and thus no model rebuild) fired.
-    find.setGridOption('findSearchValue', 'alph');
+    find.S('findSearchValue', 'alph');
     expect(seenContexts.at(-1)).toEqual({ tenant: 'v2' });
   });
 });
@@ -92,30 +92,30 @@ describe('FindController commit rollback', () => {
       findSearchValue: 'alpha',
     });
     const baselineEvents = events.length;
-    expect(find.engine.totalMatches).toBe(1);
-    expect(find.getGridOption('findSearchValue')).toBe('alpha');
+    expect(find.E.T).toBe(1);
+    expect(find.G('findSearchValue')).toBe('alpha');
     // Go inactive first so the throwing model can be installed without a count.
-    find.setGridOption('findSearchValue', null);
-    find.setGridOption('columnDefs', [{
+    find.S('findSearchValue', null);
+    find.S('columnDefs', [{
       field: 'a',
       getFindText: () => { throw new Error('find text boom'); },
     }]);
-    expect(find.engine.isActive).toBe(false);
-    expect(() => find.setGridOption('findSearchValue', 'alph')).toThrow('find text boom');
+    expect(find.E.A).toBe(false);
+    expect(() => find.S('findSearchValue', 'alph')).toThrow('find text boom');
     // Counting starts after the raw option commit, so its throw retains that
     // write even though the engine keeps the last successfully counted value.
-    expect(find.getGridOption('findSearchValue')).toBe('alph');
-    expect(find.engine.searchValue).toBeUndefined();
-    expect(find.engine.isActive).toBe(false);
+    expect(find.G('findSearchValue')).toBe('alph');
+    expect(find.E.F).toBeUndefined();
+    expect(find.E.A).toBe(false);
     expect(events).toHaveLength(baselineEvents + 1);
     // A changed raw value starts a new reaction once the callback is repaired.
-    find.updateGridOptions({
+    find.u({
       columnDefs: [{ field: 'a' }],
       findSearchValue: 'alpha',
     });
-    expect(find.engine.searchValue).toBe('alpha');
-    expect(find.engine.totalMatches).toBe(1);
-    expect(find.getGridOption('findSearchValue')).toBe('alpha');
+    expect(find.E.F).toBe('alpha');
+    expect(find.E.T).toBe(1);
+    expect(find.G('findSearchValue')).toBe('alpha');
   });
 
   it('rethrows the error after the raw search commit without poisoning later writes', () => {
@@ -126,13 +126,13 @@ describe('FindController commit rollback', () => {
         getFindText: () => { throw new Error('fatal'); },
       }],
     });
-    expect(() => find.setGridOption('findSearchValue', 'alpha')).toThrow('fatal');
-    expect(find.getGridOption('findSearchValue')).toBe('alpha');
+    expect(() => find.S('findSearchValue', 'alpha')).toThrow('fatal');
+    expect(find.G('findSearchValue')).toBe('alpha');
     // A later healthy write still works: the failed counting phase left no
     // poisoned engine state, and a changed raw value starts a new reaction.
-    find.setGridOption('columnDefs', [{ field: 'a' }]);
-    find.setGridOption('findSearchValue', 'alph');
-    expect(find.engine.totalMatches).toBe(1);
+    find.S('columnDefs', [{ field: 'a' }]);
+    find.S('findSearchValue', 'alph');
+    expect(find.E.T).toBe(1);
   });
 });
 
@@ -144,21 +144,21 @@ describe('FindController malformed container and throwing callback rollback', ()
       findSearchValue: 'alpha',
     });
     const eventsBefore = events.length;
-    expect(() => find.setGridOption('pinnedTopRowData', {})).toThrow(TypeError);
-    expect(find.getGridOption('pinnedTopRowData')).toBeUndefined();
+    expect(() => find.S('pinnedTopRowData', {})).toThrow(TypeError);
+    expect(find.G('pinnedTopRowData')).toBeUndefined();
     expect(events).toHaveLength(eventsBefore);
     // The failed swap must leave the engine on its last good commit: refresh,
     // reads and a later healthy write all keep working instead of paralyzing it.
-    expect(() => find.engine.refresh(true)).not.toThrow();
-    expect(find.engine.totalMatches).toBe(2);
-    const boundRows = find.getGridOption('rowData') as Row[];
-    expect(find.engine.resolveNode(boundRows[0] as Row)).toEqual({
+    expect(() => find.E.x(true)).not.toThrow();
+    expect(find.E.T).toBe(2);
+    const boundRows = find.G('rowData') as Row[];
+    expect(find.E.R(boundRows[0] as Row)).toEqual({
       data: boundRows[0],
       rowIndex: 0,
       rowPinned: null,
     });
-    find.setGridOption('pinnedTopRowData', [{ id: 'p', a: 'alpha' }]);
-    expect(find.engine.totalMatches).toBe(3);
+    find.S('pinnedTopRowData', [{ id: 'p', a: 'alpha' }]);
+    expect(find.E.T).toBe(3);
   });
 
   it('rolls a non-array rowData write back and keeps the engine usable', () => {
@@ -168,14 +168,14 @@ describe('FindController malformed container and throwing callback rollback', ()
       findSearchValue: 'alpha',
     });
     const eventsBefore = events.length;
-    expect(() => find.setGridOption('rowData', {})).toThrow(TypeError);
-    expect(find.getGridOption('rowData')).toEqual([{ id: '1', a: 'alpha' }]);
+    expect(() => find.S('rowData', {})).toThrow(TypeError);
+    expect(find.G('rowData')).toEqual([{ id: '1', a: 'alpha' }]);
     // A failed pre-commit swap dispatches nothing beyond the last good commit.
     expect(events).toHaveLength(eventsBefore);
-    expect(() => find.engine.refresh(true)).not.toThrow();
-    expect(find.engine.totalMatches).toBe(1);
-    find.setGridOption('rowData', [{ id: '2', a: 'alpha' }]);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(() => find.E.x(true)).not.toThrow();
+    expect(find.E.T).toBe(1);
+    find.S('rowData', [{ id: '2', a: 'alpha' }]);
+    expect(find.E.T).toBe(1);
   });
 
   it('rolls a non-array pinnedBottomRowData write back from the last failure point', () => {
@@ -187,19 +187,19 @@ describe('FindController malformed container and throwing callback rollback', ()
     const eventsBefore = events.length;
     // pinnedBottom is the last container built during install(): its throw
     // must still leave every committed field on the previous model.
-    expect(() => find.setGridOption('pinnedBottomRowData', {})).toThrow(TypeError);
-    expect(find.getGridOption('pinnedBottomRowData')).toBeUndefined();
+    expect(() => find.S('pinnedBottomRowData', {})).toThrow(TypeError);
+    expect(find.G('pinnedBottomRowData')).toBeUndefined();
     expect(events).toHaveLength(eventsBefore);
-    expect(() => find.engine.refresh(true)).not.toThrow();
-    expect(find.engine.totalMatches).toBe(2);
-    const boundRows = find.getGridOption('rowData') as Row[];
-    expect(find.engine.resolveNode(boundRows[1] as Row)).toEqual({
+    expect(() => find.E.x(true)).not.toThrow();
+    expect(find.E.T).toBe(2);
+    const boundRows = find.G('rowData') as Row[];
+    expect(find.E.R(boundRows[1] as Row)).toEqual({
       data: boundRows[1],
       rowIndex: 1,
       rowPinned: null,
     });
-    find.setGridOption('pinnedBottomRowData', [{ id: 'b', a: 'alpha' }]);
-    expect(find.engine.totalMatches).toBe(3);
+    find.S('pinnedBottomRowData', [{ id: 'b', a: 'alpha' }]);
+    expect(find.E.T).toBe(3);
   });
 
   it('recovers from a throwing getFindText search write through the public api', () => {
@@ -215,20 +215,20 @@ describe('FindController malformed container and throwing callback rollback', ()
       }],
       findSearchValue: 'alpha',
     });
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     boom = true;
-    expect(() => find.setGridOption('findSearchValue', 'beta')).toThrow('boom');
+    expect(() => find.S('findSearchValue', 'beta')).toThrow('boom');
     // The raw option remains 'beta'; only the engine pending value rolls back
     // to 'alpha', so an explicit refresh recomputes the last counted needle.
-    expect(find.getGridOption('findSearchValue')).toBe('beta');
+    expect(find.G('findSearchValue')).toBe('beta');
     boom = false;
-    find.engine.refresh(true);
-    expect(find.engine.searchValue).toBe('alpha');
-    expect(find.engine.totalMatches).toBe(1);
-    find.setGridOption('findSearchValue', 'alpha');
-    find.setGridOption('findSearchValue', 'beta');
-    expect(find.engine.searchValue).toBe('beta');
-    expect(find.engine.totalMatches).toBe(0);
+    find.E.x(true);
+    expect(find.E.F).toBe('alpha');
+    expect(find.E.T).toBe(1);
+    find.S('findSearchValue', 'alpha');
+    find.S('findSearchValue', 'beta');
+    expect(find.E.F).toBe('beta');
+    expect(find.E.T).toBe(0);
   });
 });
 
@@ -246,16 +246,16 @@ describe('FindController scroll teardown guard', () => {
       },
       api,
       emit: emitEvent,
-      scroll: () => find.destroy(),
+      scroll: () => find.D(),
     });
     const emitsBeforeActivation = emitEvent.mock.calls.length;
     const callbacksBeforeActivation = onFindChanged.mock.calls.length;
-    expect(() => find.engine.goTo(1)).not.toThrow();
+    expect(() => find.E.goTo(1)).not.toThrow();
     // The destroy inside the scroll callback leaves no dispatch after scroll:
     // neither the grid emitter nor onFindChanged resurrect the dead grid.
     expect(emitEvent).toHaveBeenCalledTimes(emitsBeforeActivation);
     expect(onFindChanged).toHaveBeenCalledTimes(callbacksBeforeActivation);
-    expect(find.engine.isActive).toBe(false);
+    expect(find.E.A).toBe(false);
   });
 });
 
@@ -272,25 +272,25 @@ describe('FindController post-commit notification error isolation', () => {
     });
     const eventsBefore = events.length;
     throwOnEvent = true;
-    expect(() => find.updateGridOptions({ rowData: newRows, findSearchValue: 'alph' }))
+    expect(() => find.u({ rowData: newRows, findSearchValue: 'alph' }))
       .toThrow('onFindChanged boom');
     throwOnEvent = false;
     // The notification phase runs after the commit boundary: its failure must
     // not rewind the option snapshot, the bound model or the counted matches.
-    expect(find.getGridOption('rowData')).toBe(newRows);
-    expect(find.getGridOption('findSearchValue')).toBe('alph');
-    expect(find.engine.searchValue).toBe('alph');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.G('rowData')).toBe(newRows);
+    expect(find.G('findSearchValue')).toBe('alph');
+    expect(find.E.F).toBe('alph');
+    expect(find.E.T).toBe(1);
     expect(events).toHaveLength(eventsBefore + 1);
     // The active row resolves to its real position in the committed model,
     // never to the ?? 0 fallback of a rolled-back model.
-    find.engine.next();
-    expect(find.engine.activeMatch?.node.data).toBe(newRows[1]);
-    expect(find.engine.activeMatch?.node.rowIndex).toBe(1);
+    find.E.next();
+    expect(find.E.B?.node.data).toBe(newRows[1]);
+    expect(find.E.B?.node.rowIndex).toBe(1);
     // A later healthy commit still dispatches through the same channels.
-    find.setGridOption('findSearchValue', 'alpha');
-    expect(find.engine.searchValue).toBe('alpha');
-    expect(find.engine.totalMatches).toBe(1);
+    find.S('findSearchValue', 'alpha');
+    expect(find.E.F).toBe('alpha');
+    expect(find.E.T).toBe(1);
     expect(events.length).toBeGreaterThan(eventsBefore + 1);
   });
 
@@ -302,19 +302,19 @@ describe('FindController post-commit notification error isolation', () => {
       findSearchValue: 'alpha',
     });
     const eventsBefore = events.length;
-    const unsubscribe = find.subscribe(() => { if (throwOnNotify) throw new Error('subscriber boom'); });
+    const unsubscribe = find.U(() => { if (throwOnNotify) throw new Error('subscriber boom'); });
     throwOnNotify = true;
-    expect(() => find.setGridOption('findSearchValue', 'alph')).toThrow('subscriber boom');
+    expect(() => find.S('findSearchValue', 'alph')).toThrow('subscriber boom');
     throwOnNotify = false;
     // bump() threw before dispatch, but the committed option and engine state
     // stay coherent instead of being rewound to the previous commit.
-    expect(find.getGridOption('findSearchValue')).toBe('alph');
-    expect(find.engine.searchValue).toBe('alph');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.G('findSearchValue')).toBe('alph');
+    expect(find.E.F).toBe('alph');
+    expect(find.E.T).toBe(1);
     expect(events).toHaveLength(eventsBefore);
     unsubscribe();
-    find.setGridOption('findSearchValue', 'alpha');
-    expect(find.engine.searchValue).toBe('alpha');
+    find.S('findSearchValue', 'alpha');
+    expect(find.E.F).toBe('alpha');
     expect(events).toHaveLength(eventsBefore + 1);
   });
 });
@@ -325,8 +325,8 @@ describe('FindController inactive-option diagnostics and destroy idempotency', (
   it('emits one dev diagnostic per inactive key from both option entry points', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { find } = makeController({ rowData: [] });
-    find.setGridOption('animateRows', true);
-    find.updateGridOptions({ headerHeight: 40, animateRows: false });
+    find.S('animateRows', true);
+    find.u({ headerHeight: 40, animateRows: false });
     expect(emittedDiagnostics()).toContain('animateRows');
     expect(emittedDiagnostics()).toContain('headerHeight');
     // Each key is reported at most once even across both entry points.
@@ -337,11 +337,11 @@ describe('FindController inactive-option diagnostics and destroy idempotency', (
   it('makes destroy idempotent and keeps every later option call silent', () => {
     const { find, events } = makeController({ rowData: [] });
     const listener = vi.fn();
-    const unsubscribe = find.subscribe(listener);
-    find.destroy();
-    expect(() => find.destroy()).not.toThrow();
-    find.setGridOption('findSearchValue', 'al');
-    find.updateGridOptions({ rowHeight: 12 });
+    const unsubscribe = find.U(listener);
+    find.D();
+    expect(() => find.D()).not.toThrow();
+    find.S('findSearchValue', 'al');
+    find.u({ rowHeight: 12 });
     expect(events).toHaveLength(0);
     expect(listener).not.toHaveBeenCalled();
     unsubscribe();

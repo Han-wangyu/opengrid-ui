@@ -33,11 +33,11 @@ function renderFindCell(
   colId: string,
   original: unknown,
 ): ReactNode {
-  if (!engine.isActive || !isStringifiable(original)) return original as ReactNode;
-  const column = engine.tokenFor(colId);
+  if (!engine.A || !isStringifiable(original)) return original as ReactNode;
+  const column = engine.k(colId);
   if (!engine.t({ node, column })) return original as ReactNode;
   const displayValue = toDisplayString(original);
-  const parts = engine.getParts({
+  const parts = engine.P({
     value: displayValue,
     node,
     column,
@@ -82,7 +82,7 @@ export function withFindHighlight(
       ...column,
       value: (row: CompatRow, index: number, rowId) => {
         const original = base(row, index, rowId);
-        const node = engine.resolveNode(row);
+        const node = engine.R(row);
         if (!node) return original;
         return renderFindCell(engine, node, colId, original);
       },

@@ -44,7 +44,7 @@ describe('round89 nested failed refresh ownership', () => {
         getFindText(params: CompatGetFindTextParams) {
           if (phase === 1 && params.data?.id === 'r1') {
             phase = 2;
-            find.setGridOption('findSearchValue', 'BetaT1');
+            find.S('findSearchValue', 'BetaT1');
           } else if (phase === 2 && params.data?.id === 'r1') {
             phase = 3;
             throw new Error('innerBoomT1');
@@ -56,11 +56,11 @@ describe('round89 nested failed refresh ownership', () => {
     });
 
     phase = 1;
-    expect(() => find.setGridOption('findSearchValue', 'GammaT1')).toThrow('innerBoomT1');
-    expect(find.getGridOption('findSearchValue')).toBe('BetaT1');
-    expect(find.engine.totalMatches).toBe(1);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(2);
+    expect(() => find.S('findSearchValue', 'GammaT1')).toThrow('innerBoomT1');
+    expect(find.G('findSearchValue')).toBe('BetaT1');
+    expect(find.E.T).toBe(1);
+    find.E.x(true);
+    expect(find.E.T).toBe(2);
   });
 
   it('does not count the outer unpublished rows with the outer search', () => {
@@ -74,7 +74,7 @@ describe('round89 nested failed refresh ownership', () => {
         getFindText(params: CompatGetFindTextParams) {
           if (phase === 1 && params.data?.id === 'out2') {
             phase = 2;
-            find.setGridOption('findSearchValue', 'BetaT2');
+            find.S('findSearchValue', 'BetaT2');
           } else if (phase === 2 && params.data?.id === 'out2') {
             phase = 3;
             throw new Error('innerBoomT2');
@@ -86,15 +86,15 @@ describe('round89 nested failed refresh ownership', () => {
     });
 
     phase = 1;
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       findSearchValue: 'GammaT2',
       rowData: [outerRow],
     })).toThrow('innerBoomT2');
-    expect(find.getGridOption('rowData')).toMatchObject([{ id: 'out2' }]);
-    expect(find.engine.resolveNode(initialRow)).not.toBeNull();
-    expect(find.engine.resolveNode(outerRow)).toBeNull();
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.G('rowData')).toMatchObject([{ id: 'out2' }]);
+    expect(find.E.R(initialRow)).not.toBeNull();
+    expect(find.E.R(outerRow)).toBeNull();
+    find.E.x(true);
+    expect(find.E.T).toBe(0);
   });
 });
 
@@ -107,20 +107,20 @@ describe('round89 repeated model merge ownership', () => {
       findSearchValue: 'In2RowT7b',
     });
 
-    find.updateGridOptions({
+    find.u({
       columnDefs: [{
         colId: 'outer7b',
         field: 'name',
         getFindText(params: CompatGetFindTextParams) {
           if (!first && params.data?.id === 'out7b') {
             first = true;
-            find.setGridOption('columnDefs', [{
+            find.S('columnDefs', [{
               colId: 'inA7b',
               field: 'name',
               getFindText(inner: CompatGetFindTextParams) {
                 if (!second && inner.data?.id === 'out7b') {
                   second = true;
-                  find.updateGridOptions({
+                  find.u({
                     columnDefs: [
                       { colId: 'inB7b', field: 'name' },
                       { colId: 'inC7b', field: 'other' },
@@ -140,9 +140,9 @@ describe('round89 repeated model merge ownership', () => {
 
     expect(ids(find).map(column => column.colId)).toEqual(['inB7b', 'inC7b']);
     expect(find.l.rowData).toMatchObject([{ id: 'in2row7b' }]);
-    expect(find.engine.totalMatches).toBe(1);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
+    find.E.x(true);
+    expect(find.E.T).toBe(1);
   });
 
   it('does not resurrect outer columns after row-id and find-text reentry', () => {
@@ -155,13 +155,13 @@ describe('round89 repeated model merge ownership', () => {
       getRowId(params) {
         if (!rowId && params.data?.id === 'out8b') {
           rowId = true;
-          find.setGridOption('columnDefs', [{
+          find.S('columnDefs', [{
             colId: 'in1Col8b',
             field: 'name',
             getFindText(inner: CompatGetFindTextParams) {
               if (!findText && inner.data?.id === 'out8b') {
                 findText = true;
-                find.setGridOption('pinnedTopRowData', [
+                find.S('pinnedTopRowData', [
                   { id: 'top8b', name: 'TopRowT8b', other: 'OtherTop8b' },
                 ]);
               }
@@ -173,16 +173,16 @@ describe('round89 repeated model merge ownership', () => {
       },
     });
 
-    find.updateGridOptions({
+    find.u({
       columnDefs: [{ colId: 'outer8b', field: 'other' }],
       rowData: [{ id: 'out8b', name: 'OutRowT8b', other: 'OtherOut8b' }],
     });
 
     expect(ids(find).map(column => column.colId)).toEqual(['in1Col8b']);
     expect(find.l.pinnedTopRowData).toMatchObject([{ id: 'top8b' }]);
-    expect(find.engine.totalMatches).toBe(1);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
+    find.E.x(true);
+    expect(find.E.T).toBe(1);
   });
 
   it('drops outer default-column sync after find-text replaces columns', () => {
@@ -192,13 +192,13 @@ describe('round89 repeated model merge ownership', () => {
       rowData: [{ id: 'initB3', name: 'InitB3' }],
       findSearchValue: 'MatchB3',
     }, keys => commits.push([...keys]));
-    find.setGridOption('columnDefs', [{
+    find.S('columnDefs', [{
       colId: 'initB3',
       field: 'name',
       getFindText(params: CompatGetFindTextParams) {
         if (!fired && params.data?.id === 'outB3') {
           fired = true;
-          find.setGridOption('columnDefs', [
+          find.S('columnDefs', [
             { colId: 'inAB3', field: 'name', hide: true },
             { colId: 'inBB3', field: 'other' },
           ]);
@@ -208,13 +208,13 @@ describe('round89 repeated model merge ownership', () => {
     }]);
     commits.length = 0;
 
-    find.updateGridOptions({
+    find.u({
       defaultColDef: { hide: false },
       rowData: [{ id: 'outB3', name: 'MatchB3', other: 'OtherB3' }],
     });
 
     expect(commits.at(-1)).toEqual(['rowData']);
     expect(ids(find).map(column => column.colId)).toEqual(['inAB3', 'inBB3']);
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.T).toBe(0);
   });
 });

@@ -70,20 +70,20 @@ describe('createGridApi', () => {
       next: vi.fn(),
       previous: vi.fn(),
       goTo: vi.fn(),
-      clearActive: vi.fn(),
-      refresh: vi.fn(),
-      totalMatches: 7,
-      activeMatch: { numOverall: 3 },
+      v: vi.fn(),
+      x: vi.fn(),
+      T: 7,
+      B: { numOverall: 3 },
       g: vi.fn(() => 2),
-      getParts: vi.fn(() => [{ value: 'x' }]),
+      P: vi.fn(() => [{ value: 'x' }]),
     };
     const bridge = {
-      engine: vi.fn(() => engine),
-      setGridOption: vi.fn(),
-      updateGridOptions: vi.fn(),
-      getGridOption: vi.fn(() => 'live'),
+      e: vi.fn(() => engine),
+      S: vi.fn(),
+      u: vi.fn(),
+      G: vi.fn(() => 'live'),
     };
-    const context: ApiContext = { ...contextWith(null), find: bridge as unknown as FindApiBridge };
+    const context: ApiContext = { ...contextWith(null), f: bridge as unknown as FindApiBridge };
     const api = createGridApi(context) as unknown as Record<string, (...args: unknown[]) => unknown>;
     api.findNext?.();
     api.findPrevious?.();
@@ -93,16 +93,16 @@ describe('createGridApi', () => {
     expect(engine.next).toHaveBeenCalledOnce();
     expect(engine.previous).toHaveBeenCalledOnce();
     expect(engine.goTo).toHaveBeenCalledWith(4, true);
-    expect(engine.clearActive).toHaveBeenCalledOnce();
-    expect(engine.refresh).toHaveBeenCalledWith(true);
+    expect(engine.v).toHaveBeenCalledOnce();
+    expect(engine.x).toHaveBeenCalledWith(true);
     expect(api.findGetTotalMatches?.()).toBe(7);
     expect(api.findGetActiveMatch?.()).toEqual({ numOverall: 3 });
     expect(api.findGetNumMatches?.({ node: {}, column: null })).toBe(2);
     expect(api.findGetParts?.({ node: {}, column: null, value: 'v' })).toEqual([{ value: 'x' }]);
     api.setGridOption?.('findSearchValue', 'a');
     api.updateGridOptions?.({ rowData: [] });
-    expect(bridge.setGridOption).toHaveBeenCalledWith('findSearchValue', 'a');
-    expect(bridge.updateGridOptions).toHaveBeenCalledWith({ rowData: [] });
+    expect(bridge.S).toHaveBeenCalledWith('findSearchValue', 'a');
+    expect(bridge.u).toHaveBeenCalledWith({ rowData: [] });
     expect(api.getGridOption?.('rowData')).toBe('live');
     // Non-number goTo arguments must never reach the engine.
     api.findGoTo?.('3', true);
@@ -110,8 +110,8 @@ describe('createGridApi', () => {
   });
 
   it('rejects malformed find cell params at the api boundary', () => {
-    const engine = { g: vi.fn(), getParts: vi.fn() };
-    const context: ApiContext = { ...contextWith(null), find: { engine: () => engine } as never };
+    const engine = { g: vi.fn(), P: vi.fn() };
+    const context: ApiContext = { ...contextWith(null), f: { e: () => engine } as never };
     const api = createGridApi(context) as unknown as Record<string, (...args: unknown[]) => unknown>;
     expect(() => api.findGetNumMatches?.(null)).toThrow(/findGetNumMatches/);
     expect(() => api.findGetParts?.({ node: {} })).toThrow(/findGetParts/);

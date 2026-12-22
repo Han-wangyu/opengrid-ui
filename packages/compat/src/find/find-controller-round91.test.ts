@@ -34,7 +34,7 @@ describe('round91 failed nested refresh generations', () => {
         getFindText(params) {
           if (phase === 1 && params.data?.id === row.id) {
             phase = 2;
-            expect(() => find.engine.refresh(true)).toThrow('innerRefreshBoomE1b');
+            expect(() => find.E.x(true)).toThrow('innerRefreshBoomE1b');
           } else if (phase === 2) {
             phase = 3;
             throw new Error('innerRefreshBoomE1b');
@@ -46,10 +46,10 @@ describe('round91 failed nested refresh generations', () => {
     emit.mockClear();
 
     phase = 1;
-    expect(() => find.setGridOption('findSearchValue', row.name)).not.toThrow();
+    expect(() => find.S('findSearchValue', row.name)).not.toThrow();
 
-    expect(find.engine.totalMatches).toBe(1);
-    expect(find.engine.searchValue).toBe('targete1b');
+    expect(find.E.T).toBe(1);
+    expect(find.E.F).toBe('targete1b');
     expect(emit).toHaveBeenCalledOnce();
     expect(emit.mock.calls[0]?.[1]).toMatchObject({ type: 'findChanged', totalMatches: 1 });
   });
@@ -73,7 +73,7 @@ describe('round91 notifications after an outer throw', () => {
         getFindText(params) {
           if (phase === 1 && params.data?.id === outerRow.id) {
             phase = 2;
-            find.setGridOption('rowData', innerRows);
+            find.S('rowData', innerRows);
             throw new Error('outerBoomN1');
           }
           return text(params);
@@ -81,16 +81,16 @@ describe('round91 notifications after an outer throw', () => {
       }],
     });
     const listener = vi.fn();
-    find.engine.subscribe(listener);
+    find.E.U(listener);
     emit.mockClear();
 
     phase = 1;
-    expect(() => find.setGridOption('rowData', [outerRow])).toThrow('outerBoomN1');
+    expect(() => find.S('rowData', [outerRow])).toThrow('outerBoomN1');
 
-    expect(find.getGridOption('rowData')).toMatchObject(innerRows);
-    expect(find.engine.resolveNode(innerRows[0] as Row)).not.toBeNull();
-    expect(find.engine.resolveNode(outerRow)).toBeNull();
-    expect(find.engine.totalMatches).toBe(2);
+    expect(find.G('rowData')).toMatchObject(innerRows);
+    expect(find.E.R(innerRows[0] as Row)).not.toBeNull();
+    expect(find.E.R(outerRow)).toBeNull();
+    expect(find.E.T).toBe(2);
     expect(listener).toHaveBeenCalledOnce();
     expect(emit).toHaveBeenCalledOnce();
     expect(emit.mock.calls[0]?.[1]).toMatchObject({ totalMatches: 2 });
@@ -109,7 +109,7 @@ describe('round91 notifications after an outer throw', () => {
         getFindText(params) {
           if (phase === 1 && params.data?.id === outerRow.id) {
             phase = 2;
-            find.setGridOption('findSearchValue', '');
+            find.S('findSearchValue', '');
             throw new Error('outerBoomN2');
           }
           return text(params);
@@ -119,13 +119,13 @@ describe('round91 notifications after an outer throw', () => {
     emit.mockClear();
 
     phase = 1;
-    expect(() => find.setGridOption('rowData', [outerRow])).toThrow('outerBoomN2');
+    expect(() => find.S('rowData', [outerRow])).toThrow('outerBoomN2');
 
-    expect(find.getGridOption('findSearchValue')).toBe('');
-    expect(find.engine.resolveNode(initialRow)).not.toBeNull();
-    expect(find.engine.resolveNode(outerRow)).toBeNull();
-    expect(find.engine.totalMatches).toBe(0);
-    expect(find.engine.activeMatch).toBeUndefined();
+    expect(find.G('findSearchValue')).toBe('');
+    expect(find.E.R(initialRow)).not.toBeNull();
+    expect(find.E.R(outerRow)).toBeNull();
+    expect(find.E.T).toBe(0);
+    expect(find.E.B).toBeUndefined();
     expect(emit).toHaveBeenCalledOnce();
     expect(emit.mock.calls[0]?.[1]).toMatchObject({ totalMatches: 0 });
   });
@@ -143,7 +143,7 @@ describe('round91 notifications after an outer throw', () => {
         getFindText(params) {
           if (phase === 1 && params.data?.id === outerRow.id) {
             phase = 2;
-            find.setGridOption('findSearchValue', outerRow.name);
+            find.S('findSearchValue', outerRow.name);
             phase = 3;
             throw new Error('outerBoomC1');
           }
@@ -157,13 +157,13 @@ describe('round91 notifications after an outer throw', () => {
     });
 
     phase = 1;
-    expect(() => find.setGridOption('rowData', [outerRow])).toThrow('outerBoomC1');
+    expect(() => find.S('rowData', [outerRow])).toThrow('outerBoomC1');
 
-    expect(find.engine.resolveNode(initialRow)).not.toBeNull();
-    expect(find.engine.resolveNode(outerRow)).toBeNull();
-    expect(find.engine.totalMatches).toBe(0);
-    expect(find.engine.activeMatch).toBeUndefined();
-    expect(() => find.engine.next()).not.toThrow();
-    expect(find.engine.activeMatch).toBeUndefined();
+    expect(find.E.R(initialRow)).not.toBeNull();
+    expect(find.E.R(outerRow)).toBeNull();
+    expect(find.E.T).toBe(0);
+    expect(find.E.B).toBeUndefined();
+    expect(() => find.E.next()).not.toThrow();
+    expect(find.E.B).toBeUndefined();
   });
 });

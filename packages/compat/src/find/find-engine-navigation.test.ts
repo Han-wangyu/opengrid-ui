@@ -55,21 +55,21 @@ describe('FindEngine navigation', () => {
     const { engine } = seeded();
     const seen: number[] = [];
     engine.next();
-    seen.push(engine.activeMatch?.numOverall ?? 0);
+    seen.push(engine.B?.numOverall ?? 0);
     engine.next();
-    seen.push(engine.activeMatch?.numOverall ?? 0);
+    seen.push(engine.B?.numOverall ?? 0);
     expect(seen).toEqual([1, 2]);
     engine.next();
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
   });
 
   it('previous wraps from the first match to the last', () => {
     const { engine } = seeded();
     engine.goTo(1);
     engine.previous();
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
     engine.previous();
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
   });
 
   it('moves between the multiple matches inside one cell', () => {
@@ -77,11 +77,11 @@ describe('FindEngine navigation', () => {
     h.engine.j({ searchValue: 'a' });
     h.engine.b(model([{ id: '1', a: 'aaa' }]));
     h.engine.next();
-    expect(h.engine.activeMatch).toMatchObject({ numInMatch: 1, numOverall: 1 });
+    expect(h.engine.B).toMatchObject({ numInMatch: 1, numOverall: 1 });
     h.engine.next();
-    expect(h.engine.activeMatch).toMatchObject({ numInMatch: 2, numOverall: 2 });
+    expect(h.engine.B).toMatchObject({ numInMatch: 2, numOverall: 2 });
     h.engine.previous();
-    expect(h.engine.activeMatch).toMatchObject({ numInMatch: 1, numOverall: 1 });
+    expect(h.engine.B).toMatchObject({ numInMatch: 1, numOverall: 1 });
   });
 
   it('goTo is a no-op for the same numOverall unless forced', () => {
@@ -92,22 +92,22 @@ describe('FindEngine navigation', () => {
     expect(events.length).toBe(before);
     engine.goTo(2, true);
     expect(events.length).toBe(before + 1);
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
   });
 
   it('out-of-range goTo leaves the active match untouched', () => {
     const { engine } = seeded();
     engine.goTo(2);
     engine.goTo(99);
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
   });
 
   it('clearActive removes only an existing active match', () => {
     const { engine, events } = seeded();
-    engine.clearActive();
-    expect(engine.activeMatch).toBeUndefined();
+    engine.v();
+    expect(engine.B).toBeUndefined();
     const length = events.length;
-    engine.clearActive();
+    engine.v();
     expect(events.length).toBe(length);
   });
 
@@ -115,7 +115,7 @@ describe('FindEngine navigation', () => {
     const { engine, events } = harness();
     engine.b(model(rows));
     engine.next();
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
     expect(events.at(-1)).toMatchObject({ type: 'findChanged', totalMatches: 0 });
   });
 
@@ -139,7 +139,7 @@ describe('FindEngine parts and cell queries', () => {
   it('returns the untouched string as a single part when search is inactive', () => {
     const { engine } = harness();
     engine.b(model([{ id: '1', a: 'Alpha' }]));
-    const parts = engine.getParts({ value: 'Alpha', node: { data: { id: '1', a: 'Alpha' }, rowIndex: 0, rowPinned: null }, column: { colId: 'a' } });
+    const parts = engine.P({ value: 'Alpha', node: { data: { id: '1', a: 'Alpha' }, rowIndex: 0, rowPinned: null }, column: { colId: 'a' } });
     expect(parts).toEqual([{ value: 'Alpha' }]);
   });
 
@@ -150,7 +150,7 @@ describe('FindEngine parts and cell queries', () => {
     engine.b(model([row]));
     const node: CompatFindNode<Row> = { data: row, rowIndex: 0, rowPinned: null };
     engine.goTo(2);
-    const parts = engine.getParts({ value: 'Banana', node, column: { colId: 'a' } });
+    const parts = engine.P({ value: 'Banana', node, column: { colId: 'a' } });
     expect(parts).toEqual([
       { value: 'B' },
       { value: 'a', match: true, activeMatch: false },
@@ -166,7 +166,7 @@ describe('FindEngine parts and cell queries', () => {
     engine.j({ searchValue: 'ada' });
     const row: Row = { id: '1', a: 'Ada Lovelace' };
     engine.b(model([row]));
-    const parts = engine.getParts({
+    const parts = engine.P({
       value: 'Ada Lovelace',
       node: { data: row, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
@@ -181,7 +181,7 @@ describe('FindEngine parts and cell queries', () => {
     const row: Row = { id: '1', a: 'aaa' };
     engine.b(model([row]));
     engine.goTo(2);
-    const parts = engine.getParts({
+    const parts = engine.P({
       value: 'aa',
       node: { data: row, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
@@ -201,10 +201,10 @@ describe('FindEngine parts and cell queries', () => {
     h.engine.b(rebuilt());
     h.engine.goTo(1);
     h.engine.b(rebuilt());
-    expect(h.engine.activeMatch?.node.rowPinned).toBe('top');
+    expect(h.engine.B?.node.rowPinned).toBe('top');
     h.engine.goTo(3);
     h.engine.b(rebuilt());
-    expect(h.engine.activeMatch?.node.rowPinned).toBe('bottom');
+    expect(h.engine.B?.node.rowPinned).toBe('bottom');
   });
 
   it('drops a preserved match when its column disappeared from the model', () => {
@@ -219,7 +219,7 @@ describe('FindEngine parts and cell queries', () => {
       pinnedTop: [],
       pinnedBottom: [],
     });
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('moves to the adjacent column cell inside the same row, then back', () => {
@@ -227,11 +227,11 @@ describe('FindEngine parts and cell queries', () => {
     h.engine.j({ searchValue: 'x' });
     h.engine.b(model([{ id: '1', a: 'x', b: 'x' }]));
     h.engine.next();
-    expect(h.engine.activeMatch).toMatchObject({ column: { colId: 'a' }, numInMatch: 1, numOverall: 1 });
+    expect(h.engine.B).toMatchObject({ column: { colId: 'a' }, numInMatch: 1, numOverall: 1 });
     h.engine.next();
-    expect(h.engine.activeMatch).toMatchObject({ column: { colId: 'b' }, numInMatch: 1, numOverall: 2 });
+    expect(h.engine.B).toMatchObject({ column: { colId: 'b' }, numInMatch: 1, numOverall: 2 });
     h.engine.previous();
-    expect(h.engine.activeMatch).toMatchObject({ column: { colId: 'a' }, numInMatch: 1 });
+    expect(h.engine.B).toMatchObject({ column: { colId: 'a' }, numInMatch: 1 });
   });
 
   it('walks next across containers into pinned bottom and wraps backwards to top', () => {
@@ -243,11 +243,11 @@ describe('FindEngine parts and cell queries', () => {
     }));
     h.engine.goTo(2);
     h.engine.next();
-    expect(h.engine.activeMatch?.node.rowPinned).toBe('bottom');
+    expect(h.engine.B?.node.rowPinned).toBe('bottom');
     h.engine.previous();
-    expect(h.engine.activeMatch?.node.rowPinned).toBe(null);
+    expect(h.engine.B?.node.rowPinned).toBe(null);
     h.engine.previous();
-    expect(h.engine.activeMatch?.node.rowPinned).toBe('top');
+    expect(h.engine.B?.node.rowPinned).toBe('top');
   });
 
   it('answers getNumMatches and isMatch from the container maps', () => {

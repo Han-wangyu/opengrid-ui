@@ -45,7 +45,7 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
         getFindText: ({ value }) => {
           // A benign option write reenters the controller while the outer
           // commit is still counting: its flush must not disarm the hold.
-          if (reenter) find.setGridOption('rowHeight', 40);
+          if (reenter) find.S('rowHeight', 40);
           return String(value);
         },
       }],
@@ -57,24 +57,24 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
     reenter = true;
     throwOnEvent = true;
     const eventsBefore = events.length;
-    expect(() => find.updateGridOptions({ rowData: newRows, findSearchValue: 'alph' }))
+    expect(() => find.u({ rowData: newRows, findSearchValue: 'alph' }))
       .toThrow('onFindChanged boom');
     // No cross-layer tear: option snapshot, engine inputs and counted matches
     // all stay on the new commit even though notification failed.
-    expect(find.getGridOption('rowData')).toBe(newRows);
-    expect(find.getGridOption('findSearchValue')).toBe('alph');
-    expect(find.engine.searchValue).toBe('alph');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.G('rowData')).toBe(newRows);
+    expect(find.G('findSearchValue')).toBe('alph');
+    expect(find.E.F).toBe('alph');
+    expect(find.E.T).toBe(1);
     expect(events).toHaveLength(eventsBefore + 1);
     // The active match resolves to its real rowIndex in the committed model.
     throwOnEvent = false;
-    find.engine.next();
-    expect(find.engine.activeMatch?.node.data).toBe(newRows[1]);
-    expect(find.engine.activeMatch?.node.rowIndex).toBe(1);
+    find.E.next();
+    expect(find.E.B?.node.data).toBe(newRows[1]);
+    expect(find.E.B?.node.rowIndex).toBe(1);
     // A later healthy commit still flows through both notification channels.
     throwOnEvent = false;
-    find.setGridOption('findSearchValue', 'alpha');
-    expect(find.engine.searchValue).toBe('alpha');
+    find.S('findSearchValue', 'alpha');
+    expect(find.E.F).toBe('alpha');
     expect(events.length).toBeGreaterThan(eventsBefore + 1);
   });
 
@@ -85,20 +85,20 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
     });
     let reentered = false;
     const ticks: number[] = [];
-    const base = find.getVersion();
-    const unsubscribe = find.subscribe(() => {
-      ticks.push(find.engine.getVersion());
+    const base = find.V();
+    const unsubscribe = find.U(() => {
+      ticks.push(find.E.V());
       if (reentered) return;
       reentered = true;
-      find.setGridOption('findSearchValue', 'beta');
+      find.S('findSearchValue', 'beta');
     });
-    find.setGridOption('findSearchValue', 'alpha');
+    find.S('findSearchValue', 'alpha');
     unsubscribe();
     // Both commits bump the version (two subscriber ticks after the
     // construction-time seed), but the outer emit must not be duplicated on
     // the inner commit's overwritten state.
     expect(ticks).toEqual([base + 1, base + 2]);
-    expect(find.engine.searchValue).toBe('beta');
+    expect(find.E.F).toBe('beta');
     const findChanged = events.filter((event) => event.type === 'findChanged');
     expect(findChanged).toHaveLength(1);
     expect(findChanged[0]?.findSearchValue).toBe('beta');
@@ -113,19 +113,19 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
       events.push({ type, ...props });
       // An api-level addEventListener('findChanged') listener writes another
       // search value while the outer flush is still emitting.
-      if (props.findSearchValue === 'alpha') find.setGridOption('findSearchValue', 'beta');
+      if (props.findSearchValue === 'alpha') find.S('findSearchValue', 'beta');
       return true;
     });
-    find.setGridOption('findSearchValue', 'alpha');
+    find.S('findSearchValue', 'alpha');
     const findChanged = events.filter((event) => event.type === 'findChanged');
     expect(findChanged.map((event) => event.findSearchValue)).toEqual(['alpha', 'beta']);
-    expect(find.engine.searchValue).toBe('beta');
+    expect(find.E.F).toBe('beta');
     // The reentrant commit must not leave a parked notification that a later
     // unrelated option write flushes out as a ghost event.
     const eventsBefore = events.length;
-    find.setGridOption('rowHeight', 40);
+    find.S('rowHeight', 40);
     expect(events).toHaveLength(eventsBefore);
-    expect(find.engine.getVersion()).toBe(find.getVersion());
+    expect(find.E.V()).toBe(find.V());
   });
 
   it('delivers a reentrant commit made from inside onFindChanged without losing the version bump', () => {
@@ -133,19 +133,19 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
       rowData: [{ id: '1', a: 'alpha' }, { id: '2', a: 'beta' }],
       columnDefs: [{ field: 'a' }],
       onFindChanged: (event) => {
-        if (event.findSearchValue === 'alpha') find.setGridOption('findSearchValue', 'beta');
+        if (event.findSearchValue === 'alpha') find.S('findSearchValue', 'beta');
       },
     });
-    const base = find.getVersion();
-    find.setGridOption('findSearchValue', 'alpha');
+    const base = find.V();
+    find.S('findSearchValue', 'alpha');
     const findChanged = events.filter((event) => event.type === 'findChanged');
     expect(findChanged.map((event) => event.findSearchValue)).toEqual(['alpha', 'beta']);
     // Both commits advanced the version, so CompatGrid re-renders the final
     // highlight instead of being stuck on the first search value.
-    expect(find.getVersion()).toBe(base + 2);
-    expect(find.engine.searchValue).toBe('beta');
+    expect(find.V()).toBe(base + 2);
+    expect(find.E.F).toBe('beta');
     const eventsBefore = events.length;
-    find.setGridOption('rowHeight', 42);
+    find.S('rowHeight', 42);
     expect(events).toHaveLength(eventsBefore);
   });
 
@@ -159,11 +159,11 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
     emitEvent.mockImplementation((type: string, props: Record<string, unknown>) => {
       const value = String(props.findSearchValue);
       delivery.push(`event:${value}`);
-      if (value === 'alpha') find.setGridOption('findSearchValue', 'beta');
-      else if (value === 'beta') find.updateGridOptions({ findSearchValue: 'gamma' });
+      if (value === 'alpha') find.S('findSearchValue', 'beta');
+      else if (value === 'beta') find.u({ findSearchValue: 'gamma' });
       return true;
     });
-    find.setGridOption('findSearchValue', 'alpha');
+    find.S('findSearchValue', 'alpha');
     // The event-listener channel walks alpha -> beta -> gamma while the outer
     // emit is still on the stack; the onFindChanged channel, invoked after the
     // listener per dispatch, therefore observes the nested values first.
@@ -175,9 +175,9 @@ describe('FindController reentrant commits from inside engine callbacks', () => 
       'onFindChanged:beta',
       'onFindChanged:alpha',
     ]);
-    expect(find.engine.searchValue).toBe('gamma');
+    expect(find.E.F).toBe('gamma');
     const delivered = delivery.length;
-    find.setGridOption('rowHeight', 40);
+    find.S('rowHeight', 40);
     expect(delivery).toHaveLength(delivered);
   });
 });

@@ -36,7 +36,7 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     const { engine, events } = harness();
     engine.j({ searchValue: 'alpha' });
     engine.b(fieldModel([{ id: '1', a: 'alpha' }]));
-    const version = engine.getVersion();
+    const version = engine.V();
     const baseline = events.length;
     // Non-string values reach String.prototype.trim only inside refresh();
     // pre-rollback this poisoned providedSearchValue permanently, so every
@@ -46,22 +46,22 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
       { findSearchValue: 123 as unknown as string },
       { s: true, o: false },
     )).toThrow(TypeError);
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.getVersion()).toBe(version);
+    expect(engine.F).toBe('alpha');
+    expect(engine.T).toBe(1);
+    expect(engine.V()).toBe(version);
     expect(events).toHaveLength(baseline);
     // findRefresh() at the engine boundary: the restored pending value works.
-    expect(() => engine.refresh(true)).not.toThrow();
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.totalMatches).toBe(1);
+    expect(() => engine.x(true)).not.toThrow();
+    expect(engine.F).toBe('alpha');
+    expect(engine.T).toBe(1);
     // A healthy write afterwards still lands normally.
     engine.u(
       null,
       { findSearchValue: 'beta' },
       { s: true, o: false },
     );
-    expect(engine.searchValue).toBe('beta');
-    expect(engine.totalMatches).toBe(0);
+    expect(engine.F).toBe('beta');
+    expect(engine.T).toBe(0);
   });
 
   it('rolls findOptions back with the search when a batched commit throws during counting', () => {
@@ -86,8 +86,8 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
       { findSearchValue: 'alpha' },
       { s: true, o: false, m: true },
     );
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.F).toBe('alpha');
+    expect(engine.T).toBe(1);
   });
 });
 
@@ -113,26 +113,26 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     )).toThrow('boom');
     // The swapped-in model is fully undone: old rows resolve at their old
     // indexes while rows that only existed in the failed model never resolve.
-    expect(engine.resolveNode(oldRows[0] as Row)).toEqual({ data: oldRows[0], rowIndex: 0, rowPinned: null });
-    expect(engine.resolveNode(oldRows[1] as Row)).toEqual({ data: oldRows[1], rowIndex: 1, rowPinned: null });
-    expect(engine.resolveNode(newRows[0] as Row)).toBeNull();
-    expect(engine.totalMatches).toBe(2);
-    expect(engine.activeMatch?.numOverall).toBe(2);
-    expect(engine.searchValue).toBe('alpha');
+    expect(engine.R(oldRows[0] as Row)).toEqual({ data: oldRows[0], rowIndex: 0, rowPinned: null });
+    expect(engine.R(oldRows[1] as Row)).toEqual({ data: oldRows[1], rowIndex: 1, rowPinned: null });
+    expect(engine.R(newRows[0] as Row)).toBeNull();
+    expect(engine.T).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
+    expect(engine.F).toBe('alpha');
     expect(events).toHaveLength(baseline);
     // findRefresh() after the failed batch recomputes the restored model.
-    engine.refresh(true);
-    expect(engine.totalMatches).toBe(2);
-    expect(engine.resolveNode(oldRows[1] as Row)?.rowIndex).toBe(1);
+    engine.x(true);
+    expect(engine.T).toBe(2);
+    expect(engine.R(oldRows[1] as Row)?.rowIndex).toBe(1);
     // The same logical write retries cleanly with a healthy model.
     engine.u(
       fieldModel(newRows),
       {},
       { s: false, o: false, m: true },
     );
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.resolveNode(newRows[0] as Row)).toEqual({ data: newRows[0], rowIndex: 0, rowPinned: null });
-    expect(engine.resolveNode(oldRows[0] as Row)).toBeNull();
+    expect(engine.T).toBe(1);
+    expect(engine.R(newRows[0] as Row)).toEqual({ data: newRows[0], rowIndex: 0, rowPinned: null });
+    expect(engine.R(oldRows[0] as Row)).toBeNull();
   });
 
   it('keeps next/goTo navigation working on the model restored after a failed batch', () => {
@@ -153,12 +153,12 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     )).toThrow('boom');
     // Restored column tokens and row indexes still back a full navigation walk.
     engine.goTo(1);
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
     engine.next();
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
     engine.previous();
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
     engine.goTo(2, true);
-    expect(engine.activeMatch?.node.rowIndex).toBe(1);
+    expect(engine.B?.node.rowIndex).toBe(1);
   });
 });

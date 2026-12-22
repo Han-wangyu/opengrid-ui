@@ -42,7 +42,7 @@ export function CompatGrid(
   // Read during render so a forceRender after an engine bump observes the new
   // version; it is an explicit props memo dependency so highlight re-renders
   // do not rely on <Grid> staying non-memoized forever.
-  const findVersion = find?.getVersion() ?? 0;
+  const findVersion = find?.V() ?? 0;
   const batch = bridge.batch;
   const batchVersion = batch?.session.getVersion() ?? 0;
   const rowEdit = bridge.rowEdit ?? null;
@@ -50,12 +50,12 @@ export function CompatGrid(
   const hook = useCompatMenuBridge(bridge, forceRender, Boolean(liveOptions.rowNumbers));
   const { project, version } = hook;
   useLayoutEffect(() => {
-    const unsubscribeFind = find ? find.subscribe(forceRender) : null;
+    const unsubscribeFind = find ? find.U(forceRender) : null;
     const unsubscribeBatch = batch ? batch.session.subscribe(forceRender) : null;
     const unsubscribeRowEdit = rowEdit ? rowEdit.session.subscribe(forceRender) : null;
     // A bump landing between the render-phase snapshots above and these
     // subscriptions would be missed by the listeners; re-sync in that case.
-    if ((find && (find.getVersion() !== findVersion || find.l !== liveOptions))
+    if ((find && (find.V() !== findVersion || find.l !== liveOptions))
       || (batch && batch.session.getVersion() !== batchVersion)
       || (rowEdit && rowEdit.session.getVersion() !== rowEditVersion)) {
       forceRender();
@@ -67,7 +67,7 @@ export function CompatGrid(
     };
   }, [find, batch, rowEdit]);
   const props = useMemo(
-    () => normalizeOptions(liveOptions, api, find?.engine ?? null, batch ?? null, rowEdit, project,
+    () => normalizeOptions(liveOptions, api, find?.E ?? null, batch ?? null, rowEdit, project,
       bridge.columnIds),
     [liveOptions, api, find, findVersion, batch, batchVersion, rowEdit, rowEditVersion,
       project, version, bridge.columnIds],
@@ -86,14 +86,14 @@ export function CompatGrid(
       id => bridge.state?.getHidden().has(id),
       false,
     ) : null),
-    [liveOptions, api, find, bridge.columnIds],
+    [liveOptions, api, find, bridge.columnIds, version],
   );
   // Bind after the subscription effect so the first bind's version bump is
   // observed, and after commit so the handle exists for active-match scrolling.
   // The engine's sameModel guard makes repeated binds cheap and
   // refresh(maintainActive) preserves the active match on search-only changes.
   useLayoutEffect(() => {
-    if (find && model) find.engine.b(model);
+    if (find && model) find.E.b(model);
   }, [find, model]);
   useEffect(() => () => bridge.setHandle(null), [bridge]);
   // Stable ref identity: an inline function recreated per render would force

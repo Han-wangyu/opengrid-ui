@@ -36,7 +36,9 @@ export interface FindTextModel<T> {
   // Identity of the source column definition array: a replaced array (even one
   // with identical colIds) must rebind because text accessors may have changed.
   // Undefined for the rows-derived fallback model.
-  columnsRef?: readonly unknown[];
+  r?: readonly unknown[];
+  // Stable upstream row identity, used only after object-reference lookup misses.
+  d?(row: T, index: number, pinned: FindPinned): unknown;
 }
 
 export interface ContainerState<T> {
@@ -164,7 +166,7 @@ export function countContainerMatches<T>(
 // rebinds even when colIds line up, because text accessors may have changed
 // behind the same colId.
 export function isSameFindModel<T>(previous: FindTextModel<T>, model: FindTextModel<T>): boolean {
-  if (previous.columnsRef !== model.columnsRef) return false;
+  if (previous.r !== model.r) return false;
   if (previous.columns.length !== model.columns.length
     || model.columns.some((column, index) => column.colId !== previous.columns[index]?.colId)) {
     return false;

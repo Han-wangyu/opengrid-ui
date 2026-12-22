@@ -52,23 +52,23 @@ describe('FindEngine commit reaction coalescing', () => {
     engine.j({ searchValue: 'a', findOptions: { caseSensitive: false } });
     engine.b(model([{ id: '1', a: 'Alpha' }]));
     const eventsAfterBind = events.length;
-    const versionAfterBind = engine.getVersion();
+    const versionAfterBind = engine.V();
     // Upstream fired.options with a _jsonEquals-equal payload fires no reaction.
     setFindOptions(engine, { caseSensitive: false });
     expect(events).toHaveLength(eventsAfterBind);
-    expect(engine.getVersion()).toBe(versionAfterBind);
+    expect(engine.V()).toBe(versionAfterBind);
   });
 
   it('refreshes and wipes the active match when findOptions actually differ', () => {
     const { engine } = harness();
     engine.j({ searchValue: 'alpha', findOptions: { caseSensitive: true } });
     engine.b(model([{ id: '1', a: 'Alpha' }, { id: '2', a: 'alpha' }]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     engine.goTo(1);
-    expect(engine.activeMatch).toBeDefined();
+    expect(engine.B).toBeDefined();
     setFindOptions(engine, {});
-    expect(engine.totalMatches).toBe(2);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.T).toBe(2);
+    expect(engine.B).toBeUndefined();
   });
 
   it('does nothing when neither change flag is set, even with a new payload', () => {
@@ -82,7 +82,7 @@ describe('FindEngine commit reaction coalescing', () => {
       { s: false, o: false },
     );
     expect(events).toHaveLength(baseline);
-    expect(engine.searchValue).toBe('a');
+    expect(engine.F).toBe('a');
   });
 
   it('runs a replacement model and fired search in one refresh with one event', () => {
@@ -97,9 +97,9 @@ describe('FindEngine commit reaction coalescing', () => {
       { s: true, o: false },
     );
     expect(events).toHaveLength(baseline + 1);
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.T).toBe(2);
     // A fired search wipes the active match even when a model came with it.
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('keeps the active match when only a replacement model is committed', () => {
@@ -111,7 +111,7 @@ describe('FindEngine commit reaction coalescing', () => {
     const baseline = events.length;
     engine.u(model([...rows]), {}, { s: false, o: false });
     expect(events).toHaveLength(baseline + 1);
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
   });
 });
 
@@ -127,7 +127,7 @@ describe('FindEngine refresh dispatch and scroll contract', () => {
     // Same-shape model with the same row objects keeps the active match via
     // resetActiveMatch: direct assignment, no setActive, no scroll, one event.
     engine.b(model([...rows]));
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
     expect(events).toHaveLength(eventsBeforeRebind + 1);
     expect(scrollToRow).toHaveBeenCalledTimes(1);
   });
@@ -139,7 +139,7 @@ describe('FindEngine goTo input contract', () => {
     engine.j({ searchValue: 'a' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
     engine.goTo(illegal);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('stays silent when the match number exceeds totalMatches', () => {
@@ -147,9 +147,9 @@ describe('FindEngine goTo input contract', () => {
     engine.j({ searchValue: 'a' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
     engine.goTo(99);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
     engine.goTo(1);
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
   });
 });
 
@@ -160,17 +160,17 @@ describe('FindEngine destroy', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model(rows));
     const listener = vi.fn();
-    engine.subscribe(listener);
-    engine.destroy();
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
-    expect(engine.activeMatch).toBeUndefined();
-    expect(engine.resolveNode(rows[0] as Row)).toBeNull();
+    engine.U(listener);
+    engine.D();
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
+    expect(engine.B).toBeUndefined();
+    expect(engine.R(rows[0] as Row)).toBeNull();
     setSearch(engine, 'alpha');
     engine.next();
     engine.previous();
     engine.goTo(1);
-    engine.refresh(true);
+    engine.x(true);
     engine.b(model(rows));
     expect(events).toHaveLength(1);
     expect(listener).not.toHaveBeenCalled();
@@ -178,7 +178,7 @@ describe('FindEngine destroy', () => {
     // Subscriptions taken post-destroy hand back an inert unsubscribe:
     // invoking it (twice, since callers may run cleanup repeatedly) is a
     // no-op rather than a throw.
-    const unsubscribe = engine.subscribe(listener);
+    const unsubscribe = engine.U(listener);
     expect(() => {
       unsubscribe();
       unsubscribe();
@@ -200,7 +200,7 @@ describe('FindEngine commit and destroy hardening', () => {
       { s: false, o: true },
     );
     expect(events).toHaveLength(baseline + 1);
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
   });
 
   it('skips refresh when a committed model is shape-identical', () => {
@@ -210,35 +210,35 @@ describe('FindEngine commit and destroy hardening', () => {
     const bound = model(rows);
     engine.b(bound);
     const baseline = events.length;
-    const version = engine.getVersion();
+    const version = engine.V();
     engine.u(bound, {}, { s: false, o: false });
     expect(events).toHaveLength(baseline);
-    expect(engine.getVersion()).toBe(version);
+    expect(engine.V()).toBe(version);
   });
 
   it('does not dispatch when a bump listener destroys the engine', () => {
     const { engine, events } = harness();
-    engine.subscribe(() => engine.destroy());
+    engine.U(() => engine.D());
     engine.j({ searchValue: 'a' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
     // The bind refresh bumps into the destroying listener; the post-bump guard
     // stops the findChanged dispatch from leaving the dead engine.
     expect(events).toHaveLength(0);
-    expect(engine.isActive).toBe(false);
+    expect(engine.A).toBe(false);
   });
 
   it('makes destroy idempotent and clearActive a silent no-op without a match', () => {
     const { engine, events } = harness();
     engine.j({ searchValue: 'a' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    engine.clearActive();
-    expect(engine.activeMatch).toBeUndefined();
+    engine.v();
+    expect(engine.B).toBeUndefined();
     const baseline = events.length;
-    engine.clearActive();
+    engine.v();
     expect(events).toHaveLength(baseline);
     expect(() => {
-      engine.destroy();
-      engine.destroy();
+      engine.D();
+      engine.D();
     }).not.toThrow();
   });
 
@@ -250,10 +250,10 @@ describe('FindEngine commit and destroy hardening', () => {
     const node: CompatFindNode<Row> = { data: row, rowIndex: 0, rowPinned: null };
     // An empty cell under an active search yields no parts at all; the
     // single-empty-part contract only applies while the search is inactive.
-    expect(engine.getParts({ value: '', node, column: { colId: 'a' } })).toEqual([]);
+    expect(engine.P({ value: '', node, column: { colId: 'a' } })).toEqual([]);
     // No active match after a clear: every part reports inactive.
-    engine.clearActive();
-    const parts = engine.getParts({ value: 'alpha', node, column: { colId: 'b' } });
+    engine.v();
+    const parts = engine.P({ value: 'alpha', node, column: { colId: 'b' } });
     expect(parts.every((part) => !part.activeMatch)).toBe(true);
   });
 });
@@ -265,16 +265,16 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     const rows: Row[] = [{ id: '1', a: 'alpha' }];
     const bound = model(rows);
     engine.b(bound);
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     // Same array reference, mutated in place: isSameFindModel would short
     // circuit, but API-origin object writes force-fire like v37 gos.
     rows.push({ id: '2', a: 'alpha' });
     engine.u(bound, {}, { s: false, o: false, m: true });
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.T).toBe(2);
     // The React bind path keeps the identity short circuit on the same model.
-    const version = engine.getVersion();
+    const version = engine.V();
     engine.b(bound);
-    expect(engine.getVersion()).toBe(version);
+    expect(engine.V()).toBe(version);
   });
 
   it('keeps committed match state when a user callback throws during counting', () => {
@@ -296,10 +296,10 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
       { s: false, o: false, m: true },
     )).toThrow('boom');
     // Match containers, totals, active match and search scalar all survive.
-    expect(engine.totalMatches).toBe(2);
-    expect(engine.activeMatch?.numOverall).toBe(2);
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.isActive).toBe(true);
+    expect(engine.T).toBe(2);
+    expect(engine.B?.numOverall).toBe(2);
+    expect(engine.F).toBe('alpha');
+    expect(engine.A).toBe(true);
     expect(events).toHaveLength(eventsBefore);
     // A healthy retry of the same write recomputes normally.
     engine.u(model(rows), {}, {
@@ -307,7 +307,7 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
       o: false,
       m: true,
     });
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.T).toBe(2);
   });
 
   it('leaves state intact when a non-string search value throws, then accepts a retry', () => {
@@ -319,11 +319,11 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
       { findSearchValue: 123 as unknown as string },
       { s: true, o: false },
     )).toThrow(TypeError);
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.isActive).toBe(true);
+    expect(engine.F).toBe('alpha');
+    expect(engine.T).toBe(1);
+    expect(engine.A).toBe(true);
     setSearch(engine, 'beta');
-    expect(engine.searchValue).toBe('beta');
-    expect(engine.totalMatches).toBe(0);
+    expect(engine.F).toBe('beta');
+    expect(engine.T).toBe(0);
   });
 });

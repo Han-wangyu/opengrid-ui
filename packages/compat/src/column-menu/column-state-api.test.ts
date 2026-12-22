@@ -28,7 +28,11 @@ function setup(overrides: Partial<ColumnMethodContext> = {}) {
     getOrder: vi.fn(() => ['a', 'b']),
     getSeed: vi.fn((id: string) => ({ id, label: 'Column A', def: { colId: id } })),
     getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
-    getPinnedRefs: vi.fn(() => [fakeRef('p')]),
+    getPinnedRefs: vi.fn((side: string | null) => {
+      if (side === 'left') return [fakeRef('left')];
+      if (side === 'right') return [fakeRef('right')];
+      return [fakeRef('a'), fakeRef('b')];
+    }),
     visibleOrder: vi.fn(() => ['a', 'b']),
     moveColumns: vi.fn(),
     moveColumnByIndex: vi.fn(),
@@ -150,9 +154,11 @@ describe('column state reads', () => {
     expect(columnsOf(methods.getColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
     expect(columnsOf(methods.getAllGridColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
     expect(store.getRefs).toHaveBeenCalledWith(false);
-    expect(methods.getAllDisplayedColumns?.()).toHaveLength(2);
-    expect(methods.getAllDisplayedVirtualColumns?.()).toHaveLength(2);
-    expect(store.getRefs).toHaveBeenLastCalledWith(true);
+    const displayed = columnsOf(methods.getAllDisplayedColumns?.());
+    expect(displayed.map(column => column.colId)).toEqual(['left', 'a', 'b', 'right']);
+    expect(columnsOf(methods.getAllDisplayedVirtualColumns?.()).map(column => column.colId))
+      .toEqual(['left', 'a', 'b', 'right']);
+    expect(store.getPinnedRefs).toHaveBeenCalledTimes(6);
   });
 
   it('returns null for unresolvable or missing columns', () => {
@@ -208,9 +214,9 @@ describe('column state reads', () => {
 
   it('routes pinned and center column reads by side', () => {
     const { methods, store } = setup();
-    expect(columnsOf(methods.getDisplayedLeftColumns?.()).map(column => column.colId)).toEqual(['p']);
-    expect(columnsOf(methods.getDisplayedRightColumns?.()).map(column => column.colId)).toEqual(['p']);
-    expect(columnsOf(methods.getDisplayedCenterColumns?.()).map(column => column.colId)).toEqual(['p']);
+    expect(columnsOf(methods.getDisplayedLeftColumns?.()).map(column => column.colId)).toEqual(['left']);
+    expect(columnsOf(methods.getDisplayedRightColumns?.()).map(column => column.colId)).toEqual(['right']);
+    expect(columnsOf(methods.getDisplayedCenterColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
     expect(store.getPinnedRefs).toHaveBeenNthCalledWith(1, 'left');
     expect(store.getPinnedRefs).toHaveBeenNthCalledWith(2, 'right');
     expect(store.getPinnedRefs).toHaveBeenNthCalledWith(3, null);

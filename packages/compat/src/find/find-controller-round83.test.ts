@@ -39,15 +39,15 @@ describe('round83 failed and reentrant definition commits', () => {
       getFindText: () => 'LEAKED',
     };
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: throwingDefs,
       defaultColDef: failedDefault,
     })).toThrow('round83Boom');
-    expect(find.getGridOption('defaultColDef')).toBe(failedDefault);
-    find.setGridOption('context', 'later');
+    expect(find.G('defaultColDef')).toBe(failedDefault);
+    find.S('context', 'later');
     expect(find.l.defaultColDef).toBe(oldDefault);
 
-    find.setGridOption('rowData', [{ id: '2', a: 'Carol' }]);
+    find.S('rowData', [{ id: '2', a: 'Carol' }]);
     expect(find.l.defaultColDef).toBe(oldDefault);
   });
 
@@ -57,15 +57,15 @@ describe('round83 failed and reentrant definition commits', () => {
       columnDefs: [{ colId: 'c', field: 'a' }],
     });
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: throwingDefs,
       findSearchValue: 'Alice',
     })).toThrow('round83Boom');
-    expect(find.getGridOption('findSearchValue')).toBe('Alice');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.G('findSearchValue')).toBe('Alice');
+    expect(find.E.T).toBe(1);
 
-    find.setGridOption('findSearchValue', 'Alice');
-    expect(find.engine.totalMatches).toBe(1);
+    find.S('findSearchValue', 'Alice');
+    expect(find.E.T).toBe(1);
   });
 
   it('applies findOptions from a failed snapshot', () => {
@@ -74,13 +74,13 @@ describe('round83 failed and reentrant definition commits', () => {
       columnDefs: [{ colId: 'c', field: 'a' }],
       findSearchValue: 'alice',
     });
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: throwingDefs,
       findOptions: { caseSensitive: true },
     })).toThrow('round83Boom');
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.T).toBe(0);
   });
 
   it('does not let an outer snapshot overwrite a reentrant inner column commit', () => {
@@ -95,7 +95,7 @@ describe('round83 failed and reentrant definition commits', () => {
         toString: () => {
           if (!reentered) {
             reentered = true;
-            find.setGridOption('columnDefs', [{ colId: 'inner', field: 'b' }]);
+            find.S('columnDefs', [{ colId: 'inner', field: 'b' }]);
           }
           return 'outer';
         },
@@ -103,10 +103,10 @@ describe('round83 failed and reentrant definition commits', () => {
       field: 'a',
     }] as unknown as CompatColDef[];
 
-    find.setGridOption('columnDefs', outer);
-    expect(find.getGridOption('columnDefs')).not.toBe(outer);
+    find.S('columnDefs', outer);
+    expect(find.G('columnDefs')).not.toBe(outer);
     expect(find.l.columnDefs?.[0]?.colId).toBe('inner');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit.mock.calls[0]?.[1]).toEqual(['columnDefs']);
   });

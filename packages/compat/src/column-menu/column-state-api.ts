@@ -96,10 +96,9 @@ export function createColumnStateMethods(
     const controller = store();
     return controller ? wrapColumnRefs(controller.getRefs(false)) : [];
   };
-  const getDisplayedColumns = () => {
-    const controller = store();
-    return controller ? wrapColumnRefs(controller.getRefs(true)) : [];
-  };
+  const getDisplayedColumns = () => [
+    ...visibleRefs('left'), ...visibleRefs(null), ...visibleRefs('right'),
+  ];
   return {
     showColumnMenu: (key: unknown) => {
       const resolved = resolveKey(key);

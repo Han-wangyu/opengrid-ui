@@ -59,7 +59,7 @@ interface FiredFlags {
 // the onFindChanged callback. Rendering subscribes through subscribe/getVersion
 // so every engine bump and every snapshot change re-renders the grid.
 export class FindController<T = CompatRow> {
-  readonly engine: FindEngine<T>;
+  readonly E: FindEngine<T>;
 
   private r: CompatGridOptions<T>;
 
@@ -91,11 +91,11 @@ export class FindController<T = CompatRow> {
     }
     this.v.defaultColGroupDef = snapshotGroup(this.v.defaultColGroupDef);
     ensureFindStyles();
-    this.engine = new FindEngine<T>({
+    this.E = new FindEngine<T>({
       emit: (event) => this.e(event),
       s: (rowIndex) => params.scroll(rowIndex),
     });
-    this.engine.j({
+    this.E.j({
       searchValue: params.options.findSearchValue,
       findOptions: params.options.findOptions,
     });
@@ -103,16 +103,18 @@ export class FindController<T = CompatRow> {
     // totals already reflect the initial options, even though the React mount
     // (and CompatGrid's own bind) lands on a later render tick. The model is
     // pure data and needs no DOM.
-    this.engine.b(
-      buildFindModel(
-        this.v as CompatGridOptions<CompatRow>,
-        params.api,
-        () => this.r.context,
-        params.i,
-        params.h,
-        params.y,
-      ) as FindModel<T>,
-    );
+    this.E.b(this.B(this.v));
+  }
+
+  private B(options: CompatGridOptions<T>): FindModel<T> {
+    return buildFindModel(
+      options as CompatGridOptions<CompatRow>,
+      this.p.api,
+      () => this.r.context,
+      this.p.i,
+      this.p.h,
+      this.p.y,
+    ) as FindModel<T>;
   }
 
   get l(): CompatGridOptions<T> {
@@ -122,20 +124,24 @@ export class FindController<T = CompatRow> {
   // One subscription for CompatGrid. A per-subscription wrapper goes into each
   // channel so registering the same callback twice yields two independent
   // subscriptions (each unsubscribe removes only its own wrapper).
-  subscribe = (listener: () => void): (() => void) => {
+  U = (listener: () => void): (() => void) => {
     if (this.g) return () => undefined;
     const channel = (): void => listener();
     this.s.add(channel);
-    const unsubscribeEngine = this.engine.subscribe(channel);
+    const unsubscribeEngine = this.E.U(channel);
     return () => {
       this.s.delete(channel);
       unsubscribeEngine();
     };
   };
 
-  getVersion = (): number => this.engine.getVersion();
+  V = (): number => this.E.V();
 
-  setGridOption(name: unknown, value: unknown): void {
+  y(): void {
+    this.E.b(this.B(this.v));
+  }
+
+  S(name: unknown, value: unknown): void {
     if (this.g) return;
     if (typeof name !== 'string') {
       throw new TypeError('key must be a string');
@@ -143,7 +149,7 @@ export class FindController<T = CompatRow> {
     this.a({ [name]: value });
   }
 
-  updateGridOptions(partial: unknown): void {
+  u(partial: unknown): void {
     if (this.g) return;
     if (!isRecord(partial)) {
       throw new Error('requires an object');
@@ -155,7 +161,7 @@ export class FindController<T = CompatRow> {
     const previous = this.r;
     const previousView = this.v;
     const previousRawDefs = this.d;
-    const engine = this.engine;
+    const engine = this.E;
     const next = { ...previous, ...partial } as CompatGridOptions<T>;
     if ((update || 'findSearchValue' in partial) && next.findSearchValue == null) {
       // The typed option omits nullish clears; fired search flags still carry the reaction.
@@ -224,16 +230,8 @@ export class FindController<T = CompatRow> {
       }
       return merged as CompatGridOptions<T>;
     };
-    const versionBefore = engine.getVersion();
+    const versionBefore = engine.V();
     let candidate = view;
-    const build = (): FindModel<T> => buildFindModel(
-      candidate as CompatGridOptions<CompatRow>,
-      this.p.api,
-      () => this.r.context,
-      this.p.i,
-      this.p.h,
-      this.p.y,
-    ) as FindModel<T>;
     let model: FindModel<T> | null;
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
@@ -243,7 +241,7 @@ export class FindController<T = CompatRow> {
         fired.m = commitKeys.length > 0;
         candidate = merge(this.v);
       }
-      model = fired.m ? build() : null;
+      model = fired.m ? this.B(candidate) : null;
     } catch (error) {
       if (this.r === next && this.v === currentView) {
         this.r = previous;
@@ -263,14 +261,14 @@ export class FindController<T = CompatRow> {
       candidate = merge(live);
       currentView = live as Record<string, unknown>;
       if (!commitKeys.length || !changed) break;
-      engine.r(build(), candidate, { m: true });
+      engine.r(this.B(candidate), candidate, { m: true });
     }
     this.v = candidate;
     if (/[cG]/.test(commitKeys as unknown as string)) this.q = false;
     if (commitKeys.length) this.p.c?.(this.v, commitKeys, next);
     // A reentrant commit owns the notification flush when it parked this one.
     const parked = engine.n.flush();
-    if (engine.getVersion() === versionBefore && !parked) {
+    if (engine.V() === versionBefore && !parked) {
       for (const listener of this.s) listener();
     }
     for (const name of keys) {
@@ -278,16 +276,16 @@ export class FindController<T = CompatRow> {
     }
   }
 
-  getGridOption(name: unknown): unknown {
+  G(name: unknown): unknown {
     if (typeof name != 'string') return undefined;
     return this.r[name] ?? void 0;
   }
 
-  destroy(): void {
+  D(): void {
     if (this.g) return;
     this.g = true;
     this.s.clear();
-    this.engine.destroy();
+    this.E.D();
   }
 
   private e(event: CompatFindChangedEvent<T>): void {

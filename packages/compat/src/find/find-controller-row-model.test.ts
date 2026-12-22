@@ -18,7 +18,7 @@ function controller(onRowModelCommit: (next: CompatGridOptions<Row>, keys: reado
     scroll: vi.fn(),
     c: onRowModelCommit,
   });
-  find.engine.b({
+  find.E.b({
     columns: [{ colId: 'a', getText: (row: Row) => row.a }],
     center: [{ id: '1', a: 'Alpha' }],
     pinnedTop: [],
@@ -31,7 +31,7 @@ describe('FindController row-model commit seam', () => {
   it('reports only the model keys from an updateGridOptions batch, once', () => {
     const onRowModelCommit = vi.fn();
     const find = controller(onRowModelCommit);
-    find.updateGridOptions({
+    find.u({
       rowData: [{ id: '2', a: 'Baltic' }],
       pinnedTopRowData: [{ id: 'p1', a: 'Top' }],
       rowHeight: 42,
@@ -44,9 +44,9 @@ describe('FindController row-model commit seam', () => {
   it('fires for a single setGridOption model key and stays silent for generic keys', () => {
     const onRowModelCommit = vi.fn();
     const find = controller(onRowModelCommit);
-    find.setGridOption('rowHeight', 33);
+    find.S('rowHeight', 33);
     expect(onRowModelCommit).not.toHaveBeenCalled();
-    find.setGridOption('pinnedBottomRowData', [{ id: 'b1' }]);
+    find.S('pinnedBottomRowData', [{ id: 'b1' }]);
     expect(onRowModelCommit).toHaveBeenCalledOnce();
     expect(onRowModelCommit.mock.calls[0]?.[1]).toEqual(['pinnedBottomRowData']);
   });
@@ -54,7 +54,7 @@ describe('FindController row-model commit seam', () => {
   it('fires for default column group definition commits', () => {
     const onRowModelCommit = vi.fn();
     const find = controller(onRowModelCommit);
-    find.setGridOption('defaultColGroupDef', { headerName: 'Updated' });
+    find.S('defaultColGroupDef', { headerName: 'Updated' });
     expect(onRowModelCommit).toHaveBeenCalledOnce();
     expect(onRowModelCommit.mock.calls[0]?.[1]).toEqual(['defaultColGroupDef']);
   });
@@ -69,19 +69,19 @@ describe('FindController row-model commit seam', () => {
       scroll: vi.fn(),
       c: onRowModelCommit,
     });
-    find.setGridOption('columnDefs', undefined);
-    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    find.S('columnDefs', undefined);
+    expect(find.G('columnDefs')).toBeUndefined();
     expect(find.l.columnDefs).toEqual(defs);
     expect(onRowModelCommit.mock.calls.at(-1)?.[0].columnDefs).toEqual(defs);
     expect(onRowModelCommit.mock.calls.at(-1)?.[2].columnDefs).toBeUndefined();
 
-    find.updateGridOptions({ columnDefs: null } as never);
-    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    find.u({ columnDefs: null } as never);
+    expect(find.G('columnDefs')).toBeUndefined();
     expect(find.l.columnDefs).toEqual(defs);
 
-    find.setGridOption('columnDefs', []);
+    find.S('columnDefs', []);
     expect(find.l.columnDefs).toEqual([]);
-    expect(find.getGridOption('columnDefs')).toEqual([]);
+    expect(find.G('columnDefs')).toEqual([]);
   });
 
   it('normalizes null on initial creation without rejecting other malformed carriers', () => {
@@ -91,14 +91,14 @@ describe('FindController row-model commit seam', () => {
       emit: vi.fn(),
       scroll: vi.fn(),
     });
-    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.G('columnDefs')).toBeUndefined();
     expect(find.l.columnDefs).toBeUndefined();
   });
 
   it('runs the seam with the committed snapshot even when a later option listener throws later', () => {
     const onRowModelCommit = vi.fn();
     const find = controller(onRowModelCommit);
-    find.updateGridOptions({ rowData: [{ id: '9', a: 'Nine' }] });
+    find.u({ rowData: [{ id: '9', a: 'Nine' }] });
     expect(onRowModelCommit).toHaveBeenCalledOnce();
     expect(find.l.rowData).toEqual([{ id: '9', a: 'Nine' }]);
   });
@@ -125,28 +125,28 @@ describe('FindController row-model commit seam', () => {
     leafId = 'leafB';
     groupId = 'groupB';
     raw[0]!.children![0]!.width = 180;
-    find.setGridOption('rowData', [{ id: '1', a: 'Beta' }]);
+    find.S('rowData', [{ id: '1', a: 'Beta' }]);
     expect(identityOf(liveLeaf()).colId).toBe('leafA');
     expect(identityOf(liveGroup()).groupId).toBe('groupA');
     expect(liveLeaf().width).toBe(100);
 
-    find.setGridOption('defaultColDef', { resizable: true });
+    find.S('defaultColDef', { resizable: true });
     expect(identityOf(liveLeaf()).colId).toBe('leafB');
     expect(liveLeaf().width).toBe(180);
 
     leafId = 'leafC';
     groupId = 'groupC';
-    find.updateGridOptions({
+    find.u({
       columnDefs: null,
       defaultColGroupDef: { headerClass: 'group-default' },
     } as never);
-    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.G('columnDefs')).toBeUndefined();
     expect(identityOf(liveLeaf()).colId).toBe('leafC');
     expect(identityOf(liveGroup()).groupId).toBe('groupC');
 
-    find.setGridOption('columnDefs', undefined);
+    find.S('columnDefs', undefined);
     leafId = 'leafD';
-    find.setGridOption('defaultColDef', { width: 140 });
+    find.S('defaultColDef', { width: 140 });
     expect(identityOf(liveLeaf()).colId).toBe('leafD');
   });
 
@@ -159,14 +159,14 @@ describe('FindController row-model commit seam', () => {
       scroll: vi.fn(),
     });
     const newDefs = [{ colId: 'new', field: 'a', width: 120 }];
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: newDefs,
       rowData: [{ id: '1', a: 'Alpha' }],
       getRowId: 'not-a-function',
     })).toThrow('callback is not a function');
 
-    expect(find.getGridOption('columnDefs')).toBe(oldDefs);
-    find.setGridOption('defaultColDef', { width: 130 });
+    expect(find.G('columnDefs')).toBe(oldDefs);
+    find.S('defaultColDef', { width: 130 });
     const live = find.l.columnDefs?.[0]!;
     expect(identityOf(live).colId).toBe('old');
     expect(live.width).toBe(100);
@@ -185,14 +185,14 @@ describe('FindController row-model commit seam', () => {
     raw[0]!.colId = 'after';
     raw[0]!.width = 180;
 
-    find.setGridOption('defaultColDef', undefined);
-    find.setGridOption('defaultColGroupDef', undefined);
+    find.S('defaultColDef', undefined);
+    find.S('defaultColGroupDef', undefined);
 
     expect(find.l.columnDefs?.[0]?.colId).toBe('before');
     expect(find.l.columnDefs?.[0]?.width).toBe(100);
     expect(onRowModelCommit).not.toHaveBeenCalled();
 
-    find.setGridOption('defaultColDef', null);
+    find.S('defaultColDef', null);
     expect(find.l.columnDefs?.[0]?.colId).toBe('after');
     expect(find.l.columnDefs?.[0]?.width).toBe(180);
     expect(onRowModelCommit).toHaveBeenCalledOnce();
@@ -213,16 +213,16 @@ describe('FindController row-model commit seam', () => {
       colId: { toString: () => { if (fail) throw new Error('coerceBoom'); return 'bad'; } },
     }] as unknown as CompatColDef[];
 
-    expect(() => find.setGridOption('columnDefs', badDefs)).toThrow('coerceBoom');
-    expect(find.getGridOption('columnDefs')).toBe(badDefs);
+    expect(() => find.S('columnDefs', badDefs)).toThrow('coerceBoom');
+    expect(find.G('columnDefs')).toBe(badDefs);
     expect(find.l.columnDefs?.[0]?.colId).toBe('old');
 
     fail = false;
-    find.setGridOption('defaultColDef', { resizable: true });
+    find.S('defaultColDef', { resizable: true });
     const live = find.l.columnDefs?.[0]!;
     expect(identityOf(live).colId).toBe('bad');
     expect(live.width).toBe(150);
-    expect(find.getGridOption('columnDefs')).toBe(badDefs);
+    expect(find.G('columnDefs')).toBe(badDefs);
   });
 
   it('keeps failed mixed-batch row containers out of later view snapshots', () => {
@@ -248,15 +248,15 @@ describe('FindController row-model commit seam', () => {
       colId: { toString: () => { throw new Error('rowViewBoom'); } },
     }] as unknown as CompatColDef[];
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: badDefs,
       rowData: newRows,
       pinnedTopRowData: newTop,
       pinnedBottomRowData: newBottom,
     })).toThrow('rowViewBoom');
-    expect(find.getGridOption('rowData')).toBe(newRows);
+    expect(find.G('rowData')).toBe(newRows);
 
-    find.setGridOption('context', 'later');
+    find.S('context', 'later');
     expect(find.l.rowData).toBe(oldRows);
     expect(find.l.pinnedTopRowData).toBe(oldTop);
     expect(find.l.pinnedBottomRowData).toBe(oldBottom);
@@ -272,7 +272,7 @@ describe('FindController row-model commit seam', () => {
       emit: vi.fn(),
       scroll: vi.fn(),
     });
-    find.setGridOption('context', 'initial');
+    find.S('context', 'initial');
     let reentered = false;
     const defs = [{
       field: 'a',
@@ -281,16 +281,16 @@ describe('FindController row-model commit seam', () => {
         toString: () => {
           if (!reentered) {
             reentered = true;
-            find.setGridOption('context', 'inner');
+            find.S('context', 'inner');
           }
           return 'reentrant';
         },
       },
     }] as unknown as CompatColDef[];
 
-    find.setGridOption('columnDefs', defs);
-    expect(find.getGridOption('context')).toBe('inner');
+    find.S('columnDefs', defs);
+    expect(find.G('context')).toBe('inner');
     expect(find.l.context).toBe('inner');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
   });
 });

@@ -37,7 +37,7 @@ describe('round90 column replacement before engine commit', () => {
       getRowId(params) {
         if (!fired && params.data?.id === 'outR1') {
           fired = true;
-          find.setGridOption('columnDefs', [
+          find.S('columnDefs', [
             { colId: 'inAR1', field: 'name', hide: true },
             { colId: 'inBR1', field: 'other' },
           ]);
@@ -47,7 +47,7 @@ describe('round90 column replacement before engine commit', () => {
     }, keys => commits.push([...keys]));
     commits.length = 0;
 
-    find.updateGridOptions({
+    find.u({
       defaultColDef: { hide: false },
       defaultColGroupDef: { headerName: 'GroupR1' },
       rowData: [{ id: 'outR1', name: 'MatchR1', other: 'OtherR1' }],
@@ -55,7 +55,7 @@ describe('round90 column replacement before engine commit', () => {
 
     expect(commits.at(-1)).toEqual(['rowData']);
     expect(ids(find).map(column => column.colId)).toEqual(['inAR1', 'inBR1']);
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.T).toBe(0);
   });
 });
 
@@ -73,7 +73,7 @@ describe('round90 model rollback after a non-model inner refresh', () => {
         getFindText(params: CompatGetFindTextParams) {
           if (phase === 1 && params.data?.id === 'outG1b') {
             phase = 2;
-            find.setGridOption('findSearchValue', 'MatchG1b');
+            find.S('findSearchValue', 'MatchG1b');
             throw new Error('outerBoomG1b');
           }
           return text(params);
@@ -82,16 +82,16 @@ describe('round90 model rollback after a non-model inner refresh', () => {
     });
 
     phase = 1;
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       rowData: [outerRow, { id: 'outG1b2', name: 'MatchG1b' }],
     })).toThrow('outerBoomG1b');
 
-    expect(find.engine.resolveNode(initialRow)).not.toBeNull();
-    expect(find.engine.resolveNode(outerRow)).toBeNull();
-    expect(find.engine.totalMatches).toBe(0);
-    expect(find.engine.activeMatch).toBeUndefined();
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.R(initialRow)).not.toBeNull();
+    expect(find.E.R(outerRow)).toBeNull();
+    expect(find.E.T).toBe(0);
+    expect(find.E.B).toBeUndefined();
+    find.E.x(true);
+    expect(find.E.T).toBe(0);
   });
 });
 
@@ -103,14 +103,14 @@ describe('round90 owned row keys after column replacement', () => {
       rowData: [{ id: 'initR4c', name: 'InitR4c' }],
       findSearchValue: 'InRowR4c',
     });
-    find.setGridOption('columnDefs', [{
+    find.S('columnDefs', [{
       colId: 'c0R4c',
       field: 'name',
       getFindText(params: CompatGetFindTextParams) {
         if (!first && params.data?.id === 'outR4c') {
           first = true;
-          find.setGridOption('rowData', [{ id: 'inRowR4c', name: 'InRowR4c' }]);
-          find.setGridOption('columnDefs', [{
+          find.S('rowData', [{ id: 'inRowR4c', name: 'InRowR4c' }]);
+          find.S('columnDefs', [{
             colId: 'c1R4c',
             field: 'name',
             getFindText(inner: CompatGetFindTextParams) {
@@ -123,13 +123,13 @@ describe('round90 owned row keys after column replacement', () => {
       },
     }]);
 
-    find.updateGridOptions({
+    find.u({
       rowData: [{ id: 'outR4c', name: 'OutRowR4c' }],
     });
 
     expect(ids(find).map(column => column.colId)).toEqual(['c1R4c']);
     expect(find.l.rowData).toMatchObject([{ id: 'inRowR4c' }]);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     expect(innerCalls).toBe(1);
   });
 });

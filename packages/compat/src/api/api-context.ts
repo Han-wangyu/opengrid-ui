@@ -3,10 +3,10 @@ import type { FindEngine } from '../find/find-engine';
 import type { CompatRow, EmitGridEvent } from '../types';
 
 export interface FindApiBridge {
-  engine(): FindEngine<CompatRow> | null;
-  setGridOption(name: unknown, value: unknown): void;
-  updateGridOptions(options: unknown): void;
-  getGridOption(name: unknown): unknown;
+  e(): FindEngine<CompatRow> | null;
+  S(name: unknown, value: unknown): void;
+  u(options: unknown): void;
+  G(name: unknown): unknown;
 }
 
 export interface BatchApiBridge {
@@ -37,7 +37,7 @@ export interface ApiContext {
     enqueue: (resolve: () => unknown, payload: unknown) => void,
   ) => void;
   readonly registerTeardown?: (fn: () => void) => void;
-  readonly find?: FindApiBridge;
+  readonly f?: FindApiBridge;
   readonly batch?: BatchApiBridge;
   readonly rowEdit?: RowEditApiBridge;
 }

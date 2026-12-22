@@ -33,9 +33,9 @@ describe('FindEngine setActive destroy guard', () => {
     const { engine, events, scrollToRow } = harness();
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
-    engine.subscribe(() => engine.destroy());
+    engine.U(() => engine.D());
     engine.next();
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
     expect(scrollToRow).not.toHaveBeenCalled();
     // The bump reached the destroying listener before dispatch could run.
     expect(events).toHaveLength(1);
@@ -46,10 +46,10 @@ describe('FindEngine setActive destroy guard', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(events).toHaveLength(1);
-    engine.subscribe(() => engine.destroy());
+    engine.U(() => engine.D());
     engine.u(null, { findSearchValue: null }, { s: true, o: false });
-    expect(engine.totalMatches).toBe(0);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.T).toBe(0);
+    expect(engine.B).toBeUndefined();
     // The inactive-state commit bumped (notifying the destroying listener) but
     // never dispatched the transition event onto a destroyed grid.
     expect(events).toHaveLength(1);
@@ -60,21 +60,21 @@ describe('FindEngine setActive destroy guard', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
     const baseline = events.length;
-    scrollToRow.mockImplementation(() => engine.destroy());
+    scrollToRow.mockImplementation(() => engine.D());
     expect(() => engine.goTo(1)).not.toThrow();
     expect(scrollToRow).toHaveBeenCalledOnce();
     // The post-scroll guard stops the findChanged from leaving a dead grid.
     expect(events).toHaveLength(baseline);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('treats clearActive on a destroyed engine as a no-op', () => {
     const { engine, events } = harness();
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    engine.destroy();
-    engine.clearActive();
-    expect(engine.activeMatch).toBeUndefined();
+    engine.D();
+    engine.v();
+    expect(engine.B).toBeUndefined();
     expect(events).toHaveLength(1);
   });
 
@@ -83,10 +83,10 @@ describe('FindEngine setActive destroy guard', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
     engine.goTo(1);
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
     const before = events.length;
-    engine.clearActive();
-    expect(engine.activeMatch).toBeUndefined();
+    engine.v();
+    expect(engine.B).toBeUndefined();
     expect(events).toHaveLength(before + 1);
   });
 });
@@ -101,7 +101,7 @@ describe('FindEngine destruction while user callbacks run', () => {
       columns: [{
         colId: 'a',
         getText: (row: Row) => {
-          engine.destroy();
+          engine.D();
           return row.a ?? '';
         },
       }],
@@ -109,10 +109,10 @@ describe('FindEngine destruction while user callbacks run', () => {
     expect(() => engine.b(destroyingModel)).not.toThrow();
     // The commit phase after the user callback must not write row references,
     // totals, active flag or the search value back onto a destroyed engine.
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
-    expect(engine.searchValue).toBeUndefined();
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
+    expect(engine.F).toBeUndefined();
+    expect(engine.B).toBeUndefined();
     expect(engine.g({
       node: { data: first, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
@@ -124,23 +124,23 @@ describe('FindEngine destruction while user callbacks run', () => {
     const { engine } = harness();
     engine.j({ searchValue: 'alpha' });
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    const versionBefore = engine.getVersion();
-    engine.destroy();
+    const versionBefore = engine.V();
+    engine.D();
     expect(() => engine.r(null, { findSearchValue: 'beta' }, {
       s: true,
       o: false,
     })).not.toThrow();
-    expect(engine.getVersion()).toBe(versionBefore);
-    expect(engine.searchValue).toBeUndefined();
+    expect(engine.V()).toBe(versionBefore);
+    expect(engine.F).toBeUndefined();
   });
 
   it('suppresses the inactive dispatch when a bump listener destroys during a synchronous bindModel', () => {
     const { engine, events } = harness();
     engine.j({});
-    engine.subscribe(() => engine.destroy());
+    engine.U(() => engine.D());
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
     // commitInactive bumped into the destroying listener but never dispatched
     // the transition event onto a grid that is already torn down.
     expect(events).toHaveLength(0);
@@ -152,24 +152,24 @@ describe('FindEngine destruction while user callbacks run', () => {
     const makeEvilOptions = () => ({
       caseSensitive: false,
       toJSON() {
-        if (armed) engine.destroy();
+        if (armed) engine.D();
         return { caseSensitive: false };
       },
     });
     engine.j({ searchValue: 'alpha', findOptions: makeEvilOptions() });
     const row: Row = { id: '1', a: 'alpha' };
     engine.b(model([row]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     // A fresh options reference bypasses the jsonEquals identity short-circuit,
     // so the toJSON hook fires inside refresh() after the entry guard but
     // before the commit-phase writes.
     engine.j({ searchValue: 'alpha', findOptions: makeEvilOptions() });
     armed = true;
-    expect(() => engine.refresh(true)).not.toThrow();
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
-    expect(engine.searchValue).toBeUndefined();
-    expect(engine.activeMatch).toBeUndefined();
+    expect(() => engine.x(true)).not.toThrow();
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
+    expect(engine.F).toBeUndefined();
+    expect(engine.B).toBeUndefined();
     expect(engine.g({
       node: { data: row, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
@@ -189,7 +189,7 @@ describe('FindEngine destruction while user callbacks run', () => {
       column: { colId: 'a' },
       value: 'Alpha',
     };
-    expect(engine.getParts(cell).some((part) => part.match)).toBe(true);
+    expect(engine.P(cell).some((part) => part.match)).toBe(true);
     const throwingSensitiveOptions = {
       caseSensitive: true,
       toJSON() {
@@ -197,14 +197,14 @@ describe('FindEngine destruction while user callbacks run', () => {
       },
     };
     engine.j({ searchValue: 'alpha', findOptions: throwingSensitiveOptions });
-    expect(() => engine.refresh(true)).toThrow('json boom');
+    expect(() => engine.x(true)).toThrow('json boom');
     // A pre-commit throw must not leave the sensitive caseFormat or any other
     // field half-installed: parts still resolve against the last good commit.
-    expect(engine.getParts(cell).some((part) => part.match)).toBe(true);
-    expect(engine.searchValue).toBe('alpha');
-    expect(engine.isActive).toBe(true);
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.P(cell).some((part) => part.match)).toBe(true);
+    expect(engine.F).toBe('alpha');
+    expect(engine.A).toBe(true);
+    expect(engine.T).toBe(1);
+    expect(engine.B).toBeUndefined();
   });
 });
 
@@ -215,8 +215,8 @@ describe('FindEngine pinned navigation routing', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model([], { pinnedBottom: pinned }));
     engine.next();
-    expect(engine.activeMatch?.node).toEqual({ data: pinned[0], rowIndex: 0, rowPinned: 'bottom' });
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.node).toEqual({ data: pinned[0], rowIndex: 0, rowPinned: 'bottom' });
+    expect(engine.B?.numOverall).toBe(1);
     expect(scrollToRow).not.toHaveBeenCalled();
   });
 });
@@ -228,13 +228,13 @@ describe('FindEngine active match with a vanished anchor', () => {
     engine.j({ searchValue: 'alpha' });
     engine.b(model(rows));
     engine.goTo(2);
-    expect(engine.activeMatch?.node.data).toBe(rows[1]);
+    expect(engine.B?.node.data).toBe(rows[1]);
     // A later model no longer contains the anchored row: resetActiveMatch
     // exhausts the container walk and returns undefined instead of pinning
     // the event to a ghost node.
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.T).toBe(1);
+    expect(engine.B).toBeUndefined();
   });
 });
 
@@ -254,18 +254,18 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     });
     engine.j({ searchValue: 'alpha', findOptions: makeOptions() });
     engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'beta beta' }]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     const eventsBefore = events.length;
     // Fresh reference so the identity short-circuit cannot skip the stringify
     // window where the reentrant commit fires.
     engine.j({ searchValue: 'alpha', findOptions: makeOptions() });
     armed = true;
-    engine.refresh(true);
+    engine.x(true);
     // The nested 'beta' commit is the latest write: the outer refresh counted
     // against 'alpha' and must abandon its stale containers instead of
     // overwriting the committed 'beta' state.
-    expect(engine.searchValue).toBe('beta');
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.F).toBe('beta');
+    expect(engine.T).toBe(2);
     expect(events).toHaveLength(eventsBefore + 1);
     expect(events[events.length - 1]?.findSearchValue).toBe('beta');
   });
@@ -287,11 +287,11 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
         },
       }],
     }));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     armed = true;
-    engine.refresh(true);
-    expect(engine.searchValue).toBe('beta');
-    expect(engine.totalMatches).toBe(2);
+    engine.x(true);
+    expect(engine.F).toBe('beta');
+    expect(engine.T).toBe(2);
   });
 
   it('rolls modelState back when a bindModel refresh throws and self-heals on same-model retry', () => {
@@ -300,7 +300,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     engine.j({ searchValue: 'alpha' });
     const first: Row = { id: '1', a: 'alpha' };
     engine.b(model([first]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     const second: Row = { id: '2', a: 'alpha alpha' };
     // The throw rides the getFindText window, which fires on every refresh
     // regardless of option-reference identity.
@@ -317,15 +317,15 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     expect(() => engine.b(nextModel)).toThrow('bind boom');
     // The failed swap must restore the previous model while the containers
     // stay on the last good commit.
-    expect(engine.resolveNode(first)).not.toBeNull();
-    expect(engine.resolveNode(second)).toBeNull();
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.R(first)).not.toBeNull();
+    expect(engine.R(second)).toBeNull();
+    expect(engine.T).toBe(1);
     // A same-reference retry now rebinds for real instead of being swallowed
     // by the identity short-circuit on the torn modelState.
     throwNow = false;
     engine.b(nextModel);
-    expect(engine.resolveNode(second)).not.toBeNull();
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.R(second)).not.toBeNull();
+    expect(engine.T).toBe(2);
   });
 
   it('refreshes same-reference cyclic findOptions without a stringify throw', () => {
@@ -334,8 +334,8 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     cyclic.self = cyclic;
     engine.j({ searchValue: 'alpha', findOptions: cyclic });
     engine.b(model([{ id: '1', a: 'alpha' }]));
-    expect(() => engine.refresh(true)).not.toThrow();
-    expect(engine.totalMatches).toBe(1);
-    expect(engine.searchValue).toBe('alpha');
+    expect(() => engine.x(true)).not.toThrow();
+    expect(engine.T).toBe(1);
+    expect(engine.F).toBe('alpha');
   });
 });

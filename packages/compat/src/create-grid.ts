@@ -102,7 +102,7 @@ export function createGridWith<T = CompatRow>(
       // Drop find state (row references, listeners) before unmount; the null
       // controller makes every api find* bridge resolve to the same optional
       // no-op a missing bean gives upstream after gridPreDestroyed.
-      findController?.destroy();
+      findController?.D();
       findController = null;
       // Mid-batch destroy is silent: no batchEditingStopped, pending edits
       // discarded with the session before React unmounts.
@@ -121,11 +121,11 @@ export function createGridWith<T = CompatRow>(
       queueOption = enqueue;
     },
     registerTeardown,
-    find: {
-      engine: () => findController?.engine ?? null,
-      setGridOption: (name, value) => findController?.setGridOption(name, value),
-      updateGridOptions: (partial) => findController?.updateGridOptions(partial),
-      getGridOption: (name) => findController?.getGridOption(name),
+    f: {
+      e: () => findController?.E ?? null,
+      S: (name, value) => findController?.S(name, value),
+      u: (partial) => findController?.u(partial),
+      G: (name) => findController?.G(name),
     },
     batch: {
       start: () => batchController?.start(),
@@ -227,14 +227,10 @@ export function createGridWith<T = CompatRow>(
     dispatchOption,
     registerTeardown,
   );
-  let hiddenIds = new Set(menuFields.state.getHidden());
   registerTeardown(menuFields.state.subscribe(() => {
-    const next = menuFields.state.getHidden();
-    if (next.size === hiddenIds.size && [...hiddenIds].every(id => next.has(id))) return;
-    hiddenIds = new Set(next);
-    findController?.engine.refresh(true);
+    findController?.y();
   }));
-  findController?.engine.refresh(true);
+  findController?.y();
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
       // A late ref(instance) after destroy must never resurrect the handle;

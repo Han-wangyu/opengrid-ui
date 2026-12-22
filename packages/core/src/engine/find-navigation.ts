@@ -19,12 +19,13 @@ export interface FindMatch<T> {
 // Everything the pure navigation ports need from the engine state. The
 // algorithms own match traversal; the engine owns state, scrolling and events.
 export interface NavigationContext<T> {
-  containers: ContainerMap<T>;
-  totalMatches: number;
-  activeMatch: FindMatch<T> | undefined;
-  tokenFor(colId: string): FindColumnToken;
-  rowIndexOf(container: ContainerState<T>, row: T): number;
-  setActive(match: FindMatch<T> | undefined): void;
+  c: ContainerMap<T>;
+  t: number;
+  a: FindMatch<T> | undefined;
+  o(colId: string): FindColumnToken;
+  i(container: ContainerState<T>, row: T): number;
+  d?(container: ContainerState<T>, row: T): T | undefined;
+  s(match: FindMatch<T> | undefined): void;
 }
 
 // Traverses matches across the pinned-top / center / pinned-bottom containers.
@@ -35,11 +36,11 @@ export function findAcrossContainers<T>(
   startNum: number,
   increment: number,
 ): void {
-  if (!ctx.totalMatches) {
-    ctx.setActive(undefined);
+  if (!ctx.t) {
+    ctx.s(undefined);
     return;
   }
-  const current = ctx.activeMatch;
+  const current = ctx.a;
   let containersToFind = containers;
   if (current) {
     const nextOverallNum = current.numOverall + increment;
@@ -61,7 +62,7 @@ function findInContainer<T>(
   nextOverallNum: number,
   current?: FindMatch<T>,
 ): boolean {
-  const container = containerFor(ctx.containers, rowPinned);
+  const container = containerFor(ctx.c, rowPinned);
   const direction = backwards ? -1 : 1;
   if (current) {
     const currentEntries = container.matches.get(current.node.data);
@@ -72,9 +73,9 @@ function findInContainer<T>(
       if (sameCell) {
         const [, numMatches] = sameCell;
         if (backwards ? current.numInMatch > 1 : current.numInMatch < numMatches) {
-          ctx.setActive({
+          ctx.s({
             node: current.node,
-            column: ctx.tokenFor(sameCell[0]),
+            column: ctx.o(sameCell[0]),
             numInMatch: current.numInMatch + direction,
             numOverall: nextOverallNum,
           });
@@ -84,9 +85,9 @@ function findInContainer<T>(
       const adjacentCell = currentEntries[colArrayIndex + direction];
       if (adjacentCell) {
         const [adjacentColId, adjacentCount] = adjacentCell;
-        ctx.setActive({
+        ctx.s({
           node: current.node,
-          column: ctx.tokenFor(adjacentColId),
+          column: ctx.o(adjacentColId),
           numInMatch: backwards ? adjacentCount : 1,
           numOverall: nextOverallNum,
         });
@@ -100,9 +101,9 @@ function findInContainer<T>(
     const nextCell = nextRowEntries?.[backwards ? nextRowEntries.length - 1 : 0];
     if (nextCell) {
       const [nextColId, nextCount] = nextCell;
-      ctx.setActive({
-        node: { data: nextRow, rowIndex: ctx.rowIndexOf(container, nextRow), rowPinned: container.pinned },
-        column: ctx.tokenFor(nextColId),
+      ctx.s({
+        node: { data: nextRow, rowIndex: ctx.i(container, nextRow), rowPinned: container.pinned },
+        column: ctx.o(nextColId),
         numInMatch: backwards ? nextCount : 1,
         numOverall: nextOverallNum,
       });
@@ -116,9 +117,9 @@ function findInContainer<T>(
   const edgeCell = edgeEntries?.[backwards ? edgeEntries.length - 1 : 0];
   if (!edgeCell) return false;
   const [edgeColId, edgeCount] = edgeCell;
-  ctx.setActive({
-    node: { data: edgeRow, rowIndex: ctx.rowIndexOf(container, edgeRow), rowPinned: container.pinned },
-    column: ctx.tokenFor(edgeColId),
+  ctx.s({
+    node: { data: edgeRow, rowIndex: ctx.i(container, edgeRow), rowPinned: container.pinned },
+    column: ctx.o(edgeColId),
     numInMatch: backwards ? edgeCount : 1,
     numOverall: nextOverallNum,
   });
@@ -126,7 +127,7 @@ function findInContainer<T>(
 }
 
 export function goToMatch<T>(ctx: NavigationContext<T>, match: number): void {
-  const { top, center, bottom } = ctx.containers;
+  const { top, center, bottom } = ctx.c;
   if (match <= top.numMatches) {
     goToInContainer(ctx, top, match, 0);
     return;
@@ -150,9 +151,9 @@ function goToInContainer<T>(
     if (!entries) continue;
     for (const [colId, numMatches] of entries) {
       if (match <= currentMatch + numMatches) {
-        ctx.setActive({
-          node: { data: row, rowIndex: ctx.rowIndexOf(container, row), rowPinned: container.pinned },
-          column: ctx.tokenFor(colId),
+        ctx.s({
+          node: { data: row, rowIndex: ctx.i(container, row), rowPinned: container.pinned },
+          column: ctx.o(colId),
           numInMatch: match - currentMatch,
           numOverall: match,
         });
@@ -169,21 +170,22 @@ function goToInContainer<T>(
 export function resetActiveMatch<T>(
   ctx: NavigationContext<T>,
   oldMatch: FindMatch<T>,
+  containers: ContainerMap<T> = ctx.c,
 ): FindMatch<T> | undefined {
-  const container = containerFor(ctx.containers, oldMatch.node.rowPinned);
-  const rowEntries = container.matches.get(oldMatch.node.data);
+  const container = containerFor(containers, oldMatch.node.rowPinned);
+  let data = oldMatch.node.data;
+  if (!container.matches.has(data)) data = ctx.d?.(container, data) ?? data;
   const colId = oldMatch.column?.colId ?? null;
-  const entry = rowEntries?.find(([entryColId]) => entryColId === colId);
-  if (!entry || entry[1] < oldMatch.numInMatch) return undefined;
-  let numOverall = containerOffset(ctx.containers, container.pinned);
+  let numOverall = containerOffset(containers, container.pinned);
   for (const row of container.nodes) {
-    const entries = container.matches.get(row);
-    if (!entries) continue;
-    for (const [entryColId, numMatches] of entries) {
-      if (row === oldMatch.node.data && entryColId === colId) {
+    const rowEntries = container.matches.get(row);
+    if (!rowEntries) continue;
+    for (const [entryColId, numMatches] of rowEntries) {
+      if (row === data && entryColId === colId) {
+        if (numMatches < oldMatch.numInMatch) return undefined;
         numOverall += oldMatch.numInMatch;
         return {
-          node: { data: oldMatch.node.data, rowIndex: ctx.rowIndexOf(container, row), rowPinned: container.pinned },
+          node: { data, rowIndex: ctx.i(container, row), rowPinned: container.pinned },
           column: oldMatch.column,
           numInMatch: oldMatch.numInMatch,
           numOverall,

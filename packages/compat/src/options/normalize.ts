@@ -117,7 +117,10 @@ function reportPending<T>(options: CompatGridOptions<T>): void {
   for (const def of options.columnDefs ?? []) walkDefs([def]);
 }
 
-export function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi): (row: CompatRow, index: number) => Key {
+export function resolveGetRowId(
+  options: CompatGridOptions,
+  api: CompatGridApi,
+): (row: CompatRow, index: number, pinned?: 'top' | 'bottom' | null) => Key {
   const upstream = options.getRowId;
   // v37 never resolves node ids during render: an invalid option leaves the
   // existing nodes mounted until the next model load, where
@@ -134,11 +137,11 @@ export function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi):
     if (pinnedBottom?.includes(row)) return 'bottom';
     return undefined;
   };
-  return (row: CompatRow, _index: number) => upstream({
+  return (row: CompatRow, _index: number, pinned?: 'top' | 'bottom' | null) => upstream({
     // v37 converts an empty route to undefined (falsy), never an empty array.
     // context is passed through verbatim: v37 supplies undefined when the
     // option is omitted, so destructuring defaults in user callbacks work.
-    data: row, level: 0, rowPinned: rowPinnedOf(row), parentKeys: undefined,
+    data: row, level: 0, rowPinned: pinned === undefined ? rowPinnedOf(row) : pinned, parentKeys: undefined,
     api, context: options.context,
   });
 }

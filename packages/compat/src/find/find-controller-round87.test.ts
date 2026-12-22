@@ -38,21 +38,21 @@ describe('round87 reentrant model ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top' && !reentered) {
           reentered = true;
-          find.setGridOption('rowData', initialRows);
+          find.S('rowData', initialRows);
         }
         return String(params.data.id);
       },
     });
 
-    find.updateGridOptions({
+    find.u({
       pinnedTopRowData: [{ id: 'top', name: 'Top87' }],
       rowData: outerRows,
     });
 
-    expect(find.getGridOption('rowData')).toBe(initialRows);
+    expect(find.G('rowData')).toBe(initialRows);
     expect(find.l.rowData).toBe(initialRows);
     expect(find.l.pinnedTopRowData).toMatchObject([{ id: 'top' }]);
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.T).toBe(0);
   });
 
   it('does not publish outer rows after an inner undefined write and later validation failure', () => {
@@ -63,14 +63,14 @@ describe('round87 reentrant model ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top' && !reentered) {
           reentered = true;
-          find.setGridOption('rowData', undefined);
+          find.S('rowData', undefined);
         }
         if (params.data.id === 'bad') throw new Error('badOuter87');
         return String(params.data.id);
       },
     });
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       pinnedTopRowData: [
         { id: 'top', name: 'Top87' },
         { id: 'bad', name: 'BadTop87' },
@@ -78,9 +78,9 @@ describe('round87 reentrant model ownership', () => {
       rowData: [{ id: 'outer', name: 'Outer87' }],
     })).toThrow('badOuter87');
 
-    expect(find.getGridOption('rowData')).toBeUndefined();
+    expect(find.G('rowData')).toBeUndefined();
     expect(find.l.rowData).toBeUndefined();
-    expect(find.getGridOption('pinnedTopRowData')).toMatchObject([{ id: 'top' }, { id: 'bad' }]);
+    expect(find.G('pinnedTopRowData')).toMatchObject([{ id: 'top' }, { id: 'bad' }]);
   });
 
   it('does not mutate the inner view when outer find text throws', () => {
@@ -95,20 +95,20 @@ describe('round87 reentrant model ownership', () => {
       }],
       findSearchValue: 'Target87',
       getRowId: (params) => {
-        if (params.data.id === 'top') find.setGridOption('context', 'inner87');
+        if (params.data.id === 'top') find.S('context', 'inner87');
         return String(params.data.id);
       },
     });
 
-    expect(() => find.setGridOption('pinnedTopRowData', [
+    expect(() => find.S('pinnedTopRowData', [
       { id: 'top', name: 'Top87' },
     ])).toThrow('findTop87');
 
-    expect(find.getGridOption('context')).toBe('inner87');
+    expect(find.G('context')).toBe('inner87');
     expect(find.l.context).toBe('inner87');
     expect(find.l.pinnedTopRowData).toBeUndefined();
-    expect(find.getGridOption('pinnedTopRowData')).toMatchObject([{ id: 'top' }]);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.G('pinnedTopRowData')).toMatchObject([{ id: 'top' }]);
+    expect(find.E.T).toBe(1);
   });
 
   it('retains committed raw rowData when a plain find-text build throws', () => {
@@ -126,11 +126,11 @@ describe('round87 reentrant model ownership', () => {
       findSearchValue: 'Init87',
     });
 
-    expect(() => find.setGridOption('rowData', badRows)).toThrow('findBad87');
+    expect(() => find.S('rowData', badRows)).toThrow('findBad87');
 
-    expect(find.getGridOption('rowData')).toBe(badRows);
+    expect(find.G('rowData')).toBe(badRows);
     expect(find.l.rowData).toBe(initialRows);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
   });
 
   it('drops an inner-replaced columnDefs key from the outer commit callback', () => {
@@ -139,7 +139,7 @@ describe('round87 reentrant model ownership', () => {
       columnDefs: [{ colId: 'init', field: 'name' }],
       getRowId: (params) => {
         if (params.data.id === 'top') {
-          find.setGridOption('columnDefs', [{ colId: 'inner', field: 'name' }]);
+          find.S('columnDefs', [{ colId: 'inner', field: 'name' }]);
         }
         return String(params.data.id);
       },
@@ -147,7 +147,7 @@ describe('round87 reentrant model ownership', () => {
       commits.push([...keys]);
     });
 
-    find.updateGridOptions({
+    find.u({
       columnDefs: [{ colId: 'outer', field: 'name' }],
       pinnedTopRowData: [{ id: 'top', name: 'Top87' }],
     });
@@ -162,20 +162,20 @@ describe('round87 reentrant model ownership', () => {
     const find = controller({
       columnDefs: [{ colId: 'init', field: 'name' }],
       getRowId: (params) => {
-        if (params.data.id === 'top') find.setGridOption('columnDefs', undefined);
+        if (params.data.id === 'top') find.S('columnDefs', undefined);
         return String(params.data.id);
       },
     }, (_next, _keys, rawNext) => {
       rawColumns.push(rawNext.columnDefs);
     });
 
-    find.updateGridOptions({
+    find.u({
       columnDefs: outerDefs,
       pinnedTopRowData: [{ id: 'top', name: 'Top87' }],
     });
 
     expect(find.l.columnDefs).toMatchObject([{ colId: 'outer' }]);
-    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(find.G('columnDefs')).toBeUndefined();
     expect(rawColumns.at(-1)).toBe(outerDefs);
   });
 });
@@ -192,7 +192,7 @@ describe('round87 group-default snapshots', () => {
     expect(find.l.defaultColGroupDef).not.toBe(groupDefault);
     groupDefault.headerName = 'MutatedG87';
 
-    expect(find.getGridOption('defaultColGroupDef')).toBe(groupDefault);
+    expect(find.G('defaultColGroupDef')).toBe(groupDefault);
     expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
   });
 
@@ -204,20 +204,20 @@ describe('round87 group-default snapshots', () => {
     });
     groupDefault.headerName = 'MutatedG87';
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: [{ children: [{ colId: { toString: () => { throw new Error('badDef87'); } } }] }],
       defaultColGroupDef: groupDefault,
     })).toThrow('badDef87');
 
-    find.setGridOption('rowHeight', 41);
+    find.S('rowHeight', 41);
     expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
 
-    find.setGridOption('columnDefs', undefined);
+    find.S('columnDefs', undefined);
     expect(find.l.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
     expect(find.l.defaultColGroupDef).not.toBe(groupDefault);
 
     groupDefault.headerName = 'LaterG87';
-    find.setGridOption('columnDefs', undefined);
+    find.S('columnDefs', undefined);
     expect(find.l.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
   });
 });

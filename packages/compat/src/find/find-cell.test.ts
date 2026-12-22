@@ -127,7 +127,7 @@ describe('withFindHighlight renderer gate', () => {
     const nullEngine = bindEngine([nullRow], [{ colId: 'a', getText: () => null }], 'alpha');
     const [nullCol] = withFindHighlight([gridCol('a', (r) => (r as Row).a as ReactNode)], nullEngine);
     expect(nullCol?.value?.(nullRow as CompatRow, 0)).toBeNull();
-    expect(nullEngine.isActive).toBe(true);
+    expect(nullEngine.A).toBe(true);
   });
 
   it('keeps function and symbol cell output opaque', () => {

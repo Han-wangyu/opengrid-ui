@@ -33,7 +33,7 @@ describe('buildFindModel', () => {
       api,
     );
     expect(model.columns).toEqual([]);
-    expect(model.columnsRef).toBeUndefined();
+    expect(model.r).toBeUndefined();
   });
 
   it('reuses one empty-array identity for absent containers across builds', () => {
@@ -48,13 +48,13 @@ describe('buildFindModel', () => {
     expect(isSameFindModel(first, second)).toBe(true);
   });
 
-  it('keeps the columnDefs array identity as columnsRef and flattens group children', () => {
+  it('keeps the columnDefs array identity as r and flattens group children', () => {
     const defs: CompatColDef[] = [
       { colId: 'g', headerName: 'G', children: [{ field: 'a' }, { field: 'b' }] },
       { colId: 'solo' },
     ];
     const model = buildFindModel({ columnDefs: defs }, api);
-    expect(model.columnsRef).toBe(defs);
+    expect(model.r).toBe(defs);
     expect(model.columns.map((column) => column.colId)).toEqual(['a', 'b', 'solo']);
   });
 
@@ -83,9 +83,9 @@ describe('buildFindModel', () => {
     expect(model.columns[0]?.getText({ solo: 'x' } as unknown as Row, node)).toBe('undefined');
   });
 
-  it('excludes current hidden columns while retaining their allocated ids', () => {
+  it('excludes currently hidden columns and restores them after a rebuild', () => {
     const hidden = new Set(['b']);
-    const model = buildFindModel(
+    const build = () => buildFindModel(
       { columnDefs: [{ field: 'a' }, { field: 'b' }] },
       api,
       undefined,
@@ -94,11 +94,21 @@ describe('buildFindModel', () => {
     );
     const row: Row = { id: '1', a: 'Alice', b: 'Alice' };
     const node = { data: row, rowIndex: 0, rowPinned: null } as const;
-    expect(model.columns.map(column => column.colId)).toEqual(['a', 'b']);
+    const model = build();
+    expect(model.columns.map(column => column.colId)).toEqual(['a']);
     expect(model.columns[0]?.getText(row, node)).toBe('Alice');
-    expect(model.columns[1]?.getText(row, node)).toBeNull();
     hidden.delete('b');
-    expect(model.columns[1]?.getText(row, node)).toBe('Alice');
+    const visible = build();
+    expect(visible.columns.map(column => column.colId)).toEqual(['a', 'b']);
+    expect(visible.columns[1]?.getText(row, node)).toBe('Alice');
+  });
+
+  it('excludes definition-hidden leaves until their definitions become visible', () => {
+    const build = (hide: boolean) => buildFindModel({
+      columnDefs: [{ field: 'a' }, { field: 'b', hide }],
+    }, api);
+    expect(build(true).columns.map(column => column.colId)).toEqual(['a']);
+    expect(build(false).columns.map(column => column.colId)).toEqual(['a', 'b']);
   });
 
   it('does not read a row property for an empty field', () => {
@@ -136,12 +146,12 @@ describe('buildFindModel', () => {
 });
 
 describe('isSameFindModel', () => {
-  it('accepts identical references and rejects a replaced columnsRef even with equal colIds', () => {
+  it('accepts identical references and rejects a replaced r even with equal colIds', () => {
     const defs: CompatColDef[] = [{ field: 'a' }];
-    const first = handModel({ columnsRef: defs });
-    const sameRefs = handModel({ columnsRef: defs });
+    const first = handModel({ r: defs });
+    const sameRefs = handModel({ r: defs });
     expect(isSameFindModel(first, sameRefs)).toBe(true);
-    const rebuilt = handModel({ columnsRef: [...defs] });
+    const rebuilt = handModel({ r: [...defs] });
     expect(isSameFindModel(first, rebuilt)).toBe(false);
   });
 

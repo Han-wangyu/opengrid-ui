@@ -74,12 +74,19 @@ export class FindEngine<T = CompatRow> {
   constructor(private readonly p: FindEngineDeps<T>) {
     const self = this;
     this.N = {
-      containers: this.C,
-      get totalMatches() { return self.m; },
-      get activeMatch() { return self.a; },
-      tokenFor: (colId) => self.M.tokenFor(colId),
-      rowIndexOf: (container, row) => self.M.rowIndexOf(container, row),
-      setActive: (match) => self.s(match),
+      c: this.C,
+      get t() { return self.m; },
+      get a() { return self.a; },
+      o: (colId) => self.M.tokenFor(colId),
+      i: (container, row) => self.M.rowIndexOf(container, row),
+      d: (container, row) => {
+        const getRowId = self.M.model?.d;
+        const id = getRowId?.(row, 0, container.pinned);
+        return id !== undefined
+          ? container.nodes.find(candidate => getRowId?.(candidate, 0, container.pinned) === id)
+          : undefined;
+      },
+      s: (match) => self.s(match),
     };
   }
 
@@ -90,14 +97,14 @@ export class FindEngine<T = CompatRow> {
     this.w = params.findOptions;
   }
 
-  subscribe = (listener: () => void): (() => void) => {
+  U = (listener: () => void): (() => void) => {
     if (this.destroyed) return () => undefined;
     return this.n.subscribe(listener);
   };
 
   // Drop every row reference and listener so a destroyed grid cannot retain
   // the dataset or notify stale subscribers.
-  destroy(): void {
+  D(): void {
     if (this.destroyed) return;
     this.destroyed = true;
     Object.assign(this.C, createContainers<T>());
@@ -108,21 +115,21 @@ export class FindEngine<T = CompatRow> {
     this.z = false;
   }
 
-  getVersion = (): number => this.n.getVersion();
+  V = (): number => this.n.getVersion();
 
-  get isActive(): boolean {
+  get A(): boolean {
     return this.z;
   }
 
-  get totalMatches(): number {
+  get T(): number {
     return this.m;
   }
 
-  get activeMatch(): CompatFindMatch<T> | undefined {
+  get B(): CompatFindMatch<T> | undefined {
     return this.a;
   }
 
-  get searchValue(): string | undefined {
+  get F(): string | undefined {
     return this.f;
   }
 
@@ -131,7 +138,7 @@ export class FindEngine<T = CompatRow> {
     const previous = this.M.model;
     if (!this.M.swap(model, false)) return;
     try {
-      this.refresh(true);
+      this.x(true);
     } catch (error) {
       this.M.restore(previous);
       throw error;
@@ -175,10 +182,10 @@ export class FindEngine<T = CompatRow> {
       // No find reaction fired: a model swap still refreshes with the active
       // match kept; otherwise the commit was a no-op write.
       if (!flags.s && (!flags.o || jsonEquals(this.w, this.o))) {
-        if (swapped) this.refresh(true);
+        if (swapped) this.x(true);
         return;
       }
-      this.refresh(false);
+      this.x(false);
     } catch (error) {
       if (this.n.isOutermost && this.e <= epoch + 1) { this.q = previousSearch; this.w = previousOptions; }
       if (swapped && this.M.model === model) {
@@ -186,7 +193,7 @@ export class FindEngine<T = CompatRow> {
         if (this.l > version) {
           const committed = this.l;
           try {
-            this.refresh(true);
+            this.x(true);
           } catch {
             if (this.l === committed) {
               Object.assign(this.C, createContainers<T>());
@@ -217,13 +224,13 @@ export class FindEngine<T = CompatRow> {
     goToMatch(this.N, match);
   }
 
-  clearActive(): void {
+  v(): void {
     if (this.a) this.s(undefined);
   }
 
   // Refresh with active-match retention: user callbacks run while counting
   // into fresh locals, so a throw leaves committed state untouched.
-  refresh(maintainActive: boolean): void {
+  x(maintainActive: boolean): void {
     if (this.destroyed) return;
     const epoch = ++this.e;
     const oldFindSearchValue = this.f;
@@ -251,6 +258,9 @@ export class FindEngine<T = CompatRow> {
       && jsonEquals(findOptions, oldFindOptions)
       ? this.a
       : undefined;
+    const nextActive = oldActiveMatch
+      ? resetActiveMatch(this.N, oldActiveMatch, nextContainers)
+      : undefined;
     // Commit phase: only non-throwing state writes below this line.
     if (this.destroyed || this.l > epoch) return;
     this.l = epoch;
@@ -263,7 +273,7 @@ export class FindEngine<T = CompatRow> {
     this.z = !missing;
     // Direct assignment avoids scroll/event; resetActiveMatch only resolves
     // the match, and the queue below emits once for the whole recomputation.
-    this.a = oldActiveMatch ? resetActiveMatch(this.N, oldActiveMatch) : undefined;
+    this.a = nextActive;
     this.n.bump();
     if (this.destroyed) return;
     // Upstream only fires an empty-search event on the active-to-inactive transition.
@@ -278,15 +288,15 @@ export class FindEngine<T = CompatRow> {
     return this.g(params) > 0;
   }
 
-  getParts(params: CompatFindCellValueParams<T>) {
+  P(params: CompatFindCellValueParams<T>) {
     return partsForCell(this.f, this.c, this.a, params);
   }
 
-  resolveNode(row: T): CompatFindNode<T> | null {
+  R(row: T): CompatFindNode<T> | null {
     return this.M.resolveNode(row);
   }
 
-  tokenFor(colId: string): CompatFindColumn {
+  k(colId: string): CompatFindColumn {
     return this.M.tokenFor(colId);
   }
 

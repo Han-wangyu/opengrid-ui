@@ -29,7 +29,7 @@ describe('round85 failed snapshot Find ownership', () => {
         toString: () => {
           if (!reentered) {
             reentered = true;
-            find.setGridOption('findSearchValue', 'Inner85');
+            find.S('findSearchValue', 'Inner85');
           }
           throw new Error('round85FindBoom');
         },
@@ -44,17 +44,17 @@ describe('round85 failed snapshot Find ownership', () => {
       ],
     });
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: defs,
       findSearchValue: 'Outer85',
     })).toThrow('round85FindBoom');
-    expect(find.getGridOption('findSearchValue')).toBe('Inner85');
-    expect(find.engine.totalMatches).toBe(2);
+    expect(find.G('findSearchValue')).toBe('Inner85');
+    expect(find.E.T).toBe(2);
 
-    find.setGridOption('findSearchValue', 'Inner85');
-    expect(find.engine.totalMatches).toBe(2);
-    find.setGridOption('findSearchValue', undefined);
-    expect(find.engine.totalMatches).toBe(0);
+    find.S('findSearchValue', 'Inner85');
+    expect(find.E.T).toBe(2);
+    find.S('findSearchValue', undefined);
+    expect(find.E.T).toBe(0);
   });
 
   it.each([undefined, null])('does not promote a failed default for columnDefs %s', (columnDefs) => {
@@ -64,15 +64,15 @@ describe('round85 failed snapshot Find ownership', () => {
       columnDefs: [{ colId: 'c1', field: 'a' }],
       defaultColDef: oldDefault,
     });
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: [{
         colId: { toString: () => { throw new Error('round85DefaultBoom'); } },
       }],
       defaultColDef: failedDefault,
     })).toThrow('round85DefaultBoom');
 
-    find.setGridOption('columnDefs', columnDefs);
-    expect(find.getGridOption('defaultColDef')).toBe(failedDefault);
+    find.S('columnDefs', columnDefs);
+    expect(find.G('defaultColDef')).toBe(failedDefault);
     expect(find.l.defaultColDef).toBe(oldDefault);
   });
 
@@ -83,15 +83,15 @@ describe('round85 failed snapshot Find ownership', () => {
       columnDefs: [{ children: [{ colId: 'c1' }] }],
       defaultColGroupDef: oldDefault,
     });
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: [{
         children: [{ colId: { toString: () => { throw new Error('round85GroupBoom'); } } }],
       }],
       defaultColGroupDef: failedDefault,
     })).toThrow('round85GroupBoom');
 
-    find.setGridOption('columnDefs', undefined);
-    expect(find.getGridOption('defaultColGroupDef')).toBe(failedDefault);
+    find.S('columnDefs', undefined);
+    expect(find.G('defaultColGroupDef')).toBe(failedDefault);
     expect(find.l.defaultColGroupDef).toEqual(failedDefault);
     expect(find.l.defaultColGroupDef).not.toBe(failedDefault);
   });
@@ -104,14 +104,14 @@ describe('round85 reentrant row-id ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top85' && !reentered) {
           reentered = true;
-          find.setGridOption('rowData', [{ id: 'inner85', a: 'Inner85' }]);
+          find.S('rowData', [{ id: 'inner85', a: 'Inner85' }]);
         }
         if (params.data.id === 'outerBad85') throw new Error('outerBad85Validated');
         return String(params.data.id);
       },
     });
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       pinnedTopRowData: [{ id: 'top85', a: 'Top85' }],
       rowData: [{ id: 'outerBad85', a: 'OuterBad85' }],
     })).not.toThrow();
@@ -126,17 +126,17 @@ describe('round85 reentrant row-id ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top85' && !reentered) {
           reentered = true;
-          find.setGridOption('rowData', [{ id: 'inner85', a: 'InnerSync85' }]);
+          find.S('rowData', [{ id: 'inner85', a: 'InnerSync85' }]);
         }
         return String(params.data.id);
       },
     });
 
-    find.updateGridOptions({
+    find.u({
       pinnedTopRowData: [{ id: 'top85', a: 'Top85' }],
       rowData: [{ id: 'outer85', a: 'OuterSync85' }],
     });
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
     expect(find.l.rowData?.[0]?.id).toBe('inner85');
   });
 
@@ -148,17 +148,17 @@ describe('round85 reentrant row-id ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top85' && !reentered) {
           reentered = true;
-          find.setGridOption('columnDefs', [{ colId: 'c2', field: 'b' }]);
+          find.S('columnDefs', [{ colId: 'c2', field: 'b' }]);
         }
         return String(params.data.id);
       },
     });
 
-    find.updateGridOptions({
+    find.u({
       pinnedTopRowData: [{ id: 'top85', a: 'Top85' }],
       rowData: [{ id: 'center85', a: 'OuterCenter85', b: 'Other85' }],
     });
-    expect(find.engine.totalMatches).toBe(0);
+    expect(find.E.T).toBe(0);
     expect(find.l.columnDefs?.[0]?.colId).toBe('c2');
   });
 });

@@ -3380,3 +3380,59 @@ Chooser details:
   both size budgets, dependency DAG, dead-code, isolated npm-pack matrix,
   compat-dist smoke and wire/vendor provenance. Parity remains 1034 total /
   101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
+
+## 101. Round-93 displayed Find order and stable row identity
+
+- Find columns now follow the live displayed column order returned by
+  `getAllDisplayedColumns()`, which is the concatenation of left-pinned,
+  center and right-pinned visible leaves. Definition-hidden and store-hidden
+  leaves are omitted only after column-id allocation, so revealing a column
+  keeps its previously allocated public id. Before the column feature is
+  installed, an empty displayed list preserves definition order.
+- Every column-store notification triggers a Find model rebuild, followed by
+  an explicit post-install rebuild for the initial empty displayed list.
+  Width, sort and other notifications that leave the column ids and row
+  containers unchanged short-circuit through model identity comparison; pin,
+  move, visibility, apply-state and reset changes therefore reorder or rebuild
+  matches without changing the public Find API. The React model memo also
+  depends on the menu-store version for prop-driven updates.
+- When a function `getRowId` is configured, active-match restoration falls
+  back to stable row identity only after object-reference lookup misses. The
+  replacement must be in the same top, center or bottom container. The active
+  node now carries the replacement object and its current row index, while
+  `numOverall` is recomputed across all preceding rows and columns. Retention
+  still requires the active column to retain at least `numInMatch` occurrences;
+  shrinking a two-match cell to one clears the active match.
+- The resolver receives the explicit pinned side and the model build's
+  `context`. Without an upstream `getRowId`, fresh row-object literals keep the
+  previous reference-only invalidation behavior. Exceptions thrown while
+  resolving old or candidate row ids follow the existing engine rollback and
+  original-error paths rather than being swallowed.
+- Six round93 controller/model regressions cover pin/move ordering with an
+  initially empty displayed list, same-id center replacement and reorder with
+  multi-column overall counts, top and bottom pinned replacement, reference
+  only invalidation, and throwing row-id resolution. A separate model case
+  covers definition-hidden leaves and their restoration. Focused Find,
+  navigation and column-state verification passes 24 files / 263 tests.
+- Unmodified AGY probes replay FN2/FN2b, FN3b, FN4, FN5 and FN6 in agreement
+  with REF, including fresh center/top objects, reorder, shrink-to-one and
+  visibility transitions. A main-session dual-end probe also matches displayed
+  and Find order for right pin, `applyColumnState`, unhide and reset, with no
+  page errors. FN3's reported OpenGrid `activeMarkCount: 0` is a probe selector
+  miss: the actual `.og-find-active-match` count is 1 before and after fresh
+  row replacement and after the next match.
+- FN1 client-side row sorting remains the documented Core architectural
+  boundary from §100. Standalone prop-driven React rerenders and the other
+  carried throw-time, stale-row and publication residuals also remain
+  unchanged. Internal Find model/controller member names were shortened only
+  to hold the fixed gzip budgets; public GridApi methods, option names and
+  Find event fields are unchanged.
+- Full `verify:m7` passes: **171 Vitest files / 1587 tests**, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  coverage, both size budgets, dependency DAG, dead-code, isolated npm-pack
+  and React/TypeScript/resolution matrices, compat-dist smoke, parity and
+  wire/vendor provenance. Final gzip sizes are core **44974/45000 B** and
+  compat **9993/10000 B**. `find-engine.ts` is 323 lines,
+  `find-controller.ts` 303 and `find-controller-round93.test.ts` 168. Parity
+  remains 1034 total / 101 active / 933 mapped-pending with zero dirty ledgers
+  and zero errors.

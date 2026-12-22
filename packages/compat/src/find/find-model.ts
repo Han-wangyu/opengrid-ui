@@ -16,6 +16,7 @@ import {
   type FieldIdAllocation,
 } from '../options/column-id';
 import { resolveEffectiveColumnDefs } from '../options/effective-defs';
+import { resolveGetRowId } from '../options/normalize';
 
 // Module-level identity for absent row containers: buildFindModel runs on
 // every CompatGrid render, and fresh [] literals would defeat isSameFindModel's
@@ -29,14 +30,12 @@ function makeLeaf(
   colId: string,
   api: CompatGridApi,
   getContext: () => unknown,
-  isHidden?: (colId: string) => boolean | undefined,
 ): FindColumnModel {
   const field = def.field ?? identityOf(def).field;
   const getFindText = def.getFindText;
   return {
     colId,
     getText: (row: CompatRow, node) => {
-      if (isHidden?.(colId) ?? def.hide === true) return null;
       const value = field ? row[field] : undefined;
       if (typeof getFindText === 'function') {
         return getFindText({
@@ -94,7 +93,7 @@ function walkFindDef(
       return;
     }
     const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds, allocation);
-    out.push(makeLeaf(def, id, api, getContext, isHidden));
+    if (def.hide !== true && !isHidden?.(id)) out.push(makeLeaf(def, id, api, getContext));
   } finally {
     seen.delete(def);
   }
@@ -129,15 +128,20 @@ export function buildFindModel(
   const rows = options.rowData ?? EMPTY_ROWS;
   const readContext = getContext ?? (() => options.context);
   const effectiveDefs = resolveEffectiveColumnDefs(options);
-  const hasColumnDefs = effectiveDefs != null;
-  const columns = hasColumnDefs
+  const columns = effectiveDefs
     ? toFindColumns(effectiveDefs as readonly CompatColDef[], api, readContext, columnIds, isHidden, trackHistory)
     : [];
+  const rank = new Map((api.getAllDisplayedColumns?.() ?? [])
+    .map((column, index) => [column.getId(), index]));
+  columns.sort((a, b) => rank.get(a.colId)! - rank.get(b.colId)!);
   return {
     columns,
     center: rows,
     pinnedTop: options.pinnedTopRowData ?? EMPTY_ROWS,
     pinnedBottom: options.pinnedBottomRowData ?? EMPTY_ROWS,
-    ...(hasColumnDefs ? { columnsRef: options.columnDefs } : {}),
+    ...(effectiveDefs ? { r: options.columnDefs } : {}),
+    ...(typeof options.getRowId === 'function'
+      ? { d: resolveGetRowId(options, api) }
+      : {}),
   };
 }

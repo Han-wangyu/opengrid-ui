@@ -261,5 +261,6 @@ export interface CompatRowNumberFormatterParams<T = CompatRow>
 }
 
 export interface CompatGridApi {
+  getAllDisplayedColumns?: () => Array<{ getId(): string }>;
   [name: string]: ((...args: unknown[]) => unknown) | undefined;
 }

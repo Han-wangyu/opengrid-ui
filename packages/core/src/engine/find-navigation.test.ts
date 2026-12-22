@@ -24,12 +24,12 @@ describe('pure navigation ports on hand-built contexts', () => {
       containers.center.numMatches += entries.reduce((sum, [, count]) => sum + count, 0);
     }
     const ctx: NavigationContext<Row> = {
-      containers,
-      totalMatches: containers.center.numMatches,
-      activeMatch: undefined,
-      tokenFor: (colId) => ({ colId }),
-      rowIndexOf: () => 0,
-      setActive,
+      c: containers,
+      t: containers.center.numMatches,
+      a: undefined,
+      o: (colId) => ({ colId }),
+      i: () => 0,
+      s: setActive,
     };
     return { ctx, setActive };
   }
@@ -44,7 +44,7 @@ describe('pure navigation ports on hand-built contexts', () => {
   it('falls back to edge traversal when the active row vanished from the container', () => {
     const row: Row = { id: '1', a: 'x' };
     const { ctx, setActive } = ctxWith([[row, [['a', 1]]]]);
-    ctx.activeMatch = match({ id: 'gone' });
+    ctx.a = match({ id: 'gone' });
     findAcrossContainers(ctx, false, [null], 1, 1);
     expect(setActive).toHaveBeenCalledOnce();
     expect(setActive.mock.calls[0]?.[0]?.node.data).toBe(row);
@@ -83,9 +83,9 @@ describe('pure navigation ports on hand-built contexts', () => {
     const target: Row = { id: '2', a: 'x' };
     const { ctx } = ctxWith([]);
     const ghost: Row = { id: '1' };
-    ctx.containers.center.nodes = [ghost, target];
-    ctx.containers.center.matches.set(target, [['a', 1]]);
-    ctx.containers.center.numMatches = 1;
+    ctx.c.center.nodes = [ghost, target];
+    ctx.c.center.matches.set(target, [['a', 1]]);
+    ctx.c.center.numMatches = 1;
     expect(resetActiveMatch(ctx, match(target))).toMatchObject({ numOverall: 1 });
   });
 });

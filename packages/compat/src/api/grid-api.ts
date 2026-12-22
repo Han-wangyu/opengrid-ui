@@ -160,31 +160,31 @@ function createActiveApi(
       // null/primitive/frozen receivers without hand-written message mapping.
       const carrier = event as { api?: unknown; context?: unknown; type?: string };
       carrier.api = self();
-      carrier.context = context.find?.getGridOption('context');
+      carrier.context = context.f?.G('context');
       bus.dispatch(carrier.type as string, event);
     },
-    findNext: () => context.find?.engine()?.next(),
-    findPrevious: () => context.find?.engine()?.previous(),
+    findNext: () => context.f?.e()?.next(),
+    findPrevious: () => context.f?.e()?.previous(),
     findGoTo: (match: unknown, force: unknown) => {
-      if (typeof match === 'number') context.find?.engine()?.goTo(match, force === true);
+      if (typeof match === 'number') context.f?.e()?.goTo(match, force === true);
     },
-    findClearActive: () => context.find?.engine()?.clearActive(),
-    findGetTotalMatches: () => context.find?.engine()?.totalMatches ?? 0,
-    findGetActiveMatch: () => context.find?.engine()?.activeMatch,
+    findClearActive: () => context.f?.e()?.v(),
+    findGetTotalMatches: () => context.f?.e()?.T ?? 0,
+    findGetActiveMatch: () => context.f?.e()?.B,
     findGetNumMatches: (params: unknown) => {
-      const engine = context.find?.engine();
+      const engine = context.f?.e();
       if (!engine) return 0;
       return engine.g(asFindCellParams(params));
     },
     findGetParts: (params: unknown) => {
-      const engine = context.find?.engine();
+      const engine = context.f?.e();
       if (!engine) return [];
-      return engine.getParts(asFindCellValueParams(params));
+      return engine.P(asFindCellValueParams(params));
     },
-    findRefresh: () => context.find?.engine()?.refresh(true),
-    setGridOption: (key: unknown, value: unknown) => context.find?.setGridOption(key, value),
-    updateGridOptions: (options: unknown) => context.find?.updateGridOptions(options),
-    getGridOption: (key: unknown) => context.find?.getGridOption(key),
+    findRefresh: () => context.f?.e()?.x(true),
+    setGridOption: (key: unknown, value: unknown) => context.f?.S(key, value),
+    updateGridOptions: (options: unknown) => context.f?.u(options),
+    getGridOption: (key: unknown) => context.f?.G(key),
     startBatchEdit: () => context.batch?.start(),
     commitBatchEdit: () => context.batch?.commit(),
     cancelBatchEdit: () => context.batch?.cancel(),

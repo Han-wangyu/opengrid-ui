@@ -40,7 +40,7 @@ describe('round88 Find preparation ownership', () => {
         getFindText: (params: CompatGetFindTextParams) => {
           if (armed && !fired && params.data?.id === 'a') {
             fired = true;
-            find.setGridOption('findSearchValue', 'Beta88');
+            find.S('findSearchValue', 'Beta88');
             throw new Error('findBoom88');
           }
           return text(params);
@@ -50,11 +50,11 @@ describe('round88 Find preparation ownership', () => {
     });
 
     armed = true;
-    expect(() => find.setGridOption('findSearchValue', 'Gamma88')).toThrow('findBoom88');
-    expect(find.getGridOption('findSearchValue')).toBe('Beta88');
-    expect(find.engine.totalMatches).toBe(2);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(2);
+    expect(() => find.S('findSearchValue', 'Gamma88')).toThrow('findBoom88');
+    expect(find.G('findSearchValue')).toBe('Beta88');
+    expect(find.E.T).toBe(2);
+    find.E.x(true);
+    expect(find.E.T).toBe(2);
   });
 
   it('preserves inner find options across an outer prepare failure', () => {
@@ -67,7 +67,7 @@ describe('round88 Find preparation ownership', () => {
         getFindText: (params: CompatGetFindTextParams) => {
           if (armed && !fired && params.data?.id === 'a') {
             fired = true;
-            find.setGridOption('findOptions', { caseSensitive: true });
+            find.S('findOptions', { caseSensitive: true });
             throw new Error('optionsBoom88');
           }
           return text(params);
@@ -77,10 +77,10 @@ describe('round88 Find preparation ownership', () => {
     });
     armed = true;
 
-    expect(() => find.setGridOption('findSearchValue', 'Alpha88 ')).toThrow('optionsBoom88');
-    expect(find.getGridOption('findOptions')).toEqual({ caseSensitive: true });
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(() => find.S('findSearchValue', 'Alpha88 ')).toThrow('optionsBoom88');
+    expect(find.G('findOptions')).toEqual({ caseSensitive: true });
+    find.E.x(true);
+    expect(find.E.T).toBe(1);
   });
 
   it('does not restore the previous model over a successful inner row commit', () => {
@@ -91,12 +91,12 @@ describe('round88 Find preparation ownership', () => {
       columnDefs: [{ field: 'name' }],
       findSearchValue: 'Inner88',
     });
-    find.setGridOption('columnDefs', [{
+    find.S('columnDefs', [{
       field: 'name',
       getFindText: (params: CompatGetFindTextParams) => {
         if (!fired && params.data?.id === 'outer') {
           fired = true;
-          find.updateGridOptions({
+          find.u({
             columnDefs: [{ colId: 'inner', field: 'name' }],
             rowData: innerRows,
           });
@@ -106,12 +106,12 @@ describe('round88 Find preparation ownership', () => {
       },
     }]);
 
-    expect(() => find.setGridOption('rowData', [{ id: 'outer', name: 'Outer88' }]))
+    expect(() => find.S('rowData', [{ id: 'outer', name: 'Outer88' }]))
       .toThrow('modelBoom88');
-    expect(find.getGridOption('rowData')).toMatchObject([{ id: 'inner' }]);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(1);
-    expect(find.engine.resolveNode(innerRows[0] as Row)).not.toBeNull();
+    expect(find.G('rowData')).toMatchObject([{ id: 'inner' }]);
+    find.E.x(true);
+    expect(find.E.T).toBe(1);
+    expect(find.E.R(innerRows[0] as Row)).not.toBeNull();
   });
 
   it('filters column commit keys after getFindText reentry', () => {
@@ -122,13 +122,13 @@ describe('round88 Find preparation ownership', () => {
       findSearchValue: 'Match88',
     }, (_next, keys) => commits.push([...keys]));
 
-    find.setGridOption('columnDefs', [{
+    find.S('columnDefs', [{
       colId: 'outer',
       field: 'name',
       getFindText: (params: CompatGetFindTextParams) => {
         if (!fired) {
           fired = true;
-          find.setGridOption('columnDefs', [{ colId: 'inner', field: 'name' }]);
+          find.S('columnDefs', [{ colId: 'inner', field: 'name' }]);
         }
         return text(params);
       },
@@ -145,14 +145,14 @@ describe('round88 Find preparation ownership', () => {
       findSearchValue: 'Row88',
     });
 
-    find.updateGridOptions({
+    find.u({
       columnDefs: [{
         colId: 'outer',
         field: 'name',
         getFindText: (params: CompatGetFindTextParams) => {
           if (!fired) {
             fired = true;
-            find.setGridOption('columnDefs', [{ colId: 'inner', field: 'name' }]);
+            find.S('columnDefs', [{ colId: 'inner', field: 'name' }]);
           }
           return text(params);
         },
@@ -162,9 +162,9 @@ describe('round88 Find preparation ownership', () => {
 
     expect(find.l.columnDefs?.[0]?.colId).toBe('inner');
     expect(find.l.rowData).toMatchObject([{ id: 'outer' }]);
-    expect(find.engine.totalMatches).toBe(1);
-    find.engine.refresh(true);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
+    find.E.x(true);
+    expect(find.E.T).toBe(1);
   });
 });
 
@@ -184,8 +184,8 @@ describe('round88 raw rollback and group latch', () => {
     });
     armed = true;
 
-    expect(() => find.updateGridOptions(partial)).toThrow('plainFindBoom88');
-    expect(find.getGridOption(_name)).toEqual(expected);
+    expect(() => find.u(partial)).toThrow('plainFindBoom88');
+    expect(find.G(_name)).toEqual(expected);
     expect(find.l.rowData).toMatchObject([{ id: 'bad' }]);
   });
 
@@ -202,13 +202,13 @@ describe('round88 raw rollback and group latch', () => {
     });
     shouldThrow = true;
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       defaultColGroupDef: groupDefault,
       rowData: [{ id: 'bad', name: 'Bad88' }],
     })).toThrow('rowIdBoom88');
     shouldThrow = false;
     groupDefault.headerName = 'LeakedG88';
-    find.setGridOption('columnDefs', undefined);
+    find.S('columnDefs', undefined);
 
     expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG88' });
   });

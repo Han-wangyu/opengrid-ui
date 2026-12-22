@@ -29,7 +29,7 @@ describe('round86 reentrant failure ownership', () => {
       getRowId: (params) => {
         if (params.data.id === 'top86a' && !reentered) {
           reentered = true;
-          find.updateGridOptions({
+          find.u({
             columnDefs: [{ colId: 'innerC', field: 'name' }],
             rowData: [{ id: 'innerR', name: 'Inner86' }],
           });
@@ -39,16 +39,16 @@ describe('round86 reentrant failure ownership', () => {
       },
     });
 
-    expect(() => find.setGridOption('pinnedTopRowData', [
+    expect(() => find.S('pinnedTopRowData', [
       { id: 'top86a', name: 'TopA86' },
       { id: 'top86b', name: 'TopB86' },
     ])).toThrow('top2Boom86');
 
-    expect(find.getGridOption('columnDefs')).toMatchObject([{ colId: 'innerC' }]);
-    expect(find.getGridOption('rowData')).toMatchObject([{ id: 'innerR' }]);
+    expect(find.G('columnDefs')).toMatchObject([{ colId: 'innerC' }]);
+    expect(find.G('rowData')).toMatchObject([{ id: 'innerR' }]);
     expect(find.l.columnDefs).toMatchObject([{ colId: 'innerC' }]);
     expect(find.l.rowData).toMatchObject([{ id: 'innerR' }]);
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
   });
 });
 
@@ -63,17 +63,17 @@ describe('round86 null option reads', () => {
     'context',
   ])('returns undefined after setting %s to null', (key) => {
     const find = controller();
-    find.setGridOption(key, null);
-    expect(find.getGridOption(key)).toBeUndefined();
+    find.S(key, null);
+    expect(find.G(key)).toBeUndefined();
   });
 
   it('preserves non-null falsy option values', () => {
     const find = controller({ context: 'initial' });
-    find.setGridOption('context', 0);
-    expect(find.getGridOption('context')).toBe(0);
-    find.setGridOption('context', '');
-    expect(find.getGridOption('context')).toBe('');
-    find.setGridOption('context', false);
-    expect(find.getGridOption('context')).toBe(false);
+    find.S('context', 0);
+    expect(find.G('context')).toBe(0);
+    find.S('context', '');
+    expect(find.G('context')).toBe('');
+    find.S('context', false);
+    expect(find.G('context')).toBe(false);
   });
 });

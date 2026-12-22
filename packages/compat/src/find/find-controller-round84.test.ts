@@ -30,16 +30,16 @@ describe('round84 failed search ownership', () => {
       rowData: [{ id: '1', a: 'Alice' }],
       columnDefs: [{ colId: 'c', field: 'a' }],
     });
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: throwingDefs,
       findSearchValue: 'Alice',
     })).toThrow('round84Boom');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(1);
 
-    find.setGridOption('findSearchValue', clearValue);
-    expect(find.engine.totalMatches).toBe(0);
-    find.setGridOption('findSearchValue', 'Alice');
-    expect(find.engine.totalMatches).toBe(1);
+    find.S('findSearchValue', clearValue);
+    expect(find.E.T).toBe(0);
+    find.S('findSearchValue', 'Alice');
+    expect(find.E.T).toBe(1);
   });
 
   it('reverts a failed new value and retries the committed value without clearing active match', () => {
@@ -48,22 +48,22 @@ describe('round84 failed search ownership', () => {
       columnDefs: [{ colId: 'c', field: 'a' }],
       findSearchValue: 'Alice',
     });
-    expect(() => find.setGridOption('columnDefs', throwingDefs)).toThrow('round84Boom');
-    expect(() => find.updateGridOptions({
+    expect(() => find.S('columnDefs', throwingDefs)).toThrow('round84Boom');
+    expect(() => find.u({
       columnDefs: throwingDefs,
       findSearchValue: 'Bob',
     })).toThrow('round84Boom');
-    expect(find.engine.totalMatches).toBe(0);
-    find.setGridOption('findSearchValue', 'Alice');
-    expect(find.engine.totalMatches).toBe(1);
+    expect(find.E.T).toBe(0);
+    find.S('findSearchValue', 'Alice');
+    expect(find.E.T).toBe(1);
 
-    find.engine.next();
-    const activeNumber = find.engine.activeMatch?.numOverall;
+    find.E.next();
+    const activeNumber = find.E.B?.numOverall;
     expect(activeNumber).toBe(1);
     emitEvent.mockClear();
-    find.setGridOption('findSearchValue', 'Alice');
-    expect(find.engine.totalMatches).toBe(1);
-    expect(find.engine.activeMatch?.numOverall).toBe(activeNumber);
+    find.S('findSearchValue', 'Alice');
+    expect(find.E.T).toBe(1);
+    expect(find.E.B?.numOverall).toBe(activeNumber);
     expect(emitEvent).not.toHaveBeenCalled();
   });
 });
@@ -77,12 +77,12 @@ describe('round84 default definition ownership', () => {
       columnDefs: [{ colId: 'c1', field: 'a' }],
       defaultColDef: oldDefault,
     });
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: throwingDefs,
       defaultColDef: failedDefault,
     })).toThrow('round84Boom');
 
-    find.setGridOption('columnDefs', [{ colId: 'c2', field: 'a' }]);
+    find.S('columnDefs', [{ colId: 'c2', field: 'a' }]);
     expect(find.l.defaultColDef).toBe(failedDefault);
   });
 
@@ -95,7 +95,7 @@ describe('round84 default definition ownership', () => {
         toString: () => {
           if (armed && !reentered) {
             reentered = true;
-            find.setGridOption('columnDefs', [{ colId: 'inner', field: 'b' }]);
+            find.S('columnDefs', [{ colId: 'inner', field: 'b' }]);
           }
           return 'outer';
         },
@@ -104,7 +104,7 @@ describe('round84 default definition ownership', () => {
     const { find } = controller({ columnDefs: rawDefs });
     armed = true;
 
-    find.setGridOption('defaultColDef', { width: 260 });
+    find.S('defaultColDef', { width: 260 });
     expect(find.l.defaultColDef).toEqual({ width: 260 });
     expect(find.l.columnDefs?.[0]?.colId).toBe('inner');
   });
@@ -123,7 +123,7 @@ describe('round84 live row-id validation', () => {
         toString: () => {
           if (!reentered) {
             reentered = true;
-            find.updateGridOptions({
+            find.u({
               rowData: [innerRow],
               getRowId: innerGetRowId,
               context: 'innerContext',
@@ -135,7 +135,7 @@ describe('round84 live row-id validation', () => {
     }] as unknown as CompatColDef[];
     const { find } = controller();
 
-    expect(() => find.updateGridOptions({
+    expect(() => find.u({
       columnDefs: outerDefs,
       rowData: [outerRow],
       getRowId: outerGetRowId,
@@ -152,13 +152,13 @@ describe('round84 live row-id validation', () => {
       context: 'ctx0',
       getRowId: (params) => {
         seen.push(params.context);
-        if (params.data.id === '1') find.setGridOption('context', 'ctxAfterRow1');
+        if (params.data.id === '1') find.S('context', 'ctxAfterRow1');
         return String(params.data.id);
       },
     });
 
-    find.setGridOption('rowData', [{ id: '1' }, { id: '2' }]);
+    find.S('rowData', [{ id: '1' }, { id: '2' }]);
     expect(seen.slice(0, 2)).toEqual(['ctx0', 'ctxAfterRow1']);
-    expect(find.getGridOption('context')).toBe('ctxAfterRow1');
+    expect(find.G('context')).toBe('ctxAfterRow1');
   });
 });

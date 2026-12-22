@@ -84,8 +84,8 @@ describe('FindEngine search lifecycle', () => {
     const { engine, events } = harness();
     engine.j({});
     engine.b(model([{ id: '1', a: 'Alpha' }]));
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
     expect(events).toHaveLength(0);
   });
 
@@ -97,8 +97,8 @@ describe('FindEngine search lifecycle', () => {
       { id: '2', a: 'Baltic', b: 'pal' },
     ]));
     // 'al' lands in Alpha, Baltic and pal: one occurrence each.
-    expect(engine.totalMatches).toBe(3);
-    expect(engine.searchValue).toBe('al');
+    expect(engine.T).toBe(3);
+    expect(engine.F).toBe('al');
     expect(events[0]?.findSearchValue).toBe('al');
   });
 
@@ -109,8 +109,8 @@ describe('FindEngine search lifecycle', () => {
     // The inactive initial bind stays silent; the search activation fires once.
     expect(events).toHaveLength(1);
     setSearch(engine, '   ');
-    expect(engine.isActive).toBe(false);
-    expect(engine.totalMatches).toBe(0);
+    expect(engine.A).toBe(false);
+    expect(engine.T).toBe(0);
     expect(events).toHaveLength(2);
     expect(events[1]?.findSearchValue).toBe('');
     setSearch(engine, '');
@@ -121,9 +121,9 @@ describe('FindEngine search lifecycle', () => {
     const { engine } = harness();
     engine.j({ searchValue: 'alpha', findOptions: { caseSensitive: true } });
     engine.b(model([{ id: '1', a: 'Alpha' }, { id: '2', a: 'alpha' }]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     setFindOptions(engine, {});
-    expect(engine.totalMatches).toBe(2);
+    expect(engine.T).toBe(2);
   });
 
   it('accepts currentPageOnly and searchDetail without changing client-side counts', () => {
@@ -131,7 +131,7 @@ describe('FindEngine search lifecycle', () => {
     engine.j({ searchValue: 'a', findOptions: { currentPageOnly: true, searchDetail: true } });
     engine.b(model([{ id: '1', a: 'Alpha' }, { id: '2', a: 'beta' }]));
     // 'alpha' contains two a's, 'beta' one; pagination arrives in M9.
-    expect(engine.totalMatches).toBe(3);
+    expect(engine.T).toBe(3);
   });
 });
 
@@ -145,17 +145,17 @@ describe('FindEngine match numbering', () => {
     const { engine } = harness();
     engine.j({ searchValue: 'a' });
     engine.b(model(rows));
-    expect(engine.totalMatches).toBe(4);
+    expect(engine.T).toBe(4);
     engine.goTo(1);
-    expect(engine.activeMatch).toMatchObject({ numInMatch: 1, numOverall: 1, column: { colId: 'a' } });
-    expect(engine.activeMatch?.node).toMatchObject({ rowIndex: 0, rowPinned: null, data: rows[0] });
+    expect(engine.B).toMatchObject({ numInMatch: 1, numOverall: 1, column: { colId: 'a' } });
+    expect(engine.B?.node).toMatchObject({ rowIndex: 0, rowPinned: null, data: rows[0] });
     engine.goTo(2);
-    expect(engine.activeMatch).toMatchObject({ numInMatch: 2, numOverall: 2, column: { colId: 'a' } });
+    expect(engine.B).toMatchObject({ numInMatch: 2, numOverall: 2, column: { colId: 'a' } });
     engine.goTo(3);
-    expect(engine.activeMatch).toMatchObject({ numInMatch: 1, numOverall: 3, column: { colId: 'a' } });
-    expect(engine.activeMatch?.node.rowIndex).toBe(1);
+    expect(engine.B).toMatchObject({ numInMatch: 1, numOverall: 3, column: { colId: 'a' } });
+    expect(engine.B?.node.rowIndex).toBe(1);
     engine.goTo(4);
-    expect(engine.activeMatch).toMatchObject({ numInMatch: 2, numOverall: 4 });
+    expect(engine.B).toMatchObject({ numInMatch: 2, numOverall: 4 });
   });
 
   it('orders containers top -> center -> bottom', () => {
@@ -165,11 +165,11 @@ describe('FindEngine match numbering', () => {
     const center: Row[] = [{ id: 'c1', a: 'x' }, { id: 'c2', b: 'x' }];
     const bottom: Row[] = [{ id: 'b1', a: 'x' }];
     engine.b(model(center, { pinnedTop: top, pinnedBottom: bottom }));
-    expect(engine.totalMatches).toBe(4);
+    expect(engine.T).toBe(4);
     const sequence: Array<[string, string | null | undefined, number]> = [];
     for (let num = 1; num <= 4; num += 1) {
       engine.goTo(num);
-      const match = engine.activeMatch;
+      const match = engine.B;
       sequence.push([match?.node.data.id ?? '', match?.node.rowPinned, match?.numOverall ?? 0]);
     }
     expect(sequence).toEqual([
@@ -192,7 +192,7 @@ describe('FindEngine match numbering', () => {
       pinnedTop: [],
       pinnedBottom: [],
     });
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
   });
 });
 
@@ -206,8 +206,8 @@ describe('FindEngine refresh semantics', () => {
     // Re-bind with new array identities but identical shape simulates a model
     // update; the engine stores by row identity, so reuse the same row objects.
     engine.b(model([...rowsValue]));
-    expect(engine.activeMatch?.numOverall).toBe(2);
-    expect(engine.activeMatch?.node.data).toBe(rowsValue[1]);
+    expect(engine.B?.numOverall).toBe(2);
+    expect(engine.B?.node.data).toBe(rowsValue[1]);
   });
 
   it('drops the active match when its cell loses the occurrence', () => {
@@ -216,10 +216,10 @@ describe('FindEngine refresh semantics', () => {
     engine.j({ searchValue: 'match' });
     engine.b(model([row]));
     engine.next();
-    expect(engine.activeMatch).toBeDefined();
+    expect(engine.B).toBeDefined();
     const updated: Row = { id: '1', a: 'gone' };
     engine.b(model([updated]));
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('changing the search value wipes the active match', () => {
@@ -228,7 +228,7 @@ describe('FindEngine refresh semantics', () => {
     engine.b(model([{ id: '1', a: 'match match' }]));
     engine.next();
     setSearch(engine, 'match');
-    expect(engine.activeMatch).toBeUndefined();
+    expect(engine.B).toBeUndefined();
   });
 
   it('recomputes numOverall while preserving numInMatch after earlier rows change', () => {
@@ -237,10 +237,10 @@ describe('FindEngine refresh semantics', () => {
     engine.j({ searchValue: 'match' });
     engine.b(model([{ id: '1', a: 'x' }, second]));
     engine.goTo(1);
-    expect(engine.activeMatch?.numOverall).toBe(1);
+    expect(engine.B?.numOverall).toBe(1);
     engine.b(model([{ id: '0', a: 'match' }, second]));
-    expect(engine.activeMatch?.numInMatch).toBe(1);
-    expect(engine.activeMatch?.numOverall).toBe(2);
+    expect(engine.B?.numInMatch).toBe(1);
+    expect(engine.B?.numOverall).toBe(2);
   });
 });
 
@@ -252,16 +252,16 @@ describe('FindEngine repeated row identity', () => {
     engine.b(model([duplicated, duplicated]));
     // The facade has one node per row object identity, so the repetition
     // counts once and navigation can never outrun totalMatches.
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     for (let step = 0; step < 5; step += 1) {
       engine.next();
-      expect(engine.activeMatch?.numOverall).toBe(1);
-      expect(engine.activeMatch?.numOverall).toBeLessThanOrEqual(engine.totalMatches);
+      expect(engine.B?.numOverall).toBe(1);
+      expect(engine.B?.numOverall).toBeLessThanOrEqual(engine.T);
     }
     for (let step = 0; step < 5; step += 1) {
       engine.previous();
-      expect(engine.activeMatch?.numOverall).toBe(1);
-      expect(engine.activeMatch?.numOverall).toBeLessThanOrEqual(engine.totalMatches);
+      expect(engine.B?.numOverall).toBe(1);
+      expect(engine.B?.numOverall).toBeLessThanOrEqual(engine.T);
     }
   });
 
@@ -271,12 +271,12 @@ describe('FindEngine repeated row identity', () => {
     const { engine } = harness();
     engine.j({ searchValue: 'alpha' });
     engine.b(model([duplicated, other, duplicated]));
-    expect(engine.totalMatches).toBe(1);
+    expect(engine.T).toBe(1);
     engine.goTo(1);
     // Counting (first occurrence) and the row index must agree: scrolling and
     // resolveNode both target index 0, never the later repeat at index 2.
-    expect(engine.activeMatch?.node.rowIndex).toBe(0);
-    expect(engine.resolveNode(duplicated)).toEqual({
+    expect(engine.B?.node.rowIndex).toBe(0);
+    expect(engine.R(duplicated)).toEqual({
       data: duplicated,
       rowIndex: 0,
       rowPinned: null,
@@ -288,10 +288,10 @@ describe('FindEngine subscriptions and identity', () => {
   it('notifies subscribers and returns a stable version snapshot', () => {
     const { engine } = harness();
     const listener = vi.fn();
-    const unsubscribe = engine.subscribe(listener);
+    const unsubscribe = engine.U(listener);
     engine.b(model([{ id: '1', a: 'Alpha' }]));
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(engine.getVersion()).toBe(1);
+    expect(engine.V()).toBe(1);
     unsubscribe();
     setSearch(engine, 'alpha');
     expect(listener).toHaveBeenCalledTimes(1);
@@ -300,8 +300,8 @@ describe('FindEngine subscriptions and identity', () => {
   it('hands back a stable column token per colId', () => {
     const { engine } = harness();
     engine.b(model([{ id: '1', a: 'Alpha' }]));
-    expect(engine.tokenFor('a')).toBe(engine.tokenFor('a'));
-    expect(engine.tokenFor('a').colId).toBe('a');
+    expect(engine.k('a')).toBe(engine.k('a'));
+    expect(engine.k('a').colId).toBe('a');
   });
 
   it('resolves a row object to its container node', () => {
@@ -311,9 +311,9 @@ describe('FindEngine subscriptions and identity', () => {
     const bottom: Row = { id: 'b', a: 'x' };
     engine.j({ searchValue: 'x' });
     engine.b(model([center], { pinnedTop: [top], pinnedBottom: [bottom] }));
-    expect(engine.resolveNode(top)).toEqual({ data: top, rowIndex: 0, rowPinned: 'top' });
-    expect(engine.resolveNode(center)).toEqual({ data: center, rowIndex: 0, rowPinned: null });
-    expect(engine.resolveNode(bottom)).toEqual({ data: bottom, rowIndex: 0, rowPinned: 'bottom' });
-    expect(engine.resolveNode({ id: 'unknown' })).toBeNull();
+    expect(engine.R(top)).toEqual({ data: top, rowIndex: 0, rowPinned: 'top' });
+    expect(engine.R(center)).toEqual({ data: center, rowIndex: 0, rowPinned: null });
+    expect(engine.R(bottom)).toEqual({ data: bottom, rowIndex: 0, rowPinned: 'bottom' });
+    expect(engine.R({ id: 'unknown' })).toBeNull();
   });
 });
