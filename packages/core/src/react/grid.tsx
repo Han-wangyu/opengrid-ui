@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useState } from 'react';
 import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
 import type { ColumnPlacement } from '../engine/column-order';
 import { pruneSyntheticColumnWidth } from '../engine/column-width';
@@ -6,7 +6,7 @@ import { columnAt, columnWindow, leadingColumnIndex, revealRowOffset, rowWindow 
 import { variableRowAt, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
-import { PinnedRows, TreeControls, useRowModel } from './advanced-rows'; import { basicFocus, basicKeyDown } from './basic-keyboard';
+import { PinnedRows, TreeControls, useRowModel } from './advanced-rows'; import { basicFocus, basicGuard, basicKeyDown, basicPointerDown, basicRowsChanged } from './basic-keyboard';
 import { useColumns } from './columns';
 import { useGridBatch } from './grid-batch';
 import { useGridRowEdit } from './grid-row-edit';
@@ -133,8 +133,7 @@ export function Grid<T>(props: GridProps<T>) {
       if (next) return rowPosition(next.row);
     },
   });
-  const firstDataBox = layout.boxes.find(box => box.id !== ROW_NUMBER_COLUMN_ID);
-  const firstDataIndex = firstDataBox?.index ?? 0;
+  const firstDataIndex = layout.boxes.find(box => box.id !== ROW_NUMBER_COLUMN_ID)?.index ?? 0;
   const leadingMoveColumn = props.onRowMove
     && leadingColumnIndex(layout, boxes, viewport.left, viewport.width, ROW_NUMBER_COLUMN_ID);
 
@@ -198,6 +197,7 @@ export function Grid<T>(props: GridProps<T>) {
       return { id: gridData.getRowId(value, index), value };
     },
   });
+  useLayoutEffect(() => { if (!sheet.enabled && !rowApi.enabled && element) basicRowsChanged(element, headers, length, ensureColumnVisible, ensureRow); });
   useImperativeHandle(props.handle, () => ({
     table,
     scrollToRow: reveal,
@@ -223,7 +223,7 @@ export function Grid<T>(props: GridProps<T>) {
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
       })}
       {...(props.rowEdit && { onPointerDown: rowApi.rootPointerDown })}
-      {...(!sheet.enabled && !rowApi.enabled && { onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow) })}
+      {...(!sheet.enabled && !rowApi.enabled && { onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length), onPointerDown: (event: React.PointerEvent<HTMLElement>) => basicPointerDown(event.currentTarget) })}
       {...((sheet.enabled || props.onRowMove) && {
         onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.move(event); sheet.move(event); },
         onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.end(event); sheet.end(event); },
@@ -233,12 +233,12 @@ export function Grid<T>(props: GridProps<T>) {
     >
       <div className="og-scroll" data-og-scroll="" tabIndex={sheet.enabled ? -1 : undefined}
         ref={ref} onScroll={onScroll} style={{ maxHeight: height }}>
-        <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>
+        <div className="og-canvas" style={{ width: layout.total, minWidth: '100%' }}>{!sheet.enabled && !rowApi.enabled && <span {...basicGuard('top', headers, length, pinnedTop.length, pinnedBottom.length, ensureColumnVisible, ensureRow)} />}
           <div className="og-sticky-top">
             <HeaderRows headers={headers} boxes={boxes} columns={columnsById}
               sorting={sorting ?? EMPTY} onSort={onSortChange} onWidth={changeWidth}
               reorder={headerReorder} headerMenu={props.headerMenu} headerRowEdit={rowApi.enabled ? rowApi.headerProps : undefined} />
-            <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight}
+            <PinnedRows rows={pinnedTop} side="top" loadIndex={headerCount + 1} height={rowHeight} basic={!sheet.enabled && !rowApi.enabled}
               boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} rowEdit={rowApi.pinnedRowEdit} />
           </div>
           <div className="og-body" role="rowgroup" style={{ height: range.height }}>
@@ -315,7 +315,7 @@ export function Grid<T>(props: GridProps<T>) {
                     })}
                     {...(!sheet.enabled && !rowCell && {
                       onPointerDown: event => { if (editing || batchEditing) return; basicFocus(event.currentTarget); event.currentTarget.focus({ preventScroll: true }); },
-                      tabIndex: rowIndex === 0 && rendered.id === firstDataBox?.id ? 0 : -1,
+                      tabIndex: -1,
                       ...(props.batchEdit && { onDoubleClick: () => batchApi.openEditor({ row: cellRow.value, rowId: cellRow.id, rowIndex: index, columnId: rendered.id }) }),
                     })}
                     {...(rowCell && {
@@ -340,7 +340,7 @@ export function Grid<T>(props: GridProps<T>) {
               </div>;
             })}
           </div>
-          <PinnedRows rows={pinnedBottom} side="bottom" loadIndex={dataIndex + length} height={rowHeight} boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} rowEdit={rowApi.pinnedRowEdit} />
+          <PinnedRows rows={pinnedBottom} side="bottom" loadIndex={dataIndex + length} height={rowHeight} basic={!sheet.enabled && !rowApi.enabled} boxes={boxes} columns={columnsById} getId={props.getRowId} batch={batchApi.pinnedBatch} rowEdit={rowApi.pinnedRowEdit} />{!sheet.enabled && !rowApi.enabled && <span {...basicGuard('bottom', headers, length, pinnedTop.length, pinnedBottom.length, ensureColumnVisible, ensureRow)} />}
         </div>
       </div>
       {props.onRowMove && <span role="status" className="og-row-announcement">{rowMove.announcement}</span>}

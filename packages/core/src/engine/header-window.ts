@@ -65,11 +65,13 @@ export function headerPathAt<T>(index: HeaderIndex<T>, columnId: string, row = -
 }
 
 export function headerTabOrder<T>(index: HeaderIndex<T>): HeaderPath<T>[] {
-  return [
-    ...index.roots,
-    ...[...index.groups.values()].filter(path => path.parent).sort((a, b) => a.row - b.row),
-    ...[...index.paths.values()].filter(path => path.parent),
-  ];
+  const all: HeaderPath<T>[] = [];
+  const visit = (path: HeaderPath<T>) => {
+    all.push(path);
+    path.children.forEach(visit);
+  };
+  index.roots.forEach(visit);
+  return all.sort((a, b) => a.row - b.row);
 }
 
 export function headerArrowTarget<T>(index: HeaderIndex<T>, columnId: string, key: string, row?: number): HeaderPath<T> | undefined {

@@ -249,7 +249,7 @@ export function useRowCellFocus<T>(params: FocusParams<T>) {
 
   // Header cells only roam: Enter/F2/printable never start a row session there.
   const headerKeyDown = useCallback((event: React.KeyboardEvent<HTMLElement>, columnId: string): void => {
-    if (event.altKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
+    if (event.altKey && ['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(event.key)) return;
     event.stopPropagation();
     applyArrow(event, { header: true, columnId });
   }, [applyArrow]);

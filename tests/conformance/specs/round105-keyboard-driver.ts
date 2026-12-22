@@ -29,6 +29,7 @@ export interface ActivePoint {
   role: string | null;
   rowIndex: string | null;
   headerRow: string | null;
+  pinnedSide: 'top' | 'bottom' | null;
   domId: string | null;
   text: string;
   inMenu: boolean;
@@ -68,18 +69,30 @@ export async function setupRound105(
   await page.waitForTimeout(180);
 }
 
+export async function setRows(page: Page, rowData: RowData[]): Promise<void> {
+  await page.evaluate(rows => {
+    (window as unknown as TestWindow).__api.updateGridOptions({ rowData: rows });
+  }, rowData);
+  await page.waitForTimeout(180);
+}
+
 export async function activePoint(page: Page): Promise<ActivePoint> {
   return page.evaluate(() => {
     const el = document.activeElement as HTMLElement | null;
     const header = el?.closest<HTMLElement>('[role="columnheader"]');
-    const cell = el?.closest<HTMLElement>('[role="gridcell"]');
-    const bodyRow = cell?.closest<HTMLElement>('.og-row, [row-index]');
+    const cell = el?.closest<HTMLElement>('[role="gridcell"],[role="rowheader"]');
+    const bodyRow = cell?.closest<HTMLElement>('.og-row,.og-row-pinned,[row-index]');
+    const pinned = cell?.closest<HTMLElement>('[data-og-pinned-row],.ag-floating-top,.ag-floating-bottom');
+    const pinnedSide = pinned?.getAttribute('data-og-pinned-row')
+      ?? (pinned?.classList.contains('ag-floating-top') ? 'top' : pinned ? 'bottom' : null);
     return {
       colId: header?.getAttribute('data-og-col-id') ?? header?.getAttribute('col-id')
         ?? cell?.getAttribute('data-og-col-id') ?? cell?.getAttribute('col-id') ?? null,
       role: el?.getAttribute('role') ?? null,
-      rowIndex: bodyRow?.getAttribute('data-og-row-index') ?? bodyRow?.getAttribute('row-index') ?? null,
+      rowIndex: bodyRow?.getAttribute('data-og-row-index') ?? bodyRow?.getAttribute('row-index')
+        ?? bodyRow?.getAttribute('data-og-pinned-row-index') ?? null,
       headerRow: header?.parentElement?.getAttribute('aria-rowindex') ?? null,
+      pinnedSide: pinnedSide as 'top' | 'bottom' | null,
       domId: el?.id || null,
       text: (el?.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 60),
       inMenu: Boolean(el?.closest('[role="menu"]')),
@@ -90,6 +103,13 @@ export async function activePoint(page: Page): Promise<ActivePoint> {
 export async function focusHeader(page: Page, colId: string): Promise<void> {
   await page.locator(`[role="columnheader"][data-og-col-id="${colId}"], `
     + `[role="columnheader"][col-id="${colId}"]`).last().evaluate(el => (el as HTMLElement).focus());
+  await page.waitForTimeout(40);
+}
+
+export async function focusCell(page: Page, rowIndex: number, colId: string): Promise<void> {
+  await page.locator(`[row-index="${rowIndex}"] [col-id="${colId}"], `
+    + `[data-og-row-index="${rowIndex}"] [data-og-col-id="${colId}"]`).first()
+    .evaluate(el => (el as HTMLElement).focus());
   await page.waitForTimeout(40);
 }
 

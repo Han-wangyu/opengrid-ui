@@ -5,6 +5,7 @@ import { offsetsFor } from '../engine/row-layout';
 import { sheetRowOrder } from '../engine/sheet-rows';
 import type { SheetRowOrder } from '../engine/sheet-rows';
 import type { GridColumn, GridProps, GridRowTree, PinnedRowsBatch, PinnedRowsRowEdit } from './types';
+import { basicFocus } from './basic-keyboard';
 
 interface GridNode<T> {
   id: Key;
@@ -79,12 +80,13 @@ export function TreeControls({ tree: { depth, branch }, labels }: {
   </>;
 }
 
-export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId, batch, rowEdit }: {
+export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, getId, batch, rowEdit, basic }: {
   rows: readonly T[]; side: 'top' | 'bottom'; loadIndex: number; height: number;
   boxes: readonly ColumnBox[]; columns: ReadonlyMap<string, GridColumn<T>>;
   getId(row: T, index: number): Key;
   batch?: PinnedRowsBatch<T> | undefined;
   rowEdit?: PinnedRowsRowEdit<T> | undefined;
+  basic?: boolean | undefined;
 }) {
   if (!rows.length) return null;
   return <div className={`og-rows-pinned og-rows-${side}`} role="rowgroup">
@@ -111,6 +113,14 @@ export function PinnedRows<T>({ rows, side, loadIndex, height, boxes, columns, g
             {...(batch && !rowEdit && {
               onDoubleClick: () => {
                 batch.openEditor({ row, rowId: id, rowIndex: index, rowPinned: side, columnId: box.id });
+              },
+            })}
+            {...(basic && !rowHandlers && {
+              tabIndex: -1,
+              onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+                if (editing) return;
+                basicFocus(event.currentTarget);
+                event.currentTarget.focus({ preventScroll: true });
               },
             })}
             {...(rowHandlers && {

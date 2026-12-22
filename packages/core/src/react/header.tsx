@@ -133,7 +133,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           };
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
-            tabIndex={header.isPlaceholder ? undefined : definition.id === headers.roots[0]?.columnId ? 0 : -1}
+            tabIndex={header.isPlaceholder ? undefined : headerRowEdit ? definition.id === headers.roots[0]?.columnId ? 0 : -1 : -1}
             aria-label={header.isPlaceholder ? undefined : definition.headerAriaLabel}
             aria-colindex={columnIndex + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}

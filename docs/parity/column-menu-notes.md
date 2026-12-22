@@ -3880,3 +3880,49 @@ Chooser details:
   offset. Pinned top/bottom summary rows are outside the ordinary data-row
   navigation added here and were not newly specified. The two round104 chooser
   residuals also remain open.
+
+## 114. Round-106 focus identity, guards and pinned-row traversal
+
+- Ordinary-grid cell lookup now accepts both `gridcell` and `rowheader`, so the
+  row-number column participates in header-to-body Tab, body Shift+Tab and
+  ArrowLeft without trapping focus. ArrowLeft from the first data header to
+  the synthetic row-number header stays on the data header, matching REF and
+  preserving Alt+ArrowDown menu access. Full-row header navigation also leaves
+  Alt+ArrowDown for the menu controller.
+- The basic controller records the logical header position separately from
+  the column id. This distinguishes repeated placeholder and leaf ids in
+  uneven grouped trees; `headerTabOrder` walks the complete logical tree and
+  stable-sorts all paths by visual header row, retaining every intermediate
+  placeholder stop.
+- Pinned top, ordinary body and pinned bottom rows share one area/row/column
+  navigation model. ArrowUp/Down and row-major Tab/Shift+Tab cross their
+  boundaries, and ordinary pointer focus enters the same model only when
+  neither spreadsheet nor full-row editing owns keyboard handling.
+- Focus retries are cancelled by a per-root generation token, a newer key or
+  pointer interaction, and whenever a menu or dialog owns focus. Zero-row
+  ArrowDown no longer schedules a body retry. Focused body navigation also
+  remembers its previous row and clamps to the last remaining row, or returns
+  to the column header, when data shrink unmounts the active node.
+- All ordinary headers and cells now stay at `tabIndex={-1}` in React. Two
+  1px tab guards handle external forward and reverse entry, revealing the
+  first header or last body/pinned cell even when its original node was
+  virtualized away. Exiting at a true boundary finds the adjacent external
+  tabbable element rather than trapping focus.
+- `keyboard-round106.spec.ts` adds six both-host cases for row-number and menu
+  keys, full-row Alt+ArrowDown, stale retry/menu composition, pinned rows,
+  three-level uneven headers, guard re-entry after horizontal unmount and row
+  shrink. `header-window.test.ts` adds the nine-position uneven tree order.
+  Focused keyboard runs passed 16 adjacent tests and 17 full-row/pointer/batch
+  tests; the unmodified AGY probe scenarios and prior virtualization paths
+  were replayed against both hosts.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1611 tests, coverage
+  99.18% statements / 97.16% branches / 98.85% functions / 99.18% lines,
+  139/139 product-browser tests, 660/660 differential tests, core/compat
+  44842/9704 B, 437 modules / 1652 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. React
+  17/18/19 pack/matrix, TS 4.9/5.9 resolver checks, compat-dist smoke, vendor
+  provenance and wire conformance passed.
+- Detail/tree-data rows and non-editing batch keyboard navigation remain
+  unverified under this ordinary-grid model; no defect is claimed for them
+  without a public-API browser reproduction. The H3 16px center-scroll offset
+  and the two round104 chooser residuals remain open.

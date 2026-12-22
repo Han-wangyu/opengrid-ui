@@ -76,6 +76,30 @@ test('tab order retains separate placeholder and leaf positions for an uneven gr
   expect(headerPathAt(index, 'c1')?.row).toBe(1);
 });
 
+test('tab order includes repeated logical positions in three-level uneven headers', () => {
+  const table = createTable({
+    data: [],
+    columns: [
+      { id: 'b', columns: [
+        { id: 'sub', columns: [{ id: 'b1' }, { id: 'b2' }] },
+        { id: 'b3' },
+      ] },
+      { id: 'c1' },
+    ],
+    getCoreRowModel: getCoreRowModel(), onStateChange() {}, renderFallbackValue: null,
+    state: { columnPinning: { left: [], right: [] } },
+  });
+  const index = indexHeaders(table);
+  expect(headerTabOrder(index).map(path => [path.columnId, path.row, path.header.isPlaceholder]))
+    .toEqual([
+      ['b', 0, false], ['c1', 0, true],
+      ['sub', 1, false], ['b3', 1, true], ['c1', 1, true],
+      ['b1', 2, false], ['b2', 2, false], ['b3', 2, false], ['c1', 2, false],
+    ]);
+  expect(headerPathAt(index, 'b3', 1)?.header.isPlaceholder).toBe(true);
+  expect(headerPathAt(index, 'b3', 2)?.header.isPlaceholder).toBe(false);
+});
+
 test('arrow targets walk real groups and clamp leaf siblings', () => {
   const table = createTable({
     data: [],
