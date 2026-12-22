@@ -3286,3 +3286,38 @@ Chooser details:
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. Final gzip
   sizes are core 44952/45000 B and compat 9979/10000 B; `find-engine.ts` is
   308 lines and `find-controller.ts` 303.
+
+## 99. Round-90 pre-commit narrowing and model-identity rollback
+
+- Commit-key narrowing is shared by the `getRowId` preparation reentry and all
+  post-`engine.r` passes. Every surviving key must still be owned by the outer
+  raw batch; when the inner commit replaced `columnDefs`, only row-model keys
+  survive. This closes the same outer `defaultColDef/defaultColGroupDef` second
+  `store.sync` path before model building and prevents a superseded outer
+  `rowData` key from causing another model-only rebuild or column commit.
+- Model rollback now compares the installed model identity rather than the
+  number of successful refreshes. An inner search-only or empty-search commit
+  advances the refresh generation without replacing the model, so the outer
+  failed row-model frame still restores its previous model. When that inner
+  refresh did commit, one fresh count over the restored model rebuilds
+  containers, totals and active-match identity immediately. A successful inner
+  model swap has a different installed identity and remains owned by the
+  inner commit.
+- Three new controller tests cover pre-build default-key filtering, restored
+  row identity and zero active matches after search-only inner success, and
+  suppression of an extra rebuild after inner row/column replacement. All Find
+  tests pass 20 files / 228 tests.
+- Unmodified AGY round90 probes match R1/R2/R3/R5/R4b and real-click C1/C2.
+  R1/R2 keep the inner leaf hidden and Find at zero; C1 toggles from
+  `hidden=true, find=0` to `hidden=false, find=1` while preserving pin/sort.
+  R4b reports two inner column `getFindText` calls on both sides. G1b is stable
+  at zero synchronously and after React rebind instead of flipping from
+  unpublished outer rows to the initial model; REF's nonzero count remains the
+  documented P6/E2 throw-time publication boundary.
+- Full `verify:m7` passes: 169 Vitest files / 1573 tests, 139/139 product
+  browser tests, 635/635 differential browser tests, isolated pack and
+  React/TypeScript/resolution matrices, lint, size, dependency, dead-code,
+  compat-dist, parity and wire gates. Parity remains 1034 total / 101 active /
+  933 mapped-pending with 0 dirty ledgers and 0 errors. Final gzip sizes are
+  core 44952/45000 B and compat 9999/10000 B; `find-controller.ts` is 305
+  lines and `find-engine.ts` 311.

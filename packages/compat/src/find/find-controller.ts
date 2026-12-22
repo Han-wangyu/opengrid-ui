@@ -212,10 +212,15 @@ export class FindController<T = CompatRow> {
     const owns = (key: string, live: CompatGridOptions<T>): boolean => key[0] === 'c'
       ? live.columnDefs === previousView.columnDefs
       : (this.r as Record<string, unknown>)[key] === (next as Record<string, unknown>)[key];
+    const narrow = (live: CompatGridOptions<T>, defs: unknown): void => {
+      const replaced = live.columnDefs !== defs;
+      commitKeys = commitKeys.filter(key => owns(key, live)
+        && (!replaced || ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number])));
+    };
     const merge = (live: CompatGridOptions<T>): CompatGridOptions<T> => {
       const merged = { ...live } as Record<string, unknown>;
       for (const key of commitKeys) {
-        if (owns(key, live)) merged[key] = (view as Record<string, unknown>)[key];
+        merged[key] = (view as Record<string, unknown>)[key];
       }
       return merged as CompatGridOptions<T>;
     };
@@ -234,7 +239,7 @@ export class FindController<T = CompatRow> {
       // Row-id resolution and model preparation failures roll back all three snapshots.
       assertModelIdResolution(() => this.r, modelKeys, this.p.api);
       if (this.v !== currentView) {
-        commitKeys = commitKeys.filter(key => owns(key, this.v));
+        narrow(this.v, currentView.columnDefs);
         fired.m = commitKeys.length > 0;
         candidate = merge(this.v);
       }
@@ -254,10 +259,7 @@ export class FindController<T = CompatRow> {
       const live = this.v;
       const changed = engine.e > epoch + 1;
       epoch = engine.e;
-      const replaced = live.columnDefs !== currentView.columnDefs;
-      commitKeys = commitKeys.filter(key => replaced
-        ? ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number])
-        : owns(key, live));
+      narrow(live, currentView.columnDefs);
       candidate = merge(live);
       currentView = live as Record<string, unknown>;
       if (!commitKeys.length || !changed) break;

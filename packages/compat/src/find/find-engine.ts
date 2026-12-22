@@ -186,7 +186,10 @@ export class FindEngine<T = CompatRow> {
       this.refresh(false);
     } catch (error) {
       if (this.n.isOutermost && this.e <= epoch + 1) { this.q = previousSearch; this.w = previousOptions; }
-      if (swapped && this.l === version) this.M.restore(previousModel);
+      if (swapped && this.M.model === model) {
+        this.M.restore(previousModel);
+        if (this.l !== version) this.refresh(true);
+      }
       throw error;
     }
   }
