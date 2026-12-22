@@ -133,7 +133,7 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
           };
           return <div
             key={header.id} role={header.isPlaceholder ? 'presentation' : 'columnheader'}
-            tabIndex={header.isPlaceholder ? undefined : -1}
+            tabIndex={header.isPlaceholder ? undefined : definition.id === headers.roots[0]?.columnId ? 0 : -1}
             aria-label={header.isPlaceholder ? undefined : definition.headerAriaLabel}
             aria-colindex={columnIndex + 1} aria-colspan={header.colSpan > 1 ? header.colSpan : undefined}
             aria-sort={sortable ? (sort ? sort.desc ? 'descending' : 'ascending' : 'none') : undefined}
@@ -147,6 +147,12 @@ function GridHeaderRows<T>({ headers, boxes, columns, sorting, onSort, onWidth, 
             onKeyDown={event => {
               headerEdit?.onKeyDown?.(event);
               if (event.defaultPrevented || event.target !== event.currentTarget) return;
+              if (event.altKey && event.key === 'ArrowDown' && leaf && menuState && !menuState.suppressed) {
+                event.preventDefault();
+                const anchor = event.currentTarget.querySelector<HTMLElement>('.og-header-menu-button');
+                if (anchor) headerMenu?.onOpen?.(definition.id, anchor, event.currentTarget);
+                return;
+              }
               if (event.key === 'Enter' && sortable) {
                 event.preventDefault();
                 submitSort(event.shiftKey);

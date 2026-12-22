@@ -3836,3 +3836,47 @@ Chooser details:
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. The two
   carried residuals from round104 remain chooser definition order after
   `moveColumns` and the OpenGrid close button's Tab-stop participation.
+
+## 113. Round-105 keyboard menu entry and ordinary grid navigation
+
+- Focused leaf headers now handle `Alt+ArrowDown` through the existing menu
+  request path. The real menu-button span remains the popup event source,
+  keyboard activation supplies no mouse event, empty item lists and suppressed
+  buttons remain no-ops, group headers do not open a column menu, and Escape
+  restores focus to the header. This also provides the keyboard route to the
+  column chooser.
+- Non-spreadsheet, non-full-row-edit grids share a basic keyboard controller.
+  It provides one roving Tab stop across headers and body cells, row-major Tab
+  and Shift+Tab traversal, header parent/child arrow navigation, row-0/header
+  Up-Down transitions and horizontal/vertical reveal before focusing mounted
+  virtualized targets. Header lookup is row-aware depth-first search, so a
+  top-level placeholder and the leaf sharing its column id remain distinct Tab
+  positions.
+- The root basic handler is conditionally spread only when the spreadsheet and
+  full-row controllers are inactive; an explicit `onKeyDown={undefined}` had
+  temporarily overwritten the spreadsheet handler. Full-row header navigation
+  now leaves `Alt+ArrowLeft` and `Alt+ArrowRight` for the existing 2px resize
+  path.
+- A second terser pass after esbuild covers every package entry and rewrites
+  source maps. This absorbs the added navigation code without changing the
+  45000/10000 B gzip budgets or the 350-line source limit.
+- `column-menu-round105.spec.ts` and `keyboard-round105.spec.ts` add seven
+  both-host cases for menu suppression and event envelopes, composed sorting,
+  chooser depth shrink, flat and grouped Tab order, row-major body traversal,
+  pinned/virtualized reveal and full-row resize. Row-aware header unit tests
+  cover the duplicate placeholder/leaf id and hierarchy targets. The three
+  unmodified AGY probes also replay with matching semantic focus and action
+  sequences.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1610 tests, coverage
+  99.18% statements / 97.16% branches / 98.85% functions / 99.18% lines,
+  139/139 product-browser tests, 654/654 differential tests, core/compat
+  43859/9704 B, 437 modules / 1650 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. React
+  17/18/19 pack/matrix, TS 4.9/5.9 resolver checks, compat-dist smoke, vendor
+  provenance and wire conformance passed.
+- Residual observations: after each H3 reveal step OpenGrid's center
+  `scrollLeft` remains a constant 16px above REF while the focused column and
+  pinned transition agree; no reveal formula was changed merely to chase that
+  offset. Pinned top/bottom summary rows are outside the ordinary data-row
+  navigation added here and were not newly specified. The two round104 chooser
+  residuals also remain open.

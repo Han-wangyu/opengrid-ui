@@ -1,7 +1,7 @@
 import { createTable, getCoreRowModel } from '@tanstack/table-core';
 import { expect, test } from 'vitest';
 import { columnWindow, layoutColumns } from './geometry';
-import { indexHeaders, windowHeaders } from './header-window';
+import { headerArrowTarget, headerPathAt, headerTabOrder, indexHeaders, windowHeaders } from './header-window';
 
 test('preserves header depth with an empty center pane', () => {
   const table = createTable({
@@ -53,4 +53,55 @@ test('clips nested headers to visible leaves and retains each pane’s logical c
     [false, 5, 1, 'trailing', 'trailing'],
   ]);
   expect(windowHeaders(index, [])).toEqual([[], [], []]);
+});
+
+test('tab order retains separate placeholder and leaf positions for an uneven group', () => {
+  const table = createTable({
+    data: [],
+    columns: [
+      { id: 'a', columns: [{ id: 'a1' }, { id: 'a2' }] },
+      { id: 'c1' },
+    ],
+    getCoreRowModel: getCoreRowModel(), onStateChange() {}, renderFallbackValue: null,
+    state: { columnPinning: { left: [], right: [] } },
+  });
+  const index = indexHeaders(table);
+  expect(headerTabOrder(index).map(path => [path.columnId, path.row, path.header.isPlaceholder]))
+    .toEqual([
+      ['a', 0, false], ['c1', 0, true],
+      ['a1', 1, false], ['a2', 1, false], ['c1', 1, false],
+    ]);
+  expect(headerPathAt(index, 'c1', 0)?.header.isPlaceholder).toBe(true);
+  expect(headerPathAt(index, 'c1', 1)?.header.isPlaceholder).toBe(false);
+  expect(headerPathAt(index, 'c1')?.row).toBe(1);
+});
+
+test('arrow targets walk real groups and clamp leaf siblings', () => {
+  const table = createTable({
+    data: [],
+    columns: [
+      { id: 'a', columns: [{ id: 'a1' }, { id: 'a2' }] },
+      { id: 'b', columns: [
+        { id: 'sub', columns: [{ id: 'b1' }, { id: 'b2' }] },
+        { id: 'b3' },
+      ] },
+      { id: 'c1' },
+    ],
+    getCoreRowModel: getCoreRowModel(), onStateChange() {}, renderFallbackValue: null,
+    state: { columnPinning: { left: [], right: [] } },
+  });
+  const index = indexHeaders(table);
+  const target = (id: string, key: string, row: number) =>
+    headerArrowTarget(index, id, key, row)?.columnId;
+  expect(target('a1', 'ArrowUp', 1)).toBe('a');
+  expect(target('a', 'ArrowDown', 0)).toBe('a1');
+  expect(target('a', 'ArrowRight', 0)).toBe('b');
+  expect(target('b', 'ArrowDown', 0)).toBe('sub');
+  expect(target('sub', 'ArrowRight', 1)).toBe('b3');
+  const leafRow = index.paths.get('b3')!.row;
+  expect(target('b3', 'ArrowRight', leafRow)).toBe('c1');
+  expect(target('c1', 'ArrowRight', leafRow)).toBe('c1');
+  expect(target('c1', 'ArrowLeft', 0)).toBe('b');
+  expect(target('missing', 'ArrowDown', 0)).toBeUndefined();
+  expect(headerArrowTarget(index, 'a1', 'Home', 1)?.columnId).toBe('a1');
 });

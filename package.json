@@ -50,6 +50,7 @@
     "knip": "^5.69.3",
     "license-checker": "^25.0.1",
     "size-limit": "^11.2.0",
+    "terser": "5.44.1",
     "turbo": "^2.6.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",

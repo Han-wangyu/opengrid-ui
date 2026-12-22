@@ -6,7 +6,7 @@ import { columnAt, columnWindow, leadingColumnIndex, revealRowOffset, rowWindow 
 import { variableRowAt, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
-import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
+import { PinnedRows, TreeControls, useRowModel } from './advanced-rows'; import { basicFocus, basicKeyDown } from './basic-keyboard';
 import { useColumns } from './columns';
 import { useGridBatch } from './grid-batch';
 import { useGridRowEdit } from './grid-row-edit';
@@ -57,14 +57,12 @@ export function Grid<T>(props: GridProps<T>) {
   const length = source?.length ?? rows.length;
   const bodyWindow = (overscan: number, scrollTop = viewport.top) => offsets ? variableRowWindow(offsets, availableHeight, scrollTop, overscan)
     : rowWindow(length, rowHeight, availableHeight, scrollTop, overscan);
-  const range = bodyWindow(3);
-  const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
+  const range = bodyWindow(3); const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
   const boxes = useMemo(
     () => columnWindow(layout, viewport.left, viewport.width, 40),
     [layout, viewport.left, viewport.width],
   );
-  const visible = useRows(gridData, range, boxes.map(box => box.id));
-  useVisibleRowIds(props.onVisibleRowIdsChange, source, props.onVisibleRowIdsChange && bodyWindow(0), visible, nodes);
+  const visible = useRows(gridData, range, boxes.map(box => box.id)); useVisibleRowIds(props.onVisibleRowIdsChange, source, props.onVisibleRowIdsChange && bodyWindow(0), visible, nodes);
   const spans = source ? EMPTY : props.cellSpans ?? EMPTY;
   const merges = useMemo(() => indexCellSpans(spans, length, layout), [spans, length, layout]);
   const end = visible.start + visible.rows.length;  const overlays = useMemo(() => merges.window(visible.start, end, boxes), [merges, visible.start, end, boxes]);
@@ -225,6 +223,7 @@ export function Grid<T>(props: GridProps<T>) {
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
       })}
       {...(props.rowEdit && { onPointerDown: rowApi.rootPointerDown })}
+      {...(!sheet.enabled && !rowApi.enabled && { onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow) })}
       {...((sheet.enabled || props.onRowMove) && {
         onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.move(event); sheet.move(event); },
         onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.end(event); sheet.end(event); },
@@ -315,7 +314,8 @@ export function Grid<T>(props: GridProps<T>) {
                       onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => sheet.context(event, point),
                     })}
                     {...(!sheet.enabled && !rowCell && {
-                      onPointerDown: event => { if (editing || batchEditing) return; event.currentTarget.tabIndex = -1; event.currentTarget.focus({ preventScroll: true }); },
+                      onPointerDown: event => { if (editing || batchEditing) return; basicFocus(event.currentTarget); event.currentTarget.focus({ preventScroll: true }); },
+                      tabIndex: rowIndex === 0 && rendered.id === firstDataBox?.id ? 0 : -1,
                       ...(props.batchEdit && { onDoubleClick: () => batchApi.openEditor({ row: cellRow.value, rowId: cellRow.id, rowIndex: index, columnId: rendered.id }) }),
                     })}
                     {...(rowCell && {

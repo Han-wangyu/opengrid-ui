@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { minify } from 'terser';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -106,6 +107,18 @@ await build({
   sourcemap: true,
   minify: true,
 });
+await Promise.all(entries.map(async entry => {
+  const path = resolve('dist', entry.slice(4).replace(/\.ts$/, '.js'));
+  const code = await readFile(path, 'utf8');
+  const map = JSON.parse(await readFile(`${path}.map`, 'utf8'));
+  const result = await minify(code, {
+    module: true,
+    ecma: 2020,
+    sourceMap: { content: map, url: `${entry.split('/').pop().replace(/\.ts$/, '.js')}.map` },
+  });
+  if (result.code) await writeFile(path, result.code);
+  if (result.map) await writeFile(`${path}.map`, result.map);
+}));
 if (manifest.name === '@opengrid-ui/compat') {
   // Legacy node10 resolvers (TS 4.9) ignore the package exports map, so the
   // React 17 subpath also needs a directory index at the package root. Modern
