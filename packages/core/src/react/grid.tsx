@@ -90,17 +90,12 @@ export function Grid<T>(props: GridProps<T>) {
   }
 
   function ensure(point: CellPoint) {
-    if (!element) return;
     ensureRow(point.row);
     const box = layout.boxes[point.column];
-    if (!box || box.pin) return;
-    const left = element.scrollLeft + layout.leftWidth;
-    const right = element.scrollLeft + viewport.width - layout.rightWidth;
-    if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
-    else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+    if (box) ensureColumnVisible(box.id);
   }
 
-  function ensureColumnVisible(columnId: string) {
+  function ensureColumnVisible(columnId?: string) {
     if (!element) return;
     const box = layout.boxes.find(candidate => candidate.id === columnId);
     if (!box || box.pin) return;
@@ -108,6 +103,11 @@ export function Grid<T>(props: GridProps<T>) {
     const right = element.scrollLeft + viewport.width - layout.rightWidth;
     if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
     else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+  }
+
+  function reveal(index: number | null, columnId?: string) {
+    if (index !== null) element?.scrollTo({ top: scrollAt(index) });
+    ensureColumnVisible(columnId);
   }
 
   function indexAt(y: number) {
@@ -202,7 +202,7 @@ export function Grid<T>(props: GridProps<T>) {
   });
   useImperativeHandle(props.handle, () => ({
     table,
-    scrollToRow(index) { element?.scrollTo({ top: scrollAt(index) }); },
+    scrollToRow: reveal,
     ...(props.batchEdit ? { batch: {
       startEditingCell: batchApi.startEditingCell,
       stopEditing: (cancel?: boolean) => batchApi.stopEditing(cancel),
@@ -213,7 +213,7 @@ export function Grid<T>(props: GridProps<T>) {
       stopEditing: (cancel?: boolean) => rowApi.stopEditing(cancel),
       isEditing: rowApi.isEditing,
     } } : {}),
-  }), [table, element, length, rowHeight, availableHeight, offsets, props.batchEdit, props.rowEdit, batchApi, rowApi]);
+  }), [table, element, length, rowHeight, availableHeight, offsets, reveal, props.batchEdit, props.rowEdit, batchApi, rowApi]);
 
   return (<>
     <div

@@ -84,7 +84,7 @@ export interface GridRowSource<T> {
 
 export interface GridHandle<T> {
   table: Table<T>;
-  scrollToRow(index: number): void;
+  scrollToRow(index: number | null, columnId?: string): void;
   batch?: GridBatchHandle;
   rowEdit?: GridRowEditHandle;
 }

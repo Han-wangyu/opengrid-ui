@@ -100,12 +100,13 @@ function setup() {
     ensureVisible: vi.fn(),
   };
   const menu = { showMenu: vi.fn(), hideMenu: vi.fn(), showChooser: vi.fn(), hideChooser: vi.fn() };
+  const revealColumn = vi.fn();
   const methods = createColumnStateMethods({
     state: { controller: () => store as unknown as OgColumnStateStore },
     menu,
     getDefs: () => seeds.map(seed => seed.def),
-  }, { add: vi.fn() });
-  return { store, menu, methods };
+  }, { add: vi.fn() }, { getHandle: () => ({ scrollToRow: revealColumn }) });
+  return { store, menu, methods, revealColumn };
 }
 
 function columnId(value: unknown): string | null {
@@ -157,7 +158,7 @@ describe('ordinary column key resolution', () => {
   });
 
   it('normalizes mutation keys but leaves applyColumnState strict', () => {
-    const { methods, store, menu } = setup();
+    const { methods, store, menu, revealColumn } = setup();
     methods.showColumnMenu?.('score');
     methods.moveColumns?.(['score', 'alpha'], 2);
     methods.autoSizeColumns?.(['score'], true);
@@ -183,7 +184,7 @@ describe('ordinary column key resolution', () => {
       { id: 'other', key: 'score', newWidth: 240 },
       { key: 'other', newWidth: 100 },
     ]);
-    expect(store.ensureVisible).toHaveBeenCalledWith('other');
+    expect(revealColumn).toHaveBeenCalledWith(null, 'other');
 
     methods.applyColumnState?.({ state: [{ colId: 'score', width: 250 }] });
     expect(store.applyColumnState).toHaveBeenCalledWith({

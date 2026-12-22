@@ -201,7 +201,7 @@ function createActiveApi(
       if (context.rowEdit?.enabled()) context.rowEdit.stop(cancel === true);
       else context.getHandle()?.batch?.stopEditing(cancel === true);
     },
-    ...menu?.apiMethods(bus),
+    ...menu?.apiMethods(bus, context),
   } satisfies Record<string, (...args: unknown[]) => unknown>);
   return active;
 }

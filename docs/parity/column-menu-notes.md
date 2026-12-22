@@ -3562,3 +3562,41 @@ Chooser details:
   compat-dist smoke, parity and wire provenance. Final gzip sizes remain core
   **44963/45000 B** and compat **10000/10000 B**. Parity remains 1034 total /
   101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
+
+## 105. Round-97 horizontal Find and column reveal
+
+- Active Find navigation now reveals the selected column through the same
+  Core viewport geometry used by keyboard/batch cell reveal. The existing
+  imperative `scrollToRow` handle accepts `(rowIndex | null, colId?)`: a
+  numeric center-row index preserves vertical scrolling, `null` skips it for
+  pinned top/bottom rows, and either form reveals a center column. Hidden,
+  unknown, pinned and fully visible columns remain no-ops. The post-scroll
+  synchronous-destruction guard in FindEngine is unchanged.
+- `api.ensureColumnVisible(key)` uses that handle after the existing shared
+  field/colId resolution instead of the empty column-store stub. Empty-string
+  ids are preserved, and invalid/unresolvable keys reach Core as `undefined`
+  without a lookup. This also removes the previous store `ensureVisible` call
+  from the compatibility path without changing column events.
+- Focused Find/column verification passes **25 files / 283 tests**. The
+  navigation regressions assert `(rowIndex, 'a')` for center rows and
+  `(null, 'a')` for pinned rows; API tests assert field resolution and the
+  empty-id pair. ESLint and `git diff --check` pass. Exact gzip is core
+  **44973/45000 B** and compat **9996/10000 B**; binding the existing Find
+  event forward directly offsets the added reveal plumbing.
+- Unmodified round97 probes `probe1b-horizontal-clean` and
+  `probe1c-horizontal-exact` now show OpenGrid revealing `c9`/`c11`, wrapping
+  to `c0`, revealing partially clipped `p5`, and handling previous/goTo/force,
+  pinned top/bottom, deep center rows, moved columns and direct
+  `ensureColumnVisible`. Active metadata and mounted marks agree with the
+  supported behavior and both sides report zero page errors. OG offsets are
+  16 px larger in these fixtures because viewport/scrollbar geometry differs;
+  the target column is fully visible rather than clipped.
+- Full `verify:m7` passes: **171 Vitest files / 1595 tests**, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  coverage (99.17 statements / 97.22 branches / 98.83 functions / 99.17
+  lines), both size budgets, dependency DAG (431 modules / 1635
+  dependencies), dead-code, isolated npm-pack and compatibility matrices,
+  compat-dist smoke, parity and wire provenance. Parity remains 1034 total /
+  101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
+  Standalone prop-driven React updates and the raw-boolean inferred
+  `cellDataType` path remain separate unverified/data-type boundaries.

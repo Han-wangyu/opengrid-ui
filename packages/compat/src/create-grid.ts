@@ -190,7 +190,7 @@ export function createGridWith<T = CompatRow>(
     api,
     emit: (type, props) => emitEvent(type, props),
     o: (type, props) => dispatchOption(type, props),
-    scroll: (index) => context.getHandle()?.scrollToRow(index),
+    scroll: (index, colId) => handle?.scrollToRow(index, colId),
     c: columnMenuHarness.wrapCommit(onRowModelCommit),
     i: columnMenuHarness.columnIds,
     h: id => columnMenuHarness.isColumnHidden(id),

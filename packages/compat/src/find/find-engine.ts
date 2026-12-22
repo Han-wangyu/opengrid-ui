@@ -31,7 +31,7 @@ import type {
 
 interface FindEngineDeps<T> {
   emit(event: CompatFindChangedEvent<T>): void;
-  s?(rowIndex: number): void;
+  s(rowIndex: number | null, colId: string | undefined): void;
 }
 
 type OptionInputs = {
@@ -307,8 +307,8 @@ export class FindEngine<T = CompatRow> {
     this.a = match;
     this.n.bump();
     if (this.destroyed) return;
-    // Upstream only scrolls center rows; pinned rows are always visible.
-    if (match && match.node.rowPinned === null) this.p.s?.(match.node.rowIndex);
+    // Pinned rows need no vertical reveal, but their center columns still do.
+    if (match) this.p.s(match.node.rowPinned ? null : match.node.rowIndex, match.column?.colId);
     // The scroll callback is host code and may destroy the grid synchronously.
     if (this.destroyed) return;
     this.n.dispatch();

@@ -13,7 +13,11 @@ import {
   createPostProcess,
   readPopupOptions,
 } from './column-menu-dialect';
-import { createColumnStateMethods, type ColumnMethodBus } from './column-state-api';
+import {
+  createColumnStateMethods,
+  type ColumnMethodBus,
+  type ColumnRevealContext,
+} from './column-state-api';
 import { compatColumnSeeder, createCompatColumnSeeder } from './column-seeder';
 import type { OgColumnSeeder } from '@opengrid-ui/core/column-menu';
 import {
@@ -57,7 +61,7 @@ export interface ColumnMenuHarness {
     registerTeardown: (fn: () => void) => void,
   ): CompatMenuBridgeFields;
   dismiss(): void;
-  apiMethods(bus: ColumnMethodBus): Record<string, (...args: unknown[]) => unknown>;
+  apiMethods(bus: ColumnMethodBus, revealContext?: ColumnRevealContext): Record<string, (...args: unknown[]) => unknown>;
   isColumnHidden(colId: string): boolean | undefined;
   wrapCommit<T extends {
     columnDefs?: unknown;
@@ -109,10 +113,10 @@ export function createColumnMenuHarness(
     },
     dismiss: () => menu.dismiss(),
     isColumnHidden: (colId) => current?.store.getHidden().has(colId),
-    apiMethods: bus => createColumnStateMethods({
+    apiMethods: (bus, revealContext) => createColumnStateMethods({
       state, menu, groupIds, columnIds,
       getDefs: readCommittedDefs,
-    }, bus),
+    }, bus, revealContext),
     wrapCommit: handler => (next, modelKeys, rawNext) => {
       if (modelKeys.includes('columnDefs')
         || modelKeys.includes('defaultColDef')

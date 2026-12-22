@@ -36,7 +36,7 @@ interface FindControllerParams<T> {
   // Option-callback seam: production wiring routes onto the deferred event
   // bus, whose flush re-checks liveness; unit tests may pass a direct shim.
   o?: (type: string, payload: Record<string, unknown>) => void;
-  scroll: (rowIndex: number) => void;
+  scroll: (rowIndex: number | null, colId: string | undefined) => void;
   // Fires synchronously inside a committed rowData/pinned* option change,
   // before notifications: hosts tear down an editing session whose row node
   // disappeared (v37 cancels when getRowId identity is lost).
@@ -92,8 +92,8 @@ export class FindController<T = CompatRow> {
     this.v.defaultColGroupDef = snapshotGroup(this.v.defaultColGroupDef);
     ensureFindStyles();
     this.E = new FindEngine<T>({
-      emit: (event) => this.e(event),
-      s: (rowIndex) => params.scroll(rowIndex),
+      emit: this.e,
+      s: params.scroll,
     });
     this.E.j({
       searchValue: params.options.findSearchValue,
@@ -288,7 +288,7 @@ export class FindController<T = CompatRow> {
     this.E.D();
   }
 
-  private e(event: CompatFindChangedEvent<T>): void {
+  e = (event: CompatFindChangedEvent<T>): void => {
     if (this.g) return;
     const payload: Record<string, unknown> = {
       ...event,

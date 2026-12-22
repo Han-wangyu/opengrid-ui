@@ -51,6 +51,7 @@ function setup(overrides: Partial<ColumnMethodContext> = {}) {
   };
   const bus: ColumnMethodBus = { add: vi.fn() };
   const getDefs = vi.fn(() => [{ colId: 'a' }]);
+  const revealColumn = vi.fn();
   const context: ColumnMethodContext = {
     state: { controller: () => store },
     menu,
@@ -59,8 +60,8 @@ function setup(overrides: Partial<ColumnMethodContext> = {}) {
   };
   return {
     store: store as unknown as Record<string, ReturnType<typeof vi.fn>>,
-    menu, bus, getDefs,
-    methods: createColumnStateMethods(context, bus),
+    menu, bus, getDefs, revealColumn,
+    methods: createColumnStateMethods(context, bus, { getHandle: () => ({ scrollToRow: revealColumn }) }),
   };
 }
 
@@ -203,13 +204,13 @@ describe('column state reads', () => {
   });
 
   it('preserves empty-string ids for column reads and reveal', () => {
-    const { methods, store } = setup();
+    const { methods, store, revealColumn } = setup();
     expect(columnOf(methods.getColumn?.(''))?.colId).toBe('');
     expect(methods.getColumnDef?.('')).toEqual({ colId: '' });
     methods.ensureColumnVisible?.('');
     expect(store.getRef).toHaveBeenCalledWith('');
     expect(store.getSeed).toHaveBeenCalledWith('');
-    expect(store.ensureVisible).toHaveBeenCalledWith('');
+    expect(revealColumn).toHaveBeenCalledWith(null, '');
   });
 
   it('routes pinned and center column reads by side', () => {
@@ -244,12 +245,12 @@ describe('column state reads', () => {
     expect(orphan.getColumnDefs?.()).toBeNull();
   });
 
-  it('forwards ensureColumnVisible only for resolvable keys', () => {
-    const { methods, store } = setup();
+  it('forwards ensureColumnVisible keys through shared resolution', () => {
+    const { methods, revealColumn } = setup();
     methods.ensureColumnVisible?.('a');
     methods.ensureColumnVisible?.(42);
-    expect(store.ensureVisible).toHaveBeenCalledTimes(1);
-    expect(store.ensureVisible).toHaveBeenCalledWith('a');
+    expect(revealColumn).toHaveBeenNthCalledWith(1, null, 'a');
+    expect(revealColumn).toHaveBeenNthCalledWith(2, null, undefined);
   });
 });
 

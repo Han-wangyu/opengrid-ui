@@ -209,7 +209,7 @@ describe('FindEngine destruction while user callbacks run', () => {
 });
 
 describe('FindEngine pinned navigation routing', () => {
-  it('activates bottom-pinned matches through the bottom row index without scrolling', () => {
+  it('reveals the column for bottom-pinned matches without vertical scrolling', () => {
     const { engine, scrollToRow } = harness();
     const pinned: Row[] = [{ id: 'b1', a: 'alpha' }];
     engine.j({ searchValue: 'alpha' });
@@ -217,7 +217,7 @@ describe('FindEngine pinned navigation routing', () => {
     engine.next();
     expect(engine.B?.node).toEqual({ data: pinned[0], rowIndex: 0, rowPinned: 'bottom' });
     expect(engine.B?.numOverall).toBe(1);
-    expect(scrollToRow).not.toHaveBeenCalled();
+    expect(scrollToRow).toHaveBeenCalledWith(null, 'a');
   });
 });
 

@@ -12,6 +12,14 @@ import {
   type ColumnGroupIdRegistry,
 } from './column-defs-projection';
 
+export interface ColumnRevealHandle {
+  scrollToRow(index: number | null, columnId?: string): void;
+}
+
+export interface ColumnRevealContext {
+  getHandle(): ColumnRevealHandle | null;
+}
+
 // Minimal bus surface the onSortChanged shorthand needs; the harness binds
 // the real deferred bus lazily so the method bag can be built before the api.
 export interface ColumnMethodBus {
@@ -41,6 +49,7 @@ export interface ColumnMethodContext {
 export function createColumnStateMethods(
   context: ColumnMethodContext,
   bus: ColumnMethodBus,
+  revealContext?: ColumnRevealContext,
 ): Record<string, (...args: unknown[]) => unknown> {
   const store = () => context.state?.controller() ?? null;
   const groupIds = context.groupIds ?? createColumnGroupIdRegistry();
@@ -155,10 +164,7 @@ export function createColumnStateMethods(
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
-    ensureColumnVisible: (key: unknown) => {
-      const id = resolveKey(key);
-      if (id !== undefined) store()?.ensureVisible(id);
-    },
+    ensureColumnVisible: (key: unknown) => revealContext?.getHandle()?.scrollToRow(null, resolveKey(key)),
     isPinning: () => store()?.hasPinning() ?? false,
     isPinningLeft: () => store()?.hasPinning('left') ?? false,
     isPinningRight: () => store()?.hasPinning('right') ?? false,

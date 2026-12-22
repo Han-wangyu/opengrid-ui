@@ -119,7 +119,7 @@ describe('FindEngine navigation', () => {
     expect(events.at(-1)).toMatchObject({ type: 'findChanged', totalMatches: 0 });
   });
 
-  it('scrolls center rows into place but never pinned rows', () => {
+  it('reveals the active column for every container and scrolls only center rows', () => {
     const h = harness();
     h.engine.j({ searchValue: 'x' });
     h.engine.b(model([{ id: 'c', a: 'x' }], {
@@ -127,11 +127,12 @@ describe('FindEngine navigation', () => {
       bottom: [{ id: 'b', a: 'x' }] as Row[],
     }));
     h.engine.goTo(1);
-    expect(h.scrollToRow).not.toHaveBeenCalled();
+    expect(h.scrollToRow).toHaveBeenLastCalledWith(null, 'a');
     h.engine.goTo(2);
-    expect(h.scrollToRow).toHaveBeenCalledWith(0);
+    expect(h.scrollToRow).toHaveBeenLastCalledWith(0, 'a');
     h.engine.goTo(3);
-    expect(h.scrollToRow).toHaveBeenCalledTimes(1);
+    expect(h.scrollToRow).toHaveBeenLastCalledWith(null, 'a');
+    expect(h.scrollToRow).toHaveBeenCalledTimes(3);
   });
 });
 
