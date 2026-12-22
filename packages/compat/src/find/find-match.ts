@@ -5,7 +5,6 @@
 // directly, so they never ride along in the published bundle.
 export {
   defaultCaseFormat,
-  isMissing,
   jsonEquals,
   createContainers,
   countContainerMatches,

@@ -3245,3 +3245,44 @@ Chooser details:
   browser tests, isolated pack/type matrices, compat-dist smoke, parity ledger,
   wire conformance and 635/635 differential browser tests. Core is 44934 B and
   compat remains 9995 B gzip under the unchanged limits.
+
+## 98. Round-89 nested failure and repeated model-merge ownership
+
+- The controller's post-`FindEngine.prepare` merge now follows every reentrant
+  `engine.r` pass rather than handling one second rebuild. Each pass snapshots
+  the newest live view and refresh epoch, filters the remaining commit keys,
+  merges only those keys and rebuilds the model. The final published candidate
+  therefore cannot overwrite newer inner columns, rows or pinned containers
+  after another nested commit.
+- Column ownership stays anchored to the view at the outer entry. Merging only
+  surviving commit keys is essential: an unrelated nested pinned-row commit
+  must not make the superseded outer `columnDefs` look newly owned and copy it
+  back. When nested `getFindText` replaces the columns, the surviving outer
+  commit is reduced to row-model keys, preventing the column feature's second
+  `store.sync` from reapplying outer `defaultColDef` and undoing inner hide
+  state.
+- Search/options rollback in `FindEngine.commit` is limited to the outermost
+  failed notification-queue run with no newer refresh epoch. A separate
+  successful-commit generation governs model restoration: every swapped frame
+  restores its previous model if no frame committed, even when the inner
+  refresh also fails, while a successful inner commit retains its newer model.
+  The queue exposes only its existing hold depth for this boundary; its
+  notification version still advances on flush, not on nested `bump()`.
+- Empty and non-empty Find refreshes now share container construction and
+  commit. Fresh top/center/bottom container states are assigned together, and
+  destroy uses the same empty-state assignment. The unused compat `isMissing`
+  re-export was removed after the shared path made it dead code.
+- Five controller regressions cover failed-inner-search retry, unpublished
+  outer row identity, second-rebuild reentry, row-id plus find-text ownership,
+  and hidden-column/default sync. Unmodified AGY probe1 T1–T8 and probe4
+  T1/T7b/T8b/G2b/C2 match the reference, including real-click Chooser
+  `hidden/find = true/0` before and `false/1` after activation. Probe2 B1/B4/G2
+  remain the documented failed-search, throw-time publication and raw-defs
+  residuals.
+- Full `verify:m7` passes: 168 Vitest files / 1570 tests, 139/139 product
+  browser tests, 635/635 differential browser tests, isolated npm-pack and
+  React/TypeScript/resolution matrices, lint, coverage, size, dependency,
+  dead-code, compat-dist, parity and wire gates. Parity remains 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. Final gzip
+  sizes are core 44952/45000 B and compat 9979/10000 B; `find-engine.ts` is
+  308 lines and `find-controller.ts` 303.

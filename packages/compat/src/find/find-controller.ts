@@ -210,17 +210,25 @@ export class FindController<T = CompatRow> {
       }
     }
     const owns = (key: string, live: CompatGridOptions<T>): boolean => key[0] === 'c'
-      ? live.columnDefs === currentView.columnDefs
+      ? live.columnDefs === previousView.columnDefs
       : (this.r as Record<string, unknown>)[key] === (next as Record<string, unknown>)[key];
     const merge = (live: CompatGridOptions<T>): CompatGridOptions<T> => {
       const merged = { ...live } as Record<string, unknown>;
-      for (const key of MODEL_OPTION_KEYS) {
+      for (const key of commitKeys) {
         if (owns(key, live)) merged[key] = (view as Record<string, unknown>)[key];
       }
       return merged as CompatGridOptions<T>;
     };
     const versionBefore = engine.getVersion();
     let candidate = view;
+    const build = (): FindModel<T> => buildFindModel(
+      candidate as CompatGridOptions<CompatRow>,
+      this.p.api,
+      () => this.r.context,
+      this.p.i,
+      this.p.h,
+      this.p.y,
+    ) as FindModel<T>;
     let model: FindModel<T> | null;
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
@@ -230,16 +238,7 @@ export class FindController<T = CompatRow> {
         fired.m = commitKeys.length > 0;
         candidate = merge(this.v);
       }
-      model = fired.m
-        ? buildFindModel(
-          candidate as CompatGridOptions<CompatRow>,
-          this.p.api,
-          () => this.r.context,
-          this.p.i,
-          this.p.h,
-          this.p.y,
-        ) as FindModel<T>
-        : null;
+      model = fired.m ? build() : null;
     } catch (error) {
       if (this.r === next && this.v === currentView) {
         this.r = previous;
@@ -249,21 +248,20 @@ export class FindController<T = CompatRow> {
       throw error;
     }
     currentView = this.v as Record<string, unknown>;
+    let epoch = engine.e;
     engine.r(model, candidate, fired);
-    if (this.v !== currentView) {
-      commitKeys = commitKeys.filter(key => owns(key, this.v));
-      candidate = merge(this.v);
-      if (commitKeys.length) {
-        model = buildFindModel(
-          candidate as CompatGridOptions<CompatRow>,
-          this.p.api,
-          () => this.r.context,
-          this.p.i,
-          this.p.h,
-          this.p.y,
-        ) as FindModel<T>;
-        engine.r(model, candidate, { m: true });
-      }
+    while (this.v !== currentView) {
+      const live = this.v;
+      const changed = engine.e > epoch + 1;
+      epoch = engine.e;
+      const replaced = live.columnDefs !== currentView.columnDefs;
+      commitKeys = commitKeys.filter(key => replaced
+        ? ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number])
+        : owns(key, live));
+      candidate = merge(live);
+      currentView = live as Record<string, unknown>;
+      if (!commitKeys.length || !changed) break;
+      engine.r(build(), candidate, { m: true });
     }
     this.v = candidate;
     if (/[cG]/.test(commitKeys as unknown as string)) this.q = false;

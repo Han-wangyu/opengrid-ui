@@ -33,6 +33,10 @@ export class NotifyQueue {
 
   getVersion = (): number => this.version;
 
+  get isOutermost(): boolean {
+    return this.hold === 1;
+  }
+
   clear(): void {
     this.listeners.clear();
   }
