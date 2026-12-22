@@ -1,6 +1,6 @@
 import { isRecord } from '../guards';
 import type { CompatColDef, CompatGridOptions } from '../types';
-import { preserveColumnIdentity } from './column-id';
+import { identityOf, preserveColumnIdentity } from './column-id';
 
 // Plain-object leaf properties merge recursively; defined own values win and
 // explicit undefined falls through at each object level. Arrays, functions and
@@ -138,19 +138,26 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 export function snapshotColumnDefs(defs: unknown): unknown {
   if (!Array.isArray(defs)) return defs;
   const seen = new WeakMap<object, unknown>();
+  const normalizeGroupIds = (value: unknown): void => {
+    if (!isRecord(value) || !Array.isArray(value.children) || seen.has(value)) return;
+    seen.set(value, identityOf(value).groupId);
+    value.children.forEach(normalizeGroupIds);
+    seen.delete(value);
+  };
+  defs.forEach(normalizeGroupIds);
   const snapshotNode = (value: unknown): unknown => {
     if (!isRecord(value)) return value;
     const def = value as CompatColDef;
     const previous = seen.get(def);
     if (previous !== undefined) return previous;
-    const clone = Array.isArray(def.children)
-      ? { ...def }
-      : cloneColumnDefProperties(def, true);
+    const children = def.children;
+    const isGroup = Array.isArray(children);
+    const clone = isGroup ? { ...def } : cloneColumnDefProperties(def, true);
     seen.set(def, clone);
-    if (Array.isArray(def.children)) {
-      clone.children = def.children.map(child => snapshotNode(child) as CompatColDef);
-    }
-    return preserveColumnIdentity(clone, def);
+    preserveColumnIdentity(clone, def);
+    if (isGroup) clone.children = children.map(child => snapshotNode(child) as CompatColDef);
+    seen.delete(def);
+    return clone;
   };
   return defs.map(snapshotNode);
 }

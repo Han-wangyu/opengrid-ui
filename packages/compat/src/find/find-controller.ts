@@ -1,5 +1,4 @@
 import { emitOptionDiagnostic } from '../diagnostics';
-import { isExcludedKey } from '../exclusions';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
 import { assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
@@ -71,6 +70,8 @@ export class FindController<T = CompatRow> {
 
   private viewOptionsValue: CompatGridOptions<T>;
 
+  private activeRawColumnDefs: CompatGridOptions<T>['columnDefs'];
+
   private readonly params: FindControllerParams<T>;
 
   private destroyed = false;
@@ -85,6 +86,7 @@ export class FindController<T = CompatRow> {
     if ((initialOptions as CompatGridOptions<T>).columnDefs === null) delete initialOptions.columnDefs;
     this.params = params;
     this.optionsValue = initialOptions;
+    this.activeRawColumnDefs = initialOptions.columnDefs;
     this.viewOptionsValue = initialOptions.columnDefs !== undefined
       ? {
         ...initialOptions,
@@ -141,33 +143,7 @@ export class FindController<T = CompatRow> {
     if (typeof name !== 'string') {
       throw new TypeError('key must be a string');
     }
-    if (isExcludedKey(name)) {
-      throw new Error(`option "${name}" is categorically excluded`);
-    }
-    // Validate the merged snapshot before mutating anything: top-level keys,
-    // columnDefs trees, default/auto-group carriers and columnTypes all walk
-    // the same assertion gate used at createGrid time.
-    const candidate = { ...this.optionsValue } as CompatGridOptions<T>;
-    if (name === 'columnDefs' && value === null) {
-      delete candidate.columnDefs;
-    } else if (name === 'findSearchValue' && value == null) {
-      // v37 stores null in gridOptions and answers getGridOption with null;
-      // the typed facade drops the key instead (exactOptionalPropertyTypes) and
-      // answers undefined — a documented null-vs-undefined divergence — while
-      // the engine still receives the clear signal through the fired flags.
-      delete candidate.findSearchValue;
-    } else {
-      (candidate as Record<string, unknown>)[name] = value;
-    }
-    assertNoExcludedOptions(candidate);
-    const fired: FiredFlags = {
-      search: name === 'findSearchValue'
-        && searchReactionFired(this.optionsValue.findSearchValue, value),
-      options: name === 'findOptions',
-      model: MODEL_OPTION_KEYS.includes(name),
-    };
-    this.commitOptions(candidate, fired, fired.model ? [name] : []);
-    if (!ACTIVE_OPTION_KEYS.includes(name)) emitOptionDiagnostic(name);
+    this.applyPartial({ [name]: value });
   }
 
   updateGridOptions(partial: unknown): void {
@@ -175,56 +151,38 @@ export class FindController<T = CompatRow> {
     if (!isRecord(partial)) {
       throw new Error('requires an object');
     }
-    const candidate = { ...this.optionsValue, ...partial } as CompatGridOptions<T>;
-    if (candidate.findSearchValue == null) delete candidate.findSearchValue;
-    if (partial.columnDefs === null) delete candidate.columnDefs;
-    assertNoExcludedOptions(candidate);
+    this.applyPartial(partial, true);
+  }
+
+  private applyPartial(partial: Record<string, unknown>, update = false): void {
+    const previous = this.optionsValue;
+    const next = { ...previous, ...partial } as CompatGridOptions<T>;
+    if ((update || 'findSearchValue' in partial) && next.findSearchValue == null) {
+      // The typed option omits nullish clears; fired search flags still carry the reaction.
+      delete next.findSearchValue;
+    }
+    if (partial.columnDefs === null) delete next.columnDefs;
+    // Validate the merged raw snapshot before model construction or state mutation.
+    assertNoExcludedOptions(next);
     const keys = Object.keys(partial);
+    const modelKeys = keys.filter((name) => MODEL_OPTION_KEYS.includes(name));
     const fired: FiredFlags = {
       search: 'findSearchValue' in partial
-        && searchReactionFired(this.optionsValue.findSearchValue, partial.findSearchValue),
+        && searchReactionFired(previous.findSearchValue, partial.findSearchValue),
       options: 'findOptions' in partial,
-      model: keys.some((name) => MODEL_OPTION_KEYS.includes(name)),
+      model: modelKeys.length > 0,
     };
-    const modelKeys = keys.filter((name) => MODEL_OPTION_KEYS.includes(name));
-    this.commitOptions(candidate, fired, modelKeys);
-    for (const name of keys) {
-      if (!ACTIVE_OPTION_KEYS.includes(name) && !isExcludedKey(name)) emitOptionDiagnostic(name);
-    }
-  }
-
-  getGridOption(name: unknown): unknown {
-    if (typeof name !== 'string') return undefined;
-    return this.optionsValue[name];
-  }
-
-  // Tear down drops option listeners and engine state so a destroyed grid
-  // retains nothing and cannot notify after api.destroy().
-  destroy(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
-    this.optionListeners.clear();
-    this.engine.destroy();
-  }
-
-  // Applies one merged snapshot and runs at most one engine refresh for the
-  // whole batch, mirroring the v37 sync flush: model reactions first, then the
-  // find reactions, then a single render notification on the option channel
-  // only when the engine itself did not bump. Model writes carry the forced
-  // model flag so same-reference in-place mutations still rebind (v37
-  // force-fires object-typed option values from api calls). The try/catch only spans the
-  // pre-commit phase (model build and engine compute): a throw there rolls the
-  // snapshot back while the engine restores its own inputs. Notifications flush
-  // past the boundary, so a throwing listener or onFindChanged can never rewind
-  // a commit that has already landed.
-  private commitOptions(next: CompatGridOptions<T>, fired: FiredFlags, modelKeys: readonly string[]): void {
-    const previous = this.optionsValue;
     const previousView = this.viewOptionsValue;
+    const previousRawDefs = this.activeRawColumnDefs;
     const replacesColumnDefs = modelKeys.includes('columnDefs') && next.columnDefs !== undefined;
-    const view = replacesColumnDefs
+    if (replacesColumnDefs) this.activeRawColumnDefs = next.columnDefs;
+    // Other commits retain the frozen view; default commits rebuild from active raw defs.
+    const resnapshot = replacesColumnDefs
+      || (modelKeys.join().includes('defaultCol') && this.activeRawColumnDefs !== undefined);
+    const view = resnapshot
       ? {
         ...next,
-        columnDefs: snapshotColumnDefs(next.columnDefs),
+        columnDefs: snapshotColumnDefs(this.activeRawColumnDefs),
       } as CompatGridOptions<T>
       : previousView.columnDefs !== undefined
         ? { ...next, columnDefs: previousView.columnDefs }
@@ -233,10 +191,7 @@ export class FindController<T = CompatRow> {
     this.viewOptionsValue = view;
     const versionBefore = this.engine.getVersion();
     try {
-      // v37 resolves row ids while the row-model reaction runs: a non-function
-      // getRowId or a throwing callback fails here (deferred until a model
-      // commit that actually creates nodes), and the snapshot rolls back like
-      // any other failed prepare.
+      // Row-id resolution and model preparation failures roll back all three snapshots.
       assertModelIdResolution(next, modelKeys, this.params.api);
       const model = fired.model
         ? buildFindModel(
@@ -252,16 +207,30 @@ export class FindController<T = CompatRow> {
     } catch (error) {
       this.optionsValue = previous;
       this.viewOptionsValue = previousView;
+      this.activeRawColumnDefs = previousRawDefs;
       throw error;
     }
     if (modelKeys.length > 0) this.params.onRowModelCommit?.(view, modelKeys, next);
-    // A reentrant commit from inside a user callback parks behind the outer
-    // flush, so the version cannot move here but work is still pending: the
-    // option-channel fallback must not double-notify what the drain will emit.
+    // A reentrant commit owns the notification flush when it parked this one.
     const parked = this.engine.notify.flush();
     if (this.engine.getVersion() === versionBefore && !parked) {
       for (const listener of this.optionListeners) listener();
     }
+    for (const name of keys) {
+      if (!ACTIVE_OPTION_KEYS.includes(name)) emitOptionDiagnostic(name);
+    }
+  }
+
+  getGridOption(name: unknown): unknown {
+    if (typeof name !== 'string') return undefined;
+    return this.optionsValue[name];
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.optionListeners.clear();
+    this.engine.destroy();
   }
 
   private dispatch(event: CompatFindChangedEvent<T>): void {

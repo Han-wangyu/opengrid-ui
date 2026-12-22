@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
+import type { CompatColDef, CompatGridApi, CompatGridOptions, CompatRow } from '../types';
+import { identityOf } from '../options/column-id';
 import { FindController } from './find-controller';
 
 interface Row extends CompatRow {
@@ -100,5 +101,74 @@ describe('FindController row-model commit seam', () => {
     find.updateGridOptions({ rowData: [{ id: '9', a: 'Nine' }] });
     expect(onRowModelCommit).toHaveBeenCalledOnce();
     expect(find.liveOptions.rowData).toEqual([{ id: '9', a: 'Nine' }]);
+  });
+
+  it('rebuilds active raw identities and properties on default definition commits', () => {
+    let leafId = 'leafA';
+    let groupId = 'groupA';
+    const raw = [{
+      headerName: 'G',
+      groupId: { toString: () => groupId },
+      children: [{
+        colId: { toString: () => leafId }, field: 'a', width: 100, headerName: 'A',
+      }],
+    }] as unknown as CompatColDef[];
+    const find = new FindController<Row>({
+      options: { columnDefs: raw, rowData: [{ id: '1', a: 'Alpha' }] },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    const liveLeaf = (): CompatColDef => find.liveOptions.columnDefs?.[0]?.children?.[0]!;
+    const liveGroup = (): CompatColDef => find.liveOptions.columnDefs?.[0]!;
+
+    leafId = 'leafB';
+    groupId = 'groupB';
+    raw[0]!.children![0]!.width = 180;
+    find.setGridOption('rowData', [{ id: '1', a: 'Beta' }]);
+    expect(identityOf(liveLeaf()).colId).toBe('leafA');
+    expect(identityOf(liveGroup()).groupId).toBe('groupA');
+    expect(liveLeaf().width).toBe(100);
+
+    find.setGridOption('defaultColDef', { resizable: true });
+    expect(identityOf(liveLeaf()).colId).toBe('leafB');
+    expect(liveLeaf().width).toBe(180);
+
+    leafId = 'leafC';
+    groupId = 'groupC';
+    find.updateGridOptions({
+      columnDefs: null,
+      defaultColGroupDef: { headerClass: 'group-default' },
+    } as never);
+    expect(find.getGridOption('columnDefs')).toBeUndefined();
+    expect(identityOf(liveLeaf()).colId).toBe('leafC');
+    expect(identityOf(liveGroup()).groupId).toBe('groupC');
+
+    find.setGridOption('columnDefs', undefined);
+    leafId = 'leafD';
+    find.setGridOption('defaultColDef', { width: 140 });
+    expect(identityOf(liveLeaf()).colId).toBe('leafD');
+  });
+
+  it('restores the previous raw defs when a batched model commit throws', () => {
+    const oldDefs = [{ colId: 'old', field: 'a', width: 100 }];
+    const find = new FindController<Row>({
+      options: { columnDefs: oldDefs },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    const newDefs = [{ colId: 'new', field: 'a', width: 120 }];
+    expect(() => find.updateGridOptions({
+      columnDefs: newDefs,
+      rowData: [{ id: '1', a: 'Alpha' }],
+      getRowId: 'not-a-function',
+    })).toThrow('callback is not a function');
+
+    expect(find.getGridOption('columnDefs')).toBe(oldDefs);
+    find.setGridOption('defaultColDef', { width: 130 });
+    const live = find.liveOptions.columnDefs?.[0]!;
+    expect(identityOf(live).colId).toBe('old');
+    expect(live.width).toBe(100);
   });
 });

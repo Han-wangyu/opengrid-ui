@@ -2908,3 +2908,36 @@ Chooser details:
   0/7 target differences for probes 1, 2 and 4. Probe 3 differs only in the
   menu affordance's visible text and probe 5 only in carried group display
   order; their ids, state, visibility and Find behavior agree.
+
+## 88. Round-80 default rebuilds and special group headers
+
+- Option commits retain the last explicitly defined raw `columnDefs` value.
+  `defaultColDef` and `defaultColGroupDef` commits resnapshot that raw value,
+  rereading in-place property mutations and stateful id coercion; row-data,
+  Find, context and unrelated commits retain the frozen view from §87.
+  Nullish `columnDefs` updates still leave the active raw value available for
+  a later default rebuild, and a failed model preparation rolls back both the
+  option maps and this raw reference.
+- Automatic-group exact matching uses the per-commit lineage/occurrence key
+  directly. The same-header pass separately compares retained live headers
+  with SameValueZero instead of serializing a header/key pair. `NaN`,
+  `Infinity`, distinct symbols, equal-shaped distinct objects and `1n`
+  therefore neither collapse into one JSON key nor make `BigInt` throw.
+- Definition snapshotting uses an active-ancestor guard rather than a
+  permanent visited memo. Shared leaf or group objects appearing in sibling
+  positions are cloned and coerced independently, while a true ancestor
+  cycle still resolves to the active clone. Group ids undergo two depth-first
+  pre-order coercion passes, matching the reference leaf-matching and
+  tree-building phases; the second pass supplies the public normalized id.
+  Leaf `colId` coercion remains single-pass. The first-pass string result is
+  consumed by the traversal bookkeeping so production minification cannot
+  remove the observable user `toString()` call.
+- Round80 persistent coverage adds nine unit cases across the new round80
+  identity suite and the controller rollback/rebuild tests, plus six
+  dual-browser tests for special headers, shared DAG coercion and a real
+  chooser hide driven by a mutated id/width default rebuild. Replayed probes
+  1–4 have no target differences except O6's carried numeric fallback id and
+  D8's chooser glyph text. GH5 is a separate invalid circular-header
+  robustness residual: the reference throws `RangeError` from recursive
+  inspection while OpenGrid handles the object without JSON serialization.
+  The cross-entry isolation probe still passes.

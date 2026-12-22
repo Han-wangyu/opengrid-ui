@@ -169,13 +169,8 @@ export function createColumnIdSession(): ColumnIdSession {
 }
 
 export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
-  const identity = mergedIdentities.get(raw) ?? raw;
-  mergedIdentities.set(effective, {
-    colId: normalizeId(identity.colId),
-    field: identity.field,
-    groupId: normalizeId(identity.groupId),
-    source: identity.source ?? raw,
-  });
+  const identity = identityOf(raw);
+  mergedIdentities.set(effective, { ...identity, source: identity.source ?? raw });
   return effective;
 }
 
@@ -183,7 +178,6 @@ export function identityOf(
   def: Pick<CompatColDef, 'colId' | 'field'> & { groupId?: string | undefined },
 ): ColumnIdentity {
   const identity: ColumnIdentity = mergedIdentities.get(def) ?? def;
-  if (typeof identity.colId === 'string' && (typeof identity.groupId === 'string' || identity.groupId == null)) return identity;
   return {
     colId: normalizeId(identity.colId),
     field: identity.field,

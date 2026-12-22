@@ -132,9 +132,7 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
       preserveMatches(true, false);
       preserveMatches(false, true);
       const claim = (index: number, previousIndex: number): void => {
-        const old = previous[previousIndex];
-        const id = old?.id;
-        if (id === undefined) return;
+        const id = previous[previousIndex]!.id;
         matchedGroups.add(index);
         claimedPrevious.add(previousIndex);
         if (!available(id, used, reserved)) return;
@@ -142,24 +140,14 @@ export function createColumnGroupIdRegistry(): ColumnGroupIdRegistry {
         used.add(id);
       };
 
-      const exact = new Map<string, number>();
-      const exactByHeader = new Map<string, number>();
-      previous.forEach((old, index) => {
-        exact.set(old.candidate.key, index);
-        exactByHeader.set(
-          JSON.stringify([groupHeader(old.candidate), old.candidate.key]), index);
-      });
       const matchExact = (sameHeaderOnly: boolean): void => {
         groups.forEach((group, index) => {
-          const fullyReused = group.reusedLeaves === undefined
-            || group.reusedLeaves.length === group.leaves.length;
-          if (matchedGroups.has(index) || !fullyReused) return;
-          const key = sameHeaderOnly
-            ? JSON.stringify([groupHeader(group), group.key]) : group.key;
-          const previousIndex = (sameHeaderOnly ? exactByHeader : exact).get(key);
-          if (previousIndex !== undefined && !claimedPrevious.has(previousIndex)) {
-            claim(index, previousIndex);
-          }
+          if (matchedGroups.has(index)
+            || (group.reusedLeaves && group.reusedLeaves.length !== group.leaves.length)) return;
+          const previousIndex = previous.findIndex((old, oldIndex) =>
+            !claimedPrevious.has(oldIndex) && old.candidate.key === group.key
+            && (!sameHeaderOnly || sameValueZero(groupHeader(old.candidate), groupHeader(group))));
+          if (previousIndex >= 0) claim(index, previousIndex);
         });
       };
 
