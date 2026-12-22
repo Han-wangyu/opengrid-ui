@@ -10,11 +10,13 @@ interface Previous { nav: Nav; node: HTMLElement }
 
 const cellSelector = '[role="gridcell"],[role="rowheader"]';
 const pending = new WeakMap<HTMLElement, number>();
+const pendingCell = new WeakMap<HTMLElement, Nav>();
 const positions = new WeakMap<HTMLElement, Position>();
 const previous = new WeakMap<HTMLElement, Previous>();
 
 function cancel(root: HTMLElement): void {
   pending.set(root, (pending.get(root) ?? 0) + 1);
+  pendingCell.delete(root);
 }
 
 export function basicFocus(node: HTMLElement): void {
@@ -87,6 +89,8 @@ function focusHeader<T>(
   while (target.header.isPlaceholder && target.children[0]) target = target.children[0]!;
   let leaf = target;
   while (leaf.children.length) leaf = leaf.children[0]!;
+  previous.delete(root);
+  pendingCell.delete(root);
   focusMounted(root, () => findHeader(root, target), () => revealColumn(leaf.columnId), node => {
     if (at !== undefined) positions.set(root, { headers, at, node });
   });
@@ -97,24 +101,41 @@ function focusCell(
   revealRow: (row: number) => void,
 ): void {
   if (!nav.id) return;
+  pendingCell.set(root, nav);
   focusMounted(root, () => findCell(root, nav), () => {
     if (nav.area === 'body') revealRow(nav.row);
     revealColumn(nav.id);
-  }, node => previous.set(root, { nav, node }));
+  }, node => {
+    pendingCell.delete(root);
+    previous.set(root, { nav, node });
+  });
 }
 
 export function basicRowsChanged<T>(
   scroller: HTMLElement, headers: HeaderIndex<T>, rowCount: number,
-  revealColumn: (id: string) => void, revealRow: (row: number) => void,
+  revealColumn: (id: string) => void, revealRow: (row: number) => void, topRows = 0,
 ): void {
-  const root = scroller.closest<HTMLElement>('.og-grid');
-  const last = root && previous.get(root);
-  if (!root || !last || last.nav.area !== 'body' || last.nav.row < rowCount || last.node.isConnected) return;
-  if (root.ownerDocument.activeElement?.closest?.('[role="menu"],[role="dialog"]')) return;
-  if (rowCount > 0) {
-    focusCell(root, { ...last.nav, row: rowCount - 1 }, revealColumn, revealRow);
+  const root = scroller.closest<HTMLElement>('.og-grid')!;
+  const doc = root.ownerDocument;
+  const active = doc.activeElement;
+  const pendingNav = pendingCell.get(root);
+  const last = previous.get(root);
+  const nav = pendingNav ?? last?.nav;
+  if (!nav || nav.area !== 'body' || nav.row < rowCount || (!pendingNav && last?.node.isConnected)) return;
+  const guard = active?.matches('[data-og-basic-guard]') && active.closest('.og-grid') === root;
+  if (active && active !== doc.body && active !== last?.node && !guard) {
+    cancel(root);
+    previous.delete(root);
+    return;
+  }
+  if (rowCount > 0 || topRows > 0) {
+    const next: Nav = rowCount > 0
+      ? { ...nav, row: rowCount - 1 }
+      : { area: 'top', row: topRows - 1, id: nav.id };
+    if (last) previous.set(root, { nav: next, node: last.node });
+    focusCell(root, next, revealColumn, revealRow);
   } else {
-    const path = headers.paths.get(last.nav.id);
+    const path = headers.paths.get(nav.id);
     if (path) focusHeader(root, headers, path, revealColumn, revealRow);
   }
 }
@@ -128,6 +149,7 @@ function leave(root: HTMLElement, forward: boolean): boolean {
     .filter(node => node.tabIndex === 0 && !node.hasAttribute('disabled'));
   const at = nodes.indexOf(anchor);
   const outside = nodes[at + (forward ? 1 : -1)];
+  previous.delete(root);
   if (!outside) return false;
   outside.focus();
   return true;
@@ -218,14 +240,18 @@ export function basicKeyDown<T>(
   if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
   event.preventDefault();
   event.stopPropagation();
-  positions.delete(root);
   if (header) {
-    if (event.key === 'ArrowDown' && !path.children.length) {
+    const start = logicalAt >= 0 ? order[logicalAt]! : path;
+    if (event.key === 'ArrowDown' && (!start.children.length || start.header.isPlaceholder)) {
       const next = firstRow();
-      if (next) moveCell(next);
+      if (next) {
+        positions.delete(root);
+        moveCell(next);
+      }
     } else {
-      const next = headerArrowTarget(headers, id, event.key, headerRow);
-      moveHeader(next?.columnId === ROW_NUMBER_COLUMN_ID && id !== ROW_NUMBER_COLUMN_ID ? path : next);
+      const target = headerArrowTarget(headers, id, event.key, start.row);
+      const next = target?.columnId === ROW_NUMBER_COLUMN_ID && id !== ROW_NUMBER_COLUMN_ID ? start : target;
+      moveHeader(next, next ? order.indexOf(next) : undefined);
     }
     return;
   }

@@ -197,7 +197,7 @@ export function Grid<T>(props: GridProps<T>) {
       return { id: gridData.getRowId(value, index), value };
     },
   });
-  useLayoutEffect(() => { if (!sheet.enabled && !rowApi.enabled && element) basicRowsChanged(element, headers, length, ensureColumnVisible, ensureRow); });
+  useLayoutEffect(() => { if (!sheet.enabled && !rowApi.enabled && element) basicRowsChanged(element, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length); });
   useImperativeHandle(props.handle, () => ({
     table,
     scrollToRow: reveal,

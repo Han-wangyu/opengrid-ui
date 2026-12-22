@@ -3926,3 +3926,41 @@ Chooser details:
   unverified under this ordinary-grid model; no defect is claimed for them
   without a public-API browser reproduction. The H3 16px center-scroll offset
   and the two round104 chooser residuals remain open.
+
+## 115. Round-107 focus ownership and logical arrow context
+
+- Data-shrink recovery now acts only when focus was lost from the previous
+  body cell or remains on the bottom entry guard. An external input/button,
+  a column header or another live focused element keeps focus and clears the
+  stale restoration claim. Leaving the grid through a boundary Tab also
+  clears the previous body position, while ordinary pointer navigation keeps
+  its claim for a later shrink.
+- Pending cell reveals record their intended row before the virtualized node
+  mounts. A 60-to-2-row shrink during bottom-guard entry cancels the vanished
+  row-59 target and focuses the new last cell instead of leaving focus on the
+  invisible guard. Zero ordinary rows now return to the last pinned-top cell
+  when one exists; with no pinned-top row they return to the same header.
+- Header arrow handling retains the logical path index across consecutive
+  arrows. A placeholder-backed `c1` at row 1 returns to its group instead of
+  treating the mounted leaf DOM row as the starting point, and `b3` at row 2
+  returns to its parent group. ArrowDown from a placeholder path still enters
+  the first available body/pinned row, preserving the established top-level
+  `c1` behavior; real groups descend to their first child.
+- `keyboard-round107.spec.ts` adds four both-host cases for external/header/
+  after-button focus preservation, full grouped arrow round-trips, pending
+  guard-reveal shrink and pinned-top fallback followed by menu sorting. The
+  three unmodified AGY probes replay their target sequences in agreement.
+  The round105 uneven-header ArrowDown regression was caught in the adjacent
+  run and preserved before the full gate.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1611 tests, coverage
+  99.18% statements / 97.16% branches / 98.85% functions / 99.18% lines,
+  139/139 product-browser tests, 664/664 differential tests, core/compat
+  **45000/9704 B**, 437 modules / 1652 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors. React
+  17/18/19 pack/matrix, TS 4.9/5.9 resolver checks, compat-dist smoke, vendor
+  provenance and wire conformance passed.
+- The remaining batch-editor Enter close focus difference belongs to M6 and
+  is unchanged: REF restores the staged cell while OpenGrid drops to `body`.
+  Public compat does not activate detail/tree/row-group options, and core
+  spreadsheet mode is not wired through that harness, so those areas remain
+  unverified here. H3 and the two round104 chooser residuals remain open.
