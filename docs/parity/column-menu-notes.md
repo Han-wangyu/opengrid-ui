@@ -3515,3 +3515,50 @@ Chooser details:
   `find-engine.ts` is 325 lines and `find-model.test.ts` 250. Parity remains
   1034 total / 101 active / 933 mapped-pending with zero dirty ledgers and
   zero errors.
+
+## 104. Round-96 bare cell display strings
+
+- `FindCellRenderer` now converts every stringifiable original value before
+  checking Find activity, node resolution or cell membership. Inactive and
+  unmatched cells therefore return the same display string used by the
+  highlighting path; matching cells retain their original-cased marks. React
+  elements, arrays, functions, symbols and nullish values remain opaque.
+- This fixes two round96 findings from one bare-return branch. Boolean
+  `valueGetter` output was swallowed by React while Find was inactive and
+  appeared only when matched. `Date` and custom-toString objects reached React
+  as children and triggered error #31, unmounting the grid when Find was
+  inactive, non-matching or cleared. Raw-field objects use the same path and
+  are covered by the browser replay.
+- One renderer regression loops over `false`, `true`, `Date` and a custom
+  `toString` object in inactive and active-but-unmatched states. Focused Find
+  renderer/model/navigation verification passes **4 files / 59 tests**, and
+  ESLint plus `git diff --check` pass. `find-cell.tsx` is 90 lines and its test
+  180; no gzip growth remained after the control-flow simplification.
+- The unmodified round96 probes now match `date`, `customObj`, all object
+  valueGetter/raw-field cases, `cv2`, `cv3`, `cv4` and `pageErrors`. A
+  main-session computed-only probe matches booleans, dates and custom objects
+  through inactive, searched and cleared states. The combined boolean probe
+  still differs for raw boolean fields because REF infers its checkbox
+  `cellDataType: 'boolean'` and excludes those cells from text Find; that is
+  a separate data-type boundary, not this renderer fix.
+- Round96 establishes that the round95 direct-`findGoTo(2, true)` top-row
+  observation is the upstream v37 indexing defect already described in
+  `find-behavior-notes.md` §5, including the illegal bottom `numInMatch: 0`
+  variant. Other valid goTo, force, next/previous, refresh and reorder paths
+  match. Stable ids, real-click menu/chooser with live Find,
+  `moveColumnByIndex`, display names, column-def getters and
+  `findGetNumMatches`/`findGetParts` also match in the probed scenarios.
+- New carried viewport observation: when `findNext()` selects a matching
+  column outside the horizontal viewport, REF scrolls the column into view and
+  mounts its marks while OpenGrid currently scrolls only the row index. Totals
+  and active-match metadata agree, but offscreen virtualized marks can stay
+  unmounted. This needs a dedicated horizontal-navigation investigation; it
+  is distinct from the already-carried virtual-column alias ordering.
+- Full `verify:m7` passes: **171 Vitest files / 1595 tests**, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  coverage (99.17 statements / 97.21 branches / 98.83 functions / 99.17
+  lines), both size budgets, dependency DAG (431 modules / 1635
+  dependencies), dead-code, isolated npm-pack and compatibility matrices,
+  compat-dist smoke, parity and wire provenance. Final gzip sizes remain core
+  **44963/45000 B** and compat **10000/10000 B**. Parity remains 1034 total /
+  101 active / 933 mapped-pending with zero dirty ledgers and zero errors.

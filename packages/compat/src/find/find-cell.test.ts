@@ -12,7 +12,7 @@ interface Row extends CompatRow {
   note?: unknown;
 }
 
-function bindEngine(rows: Row[], columns: FindColumnModel<Row>[], searchValue: string): FindEngine<Row> {
+function bindEngine(rows: Row[], columns: FindColumnModel<Row>[], searchValue: string | null): FindEngine<Row> {
   const engine = new FindEngine<Row>({ emit: () => undefined, s: () => undefined });
   engine.j({ searchValue });
   const model: FindModel<Row> = { columns, center: rows, top: [], bottom: [] };
@@ -94,6 +94,26 @@ describe('withFindHighlight renderer gate', () => {
     const [objCol] = withFindHighlight([gridCol('a', (row) => (row as Row).a as ReactNode)], objEngine);
     const objSpan = objCol?.value?.(objRow as CompatRow, 0) as ReactElement;
     expect(marksOf(objSpan)[0]?.props.children).toBe('item');
+  });
+
+  it('stringifies bare boolean and object cells when inactive or unmatched', () => {
+    const values: unknown[] = [
+      false,
+      true,
+      new Date('2026-01-02T00:00:00.000Z'),
+      { toString: () => 'ITEM_7' },
+    ];
+    for (const value of values) {
+      const row: Row = { id: '1', a: value };
+      for (const searchValue of [null, 'absent'] as const) {
+        const engine = bindEngine([row], [{ colId: 'a', g: () => 'alpha' }], searchValue);
+        const [column] = withFindHighlight(
+          [gridCol('a', (data) => (data as Row).a as ReactNode)],
+          engine,
+        );
+        expect(column?.value?.(row as CompatRow, 0)).toBe(String(value));
+      }
+    }
   });
 
   it('recurses into grouped columns while keeping the group structure intact', () => {

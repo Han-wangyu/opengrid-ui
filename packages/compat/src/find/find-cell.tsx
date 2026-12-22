@@ -25,18 +25,19 @@ function isStringifiable(value: unknown): value is string | number | boolean | b
 // Port of FindCellRenderer.refresh: the ORIGINAL-cased display string is split
 // on the match indices and reassembled as mark elements. Upstream only mounts
 // the renderer when findSvc.isMatch(node, column) is true, so non-matching
-// cells keep their bare value and no wrapper span (which is display:block in
-// the find CSS, so wrapping every cell would diverge in layout).
+// cells stay unwrapped. Bare booleans and objects must still be stringified:
+// React hides booleans and rejects most objects as children.
 function renderFindCell(
   engine: FindEngine,
-  node: CompatFindNode,
+  node: CompatFindNode | null,
   colId: string,
   original: unknown,
 ): ReactNode {
-  if (!engine.A || !isStringifiable(original)) return original as ReactNode;
-  const column = engine.k(colId);
-  if (!engine.t({ node, column })) return original as ReactNode;
+  if (!isStringifiable(original)) return original as ReactNode;
   const displayValue = toDisplayString(original);
+  if (!node || !engine.A) return displayValue;
+  const column = engine.k(colId);
+  if (!engine.t({ node, column })) return displayValue;
   const parts = engine.P({
     value: displayValue,
     node,
@@ -82,9 +83,7 @@ export function withFindHighlight(
       ...column,
       value: (row: CompatRow, index: number, rowId) => {
         const original = base(row, index, rowId);
-        const node = engine.R(row);
-        if (!node) return original;
-        return renderFindCell(engine, node, colId, original);
+        return renderFindCell(engine, engine.R(row), colId, original);
       },
     };
   });
