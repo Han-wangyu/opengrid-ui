@@ -72,8 +72,7 @@ export class OgColumnMenuFeature {
   private stopChooserSync: (() => void) | null = null;
 
   private popupMountDepth = 0;
-  private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null;
-
+  private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null; private menuAction = false;
   constructor(private readonly params: OgMenuFeatureParams) {
     this.headerSeam = {
       buttonState: id => {
@@ -282,6 +281,7 @@ export class OgColumnMenuFeature {
       openChooser: launcherId => this.showChooser(undefined, launcherId),
     });
     if (!request) return;
+    const activate = request.onActivate; request.onActivate = item => { this.menuAction = true; try { activate(item); } finally { this.menuAction = false; } };
     const mouseEvent = toNativeMouseEvent(event);
     const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
     request.eventSource = popupEventSource;
@@ -309,9 +309,9 @@ export class OgColumnMenuFeature {
       }
     };
     if (this.openKind === 'chooser') this.emitVisible(false, 'chooser');
-    this.stopChooserSync?.(); this.stopChooserSync = null;
+    this.stopChooserSync?.(); this.stopChooserSync = null; if (this.menuAction && this.openKind === 'menu') this.emitVisible(false, 'menu');
     this.openKind = 'menu';
-    this.setupMenuGuards(request.anchor);
+    this.setupMenuGuards(request.restoreTarget);
     this.commitPopup(request);
   }
 

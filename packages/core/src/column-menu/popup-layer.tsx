@@ -79,7 +79,7 @@ export function OgPopupLayer({
       key={`menu-${openSequence}`}
       request={request}
       parent={parent}
-      close={handleGestureClose}
+      close={() => { if (controller.getRequest() === request) handleGestureClose(); }}
       onOutsideClose={handleOutsideClose}
       getCloseSurfaces={getCloseSurfaces}
     />

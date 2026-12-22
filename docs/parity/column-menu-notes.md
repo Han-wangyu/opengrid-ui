@@ -3721,3 +3721,31 @@ Chooser details:
   139/139 product-browser tests, 639/639 differential tests, core/compat
   44973/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
+
+## 109. Round-101 custom-action popup replacement and button suppression
+
+- Activating a custom item can synchronously call `showColumnChooser()` or
+  `showColumnMenu()` from pointer, Enter or a submenu. The old menu's unconditional
+  post-action close must not dismiss that replacement: the popup layer closes
+  only when the controller still holds the request belonging to the activating
+  menu. Normal actions therefore close their own menu, while chooser handoff
+  keeps REF's `chooser visible:true -> old menu visible:false` order.
+- For a custom action that replaces menu `c1` with menu `c2`, REF emits
+  `menu c1 visible:true -> menu c1 visible:false -> menu c2 visible:true`.
+  OpenGrid tracks synchronous menu activation and emits the old menu's close
+  before opening the replacement. Direct API-to-API replacement is unchanged;
+  the previously recorded single-surface structural delta remains distinct.
+- The round100 detachment guard observes `request.restoreTarget`, the header
+  cell, rather than `request.anchor`, which may be the menu-button span.
+  Applying `suppressHeaderMenuButton: true` while a button-opened menu is open
+  removes only that span and now leaves the menu alive. Horizontal header
+  virtualization still disconnects the cell and closes the menu.
+- Regression coverage exercises click, Enter, cross-column menu and submenu
+  actions, exact visibility sequences, and runtime button suppression in both
+  hosts. `menu-feature.ts` remains at **350 lines**; no size budget or lint
+  limit was increased.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1606 tests, coverage
+  99.17% statements / 97.23% branches / 98.84% functions / 99.17% lines,
+  139/139 product-browser tests, 641/641 differential tests, core/compat
+  44973/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
