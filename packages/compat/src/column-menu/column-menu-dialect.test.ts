@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OgMenuCallbackParams, OgColumnRef } from '@opengrid-ui/core/column-menu';
-import type { CompatColDef, CompatGridApi, CompatGridOptions, CompatMenuItemsParams } from '../types';
+import type { CompatColDef, CompatColumnMenuItemsParams, CompatGridApi, CompatGridOptions, CompatMenuItemsParams } from '../types';
 import {
   createMenuDialect,
   createPostProcess,
@@ -28,6 +28,37 @@ describe('createMenuDialect.resolveRawItems', () => {
       getMainMenuItems: () => ['sortAscending'],
     }), api);
     expect(dialect.resolveRawItems({ def } as never, params)).toEqual(['pinRight']);
+  });
+
+  it('evaluates column definition callbacks with column params and preserves precedence', () => {
+    const columnMenuItems = vi.fn((params: CompatColumnMenuItemsParams): string[] => [
+      (params.column as CompatColumn).getColId(), 'pinRight',
+    ]);
+    const mainMenuItems = vi.fn((): string[] => ['resetColumns']);
+    const dialect = createMenuDialect(optionsWith({
+      getColumnMenuItems: () => ['autoSizeAll'],
+      getMainMenuItems: () => ['sortAscending'],
+    }), api);
+    const def = { columnMenuItems, mainMenuItems } as CompatColDef;
+    expect(dialect.resolveRawItems({ def } as never, params)).toEqual(['a', 'pinRight']);
+    expect(columnMenuItems).toHaveBeenCalledOnce();
+    const hostParams = columnMenuItems.mock.calls[0]![0];
+    expect(hostParams).toMatchObject({
+      columnGroup: null,
+      defaultItems: ['pinLeft'],
+      source: 'columnMenu',
+      api,
+      context: { ctx: 1 },
+    });
+    expect(hostParams).not.toHaveProperty('colDef');
+    expect(mainMenuItems).not.toHaveBeenCalled();
+
+    const legacyDef = { mainMenuItems } as CompatColDef;
+    const legacyDialect = createMenuDialect(optionsWith({
+      getMainMenuItems: () => ['sortAscending'],
+    }), api);
+    expect(legacyDialect.resolveRawItems({ def: legacyDef } as never, params)).toEqual(['resetColumns']);
+    expect(mainMenuItems).toHaveBeenCalledOnce();
   });
 
   it('falls back to the getColumnMenuItems callback, then def.mainMenuItems, then getMainMenuItems', () => {

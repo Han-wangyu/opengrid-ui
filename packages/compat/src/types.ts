@@ -85,6 +85,12 @@ export interface CompatMenuItemsParams extends CompatMenuItemActionParams {
   source: 'columnMenu' | 'columnsToolPanel' | 'columnChooser';
 }
 
+export interface CompatColumnMenuItemsParams extends Omit<CompatMenuItemsParams, 'colDef'> {
+  columnGroup: null;
+}
+
+export type CompatMenuItemList = Array<string | CompatMenuItemDef>;
+
 export interface CompatColumnChooserParams {
   suppressColumnFilter?: boolean;
   suppressColumnSelectAll?: boolean;
@@ -166,8 +172,8 @@ export interface CompatColDef {
   sortingOrder?: Array<'asc' | 'desc' | null>;
   unSortIcon?: boolean;
   resizable?: boolean;
-  columnMenuItems?: Array<string | CompatMenuItemDef>;
-  mainMenuItems?: Array<string | CompatMenuItemDef>;
+  columnMenuItems?: CompatMenuItemList | ((params: CompatColumnMenuItemsParams) => CompatMenuItemList | undefined);
+  mainMenuItems?: CompatMenuItemList | ((params: CompatColumnMenuItemsParams) => CompatMenuItemList | undefined);
   columnChooserParams?: CompatColumnChooserParams;
   [key: string]: unknown;
 }

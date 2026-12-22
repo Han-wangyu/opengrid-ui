@@ -27,10 +27,12 @@ function withActionParams(
 
 function customItems(
   value: unknown,
+  params: unknown,
   getParams: () => Record<string, unknown>,
 ): OgMenuItemInput[] | undefined {
-  return Array.isArray(value)
-    ? withActionParams(value as OgMenuItemInput[], getParams)
+  const list = typeof value === 'function' ? value(params) : value;
+  return Array.isArray(list)
+    ? withActionParams(list as OgMenuItemInput[], getParams)
     : undefined;
 }
 
@@ -44,14 +46,16 @@ export function createMenuDialect(
   return {
     resolveRawItems(seed, params: OgMenuCallbackParams): OgMenuItemInput[] | undefined {
       const def = seed.def as CompatColDef;
+      const live = options();
       const hostParams = {
         column: wrapColumnRef(params.column),
         colDef: def,
         defaultItems: params.defaultItems,
         source: 'columnMenu' as const,
         api,
-        context: options().context,
+        context: live.context,
       };
+      const { colDef: _colDef, ...defParams } = { ...hostParams, columnGroup: null };
       const actionParams = (): Record<string, unknown> => ({
         api,
         column: hostParams.column,
@@ -60,19 +64,12 @@ export function createMenuDialect(
         node: null,
         value: undefined,
       });
-      const perColumn = customItems(def.columnMenuItems, actionParams);
-      if (perColumn) return perColumn;
-      if (typeof options().getColumnMenuItems === 'function') {
-        const fromCallback = customItems(options().getColumnMenuItems?.(hostParams), actionParams);
-        if (fromCallback) return fromCallback;
-      }
-      const legacy = customItems(def.mainMenuItems, actionParams);
-      if (legacy) return legacy;
-      if (typeof options().getMainMenuItems === 'function') {
-        const fromCallback = customItems(options().getMainMenuItems?.(hostParams), actionParams);
-        if (fromCallback) return fromCallback;
-      }
-      return undefined;
+      const resolve = (value: unknown, callbackParams: unknown = hostParams) =>
+        customItems(value, callbackParams, actionParams);
+      return resolve(def.columnMenuItems, defParams)
+        ?? resolve(live.getColumnMenuItems)
+        ?? resolve(def.mainMenuItems, defParams)
+        ?? resolve(live.getMainMenuItems);
     },
   };
 }

@@ -167,6 +167,24 @@ it('maps custom radio roles, checked state and nested submenus', () => {
   expect(parent!.subMenu?.[1]!.ariaLabel).toBe('child label');
 });
 
+it('derives checkbox roles from boolean checked without hiding an explicit menuitem tick', () => {
+  const items: OgMenuItemInput[] = [
+    { name: 'Checked True', checked: true },
+    { name: 'Checked False', checked: false },
+    { name: 'Explicit Item', checked: true, menuItemRole: 'menuitem' },
+    { name: 'Checkbox Without Checked', menuItemRole: 'menuitemcheckbox' },
+    { name: 'Parent', subMenu: [{ name: 'Nested', checked: true }] },
+  ];
+  const resolved = resolveOgColumnMenu({ items, state: baseState });
+  expect(resolved.map(item => item.role)).toEqual([
+    'menuitemcheckbox', 'menuitemcheckbox', 'menuitem', 'menuitem', 'menuitem',
+  ]);
+  expect(resolved.map(item => item.checked)).toEqual([true, false, true, undefined, undefined]);
+  expect(resolved[4]!.subMenu![0]).toMatchObject({
+    role: 'menuitemcheckbox', checked: true,
+  });
+});
+
 it('honors label overrides without touching the default label table', () => {
   const resolved = resolveOgColumnMenu({
     items: ['resetColumns'],

@@ -155,7 +155,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
         const activeIndex = focusable.findIndex(focused => focused.key === item.key);
         const isActive = activeIndex === active;
         const checked = item.role === 'menuitemradio' || item.role === 'menuitemcheckbox'
-          ? item.checked === true
+          ? item.checked
           : undefined;
         return (
           <div
@@ -174,6 +174,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               'og-menu-option',
               isActive && 'og-menu-option-focus',
               item.disabled && 'og-menu-option-disabled',
+              item.checked === true && 'og-menu-option-checked',
               ...(item.cssClasses ?? []),
             ].filter(Boolean).join(' ')}
             aria-disabled={item.disabled || undefined}

@@ -3749,3 +3749,35 @@ Chooser details:
   139/139 product-browser tests, 641/641 differential tests, core/compat
   44973/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
+
+## 110. Round-102 checked-item roles and column-definition callbacks
+
+- A custom item with a boolean `checked` is a checkbox item even when
+  `menuItemRole` is omitted; explicit `menuitemradio` and `menuitem` roles
+  still win. An explicit `menuitemcheckbox` without `checked` instead falls
+  back to a plain `menuitem` with no `aria-checked`. These rules apply at every
+  submenu depth.
+- REF keeps the tick for `{ checked: true, menuItemRole: "menuitem" }` while
+  omitting `aria-checked`. Visual checked state therefore has its own
+  `og-menu-option-checked` class, independent of the ARIA role. Radio and
+  checkbox roles now preserve explicit `false` as `aria-checked="false"`.
+- `colDef.columnMenuItems`, inherited `defaultColDef.columnMenuItems` and
+  `colDef.mainMenuItems` accept callback functions as well as arrays. Their
+  precedence remains per-column `columnMenuItems`, grid `getColumnMenuItems`,
+  legacy `mainMenuItems`, then grid `getMainMenuItems`. Column-definition
+  callbacks receive `columnGroup: null` and no `colDef` key; grid callbacks
+  retain `colDef`. The compat types include the TS 4.9-compatible callback
+  union and shared item-list alias.
+- Unit and both-host Chromium coverage assert root/nested roles, ARIA, ticks,
+  explicit-role behavior, inherited callbacks, precedence, callback keys and
+  live context. The unmodified AGY F2 sequence matches exactly. F1's semantic
+  role/ARIA/tick matrix matches; its raw serializer still distinguishes REF's
+  tick DOM from OpenGrid's CSS check and does not reliably open REF's submenu,
+  so the permanent spec drives and asserts that nested flow explicitly.
+- The previously observed header-action `value: null` versus `undefined` and
+  menu Home/End behavior remain minor unverified residuals, not part of this
+  fix. Full `verify:m7` result: **PASS** — 174 Vitest files / 1608 tests,
+  coverage 99.17% statements / 97.23% branches / 98.84% functions / 99.17%
+  lines, 139/139 product-browser tests, 643/643 differential tests, core/compat
+  44992/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.

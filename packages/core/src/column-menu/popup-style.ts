@@ -7,7 +7,7 @@ export const POPUP_STYLE_CSS = `
 .og-menu-option{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--og-menu-option-color,#344054);user-select:none}
 .og-menu-option-focus{background:var(--og-menu-option-hover-background-color,#f2f4f7)}
 .og-menu-option-disabled{color:var(--og-menu-option-disabled-color,#98a2b3);cursor:default}
-.og-menu-option[aria-checked="true"]::before{content:"✓";width:12px;color:var(--og-menu-accent-color,#1570ef)}
+.og-menu-option-checked::before{content:"✓";width:12px;color:var(--og-menu-accent-color,#1570ef)}
 .og-menu-option[aria-checked="mixed"]::before{content:"–";width:12px;color:var(--og-menu-accent-color,#1570ef)}
 .og-menu-option-text{flex:1}
 .og-menu-option-shortcut{color:var(--og-menu-option-disabled-color,#98a2b3);font-size:12px}

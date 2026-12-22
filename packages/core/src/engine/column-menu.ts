@@ -181,7 +181,9 @@ function resolveInput(
       ? resolveToken(item as OgColumnMenuToken, state, labels, key)
       : undefined;
   }
-  const role: OgMenuItemRole = item.menuItemRole ?? 'menuitem';
+  const role: OgMenuItemRole = typeof item.checked === 'boolean'
+    ? item.menuItemRole ?? 'menuitemcheckbox'
+    : 'menuitem';
   const resolved: OgResolvedMenuItem = {
     key,
     kind: 'custom',
