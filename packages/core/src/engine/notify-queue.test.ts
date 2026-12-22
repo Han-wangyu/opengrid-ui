@@ -180,6 +180,36 @@ describe('NotifyQueue parked mode', () => {
     expect(listener).toHaveBeenCalledOnce();
   });
 
+  it('flushes parked work when the throw keeps committed notifications', () => {
+    const { notifier, host } = harness();
+    const listener = vi.fn();
+    notifier.subscribe(listener);
+    expect(() => notifier.run(() => {
+      notifier.bump();
+      notifier.dispatch();
+      throw new Error('outer boom');
+    }, true)).toThrow('outer boom');
+    expect(listener).toHaveBeenCalledOnce();
+    expect(host.emitEvent).toHaveBeenCalledOnce();
+    expect(notifier.getVersion()).toBe(1);
+    notifier.flush();
+    expect(host.emitEvent).toHaveBeenCalledOnce();
+  });
+
+  it('preserves the original error when the kept flush throws', () => {
+    const { notifier, host } = harness();
+    host.emitEvent.mockImplementation(() => {
+      throw new Error('flush boom');
+    });
+    expect(() => notifier.run(() => {
+      notifier.bump();
+      notifier.dispatch();
+      throw new Error('outer boom');
+    }, true)).toThrow('outer boom');
+    expect(notifier.getVersion()).toBe(1);
+    expect(() => notifier.bump()).not.toThrow();
+  });
+
   it('discards the whole parked stack when a nested run() throws', () => {
     const { notifier } = harness();
     const listener = vi.fn();

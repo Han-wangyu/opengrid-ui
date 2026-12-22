@@ -169,9 +169,11 @@ export function isSameFindModel<T>(previous: FindTextModel<T>, model: FindTextMo
     || model.columns.some((column, index) => column.colId !== previous.columns[index]?.colId)) {
     return false;
   }
-  return previous.pinnedTop === model.pinnedTop
-    && previous.center === model.center
-    && previous.pinnedBottom === model.pinnedBottom;
+  const sameRows = (previousRows: readonly T[], nextRows: readonly T[]): boolean =>
+    previousRows === nextRows || !(previousRows.length + nextRows.length);
+  return sameRows(previous.pinnedTop, model.pinnedTop)
+    && sameRows(previous.center, model.center)
+    && sameRows(previous.pinnedBottom, model.pinnedBottom);
 }
 
 export function containerOffset<T>(containers: ContainerMap<T>, pinned: FindPinned): number {

@@ -3321,3 +3321,62 @@ Chooser details:
   933 mapped-pending with 0 dirty ledgers and 0 errors. Final gzip sizes are
   core 44952/45000 B and compat 9999/10000 B; `find-controller.ts` is 305
   lines and `find-engine.ts` 311.
+
+## 100. Round-91 committed notifications, successful epochs and empty containers
+
+- `NotifyQueue.run` keeps its default contract of clearing parked work when
+  the outermost frame throws. Its optional keep mode releases work already
+  parked by a committed inner refresh during exception unwinding, then flushes
+  after the hold is released. A flush failure is swallowed so the original
+  outer exception survives; the queue remains usable afterward. `FindEngine.r`
+  uses this mode because every parked notification belongs to completed state
+  writes, not to the abandoned outer count.
+- Refresh epochs now distinguish started generations from the last
+  successfully committed generation. `e` still increments at every start,
+  including a failed inner refresh, while `l` records the start epoch of the
+  newest successful commit. An outer count is abandoned only when a newer
+  successful commit exists (`l > epoch`); a caught failed inner refresh no
+  longer suppresses the valid outer search or row-model result.
+- When the outer frame did install its own model and then fails, it restores
+  the previous model only if no newer model replaced it. If an inner search
+  commit advanced `l`, one compensating refresh rebuilds the restored model.
+  That refresh's exception can no longer mask the original error. If no newer
+  successful reentry occurred and compensation still fails, unpublished outer
+  containers, active match and total are cleared; a newer successful reentry
+  owns its state and is not cleared.
+- React rebinding no longer treats distinct zero-row containers as model
+  replacements. The controller and React host can carry separate empty-array
+  identities, so the previous reference comparison emitted a second
+  `findChanged` and rebuilt matches after an otherwise committed inner row
+  update. `isSameFindModel` now accepts identical references or two empty
+  top/center/bottom containers; any non-empty identity replacement still
+  rebinds, and API-forced swaps bypass this comparison.
+- Four controller regressions cover an outer search after a caught failed
+  inner refresh, successful inner row publication followed by an outer throw,
+  restored-model compensation after an inner search, and preservation of the
+  original exception with stale-match clearing when compensation throws.
+  Two queue tests cover kept flush delivery and original-error preservation;
+  one model test covers distinct empty containers. All Find plus related core
+  tests pass **24 files / 267 tests**.
+- Unmodified AGY probes confirm E1b MATCH including raw search, one event and
+  one mark. N1 keeps the inner raw rows/DOM, total 2, two marks and exactly one
+  event; the React duplicate is gone. N2 clears total, active state and stale
+  marks. C1 rethrows `outerBoomC1` and leaves no unpublished outer total or
+  active match. Probe2 K2/K3/K4/CH1 and M3 MATCH, including real-click Chooser
+  hide/show with Find `0 -> 1`; M1/M2/C2/E1/E2/N3 and K1b retain the previously
+  characterized REF throw-time publication, stale-row, active-identity or
+  undefined-row coercion differences rather than being imitated. E1c also has
+  one event and total 1 on OpenGrid while REF reports zero marks, and N1b emits
+  one OpenGrid event versus REF's two.
+- Probe2's browser scenarios complete, but its trailing manifest self-check
+  calls `buildManifest()` without the required ledger argument and exits 1.
+  This is a probe harness error after the scenarios; the real manifest and
+  generated-file drift gates remain in `verify:m7`.
+- Focused ESLint and `git diff --check` pass. Final focused gzip sizes are
+  core **44991/45000 B** and compat **10000/10000 B**; `find-engine.ts` is 313
+  lines, `find-controller-round91.test.ts` 169 and `notify-queue.test.ts` 313.
+- Full `verify:m7` passes: 170 Vitest files / 1580 tests, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  both size budgets, dependency DAG, dead-code, isolated npm-pack matrix,
+  compat-dist smoke and wire/vendor provenance. Parity remains 1034 total /
+  101 active / 933 mapped-pending with zero dirty ledgers and zero errors.

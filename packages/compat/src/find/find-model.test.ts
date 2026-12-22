@@ -145,6 +145,13 @@ describe('isSameFindModel', () => {
     expect(isSameFindModel(first, rebuilt)).toBe(false);
   });
 
+  it('treats distinct empty containers as equal without ignoring replaced non-empty rows', () => {
+    const first = handModel();
+    expect(isSameFindModel(first, handModel({ pinnedTop: [], pinnedBottom: [] }))).toBe(true);
+    const newRows = handModel({ center: [{ id: '2', a: 'y' }] });
+    expect(isSameFindModel(first, newRows)).toBe(false);
+  });
+
   it('reacts to container row identity and column shape changes', () => {
     const first = handModel();
     const sameRows = handModel();

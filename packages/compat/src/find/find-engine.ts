@@ -103,8 +103,7 @@ export class FindEngine<T = CompatRow> {
     Object.assign(this.C, createContainers<T>());
     this.M.clear();
     this.n.clear();
-    this.a = undefined;
-    this.f = undefined;
+    this.a = this.f = undefined;
     this.m = 0;
     this.z = false;
   }
@@ -147,7 +146,6 @@ export class FindEngine<T = CompatRow> {
   // options wipe it. A throwing compute phase restores every swapped input
   // and the bound model before rethrowing, leaving the last good commit.
   u(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
-    if (this.destroyed) return;
     this.r(model, options, flags);
     this.n.flush();
   }
@@ -156,7 +154,7 @@ export class FindEngine<T = CompatRow> {
   // which runs past its own option-snapshot rollback boundary.
   r(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
     if (this.destroyed) return;
-    this.n.run(() => this.h(model, options, flags));
+    this.n.run(() => this.h(model, options, flags), true);
   }
 
   private h(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
@@ -173,14 +171,11 @@ export class FindEngine<T = CompatRow> {
           ? (options.findOptions as CompatFindOptions)
           : undefined;
       }
-      const modelChanged = model ? this.M.swap(model, flags.m === true) : false;
-      swapped = modelChanged;
-      const optionsDiffer = flags.o
-        && !jsonEquals(this.w, this.o);
+      swapped = model ? this.M.swap(model, flags.m === true) : false;
       // No find reaction fired: a model swap still refreshes with the active
       // match kept; otherwise the commit was a no-op write.
-      if (!flags.s && !optionsDiffer) {
-        if (modelChanged) this.refresh(true);
+      if (!flags.s && (!flags.o || jsonEquals(this.w, this.o))) {
+        if (swapped) this.refresh(true);
         return;
       }
       this.refresh(false);
@@ -188,24 +183,32 @@ export class FindEngine<T = CompatRow> {
       if (this.n.isOutermost && this.e <= epoch + 1) { this.q = previousSearch; this.w = previousOptions; }
       if (swapped && this.M.model === model) {
         this.M.restore(previousModel);
-        if (this.l !== version) this.refresh(true);
+        if (this.l > version) {
+          const committed = this.l;
+          try {
+            this.refresh(true);
+          } catch {
+            if (this.l === committed) {
+              Object.assign(this.C, createContainers<T>());
+              this.a = undefined;
+              this.m = 0;
+            }
+          }
+        }
       }
       throw error;
     }
   }
 
   next(): void {
-    if (this.destroyed) return;
     findAcrossContainers(this.N, false, ['top', null, 'bottom'], 1, 1);
   }
 
   previous(): void {
-    if (this.destroyed) return;
     findAcrossContainers(this.N, true, ['bottom', null, 'top'], this.m, -1);
   }
 
   goTo(match: number, force = false): void {
-    if (this.destroyed) return;
     // 1-based integers in [1, totalMatches]; upstream leaves the <1 branch in
     // an illegal state, so guarding keeps numOverall/numInMatch contract-valid,
     // and an over-range call stays silent like the upstream fall-through.
@@ -215,7 +218,6 @@ export class FindEngine<T = CompatRow> {
   }
 
   clearActive(): void {
-    if (this.destroyed) return;
     if (this.a) this.s(undefined);
   }
 
@@ -250,8 +252,8 @@ export class FindEngine<T = CompatRow> {
       ? this.a
       : undefined;
     // Commit phase: only non-throwing state writes below this line.
-    if (this.destroyed || epoch !== this.e) return;
-    this.l++;
+    if (this.destroyed || this.l > epoch) return;
+    this.l = epoch;
     this.o = findOptions;
     this.c = nextCaseFormat;
     // Empty string stays '' on the event; only null collapses to undefined.
@@ -273,7 +275,7 @@ export class FindEngine<T = CompatRow> {
   }
 
   t(params: CompatFindCellParams<T>): boolean {
-    return this.z && this.g(params) > 0;
+    return this.g(params) > 0;
   }
 
   getParts(params: CompatFindCellValueParams<T>) {

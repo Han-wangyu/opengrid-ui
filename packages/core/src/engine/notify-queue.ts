@@ -54,17 +54,24 @@ export class NotifyQueue {
   }
 
   // Runs fn with notifications parked. Nested frames share the outermost hold.
-  // A throw at the outermost frame clears everything parked so the failed
-  // commit reaches observers as nothing at all.
-  run<T>(fn: () => T): T {
+  // An outermost throw clears parked work by default; keep flushes committed
+  // work instead while preserving the original exception.
+  run<T>(fn: () => T, keep = false): T {
     this.hold += 1;
+    let flushAfterThrow = false;
     try {
       return fn();
     } catch (error) {
-      if (this.hold === 1) this.pending = 0;
+      if (this.hold === 1) {
+        flushAfterThrow = keep;
+        if (!keep) this.pending = 0;
+      }
       throw error;
     } finally {
       this.hold -= 1;
+      if (flushAfterThrow) {
+        try { this.flush(); } catch { /* preserve the commit's original error */ }
+      }
     }
   }
 
