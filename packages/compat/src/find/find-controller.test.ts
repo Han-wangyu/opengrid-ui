@@ -83,7 +83,7 @@ describe('FindController', () => {
   it('updates the search through setGridOption and keeps a live option snapshot', () => {
     const { find, events } = controller();
     find.setGridOption('findSearchValue', 'al');
-    expect(find.liveOptions.findSearchValue).toBe('al');
+    expect(find.l.findSearchValue).toBe('al');
     expect(find.engine.totalMatches).toBe(3);
     expect(events).toHaveLength(1);
     expect(events[0]?.type).toBe('findChanged');
@@ -102,7 +102,7 @@ describe('FindController', () => {
     expect(find.engine.isActive).toBe(true);
     find.setGridOption('findSearchValue', null);
     expect(find.engine.isActive).toBe(false);
-    expect('findSearchValue' in find.liveOptions).toBe(false);
+    expect('findSearchValue' in find.l).toBe(false);
   });
 
   it('routes findOptions updates into the engine case format', () => {
@@ -111,13 +111,13 @@ describe('FindController', () => {
     expect(find.engine.totalMatches).toBe(3);
     find.setGridOption('findOptions', { caseSensitive: true });
     expect(find.engine.totalMatches).toBe(0);
-    expect(find.liveOptions.findOptions).toEqual({ caseSensitive: true });
+    expect(find.l.findOptions).toEqual({ caseSensitive: true });
   });
 
   it('updates generic options through updateGridOptions and rejects non-objects', () => {
     const { find } = controller();
     find.updateGridOptions({ rowHeight: 42, findSearchValue: 'al' });
-    expect(find.liveOptions.rowHeight).toBe(42);
+    expect(find.l.rowHeight).toBe(42);
     expect(find.engine.totalMatches).toBe(3);
     expect(() => find.updateGridOptions(null)).toThrow(/requires an object/);
     expect(() => find.updateGridOptions('nope')).toThrow(/requires an object/);
@@ -177,7 +177,7 @@ describe('FindController', () => {
     // Exactly one findChanged for the whole batch, carrying the recomputed count.
     expect(events).toHaveLength(2);
     expect(events[1]?.totalMatches).toBe(3);
-    expect(find.liveOptions.rowHeight).toBe(42);
+    expect(find.l.rowHeight).toBe(42);
   });
 
   it('re-renders subscribers for generic option keys without firing findChanged', () => {
@@ -195,7 +195,7 @@ describe('FindController', () => {
     expect(() => find.updateGridOptions({
       columnDefs: [{ field: 'a', children: [{ field: 'b', watermark: true }] }],
     })).toThrow(/categorically excluded/);
-    expect(find.liveOptions.columnDefs).toBeUndefined();
+    expect(find.l.columnDefs).toBeUndefined();
   });
 
   it('goes silent after destroy: option calls no-op and subscribers never fire again', () => {
@@ -207,7 +207,7 @@ describe('FindController', () => {
     find.updateGridOptions({ rowHeight: 99 });
     expect(events).toHaveLength(0);
     expect(listener).not.toHaveBeenCalled();
-    expect(find.liveOptions.rowHeight).toBeUndefined();
+    expect(find.l.rowHeight).toBeUndefined();
     expect(find.engine.isActive).toBe(false);
     unsubscribe();
   });
@@ -320,7 +320,7 @@ describe('FindController', () => {
     find.setGridOption('findSearchValue', undefined);
     expect(events).toHaveLength(baseline);
     find.setGridOption('findOptions', 'not-an-object' as never);
-    expect(find.liveOptions.findOptions).toBe('not-an-object');
+    expect(find.l.findOptions).toBe('not-an-object');
     find.destroy();
     const unsubscribe = find.subscribe(() => undefined);
     expect(() => unsubscribe()).not.toThrow();

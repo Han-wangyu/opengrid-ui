@@ -45,10 +45,10 @@ describe('round83 failed and reentrant definition commits', () => {
     })).toThrow('round83Boom');
     expect(find.getGridOption('defaultColDef')).toBe(failedDefault);
     find.setGridOption('context', 'later');
-    expect(find.liveOptions.defaultColDef).toBe(oldDefault);
+    expect(find.l.defaultColDef).toBe(oldDefault);
 
     find.setGridOption('rowData', [{ id: '2', a: 'Carol' }]);
-    expect(find.liveOptions.defaultColDef).toBe(oldDefault);
+    expect(find.l.defaultColDef).toBe(oldDefault);
   });
 
   it('applies findSearchValue from a failed snapshot and retries the same value', () => {
@@ -105,7 +105,7 @@ describe('round83 failed and reentrant definition commits', () => {
 
     find.setGridOption('columnDefs', outer);
     expect(find.getGridOption('columnDefs')).not.toBe(outer);
-    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('inner');
+    expect(find.l.columnDefs?.[0]?.colId).toBe('inner');
     expect(find.engine.totalMatches).toBe(1);
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit.mock.calls[0]?.[1]).toEqual(['columnDefs']);

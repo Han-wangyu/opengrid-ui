@@ -49,9 +49,9 @@ interface FindControllerParams<T> {
 }
 
 interface FiredFlags {
-  search: boolean;
-  options: boolean;
-  model: boolean;
+  s: boolean;
+  o: boolean;
+  m: boolean;
 }
 
 // Owns the live option snapshot (v37 setGridOption/updateGridOptions mutate
@@ -115,7 +115,7 @@ export class FindController<T = CompatRow> {
     );
   }
 
-  get liveOptions(): CompatGridOptions<T> {
+  get l(): CompatGridOptions<T> {
     return this.v;
   }
 
@@ -169,14 +169,13 @@ export class FindController<T = CompatRow> {
       && !(name[0] === 'd' && partial[name] === undefined
         && previous[name as keyof CompatGridOptions<T>] === undefined));
     const fired: FiredFlags = {
-      search: next.findSearchValue !== previous.findSearchValue,
-      options: 'findOptions' in partial,
-      model: modelKeys.length > 0,
+      s: next.findSearchValue !== previous.findSearchValue,
+      o: 'findOptions' in partial,
+      m: modelKeys.length > 0,
     };
     const nextRawDefs = next.columnDefs ?? previousRawDefs;
-    if (modelKeys.includes('defaultColGroupDef')) this.q = true;
     const resnapshot = (modelKeys.includes('columnDefs') && next.columnDefs !== undefined)
-      || ((modelKeys + '').includes('default') && nextRawDefs);
+      || (/default/.test(modelKeys as unknown as string) && nextRawDefs);
     // Raw options commit before coercion; a snapshot throw retains them with the previous view.
     this.r = next;
     this.d = nextRawDefs;
@@ -184,15 +183,16 @@ export class FindController<T = CompatRow> {
     try {
       if (resnapshot) defs = snapshotColumnDefs(nextRawDefs, previousView.columnDefs);
     } catch (error) {
+      if (/G/.test(modelKeys as unknown as string)) this.q = true;
       engine.u(null, this.r, fired);
       throw error;
     }
-    const currentView = this.v as Record<string, unknown>;
+    let currentView = this.v as Record<string, unknown>;
     let commitKeys = modelKeys;
     if (currentView.columnDefs !== previousView.columnDefs) {
       commitKeys = modelKeys.filter(key =>
         ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number]));
-      fired.model = commitKeys.length > 0;
+      fired.m = commitKeys.length > 0;
       defs = currentView.columnDefs;
     }
     const view = {
@@ -220,17 +220,17 @@ export class FindController<T = CompatRow> {
       return merged as CompatGridOptions<T>;
     };
     const versionBefore = engine.getVersion();
-    let model: FindModel<T> | null = null;
+    let candidate = view;
+    let model: FindModel<T> | null;
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
       assertModelIdResolution(() => this.r, modelKeys, this.p.api);
-      let candidate = view;
       if (this.v !== currentView) {
         commitKeys = commitKeys.filter(key => owns(key, this.v));
-        fired.model = commitKeys.length > 0;
+        fired.m = commitKeys.length > 0;
         candidate = merge(this.v);
       }
-      model = fired.model
+      model = fired.m
         ? buildFindModel(
           candidate as CompatGridOptions<CompatRow>,
           this.p.api,
@@ -240,18 +240,33 @@ export class FindController<T = CompatRow> {
           this.p.y,
         ) as FindModel<T>
         : null;
-      engine.r(model, candidate, fired);
-      if (this.v !== currentView) candidate = merge(this.v);
-      this.v = candidate;
     } catch (error) {
-      if (!model && this.r === next && this.v === currentView) {
+      if (this.r === next && this.v === currentView) {
         this.r = previous;
         this.v = previousView;
         this.d = previousRawDefs;
       }
       throw error;
     }
-    if (/[cG]/.test(modelKeys + '')) this.q = false;
+    currentView = this.v as Record<string, unknown>;
+    engine.r(model, candidate, fired);
+    if (this.v !== currentView) {
+      commitKeys = commitKeys.filter(key => owns(key, this.v));
+      candidate = merge(this.v);
+      if (commitKeys.length) {
+        model = buildFindModel(
+          candidate as CompatGridOptions<CompatRow>,
+          this.p.api,
+          () => this.r.context,
+          this.p.i,
+          this.p.h,
+          this.p.y,
+        ) as FindModel<T>;
+        engine.r(model, candidate, { m: true });
+      }
+    }
+    this.v = candidate;
+    if (/[cG]/.test(commitKeys as unknown as string)) this.q = false;
     if (commitKeys.length) this.p.c?.(this.v, commitKeys, next);
     // A reentrant commit owns the notification flush when it parked this one.
     const parked = engine.n.flush();

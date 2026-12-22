@@ -73,7 +73,7 @@ describe('round85 failed snapshot Find ownership', () => {
 
     find.setGridOption('columnDefs', columnDefs);
     expect(find.getGridOption('defaultColDef')).toBe(failedDefault);
-    expect(find.liveOptions.defaultColDef).toBe(oldDefault);
+    expect(find.l.defaultColDef).toBe(oldDefault);
   });
 
   it('continues promoting a failed group default on an undefined columnDefs write', () => {
@@ -92,8 +92,8 @@ describe('round85 failed snapshot Find ownership', () => {
 
     find.setGridOption('columnDefs', undefined);
     expect(find.getGridOption('defaultColGroupDef')).toBe(failedDefault);
-    expect(find.liveOptions.defaultColGroupDef).toEqual(failedDefault);
-    expect(find.liveOptions.defaultColGroupDef).not.toBe(failedDefault);
+    expect(find.l.defaultColGroupDef).toEqual(failedDefault);
+    expect(find.l.defaultColGroupDef).not.toBe(failedDefault);
   });
 });
 
@@ -115,7 +115,7 @@ describe('round85 reentrant row-id ownership', () => {
       pinnedTopRowData: [{ id: 'top85', a: 'Top85' }],
       rowData: [{ id: 'outerBad85', a: 'OuterBad85' }],
     })).not.toThrow();
-    expect(find.liveOptions.rowData?.map(row => row.id)).toEqual(['inner85']);
+    expect(find.l.rowData?.map(row => row.id)).toEqual(['inner85']);
   });
 
   it('uses the inner row model for synchronous Find totals after getRowId reentry', () => {
@@ -137,7 +137,7 @@ describe('round85 reentrant row-id ownership', () => {
       rowData: [{ id: 'outer85', a: 'OuterSync85' }],
     });
     expect(find.engine.totalMatches).toBe(1);
-    expect(find.liveOptions.rowData?.[0]?.id).toBe('inner85');
+    expect(find.l.rowData?.[0]?.id).toBe('inner85');
   });
 
   it('uses the inner column view for synchronous Find totals after getRowId reentry', () => {
@@ -159,6 +159,6 @@ describe('round85 reentrant row-id ownership', () => {
       rowData: [{ id: 'center85', a: 'OuterCenter85', b: 'Other85' }],
     });
     expect(find.engine.totalMatches).toBe(0);
-    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('c2');
+    expect(find.l.columnDefs?.[0]?.colId).toBe('c2');
   });
 });

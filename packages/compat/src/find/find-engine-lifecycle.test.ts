@@ -39,11 +39,11 @@ function harness() {
 }
 
 function setSearch(engine: FindEngine, value: string): void {
-  engine.u(null, { findSearchValue: value }, { search: true, options: false });
+  engine.u(null, { findSearchValue: value }, { s: true, o: false });
 }
 
 function setFindOptions(engine: FindEngine, findOptions: CompatFindOptions): void {
-  engine.u(null, { findOptions }, { search: false, options: true });
+  engine.u(null, { findOptions }, { s: false, o: true });
 }
 
 describe('FindEngine commit reaction coalescing', () => {
@@ -79,7 +79,7 @@ describe('FindEngine commit reaction coalescing', () => {
     engine.u(
       null,
       { findSearchValue: 'different' },
-      { search: false, options: false },
+      { s: false, o: false },
     );
     expect(events).toHaveLength(baseline);
     expect(engine.searchValue).toBe('a');
@@ -94,7 +94,7 @@ describe('FindEngine commit reaction coalescing', () => {
     engine.u(
       next,
       { findSearchValue: 'alpha' },
-      { search: true, options: false },
+      { s: true, o: false },
     );
     expect(events).toHaveLength(baseline + 1);
     expect(engine.totalMatches).toBe(2);
@@ -109,7 +109,7 @@ describe('FindEngine commit reaction coalescing', () => {
     engine.b(model(rows));
     engine.goTo(2);
     const baseline = events.length;
-    engine.u(model([...rows]), {}, { search: false, options: false });
+    engine.u(model([...rows]), {}, { s: false, o: false });
     expect(events).toHaveLength(baseline + 1);
     expect(engine.activeMatch?.numOverall).toBe(2);
   });
@@ -197,7 +197,7 @@ describe('FindEngine commit and destroy hardening', () => {
     engine.u(
       model([...rows]),
       { findOptions: { caseSensitive: false } },
-      { search: false, options: true },
+      { s: false, o: true },
     );
     expect(events).toHaveLength(baseline + 1);
     expect(engine.activeMatch?.numOverall).toBe(2);
@@ -211,7 +211,7 @@ describe('FindEngine commit and destroy hardening', () => {
     engine.b(bound);
     const baseline = events.length;
     const version = engine.getVersion();
-    engine.u(bound, {}, { search: false, options: false });
+    engine.u(bound, {}, { s: false, o: false });
     expect(events).toHaveLength(baseline);
     expect(engine.getVersion()).toBe(version);
   });
@@ -269,7 +269,7 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     // Same array reference, mutated in place: isSameFindModel would short
     // circuit, but API-origin object writes force-fire like v37 gos.
     rows.push({ id: '2', a: 'alpha' });
-    engine.u(bound, {}, { search: false, options: false, model: true });
+    engine.u(bound, {}, { s: false, o: false, m: true });
     expect(engine.totalMatches).toBe(2);
     // The React bind path keeps the identity short circuit on the same model.
     const version = engine.getVersion();
@@ -293,7 +293,7 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     expect(() => engine.u(
       throwing,
       {},
-      { search: false, options: false, model: true },
+      { s: false, o: false, m: true },
     )).toThrow('boom');
     // Match containers, totals, active match and search scalar all survive.
     expect(engine.totalMatches).toBe(2);
@@ -303,9 +303,9 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     expect(events).toHaveLength(eventsBefore);
     // A healthy retry of the same write recomputes normally.
     engine.u(model(rows), {}, {
-      search: false,
-      options: false,
-      model: true,
+      s: false,
+      o: false,
+      m: true,
     });
     expect(engine.totalMatches).toBe(2);
   });
@@ -317,7 +317,7 @@ describe('FindEngine forced model rebind and atomic refresh', () => {
     expect(() => engine.u(
       null,
       { findSearchValue: 123 as unknown as string },
-      { search: true, options: false },
+      { s: true, o: false },
     )).toThrow(TypeError);
     expect(engine.searchValue).toBe('alpha');
     expect(engine.totalMatches).toBe(1);

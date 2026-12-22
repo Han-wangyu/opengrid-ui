@@ -85,7 +85,7 @@ describe('FindController live context accessor', () => {
 
 describe('FindController commit rollback', () => {
   beforeEach(() => resetDiagnostics());
-  it('rolls the option snapshot back and preserves engine state when getFindText throws', () => {
+  it('retains the raw search write and preserves engine state when getFindText throws', () => {
     const { find, events } = makeController({
       rowData: [{ id: '1', a: 'alpha' }],
       columnDefs: [{ field: 'a' }],
@@ -102,24 +102,23 @@ describe('FindController commit rollback', () => {
     }]);
     expect(find.engine.isActive).toBe(false);
     expect(() => find.setGridOption('findSearchValue', 'alph')).toThrow('find text boom');
-    // Snapshot rollback: the failed search never lands on the live snapshot.
-    expect(find.getGridOption('findSearchValue')).toBeUndefined();
-    // Engine match state is untouched and the failed commit emitted nothing
-    // beyond the earlier successful clear.
+    // Counting starts after the raw option commit, so its throw retains that
+    // write even though the engine keeps the last successfully counted value.
+    expect(find.getGridOption('findSearchValue')).toBe('alph');
     expect(find.engine.searchValue).toBeUndefined();
     expect(find.engine.isActive).toBe(false);
     expect(events).toHaveLength(baselineEvents + 1);
-    // The same logical write retries cleanly once the callback is repaired.
+    // A changed raw value starts a new reaction once the callback is repaired.
     find.updateGridOptions({
       columnDefs: [{ field: 'a' }],
-      findSearchValue: 'alph',
+      findSearchValue: 'alpha',
     });
-    expect(find.engine.searchValue).toBe('alph');
+    expect(find.engine.searchValue).toBe('alpha');
     expect(find.engine.totalMatches).toBe(1);
-    expect(find.getGridOption('findSearchValue')).toBe('alph');
+    expect(find.getGridOption('findSearchValue')).toBe('alpha');
   });
 
-  it('rethrows the error after rollback so callers cannot mistake the commit for success', () => {
+  it('rethrows the error after the raw search commit without poisoning later writes', () => {
     const { find } = makeController({
       rowData: [{ id: '1', a: 'alpha' }],
       columnDefs: [{
@@ -128,11 +127,11 @@ describe('FindController commit rollback', () => {
       }],
     });
     expect(() => find.setGridOption('findSearchValue', 'alpha')).toThrow('fatal');
-    expect(find.liveOptions).not.toHaveProperty('findSearchValue');
-    // A later healthy write still works: the rolled-back controller retained
-    // no poisoned pending state.
+    expect(find.getGridOption('findSearchValue')).toBe('alpha');
+    // A later healthy write still works: the failed counting phase left no
+    // poisoned engine state, and a changed raw value starts a new reaction.
     find.setGridOption('columnDefs', [{ field: 'a' }]);
-    find.setGridOption('findSearchValue', 'alpha');
+    find.setGridOption('findSearchValue', 'alph');
     expect(find.engine.totalMatches).toBe(1);
   });
 });
@@ -219,14 +218,14 @@ describe('FindController malformed container and throwing callback rollback', ()
     expect(find.engine.totalMatches).toBe(1);
     boom = true;
     expect(() => find.setGridOption('findSearchValue', 'beta')).toThrow('boom');
-    // Both layers roll back: the public option and the engine pending value
-    // stay on 'alpha', so an explicit refresh recomputes the old needle rather
-    // than the rejected 'beta' write.
-    expect(find.getGridOption('findSearchValue')).toBe('alpha');
+    // The raw option remains 'beta'; only the engine pending value rolls back
+    // to 'alpha', so an explicit refresh recomputes the last counted needle.
+    expect(find.getGridOption('findSearchValue')).toBe('beta');
     boom = false;
     find.engine.refresh(true);
     expect(find.engine.searchValue).toBe('alpha');
     expect(find.engine.totalMatches).toBe(1);
+    find.setGridOption('findSearchValue', 'alpha');
     find.setGridOption('findSearchValue', 'beta');
     expect(find.engine.searchValue).toBe('beta');
     expect(find.engine.totalMatches).toBe(0);

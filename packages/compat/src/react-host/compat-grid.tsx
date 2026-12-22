@@ -38,7 +38,7 @@ export function CompatGrid(
   // behaves equivalently for a number-only version snapshot. Every engine bump
   // (refresh, next/previous, goTo) re-renders highlighted cells.
   const [, forceRender] = useReducer((n: number) => n + 1, 0);
-  const liveOptions = find?.liveOptions ?? options;
+  const liveOptions = find?.l ?? options;
   // Read during render so a forceRender after an engine bump observes the new
   // version; it is an explicit props memo dependency so highlight re-renders
   // do not rely on <Grid> staying non-memoized forever.
@@ -55,7 +55,7 @@ export function CompatGrid(
     const unsubscribeRowEdit = rowEdit ? rowEdit.session.subscribe(forceRender) : null;
     // A bump landing between the render-phase snapshots above and these
     // subscriptions would be missed by the listeners; re-sync in that case.
-    if ((find && (find.getVersion() !== findVersion || find.liveOptions !== liveOptions))
+    if ((find && (find.getVersion() !== findVersion || find.l !== liveOptions))
       || (batch && batch.session.getVersion() !== batchVersion)
       || (rowEdit && rowEdit.session.getVersion() !== rowEditVersion)) {
       forceRender();
@@ -81,7 +81,7 @@ export function CompatGrid(
     () => (find ? buildFindModel(
       liveOptions,
       api,
-      () => find.liveOptions.context,
+      () => find.l.context,
       bridge.columnIds,
       id => bridge.state?.getHidden().has(id),
       false,

@@ -41,9 +41,9 @@ type OptionInputs = {
 };
 
 type CommitFlags = {
-  search: boolean;
-  options: boolean;
-  model?: boolean;
+  s?: boolean;
+  o?: boolean;
+  m?: boolean;
 };
 
 export class FindEngine<T = CompatRow> {
@@ -170,31 +170,30 @@ export class FindEngine<T = CompatRow> {
 
   private h(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
     const previousModel = this.M.model;
+    const epoch = this.e;
     const previousSearch = this.q;
     const previousOptions = this.w;
     let swapped = false;
     try {
-      if (flags.search) this.q = options.findSearchValue;
-      if (flags.options) {
+      if (flags.s) this.q = options.findSearchValue;
+      if (flags.o) {
         this.w = isRecord(options.findOptions)
           ? (options.findOptions as CompatFindOptions)
           : undefined;
       }
-      const modelChanged = model ? this.M.swap(model, flags.model === true) : false;
+      const modelChanged = model ? this.M.swap(model, flags.m === true) : false;
       swapped = modelChanged;
-      const optionsDiffer = flags.options
+      const optionsDiffer = flags.o
         && !jsonEquals(this.w, this.o);
       // No find reaction fired: a model swap still refreshes with the active
       // match kept; otherwise the commit was a no-op write.
-      if (!flags.search && !optionsDiffer) {
+      if (!flags.s && !optionsDiffer) {
         if (modelChanged) this.refresh(true);
         return;
       }
       this.refresh(false);
     } catch (error) {
-      this.q = previousSearch;
-      this.w = previousOptions;
-      if (swapped) this.M.restore(previousModel);
+      if (this.e <= epoch + 1) { this.q = previousSearch; this.w = previousOptions; if (swapped) this.M.restore(previousModel); }
       throw error;
     }
   }

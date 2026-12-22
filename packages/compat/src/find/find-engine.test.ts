@@ -41,11 +41,11 @@ function harness() {
 // commit() is the single entry point mirroring FindService.applyOptions
 // reactions: fired.searchValue and fired.options carry explicit change flags.
 function setSearch(engine: FindEngine, value: string): void {
-  engine.u(null, { findSearchValue: value }, { search: true, options: false });
+  engine.u(null, { findSearchValue: value }, { s: true, o: false });
 }
 
 function setFindOptions(engine: FindEngine, findOptions: CompatFindOptions): void {
-  engine.u(null, { findOptions }, { search: false, options: true });
+  engine.u(null, { findOptions }, { s: false, o: true });
 }
 
 describe('countMatches', () => {

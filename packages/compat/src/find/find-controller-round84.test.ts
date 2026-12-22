@@ -83,7 +83,7 @@ describe('round84 default definition ownership', () => {
     })).toThrow('round84Boom');
 
     find.setGridOption('columnDefs', [{ colId: 'c2', field: 'a' }]);
-    expect(find.liveOptions.defaultColDef).toBe(failedDefault);
+    expect(find.l.defaultColDef).toBe(failedDefault);
   });
 
   it('keeps the outer default when its rebuild is superseded by an inner column commit', () => {
@@ -105,8 +105,8 @@ describe('round84 default definition ownership', () => {
     armed = true;
 
     find.setGridOption('defaultColDef', { width: 260 });
-    expect(find.liveOptions.defaultColDef).toEqual({ width: 260 });
-    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('inner');
+    expect(find.l.defaultColDef).toEqual({ width: 260 });
+    expect(find.l.columnDefs?.[0]?.colId).toBe('inner');
   });
 });
 
@@ -141,8 +141,8 @@ describe('round84 live row-id validation', () => {
       getRowId: outerGetRowId,
     })).not.toThrow();
     expect(outerGetRowId).not.toHaveBeenCalled();
-    expect(find.liveOptions.rowData).toEqual([innerRow]);
-    expect(find.liveOptions.context).toBe('innerContext');
+    expect(find.l.rowData).toEqual([innerRow]);
+    expect(find.l.context).toBe('innerContext');
     expect(innerGetRowId).toHaveBeenCalled();
   });
 

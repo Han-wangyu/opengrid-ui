@@ -3178,3 +3178,45 @@ Chooser details:
   GridApi methods, events and option names are unchanged. N2, standalone React
   prop-driven rerenders, E3, V8, MB2, RE7, PG10/PG11, D5 and the other carried
   residuals remain as documented above.
+
+## 96. Round-88 Find refresh epochs and post-count ownership
+
+- An outer Find preparation/counting frame records its refresh epoch. Its
+  exception path restores the previous search, options and model only when no
+  newer inner refresh advanced the epoch. A successful reentrant search,
+  case-sensitivity or row-data commit therefore remains live after the outer
+  callback throws, including across later `findRefresh()` calls.
+- After `FindEngine.prepare` returns, the controller repeats commit-key
+  ownership filtering against the view immediately before that phase. If an
+  inner column commit superseded the outer one, `columnDefs` no longer reaches
+  the column feature's second `store.sync`, so a reactive hide is not undone.
+  Outer row containers that are still owned are merged onto the inner columns
+  and a model-only synchronous Find commit rebuilds their matches immediately.
+- The group-default promotion latch is set only when definition snapshotting
+  fails. A later `getRowId` or model-preparation exception rolls back raw
+  options, view and raw definitions without leaving a latch that could leak an
+  uncommitted same-reference group-default mutation through retained
+  `columnDefs: undefined`.
+- Raw/search-option rollback now ends at the preparation boundary. A
+  `getFindText` exception during the commit/counting phase retains raw
+  `findSearchValue` and `findOptions`; the engine's last counted search and
+  options still roll back unless a newer inner refresh owns them. Tests that
+  retry a rejected raw search must first change the raw value, because rewriting
+  the same value does not start another v37 search reaction.
+- Round88 adds eight controller cases and five dual-browser tests. Focused
+  Find/options/column-feature verification passes 38 files / 461 tests; full
+  Vitest passes 167 files / 1565 tests and the complete two-sided Playwright
+  battery passes 635/635 with three workers. `verify:quick` passes 7/7 and
+  `verify:matrix` passes isolated npm-pack plus React 17/18/19 and TypeScript
+  4.9/5.9 resolution checks. Core is 44924 B and compat 9995 B gzip under the
+  unchanged limits.
+- Final unchanged AGY probe replay matches P1/P3/P4/P5/P7/P8/P9/P10 and
+  E1/E3, G1, C1/C2, with all manifest checks true. Remaining probe diffs are the
+  carried P2/M3 stale initial row text, P6/E2 throw-time publication boundary,
+  and G2/G3 failed-group-default recovery behavior. P11 still aborts in the
+  reference when its deliberately throwing `findRefresh()` escapes evaluate.
+- Internal Find commit flags and the controller's live-view getter use short
+  names solely for the unchanged 10 kB compat budget; public GridApi methods,
+  option names and events are unchanged. Standalone React prop-driven rerenders,
+  N2, E3, V8, MB2, RE7, PG10/PG11, D5 and the other carried residuals remain as
+  documented above.

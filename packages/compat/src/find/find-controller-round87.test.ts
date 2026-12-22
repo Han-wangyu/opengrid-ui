@@ -50,8 +50,8 @@ describe('round87 reentrant model ownership', () => {
     });
 
     expect(find.getGridOption('rowData')).toBe(initialRows);
-    expect(find.liveOptions.rowData).toBe(initialRows);
-    expect(find.liveOptions.pinnedTopRowData).toMatchObject([{ id: 'top' }]);
+    expect(find.l.rowData).toBe(initialRows);
+    expect(find.l.pinnedTopRowData).toMatchObject([{ id: 'top' }]);
     expect(find.engine.totalMatches).toBe(0);
   });
 
@@ -79,7 +79,7 @@ describe('round87 reentrant model ownership', () => {
     })).toThrow('badOuter87');
 
     expect(find.getGridOption('rowData')).toBeUndefined();
-    expect(find.liveOptions.rowData).toBeUndefined();
+    expect(find.l.rowData).toBeUndefined();
     expect(find.getGridOption('pinnedTopRowData')).toMatchObject([{ id: 'top' }, { id: 'bad' }]);
   });
 
@@ -105,8 +105,8 @@ describe('round87 reentrant model ownership', () => {
     ])).toThrow('findTop87');
 
     expect(find.getGridOption('context')).toBe('inner87');
-    expect(find.liveOptions.context).toBe('inner87');
-    expect(find.liveOptions.pinnedTopRowData).toBeUndefined();
+    expect(find.l.context).toBe('inner87');
+    expect(find.l.pinnedTopRowData).toBeUndefined();
     expect(find.getGridOption('pinnedTopRowData')).toMatchObject([{ id: 'top' }]);
     expect(find.engine.totalMatches).toBe(1);
   });
@@ -129,7 +129,7 @@ describe('round87 reentrant model ownership', () => {
     expect(() => find.setGridOption('rowData', badRows)).toThrow('findBad87');
 
     expect(find.getGridOption('rowData')).toBe(badRows);
-    expect(find.liveOptions.rowData).toBe(initialRows);
+    expect(find.l.rowData).toBe(initialRows);
     expect(find.engine.totalMatches).toBe(1);
   });
 
@@ -153,7 +153,7 @@ describe('round87 reentrant model ownership', () => {
     });
 
     expect(commits).toEqual([['columnDefs'], ['pinnedTopRowData']]);
-    expect(find.liveOptions.columnDefs).toMatchObject([{ colId: 'inner' }]);
+    expect(find.l.columnDefs).toMatchObject([{ colId: 'inner' }]);
   });
 
   it('keeps the outer raw column request when an inner undefined write is a no-op', () => {
@@ -174,7 +174,7 @@ describe('round87 reentrant model ownership', () => {
       pinnedTopRowData: [{ id: 'top', name: 'Top87' }],
     });
 
-    expect(find.liveOptions.columnDefs).toMatchObject([{ colId: 'outer' }]);
+    expect(find.l.columnDefs).toMatchObject([{ colId: 'outer' }]);
     expect(find.getGridOption('columnDefs')).toBeUndefined();
     expect(rawColumns.at(-1)).toBe(outerDefs);
   });
@@ -188,12 +188,12 @@ describe('round87 group-default snapshots', () => {
       columnDefs: [{ groupId: 'g', children: [{ colId: 'a', field: 'name' }] }],
     });
 
-    expect(find.liveOptions.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
-    expect(find.liveOptions.defaultColGroupDef).not.toBe(groupDefault);
+    expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
+    expect(find.l.defaultColGroupDef).not.toBe(groupDefault);
     groupDefault.headerName = 'MutatedG87';
 
     expect(find.getGridOption('defaultColGroupDef')).toBe(groupDefault);
-    expect(find.liveOptions.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
+    expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
   });
 
   it('keeps failed-batch promotion pending across unrelated commits until consumed', () => {
@@ -210,14 +210,14 @@ describe('round87 group-default snapshots', () => {
     })).toThrow('badDef87');
 
     find.setGridOption('rowHeight', 41);
-    expect(find.liveOptions.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
+    expect(find.l.defaultColGroupDef).toEqual({ headerName: 'OldG87' });
 
     find.setGridOption('columnDefs', undefined);
-    expect(find.liveOptions.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
-    expect(find.liveOptions.defaultColGroupDef).not.toBe(groupDefault);
+    expect(find.l.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
+    expect(find.l.defaultColGroupDef).not.toBe(groupDefault);
 
     groupDefault.headerName = 'LaterG87';
     find.setGridOption('columnDefs', undefined);
-    expect(find.liveOptions.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
+    expect(find.l.defaultColGroupDef).toEqual({ headerName: 'MutatedG87' });
   });
 });

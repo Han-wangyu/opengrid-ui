@@ -47,7 +47,7 @@ describe('FindEngine setActive destroy guard', () => {
     engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(events).toHaveLength(1);
     engine.subscribe(() => engine.destroy());
-    engine.u(null, { findSearchValue: null }, { search: true, options: false });
+    engine.u(null, { findSearchValue: null }, { s: true, o: false });
     expect(engine.totalMatches).toBe(0);
     expect(engine.activeMatch).toBeUndefined();
     // The inactive-state commit bumped (notifying the destroying listener) but
@@ -127,8 +127,8 @@ describe('FindEngine destruction while user callbacks run', () => {
     const versionBefore = engine.getVersion();
     engine.destroy();
     expect(() => engine.r(null, { findSearchValue: 'beta' }, {
-      search: true,
-      options: false,
+      s: true,
+      o: false,
     })).not.toThrow();
     expect(engine.getVersion()).toBe(versionBefore);
     expect(engine.searchValue).toBeUndefined();
@@ -247,7 +247,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
       toJSON() {
         if (armed) {
           armed = false;
-          engine.u(null, { findSearchValue: 'beta' }, { search: true, options: false });
+          engine.u(null, { findSearchValue: 'beta' }, { s: true, o: false });
         }
         return { caseSensitive: false };
       },
@@ -281,7 +281,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
         getText: (row: Row) => {
           if (armed) {
             armed = false;
-            engine.u(null, { findSearchValue: 'beta' }, { search: true, options: false });
+            engine.u(null, { findSearchValue: 'beta' }, { s: true, o: false });
           }
           return row.a ?? '';
         },

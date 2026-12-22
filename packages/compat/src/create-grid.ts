@@ -47,7 +47,7 @@ export function createGridWith<T = CompatRow>(
   let batchController: BatchController | null = null;
   let rowEditBridge: RowEditBridge | null = null;
   const columnMenuHarness = createColumnMenuHarness(
-    () => findController?.liveOptions ?? (options as CompatGridOptions<CompatRow>),
+    () => findController?.l ?? (options as CompatGridOptions<CompatRow>),
   );
   const teardowns: Array<() => void> = [];
 
@@ -55,7 +55,7 @@ export function createGridWith<T = CompatRow>(
   // bag. A hit queues a lazy resolver against the live option map, so at flush
   // time the newest handler runs (or nothing, when the key was cleared first).
   const enqueueOptionValue = (key: string) => (payload: Record<string, unknown>): void => {
-    queueOption(() => findController?.liveOptions[key], payload);
+    queueOption(() => findController?.l[key], payload);
   };
   const optionBag = new Proxy({} as Record<string, unknown>, {
     get: (_target, key) => {
@@ -134,7 +134,7 @@ export function createGridWith<T = CompatRow>(
       isActive: () => batchController?.isActive() ?? false,
     },
     rowEdit: {
-      enabled: () => findController?.liveOptions.editType === 'fullRow',
+      enabled: () => findController?.l.editType === 'fullRow',
       start: target => context.getHandle()?.rowEdit?.startEditingCell(target) ?? false,
       stop: cancel => context.getHandle()?.rowEdit?.stopEditing(cancel),
       isActive: () => rowEditBridge?.session.isActive() ?? false,
@@ -198,16 +198,16 @@ export function createGridWith<T = CompatRow>(
   });
   const compatOptions = options as CompatGridOptions<CompatRow>;
   const liveOptions = (): CompatGridOptions =>
-    findController?.liveOptions ?? compatOptions;
+    findController?.l ?? compatOptions;
   batchController = createBatchController({
     api,
-    options: () => findController!.liveOptions,
+    options: () => findController!.l,
     optionEvents: () => optionBag,
     emit: (type, props) => emitEvent(type, props),
   });
   rowEditBridge = createRowEditBridge({
     api,
-    options: () => findController!.liveOptions,
+    options: () => findController!.l,
     optionEvents: () => optionBag,
     emit: (type, props) => emitEvent(type, props),
   });
@@ -216,7 +216,7 @@ export function createGridWith<T = CompatRow>(
   rowEditBridge.session.subscribe(() => {
     const active = rowEditBridge?.session.isActive() ?? false;
     if (active && !sessionWasActive) {
-      getRowIdAtStart = typeof findController?.liveOptions.getRowId === 'function';
+      getRowIdAtStart = typeof findController?.l.getRowId === 'function';
     }
     sessionWasActive = active;
   });

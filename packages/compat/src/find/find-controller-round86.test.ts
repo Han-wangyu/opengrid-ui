@@ -46,8 +46,8 @@ describe('round86 reentrant failure ownership', () => {
 
     expect(find.getGridOption('columnDefs')).toMatchObject([{ colId: 'innerC' }]);
     expect(find.getGridOption('rowData')).toMatchObject([{ id: 'innerR' }]);
-    expect(find.liveOptions.columnDefs).toMatchObject([{ colId: 'innerC' }]);
-    expect(find.liveOptions.rowData).toMatchObject([{ id: 'innerR' }]);
+    expect(find.l.columnDefs).toMatchObject([{ colId: 'innerC' }]);
+    expect(find.l.rowData).toMatchObject([{ id: 'innerR' }]);
     expect(find.engine.totalMatches).toBe(1);
   });
 });

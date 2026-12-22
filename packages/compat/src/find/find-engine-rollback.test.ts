@@ -44,7 +44,7 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     expect(() => engine.u(
       null,
       { findSearchValue: 123 as unknown as string },
-      { search: true, options: false },
+      { s: true, o: false },
     )).toThrow(TypeError);
     expect(engine.searchValue).toBe('alpha');
     expect(engine.totalMatches).toBe(1);
@@ -58,7 +58,7 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     engine.u(
       null,
       { findSearchValue: 'beta' },
-      { search: true, options: false },
+      { s: true, o: false },
     );
     expect(engine.searchValue).toBe('beta');
     expect(engine.totalMatches).toBe(0);
@@ -77,14 +77,14 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     expect(() => engine.u(
       null,
       { findSearchValue: 'alpha', findOptions: { caseSensitive: true } },
-      { search: true, options: true },
+      { s: true, o: true },
     )).toThrow('boom');
     // Retry with a healthy model and the same needle: had the case-sensitive
     // option survived rollback, 'Alpha' would not match 'alpha'.
     engine.u(
       fieldModel(rows),
       { findSearchValue: 'alpha' },
-      { search: true, options: false, model: true },
+      { s: true, o: false, m: true },
     );
     expect(engine.searchValue).toBe('alpha');
     expect(engine.totalMatches).toBe(1);
@@ -109,7 +109,7 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     expect(() => engine.u(
       throwing,
       { findSearchValue: 'alpha' },
-      { search: true, options: false, model: true },
+      { s: true, o: false, m: true },
     )).toThrow('boom');
     // The swapped-in model is fully undone: old rows resolve at their old
     // indexes while rows that only existed in the failed model never resolve.
@@ -128,7 +128,7 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     engine.u(
       fieldModel(newRows),
       {},
-      { search: false, options: false, model: true },
+      { s: false, o: false, m: true },
     );
     expect(engine.totalMatches).toBe(1);
     expect(engine.resolveNode(newRows[0] as Row)).toEqual({ data: newRows[0], rowIndex: 0, rowPinned: null });
@@ -149,7 +149,7 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     expect(() => engine.u(
       failed,
       { findSearchValue: 'alpha' },
-      { search: true, options: false, model: true },
+      { s: true, o: false, m: true },
     )).toThrow('boom');
     // Restored column tokens and row indexes still back a full navigation walk.
     engine.goTo(1);
