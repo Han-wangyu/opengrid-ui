@@ -41,8 +41,8 @@ export interface OgPostProcessInput {
   // The connected root popup element (role=menu / role=dialog), supplied after
   // mount so host callbacks can mutate the live DOM.
   element: HTMLElement;
-  // Header button span for a button/API menu or a menu-launched chooser;
-  // null for a contextmenu gesture; document.body for a direct API chooser.
+  // Menu button or context-header label for chooser handoff; null for a
+  // contextmenu menu, and the focused element or body for direct chooser APIs.
   eventSource: HTMLElement | null;
   // Present only for the contextmenu open path; the native pointer event.
   mouseEvent?: MouseEvent;
@@ -174,9 +174,9 @@ export class OgColumnMenuFeature {
     // Repeated choosers must not capture their own search input as restore target.
     const restoreTarget = resolvePopupRestoreTarget(activeRequest);
     const handoffAnchor = hadMenuOpen && activeRequest?.kind === 'menu'
-      ? (activeRequest.eventSource === undefined
-        ? activeRequest.anchor
-        : activeRequest.eventSource)
+      ? activeRequest.eventSource
+        ?? activeRequest.anchor.querySelector<HTMLElement>('.og-header-label, .og-sort')
+        ?? activeRequest.anchor
       : undefined;
     const launcherSeed = launcherId !== undefined ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
@@ -224,9 +224,9 @@ export class OgColumnMenuFeature {
             kind: 'chooser',
             column,
             element,
-            // A menu-launched chooser keeps the menu button as its source; a
-            // direct API chooser falls back to the body, matching the host.
-            eventSource: handoffAnchor === undefined ? body : handoffAnchor,
+            // Handoff keeps the menu source; direct APIs use the prior restore
+            // target or current focus, then body.
+            eventSource: handoffAnchor ?? restoreTarget ?? body,
           });
         } finally {
           this.popupMountDepth -= 1;

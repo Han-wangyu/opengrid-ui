@@ -125,10 +125,11 @@ State-conditional token resolution:
   `rowNode`, `tooltipLocation`, `tooltipPosition`, `type`. Programmatic
   `showColumnMenu('name')` passes the header menu button as `eventSource`
   and `mouseEvent: null`. Direct `showColumnChooser()` passes
-  `column: null`, `eventSource: document.body`, and an own `mouseEvent`
-  property whose value is `undefined`. During the menu-to-chooser handoff
-  both callbacks receive the launching column and the original menu
-  button; chooser `mouseEvent` remains `undefined`.
+  `column: null`, the current focus or `document.body` as `eventSource`
+  (see §111), and an own `mouseEvent` property whose value is `undefined`.
+  During the menu-to-chooser handoff both callbacks receive the launching
+  column; button/API opens retain the original menu button, while a
+  contextmenu-opened menu hands its chooser the header label.
 - `popupParent` (an HTMLElement) reroutes the popup tree into that
   element instead of the document body, including for the chooser.
 
@@ -3779,5 +3780,30 @@ Chooser details:
   fix. Full `verify:m7` result: **PASS** — 174 Vitest files / 1608 tests,
   coverage 99.17% statements / 97.23% branches / 98.84% functions / 99.17%
   lines, 139/139 product-browser tests, 643/643 differential tests, core/compat
+  44992/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
+
+## 111. Round-103 chooser post-process event sources
+
+- Direct `showColumnChooser()` uses the prior popup restore target when one
+  exists, otherwise `document.activeElement` when it is a non-body element,
+  and only then `document.body`. A focused header root, body grid cell or
+  external button is therefore passed through as `eventSource`; body focus
+  still yields `document.body`. This narrows §4's initial body-only observation
+  to the no-focused-element fallback.
+- Choosing `Choose Columns` from a button/API-opened menu retains the original
+  menu button. A contextmenu-opened menu itself still receives
+  `eventSource:null` plus its `mouseEvent`, but the handed-off chooser receives
+  the launching column header's label layer, with the header root as fallback
+  for a custom header without the standard label. OpenGrid maps that label
+  layer to `.og-sort` or `.og-header-label`; exact tag/class remain
+  implementation-specific.
+- `column-menu-round103.spec.ts` covers body/header/cell/external-button focus
+  and sortable/non-sortable context-menu handoffs on both hosts. The unmodified
+  AGY confirmation probe agrees on all five launch paths. Focused Chromium
+  verification passed **20/20** across rounds 1, 44, 45, 101, 102 and 103.
+  Full `verify:m7` result: **PASS** — 174 Vitest files / 1608 tests,
+  coverage 99.17% statements / 97.23% branches / 98.84% functions / 99.17%
+  lines, 139/139 product-browser tests, 644/644 differential tests, core/compat
   44992/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
   101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.
