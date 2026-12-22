@@ -3030,3 +3030,41 @@ Chooser details:
   only), 2/11 for probe 3 (PG10/PG11 counter offsets only), 1/5 for probe 5
   (D5 only), with probe 4's three browser flows and ten manifest checks all
   matching. The compat entry is 9999 B gzip under the unchanged 10000 B budget.
+
+## 92. Round-84 raw search comparison and live row-model ownership
+
+- Search-change detection compares the normalized incoming raw value with the
+  previous raw value instead of the previous frozen view. A failed definition
+  snapshot can therefore commit a new search to Find without making a later
+  clear, revert or restore look unchanged; repeating the committed value after
+  `findNext()` preserves the active match and emits no redundant event.
+- A valid `columnDefs` reaction takes an absent `defaultColDef` or
+  `defaultColGroupDef` from live raw options. This promotes a default from a
+  failed mixed batch on the next valid column commit and preserves an outer
+  default when an inner column definition commit supersedes the outer
+  projection. Row containers absent from the current reaction still restore
+  their frozen-view counterparts, so failed rows do not leak through a later
+  column-only commit.
+- Row-id resolution reads the current raw option map and a live context getter
+  after snapshotting. Reentrant row-data, callback and context replacements are
+  consequently visible, and a superseded outer row container cannot throw and
+  roll back a successful inner row commit. Validation always visits
+  `pinnedTopRowData -> pinnedBottomRowData -> rowData`, independent of the
+  input object's key order; the controller's row-model commit key order is
+  unchanged.
+- Round84 adds eight controller cases and five dual-browser regressions.
+  Review-probe replay is 2/8 for probe 1 (F1/F2 only: the reference emits one
+  extra duplicate `findChanged` after the failed batch), 5/11 for probe 2
+  (R1/R2/R3/R11 have extra OpenGrid render/getRowId calls and R8 has two extra
+  reference Find events; final state, rows, context and totals match), 0/6 for
+  probe 3, 0/2 for probe 5, and 0/5 browser diffs plus all 11 manifest checks
+  for probe 4. R11 repeatedly writes the same context from every observed
+  `getRowId` render call, so its unbounded call log is not a comparable
+  validation-order trace.
+- The getRowId parameter object's own-key order remains a minor difference:
+  OpenGrid emits `data, level, rowPinned, parentKeys, api, context` versus the
+  reference `data, parentKeys, level, rowPinned, api, context`. `parentKeys`
+  remains present. MB2, RE7, PG10/PG11 and D5 retain the carried throw-time
+  old-group recovery and reentrant-context rollback residuals from round83.
+- The compat entry is 9996 B gzip and core remains 44924 B under the unchanged
+  size budgets.

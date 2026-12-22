@@ -145,8 +145,9 @@ export function resolveGetRowId(options: CompatGridOptions, api: CompatGridApi):
 
 // Containers whose commits create row nodes. columnDefs commits rebuild columns
 // but never nodes, so id resolution must ignore them even when a caller passes
-// the broader find-model key set into assertModelIdResolution.
-export const ROW_MODEL_KEYS = ['rowData', 'pinnedTopRowData', 'pinnedBottomRowData'] as const;
+// the broader find-model key set into assertModelIdResolution. Validation
+// always uses top, bottom, center order regardless of the update key order.
+export const ROW_MODEL_KEYS = ['pinnedTopRowData', 'pinnedBottomRowData', 'rowData'] as const;
 
 // v37 invokes getRowId only while creating row nodes inside a model reaction.
 // A commit whose committed containers are all empty/null creates no nodes and
@@ -159,20 +160,20 @@ export function assertModelIdResolution<T = CompatRow>(
   options: CompatGridOptions<T>,
   modelKeys: readonly string[],
   api: CompatGridApi,
+  getContext: () => unknown,
 ): void {
   const upstream = options.getRowId;
   if (upstream === undefined) return;
-  for (const key of modelKeys) {
-    if (!(ROW_MODEL_KEYS as readonly string[]).includes(key)) continue;
-    const container = (options as Record<string, unknown>)[key];
-    if (!Array.isArray(container) || !container.length) continue;
-    if (typeof upstream !== 'function') {
-      throw new TypeError(!upstream ? 'getRowId is not a function' : 'callback is not a function');
-    }
-    const rowPinned = key === ROW_MODEL_KEYS[1] ? 'top'
-      : key === ROW_MODEL_KEYS[2] ? 'bottom' : undefined;
-    for (const row of container as T[]) {
-      upstream({ data: row, level: 0, rowPinned, parentKeys: undefined, api, context: options.context });
+  for (const key of ROW_MODEL_KEYS) {
+    const container = modelKeys.includes(key) && (options as Record<string, unknown>)[key];
+    if (Array.isArray(container) && container.length) {
+      if (typeof upstream !== 'function') {
+        throw new TypeError(upstream ? 'callback is not a function' : 'getRowId is not a function');
+      }
+      // "pinnedTopRowData" becomes "top"; center "rowData" becomes undefined.
+      for (const row of container as T[]) {
+        upstream({ data: row, level: 0, rowPinned: (key.slice(6, -7).toLowerCase() || undefined) as 'top' | 'bottom' | undefined, parentKeys: undefined, api, context: getContext() });
+      }
     }
   }
 }

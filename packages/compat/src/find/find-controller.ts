@@ -163,9 +163,7 @@ export class FindController<T = CompatRow> {
       && !(name[0] === 'd' && partial[name] === undefined
         && previous[name as keyof CompatGridOptions<T>] === undefined));
     const fired: FiredFlags = {
-      search: 'findSearchValue' in partial
-        && (partial.findSearchValue === null
-          || partial.findSearchValue !== previousView.findSearchValue),
+      search: next.findSearchValue !== previous.findSearchValue,
       options: 'findOptions' in partial,
       model: modelKeys.length > 0,
     };
@@ -183,10 +181,11 @@ export class FindController<T = CompatRow> {
       throw error;
     }
     const currentView = this.view;
+    let commitKeys = modelKeys;
     if (currentView.columnDefs !== previousView.columnDefs) {
-      modelKeys = modelKeys.filter(key =>
+      commitKeys = modelKeys.filter(key =>
         ROW_MODEL_KEYS.includes(key as typeof ROW_MODEL_KEYS[number]));
-      fired.model = modelKeys.length > 0;
+      fired.model = commitKeys.length > 0;
       defs = currentView.columnDefs;
     }
     const view = {
@@ -194,7 +193,8 @@ export class FindController<T = CompatRow> {
       columnDefs: defs,
     } as CompatGridOptions<T>;
     for (const key of MODEL_OPTION_KEYS.slice(1)) {
-      if (!modelKeys.includes(key)) {
+      if (!(modelKeys.includes(key)
+        || key[0] === 'd' && modelKeys.includes('columnDefs'))) {
         (view as Record<string, unknown>)[key] = (currentView as Record<string, unknown>)[key];
       }
     }
@@ -202,7 +202,7 @@ export class FindController<T = CompatRow> {
     const versionBefore = engine.getVersion();
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
-      assertModelIdResolution(next, modelKeys, this.p.api);
+      assertModelIdResolution(this.raw, modelKeys, this.p.api, () => this.raw.context);
       const model = fired.model
         ? buildFindModel(
           view as CompatGridOptions<CompatRow>,
@@ -220,7 +220,7 @@ export class FindController<T = CompatRow> {
       this.defs = previousRawDefs;
       throw error;
     }
-    if (modelKeys.length > 0) this.p.onRowModelCommit?.(view, modelKeys, next);
+    if (fired.model) this.p.onRowModelCommit?.(view, commitKeys, next);
     // A reentrant commit owns the notification flush when it parked this one.
     const parked = engine.notify.flush();
     if (engine.getVersion() === versionBefore && !parked) {

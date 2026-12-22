@@ -3,17 +3,20 @@ import type { CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 import { assertModelIdResolution, resolveGetRowId } from './normalize';
 
 const api = { getGridId: () => 'grid-test' } as CompatGridApi;
-const MODEL_KEYS = ['rowData', 'pinnedTopRowData', 'pinnedBottomRowData'] as const;
+const MODEL_KEYS = ['pinnedTopRowData', 'pinnedBottomRowData', 'rowData'] as const;
+
+const validate = (options: CompatGridOptions, keys: readonly string[], api: CompatGridApi) =>
+  assertModelIdResolution(options, keys, api, () => options.context);
 
 describe('assertModelIdResolution', () => {
   it('stays silent when getRowId is undefined even with non-empty containers', () => {
     const options: CompatGridOptions = { rowData: [{ id: 'r1' }] };
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api)).not.toThrow();
+    expect(() => validate(options, MODEL_KEYS, api)).not.toThrow();
   });
 
   it('throws the null-check message for null with a non-empty body container', () => {
     const options = { rowData: [{ id: 'r1' }], getRowId: null } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api))
+    expect(() => validate(options, MODEL_KEYS, api))
       .toThrow(TypeError('getRowId is not a function'));
   });
 
@@ -25,7 +28,7 @@ describe('assertModelIdResolution', () => {
     ['NaN', Number.NaN],
   ] as const)('throws the not-a-function message for falsy %s with a non-empty container', (_label, value) => {
     const options = { rowData: [{ id: 'r1' }], getRowId: value } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api))
+    expect(() => validate(options, MODEL_KEYS, api))
       .toThrow(TypeError('getRowId is not a function'));
   });
 
@@ -36,7 +39,7 @@ describe('assertModelIdResolution', () => {
     ['array', ['r1']],
   ] as const)('throws the generic callback message for a truthy %s value', (_label, value) => {
     const options = { rowData: [{ id: 'r1' }], getRowId: value } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api))
+    expect(() => validate(options, MODEL_KEYS, api))
       .toThrow(TypeError('callback is not a function'));
   });
 
@@ -47,7 +50,7 @@ describe('assertModelIdResolution', () => {
       pinnedBottomRowData: undefined,
       getRowId: null,
     } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api)).not.toThrow();
+    expect(() => validate(options, MODEL_KEYS, api)).not.toThrow();
   });
 
   it('ignores columnDefs-only commits: column rebuilds create no row nodes', () => {
@@ -55,14 +58,14 @@ describe('assertModelIdResolution', () => {
       columnDefs: [{ field: 'name' }, { field: 'city' }],
       getRowId: null,
     } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, ['columnDefs'], api)).not.toThrow();
+    expect(() => validate(options, ['columnDefs'], api)).not.toThrow();
     // A mixed commit still fails on its non-empty row container.
     const mixed = {
       columnDefs: [{ field: 'name' }],
       rowData: [{ id: 'r1' }],
       getRowId: null,
     } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(mixed, ['columnDefs', 'rowData'], api))
+    expect(() => validate(mixed, ['columnDefs', 'rowData'], api))
       .toThrow('getRowId is not a function');
   });
 
@@ -72,7 +75,7 @@ describe('assertModelIdResolution', () => {
       pinnedTopRowData: [{ id: 'pt1' }],
       getRowId: null,
     } as unknown as CompatGridOptions;
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api))
+    expect(() => validate(options, MODEL_KEYS, api))
       .toThrow('getRowId is not a function');
   });
 
@@ -87,11 +90,11 @@ describe('assertModelIdResolution', () => {
         throw new Error('boom-id');
       },
     };
-    expect(() => assertModelIdResolution(options, MODEL_KEYS, api)).toThrow('boom-id');
-    expect(seen[0]).toEqual({ rowPinned: undefined, level: 0 });
+    expect(() => validate(options, MODEL_KEYS, api)).toThrow('boom-id');
+    expect(seen[0]).toEqual({ rowPinned: 'bottom', level: 0 });
   });
 
-  it('passes the v37 params shape with the pinned side mapped per container', () => {
+  it('passes the v37 params shape and ignores input key order', () => {
     const calls: Array<{ data: CompatRow; rowPinned: 'top' | 'bottom' | null | undefined; parentKeys: string[] | undefined }> = [];
     const top = { id: 'pt1' };
     const bottom = { id: 'pb1' };
@@ -105,9 +108,9 @@ describe('assertModelIdResolution', () => {
         return String(params.data.id);
       },
     };
-    assertModelIdResolution(options, MODEL_KEYS, api);
-    expect(calls.map((call) => call.data)).toEqual([body, top, bottom]);
-    expect(calls.map((call) => call.rowPinned)).toEqual([undefined, 'top', 'bottom']);
+    validate(options, ['rowData', 'pinnedBottomRowData', 'pinnedTopRowData'], api);
+    expect(calls.map((call) => call.data)).toEqual([top, bottom, body]);
+    expect(calls.map((call) => call.rowPinned)).toEqual(['top', 'bottom', undefined]);
     expect(calls.every((call) => call.parentKeys === undefined)).toBe(true);
   });
 });

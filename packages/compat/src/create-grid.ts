@@ -148,6 +148,7 @@ export function createGridWith<T = CompatRow>(
     options as CompatGridOptions<CompatRow>,
     ROW_MODEL_KEYS,
     api,
+    () => options.context,
   );
   // v37 row-node identity rule: a rowData/pinned* commit cancels the full-row
   // session when the edited node's identity disappears from its own container.
