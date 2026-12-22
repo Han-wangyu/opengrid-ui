@@ -162,17 +162,18 @@ export function assertModelIdResolution<T = CompatRow>(
   api: CompatGridApi,
 ): void {
   for (const key of ROW_MODEL_KEYS) {
-    const container = modelKeys.includes(key) && (getOptions() as Record<string, unknown>)[key];
-    if (Array.isArray(container)) {
+    const container = modelKeys.includes(key)
+      ? (getOptions() as Record<string, unknown>)[key]
+      : null;
+    for (const row of (container ?? []) as Iterable<T>) {
+      if (!Array.isArray(container)) break;
       // "pinnedTopRowData" becomes "top"; center "rowData" becomes undefined.
-      for (const row of container as T[]) {
-        const upstream = getOptions().getRowId;
-        if (upstream === undefined) return;
-        if (typeof upstream !== 'function') {
-          throw new TypeError(upstream ? 'callback is not a function' : 'getRowId is not a function');
-        }
-        upstream({ data: row, level: 0, rowPinned: (key.slice(6, -7).toLowerCase() || undefined) as 'top' | 'bottom' | undefined, parentKeys: undefined, api, context: getOptions().context });
+      const upstream = getOptions().getRowId;
+      if (upstream === undefined) return;
+      if (typeof upstream !== 'function') {
+        throw new TypeError(upstream ? 'callback is not a function' : 'getRowId is not a function');
       }
+      upstream({ data: row, level: 0, rowPinned: (key.slice(6, -7).toLowerCase() || undefined) as 'top' | 'bottom' | undefined, parentKeys: undefined, api, context: getOptions().context });
     }
   }
 }

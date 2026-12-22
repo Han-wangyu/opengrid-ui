@@ -174,7 +174,7 @@ function createActiveApi(
     findGetNumMatches: (params: unknown) => {
       const engine = context.find?.engine();
       if (!engine) return 0;
-      return engine.getNumMatches(asFindCellParams(params));
+      return engine.g(asFindCellParams(params));
     },
     findGetParts: (params: unknown) => {
       const engine = context.find?.engine();

@@ -18,7 +18,7 @@ function controller(onRowModelCommit: (next: CompatGridOptions<Row>, keys: reado
     scroll: vi.fn(),
     c: onRowModelCommit,
   });
-  find.engine.bindModel({
+  find.engine.b({
     columns: [{ colId: 'a', getText: (row: Row) => row.a }],
     center: [{ id: '1', a: 'Alpha' }],
     pinnedTop: [],

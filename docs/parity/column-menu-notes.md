@@ -3134,3 +3134,47 @@ Chooser details:
   Additional internal controller parameter names are shortened for gzip
   headroom; public API and grid-option names are unchanged. E3, V8, MB2, RE7,
   PG10/PG11, D5 and the other carried residuals remain as documented above.
+
+## 95. Round-87 raw ownership, unpublished candidates and group-default latching
+
+- Reentrant outer commits now distinguish raw ownership from view identity for
+  row containers, `defaultColDef` and `defaultColGroupDef`. An inner commit that
+  deliberately restores `undefined`, `null` or the initial reference therefore
+  wins over the stale outer candidate. `columnDefs` keeps its separate
+  view-identity rule so an inner `columnDefs: undefined` no-op still permits the
+  outer definitions to apply.
+- The outer candidate view is no longer mutated or published before model
+  construction and `FindEngine.prepare` finish. Successful preparation merges
+  any newer inner view once more; failures preserve the inner raw options,
+  rendered view and Find state. A plain non-reentrant `getFindText` failure
+  retains the committed raw `rowData` while the previous DOM and Find model stay
+  active, matching the reference.
+- Inner column replacement removes `columnDefs` from the outer commit keys, so
+  the column feature does not run a second `store.sync` and undo a reactive
+  `setColumnsVisible` hide. The commit seam still receives the outer raw batch;
+  this preserves round86's retained-undefined projection of outer definitions.
+- Initial and committed group defaults are snapshotted, isolating the rendered
+  view from later same-reference caller mutations. A group-default promotion
+  latch survives unrelated successful row-only commits and is consumed only by
+  a later column/group-default commit. Thus a mutation left by a failed batch is
+  picked up by retained-undefined `columnDefs`, while an uncommitted mutation
+  alone does not change the rendered header.
+- Round87 adds eight controller cases and three dual-browser tests. Focused
+  Find, options, column-feature and API verification passes 38 files / 472
+  tests; full Vitest passes 166 files / 1557 tests and the complete two-sided
+  Playwright battery passes 630/630 with three workers.
+- Final unchanged AGY probes match 0/11 reentrant-merge diffs and 0/4
+  chooser/manifest browser diffs with all five manifest checks true. The
+  defaults/null probe has only the N2 reference-side internal crash after a
+  throwing null-`getRowId` batch followed by recovery. The added main edge probe
+  matches 0/2; its `getFindText` column-reentry branch did not actually perform
+  the intended inner column commit, so that narrower commit-key path remains
+  unaudited by a strong scenario.
+- `verify:quick` passes 7/7 and `verify:matrix` passes the isolated pack and
+  React 17/18/19 typecheck matrix. Parity remains 1034 total / 101 active / 933
+  mapped-pending with zero dirty ledgers and no census drift; `generate:llms
+  --check` passes. Core is 44924 B and compat 9996 B gzip under unchanged limits.
+  Internal Find engine methods and fields use short names for headroom; public
+  GridApi methods, events and option names are unchanged. N2, standalone React
+  prop-driven rerenders, E3, V8, MB2, RE7, PG10/PG11, D5 and the other carried
+  residuals remain as documented above.

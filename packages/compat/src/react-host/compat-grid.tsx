@@ -93,7 +93,7 @@ export function CompatGrid(
   // The engine's sameModel guard makes repeated binds cheap and
   // refresh(maintainActive) preserves the active match on search-only changes.
   useLayoutEffect(() => {
-    if (find && model) find.engine.bindModel(model);
+    if (find && model) find.engine.b(model);
   }, [find, model]);
   useEffect(() => () => bridge.setHandle(null), [bridge]);
   // Stable ref identity: an inline function recreated per render would force

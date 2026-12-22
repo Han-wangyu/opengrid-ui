@@ -189,7 +189,7 @@ export function createGridWith<T = CompatRow>(
     options: options as CompatGridOptions<CompatRow>,
     api,
     emit: (type, props) => emitEvent(type, props),
-    emitOption: (type, props) => dispatchOption(type, props),
+    o: (type, props) => dispatchOption(type, props),
     scroll: (index) => context.getHandle()?.scrollToRow(index),
     c: columnMenuHarness.wrapCommit(onRowModelCommit),
     i: columnMenuHarness.columnIds,

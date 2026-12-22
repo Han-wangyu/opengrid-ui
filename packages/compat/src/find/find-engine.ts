@@ -32,7 +32,7 @@ import type {
 
 interface FindEngineDeps<T> {
   emit(event: CompatFindChangedEvent<T>): void;
-  scrollToRow?(rowIndex: number): void;
+  s?(rowIndex: number): void;
 }
 
 type OptionInputs = {
@@ -47,53 +47,53 @@ type CommitFlags = {
 };
 
 export class FindEngine<T = CompatRow> {
-  private readonly containers: Record<'top' | 'center' | 'bottom', ContainerState<T>> = createContainers<T>();
+  private readonly C: Record<'top' | 'center' | 'bottom', ContainerState<T>> = createContainers<T>();
 
-  private readonly modelState = new FindModelState<T>();
+  private readonly M = new FindModelState<T>();
 
   destroyed = false;
 
-  private providedSearchValue: string | null | undefined;
-  private pendingFindOptions: CompatFindOptions | undefined;
+  private q: string | null | undefined;
+  private w: CompatFindOptions | undefined;
 
   // Monotonic refresh generation: a reentrant refresh from a pre-compute
   // callback advances this, so the outer frame abandons its stale containers.
-  private refreshEpoch = 0;
+  private e = 0;
 
-  private findSearchValue: string | undefined;
-  private findOptions: CompatFindOptions | undefined;
-  private caseFormat: CaseFormat = defaultCaseFormat;
-  private active = false;
-  private activeMatchValue: CompatFindMatch<T> | undefined;
-  private totalMatchesValue = 0;
+  private f: string | undefined;
+  private o: CompatFindOptions | undefined;
+  private c: CaseFormat = defaultCaseFormat;
+  private z = false;
+  private a: CompatFindMatch<T> | undefined;
+  private m = 0;
 
   // Package-visible so FindController can flush past its own rollback
   // boundary without a wrapper method on the engine.
-  readonly notify = new NotifyQueue(this);
-  private readonly navigation: NavigationContext<T>;
+  readonly n = new NotifyQueue(this);
+  private readonly N: NavigationContext<T>;
 
-  constructor(private readonly deps: FindEngineDeps<T>) {
+  constructor(private readonly p: FindEngineDeps<T>) {
     const self = this;
-    this.navigation = {
-      containers: this.containers,
-      get totalMatches() { return self.totalMatchesValue; },
-      get activeMatch() { return self.activeMatchValue; },
-      tokenFor: (colId) => self.modelState.tokenFor(colId),
-      rowIndexOf: (container, row) => self.modelState.rowIndexOf(container, row),
-      setActive: (match) => self.setActive(match),
+    this.N = {
+      containers: this.C,
+      get totalMatches() { return self.m; },
+      get activeMatch() { return self.a; },
+      tokenFor: (colId) => self.M.tokenFor(colId),
+      rowIndexOf: (container, row) => self.M.rowIndexOf(container, row),
+      setActive: (match) => self.s(match),
     };
   }
 
   // Seeds option state before the first model bind without dispatching: the
   // bind refresh itself emits when a non-empty search value is present.
-  configure(params: { searchValue?: string | null | undefined; findOptions?: CompatFindOptions | undefined }): void {
-    this.providedSearchValue = params.searchValue;
-    this.pendingFindOptions = params.findOptions;
+  j(params: { searchValue?: string | null | undefined; findOptions?: CompatFindOptions | undefined }): void {
+    this.q = params.searchValue;
+    this.w = params.findOptions;
   }
 
   subscribe = (listener: () => void): (() => void) => {
     if (this.destroyed) return () => undefined;
-    return this.notify.subscribe(listener);
+    return this.n.subscribe(listener);
   };
 
   // Drop every row reference and listener so a destroyed grid cannot retain
@@ -101,49 +101,49 @@ export class FindEngine<T = CompatRow> {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.clearContainers();
-    this.modelState.clear();
-    this.notify.clear();
-    this.activeMatchValue = undefined;
-    this.findSearchValue = undefined;
-    this.totalMatchesValue = 0;
-    this.active = false;
+    this.k();
+    this.M.clear();
+    this.n.clear();
+    this.a = undefined;
+    this.f = undefined;
+    this.m = 0;
+    this.z = false;
   }
 
-  private clearContainers(): void {
-    for (const container of Object.values(this.containers)) {
+  private k(): void {
+    for (const container of Object.values(this.C)) {
       container.matches.clear();
       container.nodes = [];
       container.numMatches = 0;
     }
   }
 
-  getVersion = (): number => this.notify.getVersion();
+  getVersion = (): number => this.n.getVersion();
 
   get isActive(): boolean {
-    return this.active;
+    return this.z;
   }
 
   get totalMatches(): number {
-    return this.totalMatchesValue;
+    return this.m;
   }
 
   get activeMatch(): CompatFindMatch<T> | undefined {
-    return this.activeMatchValue;
+    return this.a;
   }
 
   get searchValue(): string | undefined {
-    return this.findSearchValue;
+    return this.f;
   }
 
-  bindModel(model: FindModel<T>): void {
+  b(model: FindModel<T>): void {
     if (this.destroyed) return;
-    const previous = this.modelState.model;
-    if (!this.modelState.swap(model, false)) return;
+    const previous = this.M.model;
+    if (!this.M.swap(model, false)) return;
     try {
       this.refresh(true);
     } catch (error) {
-      this.modelState.restore(previous);
+      this.M.restore(previous);
       throw error;
     }
   }
@@ -155,35 +155,35 @@ export class FindEngine<T = CompatRow> {
   // A model-only commit keeps the active match; a fired search or differing
   // options wipe it. A throwing compute phase restores every swapped input
   // and the bound model before rethrowing, leaving the last good commit.
-  commit(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
+  u(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
     if (this.destroyed) return;
-    this.prepare(model, options, flags);
-    this.notify.flush();
+    this.r(model, options, flags);
+    this.n.flush();
   }
 
   // Controller entry: notifications park until the controller's flush(),
   // which runs past its own option-snapshot rollback boundary.
-  prepare(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
+  r(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
     if (this.destroyed) return;
-    this.notify.run(() => this.commitInner(model, options, flags));
+    this.n.run(() => this.h(model, options, flags));
   }
 
-  private commitInner(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
-    const previousModel = this.modelState.model;
-    const previousSearch = this.providedSearchValue;
-    const previousOptions = this.pendingFindOptions;
+  private h(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
+    const previousModel = this.M.model;
+    const previousSearch = this.q;
+    const previousOptions = this.w;
     let swapped = false;
     try {
-      if (flags.search) this.providedSearchValue = options.findSearchValue;
+      if (flags.search) this.q = options.findSearchValue;
       if (flags.options) {
-        this.pendingFindOptions = isRecord(options.findOptions)
+        this.w = isRecord(options.findOptions)
           ? (options.findOptions as CompatFindOptions)
           : undefined;
       }
-      const modelChanged = model ? this.modelState.swap(model, flags.model === true) : false;
+      const modelChanged = model ? this.M.swap(model, flags.model === true) : false;
       swapped = modelChanged;
       const optionsDiffer = flags.options
-        && !jsonEquals(this.pendingFindOptions, this.findOptions);
+        && !jsonEquals(this.w, this.o);
       // No find reaction fired: a model swap still refreshes with the active
       // match kept; otherwise the commit was a no-op write.
       if (!flags.search && !optionsDiffer) {
@@ -192,21 +192,21 @@ export class FindEngine<T = CompatRow> {
       }
       this.refresh(false);
     } catch (error) {
-      this.providedSearchValue = previousSearch;
-      this.pendingFindOptions = previousOptions;
-      if (swapped) this.modelState.restore(previousModel);
+      this.q = previousSearch;
+      this.w = previousOptions;
+      if (swapped) this.M.restore(previousModel);
       throw error;
     }
   }
 
   next(): void {
     if (this.destroyed) return;
-    findAcrossContainers(this.navigation, false, ['top', null, 'bottom'], 1, 1);
+    findAcrossContainers(this.N, false, ['top', null, 'bottom'], 1, 1);
   }
 
   previous(): void {
     if (this.destroyed) return;
-    findAcrossContainers(this.navigation, true, ['bottom', null, 'top'], this.totalMatchesValue, -1);
+    findAcrossContainers(this.N, true, ['bottom', null, 'top'], this.m, -1);
   }
 
   goTo(match: number, force = false): void {
@@ -214,36 +214,36 @@ export class FindEngine<T = CompatRow> {
     // 1-based integers in [1, totalMatches]; upstream leaves the <1 branch in
     // an illegal state, so guarding keeps numOverall/numInMatch contract-valid,
     // and an over-range call stays silent like the upstream fall-through.
-    if (!Number.isInteger(match) || match < 1 || match > this.totalMatchesValue) return;
-    if (!force && match === this.activeMatchValue?.numOverall) return;
-    goToMatch(this.navigation, match);
+    if (!Number.isInteger(match) || match < 1 || match > this.m) return;
+    if (!force && match === this.a?.numOverall) return;
+    goToMatch(this.N, match);
   }
 
   clearActive(): void {
     if (this.destroyed) return;
-    if (this.activeMatchValue) this.setActive(undefined);
+    if (this.a) this.s(undefined);
   }
 
   // Refresh with active-match retention: user callbacks run while counting
   // into fresh locals, so a throw leaves committed state untouched.
   refresh(maintainActive: boolean): void {
     if (this.destroyed) return;
-    const epoch = ++this.refreshEpoch;
-    const oldFindSearchValue = this.findSearchValue;
-    const oldFindOptions = this.findOptions;
-    const findOptions = this.pendingFindOptions;
+    const epoch = ++this.e;
+    const oldFindSearchValue = this.f;
+    const oldFindOptions = this.o;
+    const findOptions = this.w;
     const nextCaseFormat: CaseFormat = findOptions?.caseSensitive
       ? (value) => value ?? undefined
       : defaultCaseFormat;
-    const nextSearchValue = nextCaseFormat(this.providedSearchValue?.trim());
+    const nextSearchValue = nextCaseFormat(this.q?.trim());
 
     if (isMissing(nextSearchValue)) {
-      this.commitInactive(findOptions, nextCaseFormat, nextSearchValue, oldFindSearchValue);
+      this.i(findOptions, nextCaseFormat, nextSearchValue, oldFindSearchValue);
       return;
     }
 
     const nextContainers = createContainers<T>();
-    const model = this.modelState.model;
+    const model = this.M.model;
     if (model) {
       countContainerMatches(nextContainers.top, model.pinnedTop, model.columns, nextSearchValue, nextCaseFormat);
       countContainerMatches(nextContainers.center, model.center, model.columns, nextSearchValue, nextCaseFormat);
@@ -257,91 +257,90 @@ export class FindEngine<T = CompatRow> {
     const oldActiveMatch = maintainActive
       && nextSearchValue === oldFindSearchValue
       && jsonEquals(findOptions, oldFindOptions)
-      ? this.activeMatchValue
+      ? this.a
       : undefined;
     // Commit phase: only non-throwing state writes below this line.
-    if (this.destroyed || epoch !== this.refreshEpoch) return;
-    this.findOptions = findOptions;
-    this.caseFormat = nextCaseFormat;
-    this.findSearchValue = nextSearchValue;
+    if (this.destroyed || epoch !== this.e) return;
+    this.o = findOptions;
+    this.c = nextCaseFormat;
+    this.f = nextSearchValue;
     for (const key of ['top', 'center', 'bottom'] as const) {
-      const target = this.containers[key];
+      const target = this.C[key];
       const source = nextContainers[key];
       target.matches = new Map(source.matches);
       target.nodes = source.nodes;
       target.numMatches = source.numMatches;
     }
-    this.totalMatchesValue = this.containers.top.numMatches + this.containers.center.numMatches + this.containers.bottom.numMatches;
-    this.active = true;
-    // Direct state assignment, never setActive(): upstream resetActiveMatch
-    // writes this.activeMatch without an event or scroll, and refresh() then
-    // dispatches exactly one findChanged for the whole recomputation.
-    this.activeMatchValue = oldActiveMatch ? resetActiveMatch(this.navigation, oldActiveMatch) : undefined;
-    this.notify.bump();
+    this.m = this.C.top.numMatches + this.C.center.numMatches + this.C.bottom.numMatches;
+    this.z = true;
+    // Direct assignment avoids scroll/event; resetActiveMatch only resolves
+    // the match, and the queue below emits once for the whole recomputation.
+    this.a = oldActiveMatch ? resetActiveMatch(this.N, oldActiveMatch) : undefined;
+    this.n.bump();
     if (this.destroyed) return;
-    this.notify.dispatch();
+    this.n.dispatch();
   }
 
-  private commitInactive(
+  private i(
     findOptions: CompatFindOptions | undefined,
     caseFormat: CaseFormat,
     nextSearchValue: string | null | undefined,
     oldFindSearchValue: string | undefined,
   ): void {
-    this.findOptions = findOptions;
-    this.caseFormat = caseFormat;
+    this.o = findOptions;
+    this.c = caseFormat;
     // Empty string stays '' on the event; only null collapses to undefined
     // (documented null-vs-undefined divergence on the typed facade).
-    this.findSearchValue = nextSearchValue ?? undefined;
-    this.activeMatchValue = undefined;
-    this.clearContainers();
-    this.active = false;
-    this.totalMatchesValue = 0;
-    this.notify.bump();
+    this.f = nextSearchValue ?? undefined;
+    this.a = undefined;
+    this.k();
+    this.z = false;
+    this.m = 0;
+    this.n.bump();
     // A listener may destroy the grid during bump(); no dispatch may escape.
     if (this.destroyed) return;
     // Upstream only fires on the active-to-inactive transition.
-    if (!isMissing(oldFindSearchValue)) this.notify.dispatch();
+    if (!isMissing(oldFindSearchValue)) this.n.dispatch();
   }
 
-  getNumMatches(params: CompatFindCellParams<T>): number {
-    return numMatchesForCell(this.containers, params);
+  g(params: CompatFindCellParams<T>): number {
+    return numMatchesForCell(this.C, params);
   }
 
-  isMatch(params: CompatFindCellParams<T>): boolean {
-    return this.active && this.getNumMatches(params) > 0;
+  t(params: CompatFindCellParams<T>): boolean {
+    return this.z && this.g(params) > 0;
   }
 
   getParts(params: CompatFindCellValueParams<T>) {
-    return partsForCell(this.findSearchValue, this.caseFormat, this.activeMatchValue, params);
+    return partsForCell(this.f, this.c, this.a, params);
   }
 
   resolveNode(row: T): CompatFindNode<T> | null {
-    return this.modelState.resolveNode(row);
+    return this.M.resolveNode(row);
   }
 
   tokenFor(colId: string): CompatFindColumn {
-    return this.modelState.tokenFor(colId);
+    return this.M.tokenFor(colId);
   }
 
-  private setActive(match?: CompatFindMatch<T>): void {
+  private s(match?: CompatFindMatch<T>): void {
     if (this.destroyed) return;
-    this.activeMatchValue = match;
-    this.notify.bump();
+    this.a = match;
+    this.n.bump();
     if (this.destroyed) return;
     // Upstream only scrolls center rows; pinned rows are always visible.
-    if (match && match.node.rowPinned === null) this.deps.scrollToRow?.(match.node.rowIndex);
+    if (match && match.node.rowPinned === null) this.p.s?.(match.node.rowIndex);
     // The scroll callback is host code and may destroy the grid synchronously.
     if (this.destroyed) return;
-    this.notify.dispatch();
+    this.n.dispatch();
   }
 
   emitEvent(): void {
-    this.deps.emit({
+    this.p.emit({
       type: 'findChanged',
-      findSearchValue: this.findSearchValue,
-      activeMatch: this.activeMatchValue,
-      totalMatches: this.totalMatchesValue,
+      findSearchValue: this.f,
+      activeMatch: this.a,
+      totalMatches: this.m,
     });
   }
 }

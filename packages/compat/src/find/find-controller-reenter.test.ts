@@ -23,7 +23,7 @@ function makeController(options: CompatGridOptions<Row>) {
     // Test shim for the deferred option channel: invoke the grid-option
     // callback inline so controller-level notification mechanics stay
     // testable without the bus timer (bus timing has its own suite).
-    emitOption: (_type, props) => {
+    o: (_type, props) => {
       const callback = (options as { onFindChanged?: (event: unknown) => void }).onFindChanged;
       if (typeof callback === 'function') callback(props);
     },

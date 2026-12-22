@@ -35,7 +35,7 @@ function renderFindCell(
 ): ReactNode {
   if (!engine.isActive || !isStringifiable(original)) return original as ReactNode;
   const column = engine.tokenFor(colId);
-  if (!engine.isMatch({ node, column })) return original as ReactNode;
+  if (!engine.t({ node, column })) return original as ReactNode;
   const displayValue = toDisplayString(original);
   const parts = engine.getParts({
     value: displayValue,

@@ -13,10 +13,10 @@ interface Row extends CompatRow {
 }
 
 function bindEngine(rows: Row[], columns: FindColumnModel<Row>[], searchValue: string): FindEngine<Row> {
-  const engine = new FindEngine<Row>({ emit: () => undefined, scrollToRow: () => undefined });
-  engine.configure({ searchValue });
+  const engine = new FindEngine<Row>({ emit: () => undefined, s: () => undefined });
+  engine.j({ searchValue });
   const model: FindModel<Row> = { columns, center: rows, pinnedTop: [], pinnedBottom: [] };
-  engine.bindModel(model);
+  engine.b(model);
   return engine;
 }
 
@@ -31,7 +31,7 @@ function marksOf(span: ReactElement): ReactElement[] {
 
 describe('withFindHighlight renderer gate', () => {
   it('leaves a getFindText-null cell bare even though its raw text contains the needle', () => {
-    // v37 only mounts FindCellRenderer when findSvc.isMatch(node, column) is
+    // v37 only mounts FindCellRenderer when findSvc.t(node, column) is
     // true: a cell excluded via getFindText()=null must render no wrapper span.
     const rows: Row[] = [{ id: '1', a: 'Baltic', note: 'pal' }];
     const engine = bindEngine(

@@ -26,7 +26,7 @@ function harness() {
   const scrollToRow = vi.fn();
   const engine = new FindEngine<Row>({
     emit: (event) => events.push(event),
-    scrollToRow,
+    s: scrollToRow,
   });
   return { engine, events, scrollToRow };
 }
@@ -34,14 +34,14 @@ function harness() {
 describe('FindEngine commit rollback — sequence A: throwing search write', () => {
   it('restores the pending search so a later refresh() recomputes the old value', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(fieldModel([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(fieldModel([{ id: '1', a: 'alpha' }]));
     const version = engine.getVersion();
     const baseline = events.length;
     // Non-string values reach String.prototype.trim only inside refresh();
     // pre-rollback this poisoned providedSearchValue permanently, so every
     // later findRefresh() threw the same TypeError.
-    expect(() => engine.commit(
+    expect(() => engine.u(
       null,
       { findSearchValue: 123 as unknown as string },
       { search: true, options: false },
@@ -55,7 +55,7 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
     expect(engine.searchValue).toBe('alpha');
     expect(engine.totalMatches).toBe(1);
     // A healthy write afterwards still lands normally.
-    engine.commit(
+    engine.u(
       null,
       { findSearchValue: 'beta' },
       { search: true, options: false },
@@ -67,21 +67,21 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
   it('rolls findOptions back with the search when a batched commit throws during counting', () => {
     const { engine } = harness();
     const rows: Row[] = [{ id: '1', a: 'Alpha' }];
-    engine.configure({});
-    engine.bindModel({
+    engine.j({});
+    engine.b({
       columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
       center: rows,
       pinnedTop: [],
       pinnedBottom: [],
     });
-    expect(() => engine.commit(
+    expect(() => engine.u(
       null,
       { findSearchValue: 'alpha', findOptions: { caseSensitive: true } },
       { search: true, options: true },
     )).toThrow('boom');
     // Retry with a healthy model and the same needle: had the case-sensitive
     // option survived rollback, 'Alpha' would not match 'alpha'.
-    engine.commit(
+    engine.u(
       fieldModel(rows),
       { findSearchValue: 'alpha' },
       { search: true, options: false, model: true },
@@ -94,9 +94,9 @@ describe('FindEngine commit rollback — sequence A: throwing search write', () 
 describe('FindEngine commit rollback — sequence C: batched model and search throw', () => {
   it('restores the bound model, row indexes and active match before rethrowing', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
+    engine.j({ searchValue: 'alpha' });
     const oldRows: Row[] = [{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }];
-    engine.bindModel(fieldModel(oldRows));
+    engine.b(fieldModel(oldRows));
     engine.goTo(2);
     const baseline = events.length;
     const newRows: Row[] = [{ id: '9', a: 'alpha' }];
@@ -106,7 +106,7 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
       pinnedTop: [],
       pinnedBottom: [],
     };
-    expect(() => engine.commit(
+    expect(() => engine.u(
       throwing,
       { findSearchValue: 'alpha' },
       { search: true, options: false, model: true },
@@ -125,7 +125,7 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
     expect(engine.totalMatches).toBe(2);
     expect(engine.resolveNode(oldRows[1] as Row)?.rowIndex).toBe(1);
     // The same logical write retries cleanly with a healthy model.
-    engine.commit(
+    engine.u(
       fieldModel(newRows),
       {},
       { search: false, options: false, model: true },
@@ -137,16 +137,16 @@ describe('FindEngine commit rollback — sequence C: batched model and search th
 
   it('keeps next/goTo navigation working on the model restored after a failed batch', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'alpha' });
+    engine.j({ searchValue: 'alpha' });
     const oldRows: Row[] = [{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }];
-    engine.bindModel(fieldModel(oldRows));
+    engine.b(fieldModel(oldRows));
     const failed: FindModel<Row> = {
       columns: [{ colId: 'a', getText: () => { throw new Error('boom'); } }],
       center: [{ id: '9', a: 'alpha' }],
       pinnedTop: [],
       pinnedBottom: [],
     };
-    expect(() => engine.commit(
+    expect(() => engine.u(
       failed,
       { findSearchValue: 'alpha' },
       { search: true, options: false, model: true },

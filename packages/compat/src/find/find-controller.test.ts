@@ -19,13 +19,13 @@ function controller(options: CompatGridOptions<Row> = {}) {
   const emitOption = vi.fn();
   const scrollToRow = vi.fn();
   const find = new FindController<Row>({
-    options, api, emit: emitEvent, emitOption, scroll: scrollToRow,
+    options, api, emit: emitEvent, o: emitOption, scroll: scrollToRow,
   });
   const rows: Row[] = [
     { id: '1', a: 'Alpha' },
     { id: '2', a: 'Baltic', b: 'pal' },
   ];
-  find.engine.bindModel({
+  find.engine.b({
     columns: [
       { colId: 'a', getText: (row: Row) => row.a },
       { colId: 'b', getText: (row: Row) => row.b },
@@ -50,7 +50,7 @@ describe('FindController', () => {
     // dispatchFindChanged fires on every refresh, so the zero-match refresh
     // still emits once before any external bindModel call.
     expect(emitEvent).toHaveBeenCalledOnce();
-    find.engine.bindModel({
+    find.engine.b({
       columns: [{ colId: 'a', getText: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
       pinnedTop: [],
@@ -93,7 +93,7 @@ describe('FindController', () => {
 
   it('clears the search when setGridOption receives a non-string value', () => {
     const { find } = controller({ findSearchValue: 'al' });
-    find.engine.bindModel({
+    find.engine.b({
       columns: [{ colId: 'a', getText: (row: Row) => row.a }],
       center: [{ id: '1', a: 'Baltic' }],
       pinnedTop: [],
@@ -337,7 +337,7 @@ describe('FindController', () => {
       options: {},
       api,
       emit: emitEvent,
-      emitOption,
+      o: emitOption,
       scroll: vi.fn(),
     });
     find.setGridOption('findSearchValue', 'al');

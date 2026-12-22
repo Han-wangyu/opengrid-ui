@@ -21,7 +21,7 @@ function makeController(options: CompatGridOptions<Row>) {
     api,
     emit: emitEvent,
     // Test shim mirroring the production bus seam at flush time.
-    emitOption: (_t, props) => (options as { onFindChanged?: (event: unknown) => void }).onFindChanged?.(props),
+    o: (_t, props) => (options as { onFindChanged?: (event: unknown) => void }).onFindChanged?.(props),
     scroll: vi.fn(),
   });
   return { find, events, emitEvent };

@@ -24,8 +24,12 @@ function assertImportGraph() {
     throw new Error('react17 bundle must not statically reference react-dom/client');
   }
   const defaultSource = readFileSync(defaultBundle, 'utf8');
-  if (!defaultSource.includes('react-dom/client')) {
-    throw new Error('default bundle must keep the literal react-dom/client import');
+  if (!defaultSource.includes('@opengrid-ui/compat/react-host')) {
+    throw new Error('default bundle must keep the react-host subpath external');
+  }
+  const hostSource = readFileSync(resolve('packages/compat/dist/react-host/index.js'), 'utf8');
+  if (!hostSource.includes('react-dom/client')) {
+    throw new Error('react-host bundle must keep the literal react-dom/client import');
   }
 }
 

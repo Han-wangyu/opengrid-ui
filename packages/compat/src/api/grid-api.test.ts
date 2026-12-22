@@ -74,7 +74,7 @@ describe('createGridApi', () => {
       refresh: vi.fn(),
       totalMatches: 7,
       activeMatch: { numOverall: 3 },
-      getNumMatches: vi.fn(() => 2),
+      g: vi.fn(() => 2),
       getParts: vi.fn(() => [{ value: 'x' }]),
     };
     const bridge = {
@@ -110,7 +110,7 @@ describe('createGridApi', () => {
   });
 
   it('rejects malformed find cell params at the api boundary', () => {
-    const engine = { getNumMatches: vi.fn(), getParts: vi.fn() };
+    const engine = { g: vi.fn(), getParts: vi.fn() };
     const context: ApiContext = { ...contextWith(null), find: { engine: () => engine } as never };
     const api = createGridApi(context) as unknown as Record<string, (...args: unknown[]) => unknown>;
     expect(() => api.findGetNumMatches?.(null)).toThrow(/findGetNumMatches/);

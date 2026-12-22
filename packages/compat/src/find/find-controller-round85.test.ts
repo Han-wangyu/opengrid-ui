@@ -91,7 +91,9 @@ describe('round85 failed snapshot Find ownership', () => {
     })).toThrow('round85GroupBoom');
 
     find.setGridOption('columnDefs', undefined);
-    expect(find.liveOptions.defaultColGroupDef).toBe(failedDefault);
+    expect(find.getGridOption('defaultColGroupDef')).toBe(failedDefault);
+    expect(find.liveOptions.defaultColGroupDef).toEqual(failedDefault);
+    expect(find.liveOptions.defaultColGroupDef).not.toBe(failedDefault);
   });
 });
 

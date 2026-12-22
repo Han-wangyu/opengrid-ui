@@ -32,7 +32,7 @@ function harness() {
   const scrollToRow = vi.fn();
   const engine = new FindEngine<Row>({
     emit: (event) => events.push(event),
-    scrollToRow,
+    s: scrollToRow,
   });
   return { engine, events, scrollToRow };
 }
@@ -46,8 +46,8 @@ describe('FindEngine navigation', () => {
 
   function seeded() {
     const h = harness();
-    h.engine.configure({ searchValue: 'match' });
-    h.engine.bindModel(model(rows));
+    h.engine.j({ searchValue: 'match' });
+    h.engine.b(model(rows));
     return h;
   }
 
@@ -74,8 +74,8 @@ describe('FindEngine navigation', () => {
 
   it('moves between the multiple matches inside one cell', () => {
     const h = harness();
-    h.engine.configure({ searchValue: 'a' });
-    h.engine.bindModel(model([{ id: '1', a: 'aaa' }]));
+    h.engine.j({ searchValue: 'a' });
+    h.engine.b(model([{ id: '1', a: 'aaa' }]));
     h.engine.next();
     expect(h.engine.activeMatch).toMatchObject({ numInMatch: 1, numOverall: 1 });
     h.engine.next();
@@ -113,7 +113,7 @@ describe('FindEngine navigation', () => {
 
   it('next with zero matches clears and still dispatches findChanged', () => {
     const { engine, events } = harness();
-    engine.bindModel(model(rows));
+    engine.b(model(rows));
     engine.next();
     expect(engine.activeMatch).toBeUndefined();
     expect(events.at(-1)).toMatchObject({ type: 'findChanged', totalMatches: 0 });
@@ -121,8 +121,8 @@ describe('FindEngine navigation', () => {
 
   it('scrolls center rows into place but never pinned rows', () => {
     const h = harness();
-    h.engine.configure({ searchValue: 'x' });
-    h.engine.bindModel(model([{ id: 'c', a: 'x' }], {
+    h.engine.j({ searchValue: 'x' });
+    h.engine.b(model([{ id: 'c', a: 'x' }], {
       pinnedTop: [{ id: 't', a: 'x' }] as Row[],
       pinnedBottom: [{ id: 'b', a: 'x' }] as Row[],
     }));
@@ -138,16 +138,16 @@ describe('FindEngine navigation', () => {
 describe('FindEngine parts and cell queries', () => {
   it('returns the untouched string as a single part when search is inactive', () => {
     const { engine } = harness();
-    engine.bindModel(model([{ id: '1', a: 'Alpha' }]));
+    engine.b(model([{ id: '1', a: 'Alpha' }]));
     const parts = engine.getParts({ value: 'Alpha', node: { data: { id: '1', a: 'Alpha' }, rowIndex: 0, rowPinned: null }, column: { colId: 'a' } });
     expect(parts).toEqual([{ value: 'Alpha' }]);
   });
 
   it('splits a cell into match parts and flags only the active match', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'a' });
+    engine.j({ searchValue: 'a' });
     const row: Row = { id: '1', a: 'Banana' };
-    engine.bindModel(model([row]));
+    engine.b(model([row]));
     const node: CompatFindNode<Row> = { data: row, rowIndex: 0, rowPinned: null };
     engine.goTo(2);
     const parts = engine.getParts({ value: 'Banana', node, column: { colId: 'a' } });
@@ -163,9 +163,9 @@ describe('FindEngine parts and cell queries', () => {
 
   it('keeps original casing on highlighted slices even though matching is lowercase', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'ada' });
+    engine.j({ searchValue: 'ada' });
     const row: Row = { id: '1', a: 'Ada Lovelace' };
-    engine.bindModel(model([row]));
+    engine.b(model([row]));
     const parts = engine.getParts({
       value: 'Ada Lovelace',
       node: { data: row, rowIndex: 0, rowPinned: null },
@@ -177,9 +177,9 @@ describe('FindEngine parts and cell queries', () => {
 
   it('offsets the active flag with precedingNumMatches', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'a' });
+    engine.j({ searchValue: 'a' });
     const row: Row = { id: '1', a: 'aaa' };
-    engine.bindModel(model([row]));
+    engine.b(model([row]));
     engine.goTo(2);
     const parts = engine.getParts({
       value: 'aa',
@@ -193,27 +193,27 @@ describe('FindEngine parts and cell queries', () => {
 
   it('preserves pinned-top and pinned-bottom active matches across a refresh', () => {
     const h = harness();
-    h.engine.configure({ searchValue: 'x' });
+    h.engine.j({ searchValue: 'x' });
     const top: Row = { id: 't', a: 'x' };
     const center: Row = { id: 'c', a: 'x' };
     const bottom: Row = { id: 'b', a: 'x' };
     const rebuilt = () => model([...[center]], { pinnedTop: [...[top]], pinnedBottom: [...[bottom]] });
-    h.engine.bindModel(rebuilt());
+    h.engine.b(rebuilt());
     h.engine.goTo(1);
-    h.engine.bindModel(rebuilt());
+    h.engine.b(rebuilt());
     expect(h.engine.activeMatch?.node.rowPinned).toBe('top');
     h.engine.goTo(3);
-    h.engine.bindModel(rebuilt());
+    h.engine.b(rebuilt());
     expect(h.engine.activeMatch?.node.rowPinned).toBe('bottom');
   });
 
   it('drops a preserved match when its column disappeared from the model', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'x' });
+    engine.j({ searchValue: 'x' });
     const row: Row = { id: '1', a: 'x', b: 'x' };
-    engine.bindModel(model([row]));
+    engine.b(model([row]));
     engine.goTo(1);
-    engine.bindModel({
+    engine.b({
       columns: [{ colId: 'c', getText: (item: Row) => item.a }],
       center: [row],
       pinnedTop: [],
@@ -224,8 +224,8 @@ describe('FindEngine parts and cell queries', () => {
 
   it('moves to the adjacent column cell inside the same row, then back', () => {
     const h = harness();
-    h.engine.configure({ searchValue: 'x' });
-    h.engine.bindModel(model([{ id: '1', a: 'x', b: 'x' }]));
+    h.engine.j({ searchValue: 'x' });
+    h.engine.b(model([{ id: '1', a: 'x', b: 'x' }]));
     h.engine.next();
     expect(h.engine.activeMatch).toMatchObject({ column: { colId: 'a' }, numInMatch: 1, numOverall: 1 });
     h.engine.next();
@@ -236,8 +236,8 @@ describe('FindEngine parts and cell queries', () => {
 
   it('walks next across containers into pinned bottom and wraps backwards to top', () => {
     const h = harness();
-    h.engine.configure({ searchValue: 'x' });
-    h.engine.bindModel(model([{ id: 'c', a: 'x' }], {
+    h.engine.j({ searchValue: 'x' });
+    h.engine.b(model([{ id: 'c', a: 'x' }], {
       pinnedTop: [{ id: 't', a: 'x' }] as Row[],
       pinnedBottom: [{ id: 'b', a: 'x' }] as Row[],
     }));
@@ -252,13 +252,13 @@ describe('FindEngine parts and cell queries', () => {
 
   it('answers getNumMatches and isMatch from the container maps', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'a' });
+    engine.j({ searchValue: 'a' });
     const row: Row = { id: '1', a: 'aaa', b: 'none' };
-    engine.bindModel(model([row, { id: '2', b: 'a' }]));
+    engine.b(model([row, { id: '2', b: 'a' }]));
     const node: CompatFindNode<Row> = { data: row, rowIndex: 0, rowPinned: null };
-    expect(engine.getNumMatches({ node, column: { colId: 'a' } })).toBe(3);
-    expect(engine.getNumMatches({ node, column: { colId: 'b' } })).toBe(0);
-    expect(engine.isMatch({ node, column: { colId: 'a' } })).toBe(true);
-    expect(engine.isMatch({ node: { data: row, rowIndex: 0, rowPinned: 'top' }, column: { colId: 'a' } })).toBe(false);
+    expect(engine.g({ node, column: { colId: 'a' } })).toBe(3);
+    expect(engine.g({ node, column: { colId: 'b' } })).toBe(0);
+    expect(engine.t({ node, column: { colId: 'a' } })).toBe(true);
+    expect(engine.t({ node: { data: row, rowIndex: 0, rowPinned: 'top' }, column: { colId: 'a' } })).toBe(false);
   });
 });

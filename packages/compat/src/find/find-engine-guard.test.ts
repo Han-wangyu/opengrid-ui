@@ -13,7 +13,7 @@ function harness() {
   const scrollToRow = vi.fn();
   const engine = new FindEngine<Row>({
     emit: (event) => events.push(event),
-    scrollToRow,
+    s: scrollToRow,
   });
   return { engine, events, scrollToRow };
 }
@@ -31,8 +31,8 @@ function model(rows: Row[], extra: Partial<FindModel<Row>> = {}): FindModel<Row>
 describe('FindEngine setActive destroy guard', () => {
   it('drops the activation, scroll and dispatch when a bump listener destroys mid-next', () => {
     const { engine, events, scrollToRow } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
     engine.subscribe(() => engine.destroy());
     engine.next();
     expect(engine.activeMatch).toBeUndefined();
@@ -43,11 +43,11 @@ describe('FindEngine setActive destroy guard', () => {
 
   it('suppresses the active-to-inactive dispatch when a listener destroys on the clear bump', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(events).toHaveLength(1);
     engine.subscribe(() => engine.destroy());
-    engine.commit(null, { findSearchValue: null }, { search: true, options: false });
+    engine.u(null, { findSearchValue: null }, { search: true, options: false });
     expect(engine.totalMatches).toBe(0);
     expect(engine.activeMatch).toBeUndefined();
     // The inactive-state commit bumped (notifying the destroying listener) but
@@ -57,8 +57,8 @@ describe('FindEngine setActive destroy guard', () => {
 
   it('suppresses dispatch when the scroll callback destroys the grid mid-activation', () => {
     const { engine, events, scrollToRow } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }]));
     const baseline = events.length;
     scrollToRow.mockImplementation(() => engine.destroy());
     expect(() => engine.goTo(1)).not.toThrow();
@@ -70,8 +70,8 @@ describe('FindEngine setActive destroy guard', () => {
 
   it('treats clearActive on a destroyed engine as a no-op', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     engine.destroy();
     engine.clearActive();
     expect(engine.activeMatch).toBeUndefined();
@@ -80,8 +80,8 @@ describe('FindEngine setActive destroy guard', () => {
 
   it('clearActive with an armed match clears it and dispatches once', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     engine.goTo(1);
     expect(engine.activeMatch?.numOverall).toBe(1);
     const before = events.length;
@@ -94,7 +94,7 @@ describe('FindEngine setActive destroy guard', () => {
 describe('FindEngine destruction while user callbacks run', () => {
   it('never resurrects engine state when getFindText destroys the grid during counting', () => {
     const { engine, events } = harness();
-    engine.configure({ searchValue: 'alpha' });
+    engine.j({ searchValue: 'alpha' });
     const first: Row = { id: '1', a: 'alpha' };
     const rows: Row[] = [first, { id: '2', a: 'alpha' }];
     const destroyingModel = model(rows, {
@@ -106,14 +106,14 @@ describe('FindEngine destruction while user callbacks run', () => {
         },
       }],
     });
-    expect(() => engine.bindModel(destroyingModel)).not.toThrow();
+    expect(() => engine.b(destroyingModel)).not.toThrow();
     // The commit phase after the user callback must not write row references,
     // totals, active flag or the search value back onto a destroyed engine.
     expect(engine.isActive).toBe(false);
     expect(engine.totalMatches).toBe(0);
     expect(engine.searchValue).toBeUndefined();
     expect(engine.activeMatch).toBeUndefined();
-    expect(engine.getNumMatches({
+    expect(engine.g({
       node: { data: first, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
     })).toBe(0);
@@ -122,11 +122,11 @@ describe('FindEngine destruction while user callbacks run', () => {
 
   it('treats prepare() on a destroyed engine as a no-op', () => {
     const { engine } = harness();
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     const versionBefore = engine.getVersion();
     engine.destroy();
-    expect(() => engine.prepare(null, { findSearchValue: 'beta' }, {
+    expect(() => engine.r(null, { findSearchValue: 'beta' }, {
       search: true,
       options: false,
     })).not.toThrow();
@@ -136,9 +136,9 @@ describe('FindEngine destruction while user callbacks run', () => {
 
   it('suppresses the inactive dispatch when a bump listener destroys during a synchronous bindModel', () => {
     const { engine, events } = harness();
-    engine.configure({});
+    engine.j({});
     engine.subscribe(() => engine.destroy());
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(engine.isActive).toBe(false);
     expect(engine.totalMatches).toBe(0);
     // commitInactive bumped into the destroying listener but never dispatched
@@ -156,21 +156,21 @@ describe('FindEngine destruction while user callbacks run', () => {
         return { caseSensitive: false };
       },
     });
-    engine.configure({ searchValue: 'alpha', findOptions: makeEvilOptions() });
+    engine.j({ searchValue: 'alpha', findOptions: makeEvilOptions() });
     const row: Row = { id: '1', a: 'alpha' };
-    engine.bindModel(model([row]));
+    engine.b(model([row]));
     expect(engine.totalMatches).toBe(1);
     // A fresh options reference bypasses the jsonEquals identity short-circuit,
     // so the toJSON hook fires inside refresh() after the entry guard but
     // before the commit-phase writes.
-    engine.configure({ searchValue: 'alpha', findOptions: makeEvilOptions() });
+    engine.j({ searchValue: 'alpha', findOptions: makeEvilOptions() });
     armed = true;
     expect(() => engine.refresh(true)).not.toThrow();
     expect(engine.isActive).toBe(false);
     expect(engine.totalMatches).toBe(0);
     expect(engine.searchValue).toBeUndefined();
     expect(engine.activeMatch).toBeUndefined();
-    expect(engine.getNumMatches({
+    expect(engine.g({
       node: { data: row, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
     })).toBe(0);
@@ -182,8 +182,8 @@ describe('FindEngine destruction while user callbacks run', () => {
   it('keeps the last good commit when findOptions.toJSON() throws before the commit phase', () => {
     const { engine } = harness();
     // First commit is case-insensitive: the capitalized value still matches.
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([{ id: '1', a: 'Alpha' }]));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([{ id: '1', a: 'Alpha' }]));
     const cell = {
       node: { data: { id: '1', a: 'Alpha' }, rowIndex: 0, rowPinned: null },
       column: { colId: 'a' },
@@ -196,7 +196,7 @@ describe('FindEngine destruction while user callbacks run', () => {
         throw new Error('json boom');
       },
     };
-    engine.configure({ searchValue: 'alpha', findOptions: throwingSensitiveOptions });
+    engine.j({ searchValue: 'alpha', findOptions: throwingSensitiveOptions });
     expect(() => engine.refresh(true)).toThrow('json boom');
     // A pre-commit throw must not leave the sensitive caseFormat or any other
     // field half-installed: parts still resolve against the last good commit.
@@ -212,8 +212,8 @@ describe('FindEngine pinned navigation routing', () => {
   it('activates bottom-pinned matches through the bottom row index without scrolling', () => {
     const { engine, scrollToRow } = harness();
     const pinned: Row[] = [{ id: 'b1', a: 'alpha' }];
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model([], { pinnedBottom: pinned }));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model([], { pinnedBottom: pinned }));
     engine.next();
     expect(engine.activeMatch?.node).toEqual({ data: pinned[0], rowIndex: 0, rowPinned: 'bottom' });
     expect(engine.activeMatch?.numOverall).toBe(1);
@@ -225,14 +225,14 @@ describe('FindEngine active match with a vanished anchor', () => {
   it('clears the preserved active match when its row disappears on rebind', () => {
     const { engine } = harness();
     const rows: Row[] = [{ id: '1', a: 'alpha' }, { id: '2', a: 'alpha' }];
-    engine.configure({ searchValue: 'alpha' });
-    engine.bindModel(model(rows));
+    engine.j({ searchValue: 'alpha' });
+    engine.b(model(rows));
     engine.goTo(2);
     expect(engine.activeMatch?.node.data).toBe(rows[1]);
     // A later model no longer contains the anchored row: resetActiveMatch
     // exhausts the container walk and returns undefined instead of pinning
     // the event to a ghost node.
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(engine.totalMatches).toBe(1);
     expect(engine.activeMatch).toBeUndefined();
   });
@@ -247,18 +247,18 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
       toJSON() {
         if (armed) {
           armed = false;
-          engine.commit(null, { findSearchValue: 'beta' }, { search: true, options: false });
+          engine.u(null, { findSearchValue: 'beta' }, { search: true, options: false });
         }
         return { caseSensitive: false };
       },
     });
-    engine.configure({ searchValue: 'alpha', findOptions: makeOptions() });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'beta beta' }]));
+    engine.j({ searchValue: 'alpha', findOptions: makeOptions() });
+    engine.b(model([{ id: '1', a: 'alpha' }, { id: '2', a: 'beta beta' }]));
     expect(engine.totalMatches).toBe(1);
     const eventsBefore = events.length;
     // Fresh reference so the identity short-circuit cannot skip the stringify
     // window where the reentrant commit fires.
-    engine.configure({ searchValue: 'alpha', findOptions: makeOptions() });
+    engine.j({ searchValue: 'alpha', findOptions: makeOptions() });
     armed = true;
     engine.refresh(true);
     // The nested 'beta' commit is the latest write: the outer refresh counted
@@ -273,15 +273,15 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
   it('keeps the reentrant commit made from a getFindText callback as the final state', () => {
     const { engine } = harness();
     let armed = false;
-    engine.configure({ searchValue: 'alpha' });
+    engine.j({ searchValue: 'alpha' });
     const rows: Row[] = [{ id: '1', a: 'alpha' }, { id: '2', a: 'beta beta' }];
-    engine.bindModel(model(rows, {
+    engine.b(model(rows, {
       columns: [{
         colId: 'a',
         getText: (row: Row) => {
           if (armed) {
             armed = false;
-            engine.commit(null, { findSearchValue: 'beta' }, { search: true, options: false });
+            engine.u(null, { findSearchValue: 'beta' }, { search: true, options: false });
           }
           return row.a ?? '';
         },
@@ -297,9 +297,9 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
   it('rolls modelState back when a bindModel refresh throws and self-heals on same-model retry', () => {
     const { engine } = harness();
     let throwNow = false;
-    engine.configure({ searchValue: 'alpha' });
+    engine.j({ searchValue: 'alpha' });
     const first: Row = { id: '1', a: 'alpha' };
-    engine.bindModel(model([first]));
+    engine.b(model([first]));
     expect(engine.totalMatches).toBe(1);
     const second: Row = { id: '2', a: 'alpha alpha' };
     // The throw rides the getFindText window, which fires on every refresh
@@ -314,7 +314,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
       }],
     });
     throwNow = true;
-    expect(() => engine.bindModel(nextModel)).toThrow('bind boom');
+    expect(() => engine.b(nextModel)).toThrow('bind boom');
     // The failed swap must restore the previous model while the containers
     // stay on the last good commit.
     expect(engine.resolveNode(first)).not.toBeNull();
@@ -323,7 +323,7 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     // A same-reference retry now rebinds for real instead of being swallowed
     // by the identity short-circuit on the torn modelState.
     throwNow = false;
-    engine.bindModel(nextModel);
+    engine.b(nextModel);
     expect(engine.resolveNode(second)).not.toBeNull();
     expect(engine.totalMatches).toBe(2);
   });
@@ -332,8 +332,8 @@ describe('FindEngine pre-compute reentry cannot be overwritten by stale outer st
     const { engine } = harness();
     const cyclic: CompatFindOptions & { self?: unknown } = { caseSensitive: false };
     cyclic.self = cyclic;
-    engine.configure({ searchValue: 'alpha', findOptions: cyclic });
-    engine.bindModel(model([{ id: '1', a: 'alpha' }]));
+    engine.j({ searchValue: 'alpha', findOptions: cyclic });
+    engine.b(model([{ id: '1', a: 'alpha' }]));
     expect(() => engine.refresh(true)).not.toThrow();
     expect(engine.totalMatches).toBe(1);
     expect(engine.searchValue).toBe('alpha');
