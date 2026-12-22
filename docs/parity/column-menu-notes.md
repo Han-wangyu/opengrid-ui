@@ -2941,3 +2941,34 @@ Chooser details:
   robustness residual: the reference throws `RangeError` from recursive
   inspection while OpenGrid handles the object without JSON serialization.
   The cross-entry isolation probe still passes.
+
+## 89. Round-81 default reactions and previous-group coercion
+
+- An explicit `defaultColDef: undefined` or `defaultColGroupDef: undefined`
+  when the previous raw option was also `undefined` is not a model reaction.
+  It leaves the frozen column view and row-model commit notification untouched.
+  `undefined -> null`, `null -> null`, same-reference object values and
+  `object -> undefined` remain rebuilding reactions.
+- Raw option state is installed before definition snapshotting. If id coercion
+  throws during that snapshot, the new raw `columnDefs` remains available to a
+  later default rebuild while the previous rendered/find view stays installed.
+  Exceptions from subsequent row-id resolution or model preparation retain the
+  existing rollback of options, view and active raw definitions.
+- Group/leaf coercion first follows one mixed depth-first pre-order. The
+  group-only pass then runs after that traversal. Immediately after the first
+  new group's second coercion, the previous view's raw groups are read in
+  pre-order; the remaining new groups finish their second pass. Only the id
+  property appropriate to the node kind is coerced: groups read `groupId` and
+  leaves read `colId`, so throwing stray properties of the other kind are
+  inert.
+- The generated runtime manifest now stores active API names once and derives
+  `gridApiKnown` by concatenating and sorting the inactive names. Its exported
+  sorted known-API payload is unchanged, while the compat entry stays within
+  the 10 kB gzip budget.
+- Round81 adds four identity/coercion unit cases, two controller reaction and
+  exception-boundary cases, and two dual-browser tests for no-op defaults and
+  production coercion order. Final review-probe replay is 2/9 differences for
+  probe 1 (the carried throwing `getRowId` rollback and invalid option
+  arguments), and 0/9, 0/8, 0/4 and 0/2 for probes 2–5; multi-grid and
+  destroy/recreate isolation remains clean. Continuous default/raw/future-id
+  and nested old-group probes also match the reference logs and ids.

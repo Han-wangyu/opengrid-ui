@@ -171,4 +171,57 @@ describe('FindController row-model commit seam', () => {
     expect(identityOf(live).colId).toBe('old');
     expect(live.width).toBe(100);
   });
+
+  it('does not resnapshot for undefined defaults that were already undefined', () => {
+    const onRowModelCommit = vi.fn();
+    const raw = [{ colId: 'before', field: 'a', width: 100 }];
+    const find = new FindController<Row>({
+      options: { columnDefs: raw },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+      onRowModelCommit,
+    });
+    raw[0]!.colId = 'after';
+    raw[0]!.width = 180;
+
+    find.setGridOption('defaultColDef', undefined);
+    find.setGridOption('defaultColGroupDef', undefined);
+
+    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('before');
+    expect(find.liveOptions.columnDefs?.[0]?.width).toBe(100);
+    expect(onRowModelCommit).not.toHaveBeenCalled();
+
+    find.setGridOption('defaultColDef', null);
+    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('after');
+    expect(find.liveOptions.columnDefs?.[0]?.width).toBe(180);
+    expect(onRowModelCommit).toHaveBeenCalledOnce();
+  });
+
+  it('retains rejected raw definitions for the next default rebuild after a snapshot throw', () => {
+    const oldDefs = [{ colId: 'old', field: 'a', width: 100 }];
+    const find = new FindController<Row>({
+      options: { columnDefs: oldDefs },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    let fail = true;
+    const badDefs = [{
+      field: 'a',
+      width: 150,
+      colId: { toString: () => { if (fail) throw new Error('coerceBoom'); return 'bad'; } },
+    }] as unknown as CompatColDef[];
+
+    expect(() => find.setGridOption('columnDefs', badDefs)).toThrow('coerceBoom');
+    expect(find.getGridOption('columnDefs')).toBe(badDefs);
+    expect(find.liveOptions.columnDefs?.[0]?.colId).toBe('old');
+
+    fail = false;
+    find.setGridOption('defaultColDef', { resizable: true });
+    const live = find.liveOptions.columnDefs?.[0]!;
+    expect(identityOf(live).colId).toBe('bad');
+    expect(live.width).toBe(150);
+    expect(find.getGridOption('columnDefs')).toBe(badDefs);
+  });
 });

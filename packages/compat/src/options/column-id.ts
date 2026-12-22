@@ -1,3 +1,4 @@
+import { isRecord } from '../guards';
 import type { CompatColDef } from '../types';
 import { sameDefinition, sameValueZero, snapshotDefinition } from './column-definition-snapshot';
 import { columnIdentities as mergedIdentities, type ColumnIdentity } from './column-identity-store';
@@ -102,7 +103,7 @@ function planFieldMatches(
   const seen = new WeakSet<object>();
   const visit = (items: readonly CompatColDef[]): void => {
     for (const def of items) {
-      if (typeof def !== 'object' || def === null || Array.isArray(def) || seen.has(def)) continue;
+      if (!isRecord(def) || seen.has(def)) continue;
       seen.add(def);
       try {
         if (Array.isArray(def.children)) {
@@ -170,19 +171,21 @@ export function createColumnIdSession(): ColumnIdSession {
 
 export function preserveColumnIdentity(effective: CompatColDef, raw: CompatColDef): CompatColDef {
   const identity = identityOf(raw);
-  mergedIdentities.set(effective, { ...identity, source: identity.source ?? raw });
+  identity.source ??= raw;
+  mergedIdentities.set(effective, identity);
   return effective;
 }
 
 export function identityOf(
   def: Pick<CompatColDef, 'colId' | 'field'> & { groupId?: string | undefined },
+  isGroup = Array.isArray((def as CompatColDef).children),
 ): ColumnIdentity {
   const identity: ColumnIdentity = mergedIdentities.get(def) ?? def;
   return {
-    colId: normalizeId(identity.colId),
+    ...identity,
     field: identity.field,
-    groupId: normalizeId(identity.groupId),
-    source: identity.source,
+    colId: isGroup ? undefined : normalizeId(identity.colId),
+    groupId: isGroup ? normalizeId(identity.groupId) : undefined,
   };
 }
 
@@ -263,7 +266,7 @@ export function allocateGroupId(
   used: Set<string>,
   reserved: ReadonlySet<string>,
 ): string | undefined {
-  const base = identityOf(def).groupId;
+  const base = identityOf(def, true).groupId;
   if (typeof base !== 'string') return undefined;
   let id = base;
   if (used.has(id)) {

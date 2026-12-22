@@ -16,11 +16,7 @@ function mergeNode(
   try {
     const children = Array.isArray(def.children) ? def.children : undefined;
     if (children) {
-      const {
-        children: _defaultChildren,
-        groupId: _defaultGroupId,
-        ...groupDefaults
-      } = defaults.group ?? {};
+      const { groupId: _defaultGroupId, ...groupDefaults } = defaults.group ?? {};
       const merged = {
         ...groupDefaults,
         ...def,
@@ -75,14 +71,11 @@ function mergeLeafObjects(
   overrides: Record<string, unknown>,
   seen: MergeSeen,
 ): Record<string, unknown> {
-  let byOverride = seen.get(defaults);
-  const previous = byOverride?.get(overrides);
+  const byOverride = seen.get(defaults) ?? new WeakMap<object, Record<string, unknown>>();
+  seen.set(defaults, byOverride);
+  const previous = byOverride.get(overrides);
   if (previous) return previous;
   const merged: Record<string, unknown> = {};
-  if (!byOverride) {
-    byOverride = new WeakMap();
-    seen.set(defaults, byOverride);
-  }
   byOverride.set(overrides, merged);
   for (const [key, defaultValue] of Object.entries(defaults)) {
     if (defaultValue !== undefined) merged[key] = defaultValue;
@@ -135,16 +128,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-export function snapshotColumnDefs(defs: unknown): unknown {
+type GroupPair = [CompatColDef, CompatColDef];
+const previousGroupSources = new WeakMap<object, GroupPair[]>();
+
+export function snapshotColumnDefs(defs: unknown, previous?: unknown): unknown {
   if (!Array.isArray(defs)) return defs;
   const seen = new WeakMap<object, unknown>();
-  const normalizeGroupIds = (value: unknown): void => {
-    if (!isRecord(value) || !Array.isArray(value.children) || seen.has(value)) return;
-    seen.set(value, identityOf(value).groupId);
-    value.children.forEach(normalizeGroupIds);
-    seen.delete(value);
-  };
-  defs.forEach(normalizeGroupIds);
+  const groups: GroupPair[] = [];
   const snapshotNode = (value: unknown): unknown => {
     if (!isRecord(value)) return value;
     const def = value as CompatColDef;
@@ -155,9 +145,20 @@ export function snapshotColumnDefs(defs: unknown): unknown {
     const clone = isGroup ? { ...def } : cloneColumnDefProperties(def, true);
     seen.set(def, clone);
     preserveColumnIdentity(clone, def);
-    if (isGroup) clone.children = children.map(child => snapshotNode(child) as CompatColDef);
+    if (isGroup) {
+      groups.push([clone, def]);
+      clone.children = children.map(child => snapshotNode(child) as CompatColDef);
+    }
     seen.delete(def);
     return clone;
   };
-  return defs.map(snapshotNode);
+  const roots = defs.map(snapshotNode) as CompatColDef[];
+  for (const [index, [clone, raw]] of groups.entries()) {
+    preserveColumnIdentity(clone, raw);
+    if (index === 0) {
+      for (const [, oldRaw] of previousGroupSources.get(previous as object) ?? []) identityOf(oldRaw);
+    }
+  }
+  previousGroupSources.set(roots, groups);
+  return roots;
 }

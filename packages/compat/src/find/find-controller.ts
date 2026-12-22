@@ -165,7 +165,9 @@ export class FindController<T = CompatRow> {
     // Validate the merged raw snapshot before model construction or state mutation.
     assertNoExcludedOptions(next);
     const keys = Object.keys(partial);
-    const modelKeys = keys.filter((name) => MODEL_OPTION_KEYS.includes(name));
+    const modelKeys = keys.filter(name => MODEL_OPTION_KEYS.includes(name)
+      && !(name[0] === 'd' && partial[name] === undefined
+        && previous[name as keyof CompatGridOptions<T>] === undefined));
     const fired: FiredFlags = {
       search: 'findSearchValue' in partial
         && searchReactionFired(previous.findSearchValue, partial.findSearchValue),
@@ -175,19 +177,20 @@ export class FindController<T = CompatRow> {
     const previousView = this.viewOptionsValue;
     const previousRawDefs = this.activeRawColumnDefs;
     const replacesColumnDefs = modelKeys.includes('columnDefs') && next.columnDefs !== undefined;
-    if (replacesColumnDefs) this.activeRawColumnDefs = next.columnDefs;
-    // Other commits retain the frozen view; default commits rebuild from active raw defs.
+    const nextRawDefs = replacesColumnDefs ? next.columnDefs : previousRawDefs;
     const resnapshot = replacesColumnDefs
-      || (modelKeys.join().includes('defaultCol') && this.activeRawColumnDefs !== undefined);
+      || (modelKeys.join().includes('default') && nextRawDefs !== undefined);
+    // Raw options commit before coercion; a snapshot throw retains them with the previous view.
+    this.optionsValue = next;
+    this.activeRawColumnDefs = nextRawDefs;
     const view = resnapshot
       ? {
         ...next,
-        columnDefs: snapshotColumnDefs(this.activeRawColumnDefs),
+        columnDefs: snapshotColumnDefs(nextRawDefs, previousView.columnDefs),
       } as CompatGridOptions<T>
       : previousView.columnDefs !== undefined
         ? { ...next, columnDefs: previousView.columnDefs }
         : next;
-    this.optionsValue = next;
     this.viewOptionsValue = view;
     const versionBefore = this.engine.getVersion();
     try {
