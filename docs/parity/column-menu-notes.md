@@ -3103,3 +3103,34 @@ Chooser details:
   budgets. The controller's four private snapshot/liveness fields use short
   internal names to preserve this headroom; public option and API names are
   unchanged.
+
+## 94. Round-86 promoted group projections and reentrant rollback ownership
+
+- A promoted `defaultColGroupDef` after `columnDefs: undefined | null` now
+  refreshes the committed definition projection used by `getColumnDefs()`,
+  `getColumnDef()` and the chooser. This path does not call `store.sync`, so a
+  user-hidden leaf stays hidden while its group header and chooser tree update.
+- Row-id validation no longer publishes an unverified outer view before an
+  inner commit can run. If validation replaces the view reentrantly, outer
+  model values are merged only where the inner view still matches the prior
+  model value; independently changed inner keys win. The outer catch restores
+  its snapshots only while the live raw map and view still belong to that
+  invocation, so a successful inner column/row commit survives a later outer
+  validation throw, including its Find state and rendered rows.
+- `getGridOption()` maps only `null` to `undefined`; internal raw options keep
+  the null needed by later row-id validation, and `0`, `''` and `false` remain
+  visible.
+- Round86 adds nine controller cases and five dual-browser tests, and extends
+  the column-feature suite with reactive-hidden coverage. Focused Find,
+  column-feature and row-id verification passes 18 files / 234 tests; full
+  Vitest passes 165 files / 1549 tests.
+- Unchanged review probes now differ only at the two MB2 throw-time group
+  header cases in the defaults matrix. Live validation has the three known
+  reference-side same-container replacement cases plus L8's stale `InitRow8`
+  text; raw/API/state ids, the inner header and row, Find totals and the absence
+  of a second uncaught rendering error match. Chooser flows, null reads,
+  reactive hiding and all eight manifest checks match.
+- Core remains 44924 B and compat is 9991 B gzip under the unchanged limits.
+  Additional internal controller parameter names are shortened for gzip
+  headroom; public API and grid-option names are unchanged. E3, V8, MB2, RE7,
+  PG10/PG11, D5 and the other carried residuals remain as documented above.

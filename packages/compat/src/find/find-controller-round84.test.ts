@@ -18,8 +18,8 @@ function controller(options: CompatGridOptions<Row> = {}) {
   const find = new FindController<Row>({
     options,
     api,
-    emitEvent,
-    scrollToRow: vi.fn(),
+    emit: emitEvent,
+    scroll: vi.fn(),
   });
   return { find, emitEvent };
 }

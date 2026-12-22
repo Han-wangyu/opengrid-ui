@@ -18,7 +18,9 @@ function controller(options: CompatGridOptions<Row> = {}) {
   });
   const emitOption = vi.fn();
   const scrollToRow = vi.fn();
-  const find = new FindController<Row>({ options, api, emitEvent, emitOption, scrollToRow });
+  const find = new FindController<Row>({
+    options, api, emit: emitEvent, emitOption, scroll: scrollToRow,
+  });
   const rows: Row[] = [
     { id: '1', a: 'Alpha' },
     { id: '2', a: 'Baltic', b: 'pal' },
@@ -41,8 +43,8 @@ describe('FindController', () => {
     const find = new FindController<Row>({
       options: { findSearchValue: 'al' },
       api,
-      emitEvent,
-      scrollToRow: vi.fn(),
+      emit: emitEvent,
+      scroll: vi.fn(),
     });
     // Constructor bind runs against an empty initial model; upstream
     // dispatchFindChanged fires on every refresh, so the zero-match refresh
@@ -71,8 +73,8 @@ describe('FindController', () => {
         ],
       },
       api,
-      emitEvent,
-      scrollToRow: vi.fn(),
+      emit: emitEvent,
+      scroll: vi.fn(),
     });
     expect(find.engine.isActive).toBe(true);
     expect(find.engine.totalMatches).toBe(3);
@@ -334,9 +336,9 @@ describe('FindController', () => {
     find = new FindController<Row>({
       options: {},
       api,
-      emitEvent,
+      emit: emitEvent,
       emitOption,
-      scrollToRow: vi.fn(),
+      scroll: vi.fn(),
     });
     find.setGridOption('findSearchValue', 'al');
     expect(emitEvent).toHaveBeenCalledOnce();

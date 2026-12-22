@@ -163,7 +163,7 @@ export function assertModelIdResolution<T = CompatRow>(
 ): void {
   for (const key of ROW_MODEL_KEYS) {
     const container = modelKeys.includes(key) && (getOptions() as Record<string, unknown>)[key];
-    if (Array.isArray(container) && container.length) {
+    if (Array.isArray(container)) {
       // "pinnedTopRowData" becomes "top"; center "rowData" becomes undefined.
       for (const row of container as T[]) {
         const upstream = getOptions().getRowId;

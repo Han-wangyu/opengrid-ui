@@ -188,13 +188,13 @@ export function createGridWith<T = CompatRow>(
   findController = new FindController<CompatRow>({
     options: options as CompatGridOptions<CompatRow>,
     api,
-    emitEvent: (type, props) => emitEvent(type, props),
+    emit: (type, props) => emitEvent(type, props),
     emitOption: (type, props) => dispatchOption(type, props),
-    scrollToRow: (index) => context.getHandle()?.scrollToRow(index),
-    onRowModelCommit: columnMenuHarness.wrapCommit(onRowModelCommit),
-    columnIds: columnMenuHarness.columnIds,
-    isColumnHidden: id => columnMenuHarness.isColumnHidden(id),
-    trackHistory: false,
+    scroll: (index) => context.getHandle()?.scrollToRow(index),
+    c: columnMenuHarness.wrapCommit(onRowModelCommit),
+    i: columnMenuHarness.columnIds,
+    h: id => columnMenuHarness.isColumnHidden(id),
+    y: false,
   });
   const compatOptions = options as CompatGridOptions<CompatRow>;
   const liveOptions = (): CompatGridOptions =>

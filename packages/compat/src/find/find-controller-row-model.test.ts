@@ -14,9 +14,9 @@ function controller(onRowModelCommit: (next: CompatGridOptions<Row>, keys: reado
   const find = new FindController<Row>({
     options: { rowData: [{ id: '1', a: 'Alpha' }] },
     api,
-    emitEvent: vi.fn(),
-    scrollToRow: vi.fn(),
-    onRowModelCommit,
+    emit: vi.fn(),
+    scroll: vi.fn(),
+    c: onRowModelCommit,
   });
   find.engine.bindModel({
     columns: [{ colId: 'a', getText: (row: Row) => row.a }],
@@ -65,9 +65,9 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: defs },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
-      onRowModelCommit,
+      emit: vi.fn(),
+      scroll: vi.fn(),
+      c: onRowModelCommit,
     });
     find.setGridOption('columnDefs', undefined);
     expect(find.getGridOption('columnDefs')).toBeUndefined();
@@ -88,8 +88,8 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: null } as never,
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     expect(find.getGridOption('columnDefs')).toBeUndefined();
     expect(find.liveOptions.columnDefs).toBeUndefined();
@@ -116,8 +116,8 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: raw, rowData: [{ id: '1', a: 'Alpha' }] },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     const liveLeaf = (): CompatColDef => find.liveOptions.columnDefs?.[0]?.children?.[0]!;
     const liveGroup = (): CompatColDef => find.liveOptions.columnDefs?.[0]!;
@@ -155,8 +155,8 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: oldDefs },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     const newDefs = [{ colId: 'new', field: 'a', width: 120 }];
     expect(() => find.updateGridOptions({
@@ -178,9 +178,9 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: raw },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
-      onRowModelCommit,
+      emit: vi.fn(),
+      scroll: vi.fn(),
+      c: onRowModelCommit,
     });
     raw[0]!.colId = 'after';
     raw[0]!.width = 180;
@@ -203,8 +203,8 @@ describe('FindController row-model commit seam', () => {
     const find = new FindController<Row>({
       options: { columnDefs: oldDefs },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     let fail = true;
     const badDefs = [{
@@ -237,8 +237,8 @@ describe('FindController row-model commit seam', () => {
         pinnedBottomRowData: oldBottom,
       },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     const newRows = [{ id: '2', a: 'Bob' }];
     const newTop = [{ id: 't2', a: 'TopNew' }];
@@ -269,8 +269,8 @@ describe('FindController row-model commit seam', () => {
     find = new FindController<Row>({
       options: { rowData: [{ id: '1', a: 'Alice' }], findSearchValue: 'inner' },
       api,
-      emitEvent: vi.fn(),
-      scrollToRow: vi.fn(),
+      emit: vi.fn(),
+      scroll: vi.fn(),
     });
     find.setGridOption('context', 'initial');
     let reentered = false;

@@ -15,9 +15,9 @@ function controller(options: CompatGridOptions<Row> = {}, onCommit = vi.fn()) {
   const find = new FindController<Row>({
     options,
     api,
-    emitEvent: vi.fn(),
-    scrollToRow: vi.fn(),
-    onRowModelCommit: onCommit,
+    emit: vi.fn(),
+    scroll: vi.fn(),
+    c: onCommit,
   });
   return { find, onCommit };
 }

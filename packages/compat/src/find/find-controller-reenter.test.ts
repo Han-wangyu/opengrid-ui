@@ -19,7 +19,7 @@ function makeController(options: CompatGridOptions<Row>) {
   const find = new FindController<Row>({
     options,
     api,
-    emitEvent,
+    emit: emitEvent,
     // Test shim for the deferred option channel: invoke the grid-option
     // callback inline so controller-level notification mechanics stay
     // testable without the bus timer (bus timing has its own suite).
@@ -27,7 +27,7 @@ function makeController(options: CompatGridOptions<Row>) {
       const callback = (options as { onFindChanged?: (event: unknown) => void }).onFindChanged;
       if (typeof callback === 'function') callback(props);
     },
-    scrollToRow: vi.fn(),
+    scroll: vi.fn(),
   });
   return { find, events, emitEvent };
 }

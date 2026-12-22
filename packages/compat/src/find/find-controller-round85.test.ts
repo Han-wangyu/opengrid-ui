@@ -15,8 +15,8 @@ function controller(options: CompatGridOptions<Row> = {}) {
   return new FindController<Row>({
     options,
     api,
-    emitEvent: vi.fn(),
-    scrollToRow: vi.fn(),
+    emit: vi.fn(),
+    scroll: vi.fn(),
   });
 }
 

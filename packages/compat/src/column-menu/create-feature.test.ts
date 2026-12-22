@@ -269,4 +269,32 @@ describe('createColumnMenuHarness', () => {
     expect(rereadLeaf).toHaveProperty('addedUndef', undefined);
     expect(rereadLeaf.customNested).toHaveProperty('laterUndef', undefined);
   });
+
+  it('projects a promoted group default on retained undefined defs without resetting visibility', () => {
+    const columnDefs = [{ children: [{ colId: 'a', headerName: 'A' }] }];
+    const oldDefault = { headerName: 'OLD_GROUP_86' };
+    const failedDefault = { headerName: 'FAILED_GROUP_86' };
+    let options = {
+      columnDefs,
+      defaultColGroupDef: oldDefault,
+    } as unknown as CompatGridOptions;
+    const readOptions = (): CompatGridOptions => options;
+    const harness = createColumnMenuHarness(readOptions);
+    const fields = harness.install(api, readOptions, vi.fn(), vi.fn(), vi.fn());
+    const bag = harness.apiMethods({ add: vi.fn() });
+    const groupHeader = (): unknown =>
+      (bag.getColumnDefs?.() as Array<{ headerName?: unknown }>)[0]?.headerName;
+
+    expect(groupHeader()).toBe('OLD_GROUP_86');
+    fields.state.setColumnsVisible(['a'], false);
+    expect(fields.state.getHidden().has('a')).toBe(true);
+
+    options = { ...options, defaultColGroupDef: failedDefault };
+    const view = { ...options, columnDefs } as CompatGridOptions;
+    const rawNext = { ...options, columnDefs: undefined } as unknown as CompatGridOptions;
+    harness.wrapCommit(vi.fn())(view, ['columnDefs'], rawNext);
+
+    expect(groupHeader()).toBe('FAILED_GROUP_86');
+    expect(fields.state.getHidden().has('a')).toBe(true);
+  });
 });

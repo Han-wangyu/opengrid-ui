@@ -75,6 +75,7 @@ export function createColumnMenuHarness(
 ): ColumnMenuHarness {
   let current: CompatColumnMenu | null = null;
   let committedDefs: unknown;
+  let committedGroupDefault: unknown;
   let hasCommittedDefs = false;
   const groupIds = createColumnGroupIdRegistry();
   const columnIds = createColumnIdSession();
@@ -96,6 +97,7 @@ export function createColumnMenuHarness(
       const options = liveOptions();
       const initialDefs = resolveEffectiveColumnDefs(options) ?? options.columnDefs;
       committedDefs = snapshotColumnDefs(initialDefs);
+      committedGroupDefault = options.defaultColGroupDef;
       hasCommittedDefs = true;
       const active = createCompatColumnMenu({
         api, liveOptions, emit, emitOption, readDefs: readCommittedDefs, seeder,
@@ -126,12 +128,15 @@ export function createColumnMenuHarness(
         const retainedUndefined = rawNext !== undefined && rawNext.columnDefs === undefined
           && next.columnDefs !== undefined && !modelKeys.includes('defaultColDef')
           && !modelKeys.includes('defaultColGroupDef');
-        if (!retainedUndefined) {
+        const promoteGroup = retainedUndefined
+          && next.defaultColGroupDef !== committedGroupDefault;
+        if (!retainedUndefined || promoteGroup) {
           const effectiveDefs = resolveEffectiveColumnDefs(next as CompatGridOptions);
           const nextDefs = effectiveDefs ?? next.columnDefs;
           committedDefs = snapshotColumnDefs(nextDefs);
+          committedGroupDefault = next.defaultColGroupDef;
           hasCommittedDefs = true;
-          current?.store.sync(committedDefs);
+          if (!promoteGroup) current?.store.sync(committedDefs);
           if (current) {
             projectColumnDefs(committedDefs, current.store.getOrder(), new Map(), groupIds, new Map(), columnIds);
           }

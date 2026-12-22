@@ -19,10 +19,10 @@ function makeController(options: CompatGridOptions<Row>) {
   const find = new FindController<Row>({
     options,
     api,
-    emitEvent,
+    emit: emitEvent,
     // Test shim mirroring the production bus seam at flush time.
     emitOption: (_t, props) => (options as { onFindChanged?: (event: unknown) => void }).onFindChanged?.(props),
-    scrollToRow: vi.fn(),
+    scroll: vi.fn(),
   });
   return { find, events, emitEvent };
 }
@@ -246,8 +246,8 @@ describe('FindController scroll teardown guard', () => {
         onFindChanged,
       },
       api,
-      emitEvent,
-      scrollToRow: () => find.destroy(),
+      emit: emitEvent,
+      scroll: () => find.destroy(),
     });
     const emitsBeforeActivation = emitEvent.mock.calls.length;
     const callbacksBeforeActivation = onFindChanged.mock.calls.length;
