@@ -3436,3 +3436,43 @@ Chooser details:
   `find-controller.ts` 303 and `find-controller-round93.test.ts` 168. Parity
   remains 1034 total / 101 active / 933 mapped-pending with zero dirty ledgers
   and zero errors.
+
+## 102. Round-94 live definition visibility and row-id coercion
+
+- Find's visibility predicate now gives the live column-store boolean priority
+  over static `def.hide`. Before the menu store exists, an undefined predicate
+  falls back to the definition value. Consequently a leaf initially hidden by
+  its own `hide: true` or by inherited `defaultColDef.hide` can rejoin Find after
+  `setColumnsVisible`, `applyColumnState`, `resetColumnState` or a Chooser click;
+  its allocated id and displayed rank remain unchanged.
+- `isPinning()` checks for an actually pinned visible column instead of treating
+  the omitted side filter as true for every visible ref. `isPinningLeft()` and
+  `isPinningRight()` retain their side-specific behavior, and hiding the last
+  pinned leaf makes the aggregate and corresponding side queries false.
+- Stable active-match restoration compares upstream row ids as strings, so a
+  numeric id and its string representation identify the same replacement in
+  either direction. Center-row restoration passes `rowPinned: undefined` to the
+  upstream callback rather than internal `null`; top and bottom continue to
+  pass their explicit side. Public match nodes still use `rowPinned: null` for
+  center rows.
+- Two model cases cover direct and default-hidden definitions with a live
+  store predicate, one store case covers aggregate/side pinning and hidden
+  pins, and two controller cases cover number-to-string and string-to-number
+  replacement plus center callback params. Focused regression verification
+  passes **5 files / 94 tests**, and ESLint passes on every changed file.
+- Unmodified AGY probes now match D1, D4 and the real-click D1b Chooser path:
+  revealed columns immediately gain Find totals and marks. U1 reports false for
+  all three pinning queries before pins and the expected values after pin/hide.
+  S1b retains the active match in both id-type directions and reports undefined
+  for center `rowPinned`. Remaining probe DIFF lines are the previously carried
+  extra `getRowId` call counts, virtual-column ordering, context-sensitive id
+  cache and reentrant/throw-time publication behavior, not these fixes.
+- Focused build and size checks pass at core **44974/45000 B** and compat
+  **9999/10000 B**. `find-controller-round93.test.ts` is 188 lines,
+  `find-model.test.ts` 208 and `column-state-store.test.ts` 329.
+- Full `verify:m7` passes: **171 Vitest files / 1592 tests**, 139/139 product
+  browser tests and 635/635 differential tests, plus TypeScript/build, ESLint,
+  coverage, both size budgets, dependency DAG, dead-code, isolated npm-pack
+  and compatibility matrices, compat-dist smoke, parity and wire provenance.
+  Parity remains 1034 total / 101 active / 933 mapped-pending with zero dirty
+  ledgers and zero errors.

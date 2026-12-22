@@ -136,7 +136,7 @@ export class OgColumnStateStore implements OgStateApplier {
   }
   getPinnedRefs(side: 'left' | 'right' | null): OgColumnRef[] { return this.getRefs(true).filter(ref => ref.getPin() === side); }
   hasPinning(side?: 'left' | 'right'): boolean {
-    return this.getRefs(true).some(ref => side === undefined || ref.getPin() === side);
+    return this.getRefs(true).some(ref => side ? ref.getPin() === side : ref.getPin() !== null);
   }
   setColumnsVisible(keys: unknown, visible: boolean, source = 'api'): void {
     this.setVisibility(resolveKeys(this.params.seeder, keys).map(id => ({ id, visible })), source);

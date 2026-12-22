@@ -83,7 +83,7 @@ export class FindEngine<T = CompatRow> {
         const getRowId = self.M.model?.d;
         const id = getRowId?.(row, 0, container.pinned);
         return id !== undefined
-          ? container.nodes.find(candidate => getRowId?.(candidate, 0, container.pinned) === id)
+          ? container.nodes.find(candidate => String(getRowId?.(candidate, 0, container.pinned)) === String(id))
           : undefined;
       },
       s: (match) => self.s(match),

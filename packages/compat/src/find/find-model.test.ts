@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CompatColDef, CompatGridApi, CompatRow } from '../types';
+import type { CompatColDef, CompatGridApi, CompatGridOptions, CompatRow } from '../types';
 import type { FindModel } from './find-types';
 import { isSameFindModel } from './find-match';
 import { buildFindModel } from './find-model';
@@ -109,6 +109,17 @@ describe('buildFindModel', () => {
     }, api);
     expect(build(true).columns.map(column => column.colId)).toEqual(['a']);
     expect(build(false).columns.map(column => column.colId)).toEqual(['a', 'b']);
+  });
+
+  it.each([
+    { columnDefs: [{ colId: 'a', hide: true }] },
+    { defaultColDef: { hide: true }, columnDefs: [{ colId: 'a' }] },
+  ] satisfies CompatGridOptions[])('lets live visibility override definition hide: %j', (options) => {
+    const hidden = new Set(['a']);
+    const build = () => buildFindModel(options, api, undefined, undefined, id => hidden.has(id));
+    expect(build().columns).toEqual([]);
+    hidden.delete('a');
+    expect(build().columns.map(column => column.colId)).toEqual(['a']);
   });
 
   it('does not read a row property for an empty field', () => {

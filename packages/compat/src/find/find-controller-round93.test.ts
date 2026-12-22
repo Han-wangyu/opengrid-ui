@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { CompatGridApi, CompatGridOptions } from '../types';
+import type { CompatGridApi, CompatGridOptions, CompatRowIdParams } from '../types';
 import type { CompatRow } from '../row';
 import { FindController } from './find-controller';
 
@@ -128,6 +128,26 @@ describe('round93 stable row identity for active matches', () => {
     expect(getRowId).toHaveBeenCalledWith(expect.objectContaining({
       data: oldBottom, rowPinned: 'bottom',
     }));
+  });
+
+  it.each([2, '2'])('coerces numeric and string row ids when replacing %j', (initialId) => {
+    const getRowId = vi.fn((params: CompatRowIdParams<Row>) => params.data.id as unknown as string);
+    const oldActive = { ...row(String(initialId)), id: initialId } as unknown as Row;
+    const { find } = controller({
+      rowData: [row('1'), oldActive],
+      findSearchValue: 'match',
+      columnDefs: [{ colId: 'c', field: 'name' }],
+      getRowId,
+    });
+    find.E.goTo(2);
+    getRowId.mockClear();
+
+    const replacement = { ...row('2'), id: initialId === 2 ? '2' : 2 } as unknown as Row;
+    find.S('rowData', [row('1'), replacement]);
+
+    expect(find.E.B?.node.data).toBe(replacement);
+    expect(find.E.B?.numOverall).toBe(2);
+    expect(getRowId.mock.calls.every(([params]) => params.rowPinned === undefined)).toBe(true);
   });
 
   it('keeps reference-only invalidation when getRowId is absent', () => {

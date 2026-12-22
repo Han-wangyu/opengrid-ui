@@ -141,7 +141,7 @@ export function resolveGetRowId(
     // v37 converts an empty route to undefined (falsy), never an empty array.
     // context is passed through verbatim: v37 supplies undefined when the
     // option is omitted, so destructuring defaults in user callbacks work.
-    data: row, level: 0, rowPinned: pinned === undefined ? rowPinnedOf(row) : pinned, parentKeys: undefined,
+    data: row, level: 0, rowPinned: pinned === undefined ? rowPinnedOf(row) : pinned ?? undefined, parentKeys: undefined,
     api, context: options.context,
   });
 }

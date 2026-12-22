@@ -93,7 +93,7 @@ function walkFindDef(
       return;
     }
     const id = allocateColumnId(def, index, prefix, usedIds, reservedIds, explicitColIds, allocation);
-    if (def.hide !== true && !isHidden?.(id)) out.push(makeLeaf(def, id, api, getContext));
+    if (!(isHidden?.(id) ?? def.hide === true)) out.push(makeLeaf(def, id, api, getContext));
   } finally {
     seen.delete(def);
   }

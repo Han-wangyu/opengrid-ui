@@ -129,6 +129,24 @@ describe('setColumnsVisible event coalescing', () => {
     expect(mixed.columns.map(column => column.getId())).toEqual(['a', 'b']);
   });
 
+  it('reports pinning only for visible pinned columns', () => {
+    const { store } = setup();
+    expect(store.hasPinning()).toBe(false);
+    expect(store.hasPinning('left')).toBe(false);
+    expect(store.hasPinning('right')).toBe(false);
+
+    store.setColumnsPinned(['a'], 'left');
+    expect(store.hasPinning()).toBe(true);
+    expect(store.hasPinning('left')).toBe(true);
+    store.setColumnsVisible(['a'], false);
+    expect(store.hasPinning()).toBe(false);
+    expect(store.hasPinning('left')).toBe(false);
+
+    store.setColumnsPinned(['b'], 'right');
+    expect(store.hasPinning()).toBe(true);
+    expect(store.hasPinning('right')).toBe(true);
+  });
+
   it('coalesces sort changes, skips no-op clears and preserves raw indexes', () => {
     const { store, emit } = setup();
     store.applySorts([
