@@ -1,7 +1,7 @@
 import { emitOptionDiagnostic } from '../diagnostics';
 import { isRecord } from '../guards';
 import { ACTIVE_OPTION_KEYS } from '../manifest';
-import { assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
+import { ROW_MODEL_KEYS, assertModelIdResolution, assertNoExcludedOptions } from '../options/normalize';
 import { snapshotColumnDefs } from '../options/effective-defs';
 import type { ColumnIdSession } from '../options/column-id';
 import type { CompatGridApi, CompatGridOptions, EmitGridEvent } from '../types';
@@ -19,20 +19,11 @@ import type {
 // The find model must be rebound synchronously in the same option commit so
 // api reads never observe stale totals and the batch still emits exactly once.
 const MODEL_OPTION_KEYS: readonly string[] = [
-  'rowData',
+  ...ROW_MODEL_KEYS,
   'columnDefs',
   'defaultColDef',
   'defaultColGroupDef',
-  'pinnedTopRowData',
-  'pinnedBottomRowData',
 ];
-
-// Mirrors the v37 option-update change detection: primitives
-// fire only when the value actually changes, while object-typed values (null
-// included: typeof null === 'object') are force-fired on every api call.
-function searchReactionFired(previous: string | undefined, next: unknown): boolean {
-  return next === undefined ? previous !== undefined : next === null || next !== previous;
-}
 
 interface FindControllerParams<T> {
   options: CompatGridOptions<T>;
@@ -110,7 +101,7 @@ export class FindController<T = CompatRow> {
       buildFindModel(
         this.viewOptionsValue as CompatGridOptions<CompatRow>,
         params.api,
-        () => this.viewOptionsValue.context,
+        () => this.optionsValue.context,
         params.columnIds,
         params.isColumnHidden,
         params.trackHistory,
@@ -170,27 +161,29 @@ export class FindController<T = CompatRow> {
         && previous[name as keyof CompatGridOptions<T>] === undefined));
     const fired: FiredFlags = {
       search: 'findSearchValue' in partial
-        && searchReactionFired(previous.findSearchValue, partial.findSearchValue),
+        && (partial.findSearchValue === null || partial.findSearchValue !== previous.findSearchValue),
       options: 'findOptions' in partial,
       model: modelKeys.length > 0,
     };
     const previousView = this.viewOptionsValue;
     const previousRawDefs = this.activeRawColumnDefs;
-    const replacesColumnDefs = modelKeys.includes('columnDefs') && next.columnDefs !== undefined;
-    const nextRawDefs = replacesColumnDefs ? next.columnDefs : previousRawDefs;
-    const resnapshot = replacesColumnDefs
-      || (modelKeys.join().includes('default') && nextRawDefs !== undefined);
+    const nextRawDefs = next.columnDefs ?? previousRawDefs;
+    const resnapshot = (modelKeys.includes('columnDefs') && next.columnDefs !== undefined)
+      || ((modelKeys + '').includes('default') && nextRawDefs !== undefined);
     // Raw options commit before coercion; a snapshot throw retains them with the previous view.
     this.optionsValue = next;
     this.activeRawColumnDefs = nextRawDefs;
-    const view = resnapshot
-      ? {
-        ...next,
-        columnDefs: snapshotColumnDefs(nextRawDefs, previousView.columnDefs),
-      } as CompatGridOptions<T>
-      : previousView.columnDefs !== undefined
-        ? { ...next, columnDefs: previousView.columnDefs }
-        : next;
+    const defs = resnapshot
+      ? snapshotColumnDefs(nextRawDefs, previousView.columnDefs)
+      : previousView.columnDefs;
+    const currentView = this.viewOptionsValue;
+    const view = {
+      ...this.optionsValue,
+      columnDefs: defs,
+    } as CompatGridOptions<T>;
+    for (const key of ROW_MODEL_KEYS) {
+      if (!modelKeys.includes(key)) view[key] = currentView[key]!;
+    }
     this.viewOptionsValue = view;
     const versionBefore = this.engine.getVersion();
     try {
@@ -200,7 +193,7 @@ export class FindController<T = CompatRow> {
         ? buildFindModel(
           view as CompatGridOptions<CompatRow>,
           this.params.api,
-          () => this.viewOptionsValue.context,
+          () => this.optionsValue.context,
           this.params.columnIds,
           this.params.isColumnHidden,
           this.params.trackHistory,

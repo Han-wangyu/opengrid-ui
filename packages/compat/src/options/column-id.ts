@@ -211,7 +211,7 @@ export function collectColumnIdSets(defs: readonly CompatColDef[]): {
     visited.add(def);
     if (Array.isArray(def.children)) {
       const groupId = identityOf(def).groupId;
-      if (typeof groupId === 'string') {
+      if (groupId !== undefined) {
         explicitColIds.add(groupId);
         reservedIds.add(groupId);
       }
@@ -267,7 +267,7 @@ export function allocateGroupId(
   reserved: ReadonlySet<string>,
 ): string | undefined {
   const base = identityOf(def, true).groupId;
-  if (typeof base !== 'string') return undefined;
+  if (base === undefined) return undefined;
   let id = base;
   if (used.has(id)) {
     let suffix = 1;

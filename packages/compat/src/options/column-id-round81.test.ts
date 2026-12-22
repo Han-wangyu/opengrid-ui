@@ -108,4 +108,51 @@ describe('round81 definition coercion order', () => {
     expect(identityOf(defs[0]!).groupId).toBe('realG');
     expect(identityOf(defs[0]!.children![0]!).colId).toBe('realL');
   });
+
+  it('does not read previous groups for a tree with only automatic groups', () => {
+    const calls: string[] = [];
+    const oldRaw = [{
+      groupId: coercionId(calls, 'O'), children: [],
+    }] as unknown as CompatColDef[];
+    const previous = snapshotColumnDefs(oldRaw);
+    const count = calls.length;
+
+    snapshotColumnDefs([{ children: [] }], previous);
+    expect(calls.slice(count)).toEqual([]);
+  });
+
+  it('waits for the first explicit incoming group before reading previous groups', () => {
+    const calls: string[] = [];
+    const oldRaw = ['O1', 'O2'].map(tag => ({
+      groupId: coercionId(calls, tag), children: [],
+    })) as unknown as CompatColDef[];
+    const previous = snapshotColumnDefs(oldRaw);
+    const count = calls.length;
+    const newRaw = [
+      { children: [] },
+      { groupId: coercionId(calls, 'N1'), children: [] },
+      { groupId: coercionId(calls, 'N2'), children: [] },
+    ] as unknown as CompatColDef[];
+
+    snapshotColumnDefs(newRaw, previous);
+    expect(calls.slice(count)).toEqual(['N1', 'N2', 'N1', 'O1', 'O2', 'N2']);
+  });
+
+  it('reads a mutated previous group using group identity', () => {
+    const calls: string[] = [];
+    const oldRaw = [{
+      groupId: coercionId(calls, 'OG'),
+      colId: coercionId(calls, 'strayCol'),
+      children: [],
+    }] as unknown as CompatColDef[];
+    const previous = snapshotColumnDefs(oldRaw);
+    delete oldRaw[0]!.children;
+    const count = calls.length;
+    const newRaw = [{
+      groupId: coercionId(calls, 'NG'), children: [],
+    }] as unknown as CompatColDef[];
+
+    snapshotColumnDefs(newRaw, previous);
+    expect(calls.slice(count)).toEqual(['NG', 'NG', 'OG']);
+  });
 });

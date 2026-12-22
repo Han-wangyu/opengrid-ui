@@ -2956,11 +2956,11 @@ Chooser details:
   existing rollback of options, view and active raw definitions.
 - Group/leaf coercion first follows one mixed depth-first pre-order. The
   group-only pass then runs after that traversal. Immediately after the first
-  new group's second coercion, the previous view's raw groups are read in
-  pre-order; the remaining new groups finish their second pass. Only the id
-  property appropriate to the node kind is coerced: groups read `groupId` and
-  leaves read `colId`, so throwing stray properties of the other kind are
-  inert.
+  explicit incoming group's second coercion, the previous view's raw groups
+  are read in pre-order; the remaining new groups finish their second pass.
+  Only the id property appropriate to the node kind is coerced: groups read
+  `groupId` and leaves read `colId`, so throwing stray properties of the other
+  kind are inert.
 - The generated runtime manifest now stores active API names once and derives
   `gridApiKnown` by concatenating and sorting the inactive names. Its exported
   sorted known-API payload is unchanged, while the compat entry stays within
@@ -2972,3 +2972,30 @@ Chooser details:
   arguments), and 0/9, 0/8, 0/4 and 0/2 for probes 2–5; multi-grid and
   destroy/recreate isolation remains clean. Continuous default/raw/future-id
   and nested old-group probes also match the reference logs and ids.
+
+## 90. Round-82 failed-batch containment and reentrant context
+
+- When definition snapshotting throws during a mixed option batch, the raw
+  option map keeps every incoming value but the frozen view keeps the previous
+  row containers as well as the previous column definitions. A later unrelated
+  commit therefore cannot promote uncommitted `rowData`, pinned-top or
+  pinned-bottom values from that raw map into the rendered/Find model. On a
+  successful commit, a row container named in the current valid model keys
+  still comes from that batch's raw map; snapshot failure exits before the
+  new view is installed.
+- Snapshotting finishes before the outgoing option object is copied into the
+  next frozen view. If an id `toString()` reentrantly commits another option,
+  notably `context`, the outer commit starts its view projection from the
+  latest raw map rather than overwriting the inner value with its stale batch.
+  Find's context callback reads the live raw option map for the same reason.
+- Previous-group coercion is lazy across the incoming group pre-order. An
+  automatic group does not trigger the old-group read; the first incoming group
+  with an explicit/non-`undefined` `groupId` does, and triggers it only once.
+  Old raw groups are always read in group context, even if their `children`
+  property was removed between commits, so a stray leaf `colId` is not coerced.
+- Round82 adds two controller cases and three identity/coercion cases plus
+  three dual-browser regressions for failed mixed batches, reentrant context
+  and automatic groups before the first explicit group. Final review-probe
+  replay reports 0/8, 0/12 and 0/6 differences for probes 1–3; probe 4's
+  Chooser/Find/manifest checks remain equivalent. The compat entry is 9998 B
+  gzip and core remains 44924 B under the unchanged budgets.

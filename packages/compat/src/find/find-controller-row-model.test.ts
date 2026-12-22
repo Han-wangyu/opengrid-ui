@@ -224,4 +224,73 @@ describe('FindController row-model commit seam', () => {
     expect(live.width).toBe(150);
     expect(find.getGridOption('columnDefs')).toBe(badDefs);
   });
+
+  it('keeps failed mixed-batch row containers out of later view snapshots', () => {
+    const oldRows = [{ id: '1', a: 'Alice' }];
+    const oldTop = [{ id: 't1', a: 'TopOld' }];
+    const oldBottom = [{ id: 'b1', a: 'BottomOld' }];
+    const find = new FindController<Row>({
+      options: {
+        columnDefs: [{ colId: 'old', field: 'a' }],
+        rowData: oldRows,
+        pinnedTopRowData: oldTop,
+        pinnedBottomRowData: oldBottom,
+      },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    const newRows = [{ id: '2', a: 'Bob' }];
+    const newTop = [{ id: 't2', a: 'TopNew' }];
+    const newBottom = [{ id: 'b2', a: 'BottomNew' }];
+    const badDefs = [{
+      field: 'a',
+      colId: { toString: () => { throw new Error('rowViewBoom'); } },
+    }] as unknown as CompatColDef[];
+
+    expect(() => find.updateGridOptions({
+      columnDefs: badDefs,
+      rowData: newRows,
+      pinnedTopRowData: newTop,
+      pinnedBottomRowData: newBottom,
+    })).toThrow('rowViewBoom');
+    expect(find.getGridOption('rowData')).toBe(newRows);
+
+    find.setGridOption('context', 'later');
+    expect(find.liveOptions.rowData).toBe(oldRows);
+    expect(find.liveOptions.pinnedTopRowData).toBe(oldTop);
+    expect(find.liveOptions.pinnedBottomRowData).toBe(oldBottom);
+  });
+
+  it('retains a context commit reentrant from definition id coercion', () => {
+    let find!: FindController<Row>;
+    const getFindText = vi.fn((params: { data: Row; context: unknown }) =>
+      `${params.data.a}:${String(params.context)}`);
+    find = new FindController<Row>({
+      options: { rowData: [{ id: '1', a: 'Alice' }], findSearchValue: 'inner' },
+      api,
+      emitEvent: vi.fn(),
+      scrollToRow: vi.fn(),
+    });
+    find.setGridOption('context', 'initial');
+    let reentered = false;
+    const defs = [{
+      field: 'a',
+      getFindText,
+      colId: {
+        toString: () => {
+          if (!reentered) {
+            reentered = true;
+            find.setGridOption('context', 'inner');
+          }
+          return 'reentrant';
+        },
+      },
+    }] as unknown as CompatColDef[];
+
+    find.setGridOption('columnDefs', defs);
+    expect(find.getGridOption('context')).toBe('inner');
+    expect(find.liveOptions.context).toBe('inner');
+    expect(find.engine.totalMatches).toBe(1);
+  });
 });

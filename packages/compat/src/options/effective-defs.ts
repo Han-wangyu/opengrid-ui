@@ -153,10 +153,12 @@ export function snapshotColumnDefs(defs: unknown, previous?: unknown): unknown {
     return clone;
   };
   const roots = defs.map(snapshotNode) as CompatColDef[];
-  for (const [index, [clone, raw]] of groups.entries()) {
+  let oldGroups = previousGroupSources.get(previous as object);
+  for (const [clone, raw] of groups) {
     preserveColumnIdentity(clone, raw);
-    if (index === 0) {
-      for (const [, oldRaw] of previousGroupSources.get(previous as object) ?? []) identityOf(oldRaw);
+    if (oldGroups && identityOf(clone, true).groupId != null) {
+      for (const group of oldGroups) identityOf(group[1], true);
+      oldGroups = undefined;
     }
   }
   previousGroupSources.set(roots, groups);
