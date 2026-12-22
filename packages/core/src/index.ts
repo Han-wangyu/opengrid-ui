@@ -1,5 +1,6 @@
 export * from './engine';
 export * from './react/grid';
+export { toPublicColumnId } from './react/columns';
 export * from './react/use-store';
 export type {
   BatchEditConfig, BatchEditLocation, BatchEditorTarget, BatchStartTarget,

@@ -3220,3 +3220,28 @@ Chooser details:
   option names and events are unchanged. Standalone React prop-driven rerenders,
   N2, E3, V8, MB2, RE7, PG10/PG11, D5 and the other carried residuals remain as
   documented above.
+
+## 97. Product-browser header locators, resize keys and export ids
+
+- Sortable header labels remain the non-button `span.og-sort` content described
+  in §41; the focusable `role="columnheader"` owns keyboard sorting. Product
+  browser tests now click that content through the public `data-og-col-id`
+  header instead of looking for a nested button. This preserves the Worker,
+  stale-view, paste/undo and spreadsheet timing scenarios without changing the
+  v37 header interaction contract.
+- The resize separator's `aria-valuenow` is the column width. Its ArrowLeft and
+  ArrowRight keys therefore subtract or add 8 directly, including for a
+  right-pinned column. Pointer dragging still mirrors horizontal delta for that
+  pin, and the header-focused Alt+Arrow resize path keeps its separate v37
+  direction behavior.
+- TanStack table column ids retain the internal `og-table-column:` prefix so
+  empty and duplicate-safe public ids work in definitions, pinning and sizing.
+  Pro export snapshots map table leaf ids back through `toPublicColumnId`
+  before looking up the public column schema. CSV/XLSX and source capture thus
+  retain the visible business columns instead of producing an empty schema
+  list; the unpinned fallback path already used public ids.
+- The nine affected product-browser files pass 46/46 in one worker. The full
+  `verify:m7` gate then passes: 167 Vitest files / 1565 tests, 139/139 product
+  browser tests, isolated pack/type matrices, compat-dist smoke, parity ledger,
+  wire conformance and 635/635 differential browser tests. Core is 44934 B and
+  compat remains 9995 B gzip under the unchanged limits.

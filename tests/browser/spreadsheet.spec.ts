@@ -20,7 +20,7 @@ async function sortedPaste(page: Page, engine: string) {
   const grid = page.getByRole('grid', { name: 'Benchmark grid' });
   const revenue = (row: number) => grid.locator(`[data-og-row-index="${row}"] [data-og-col-id="revenue"]`);
   await expect(revenue(0)).toBeVisible();
-  await grid.getByRole('button', { name: 'Revenue' }).click();
+  await grid.locator('[role="columnheader"][data-og-col-id="revenue"] .og-sort').click();
   await expect(revenue(0)).toHaveText('2');
   await revenue(0).click();
   await expect(revenue(0)).toHaveAttribute('data-og-selected', 'true');
@@ -97,7 +97,7 @@ test('@m3 retries a columnar paste whose acknowledgement was lost and preserves 
   const firstRow = grid.locator('[data-og-row-index="0"]');
   const metric = (column: number) => firstRow.locator(`[data-og-col-id="metric-${column}"]`);
   const revenue = firstRow.locator('[data-og-col-id="revenue"]');
-  const sort = grid.getByRole('button', { name: 'Revenue', exact: true });
+  const sort = grid.locator('[role="columnheader"][data-og-col-id="revenue"] .og-sort');
   await expect.poll(() => page.evaluate(() => typeof window.resumeInitialReset)).toBe('function');
   await expect(grid.locator('[role=columnheader][data-og-col-id=revenue]')).toHaveText('Revenue');
   await expect(sort).toHaveCount(0);

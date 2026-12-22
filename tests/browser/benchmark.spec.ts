@@ -25,7 +25,7 @@ test('@m1 a 500k worker-backed grid reaches the last row and sorts from a native
   await resize.focus();
   await page.keyboard.press('ArrowLeft');
   await expect(resize).toHaveAttribute('aria-valuenow', '104');
-  await revenue.getByRole('button', { name: 'Revenue' }).click();
+  await revenue.locator('.og-sort').click();
   const firstRevenue = grid.locator('[data-og-row-index="0"] [data-og-col-id="revenue"]');
   await expect(firstRevenue).toHaveText('2');
   await expect(revenue).toHaveAttribute('aria-sort', 'ascending');

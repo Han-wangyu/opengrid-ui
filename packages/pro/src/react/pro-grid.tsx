@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Grid } from '@opengrid-ui/core';
+import { Grid, toPublicColumnId } from '@opengrid-ui/core';
 import type { GridHandle } from '@opengrid-ui/core';
 import { usePreferences } from '../persistence/use-preferences';
 import type { ColumnPreferences } from '../persistence/preferences';
@@ -104,7 +104,7 @@ export function ProGrid<T>(props: ProGridProps<T>) {
     const table = grid.current?.table;
     const visible = table
       ? [...table.getLeftLeafColumns(), ...table.getCenterLeafColumns(), ...table.getRightLeafColumns()]
-        .flatMap(column => schemaById.get(column.id) ?? [])
+        .flatMap(column => schemaById.get(toPublicColumnId(column.id)) ?? [])
       : leaves.filter(column => preferences.columnVisibility[column.id] ?? !column.hidden);
     return { rows: [...rows], columns: visible, query: (pageData ? pageData.query : state.dataQuery) ?? state.query };
   };

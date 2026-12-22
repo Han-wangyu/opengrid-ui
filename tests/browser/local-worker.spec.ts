@@ -54,7 +54,7 @@ test('@m2 moves 500k local queries to a Worker and reuses columns for pagination
   await expect(firstAmount(page)).toHaveText('0');
   expect(page.workers()).toHaveLength(0);
 
-  await grid(page).getByRole('button', { name: 'Amount' }).click();
+  await grid(page).locator('[role="columnheader"][data-og-col-id="amount"] .og-sort').click();
   await expect.poll(() => page.evaluate(() => window.localWorkerProbes)).toEqual([
     { id: 1, columns: [{ key: 'order:amount', length: 500_000, numeric: true }] },
   ]);
@@ -83,7 +83,7 @@ test('@m2 moves 500k local queries to a Worker and reuses columns for pagination
 test('@m2 ignores delayed Worker results and refreshes the local projection', async ({ page }) => {
   await probeWorker(page, true);
   await page.goto(host + '6000');
-  const amount = grid(page).getByRole('button', { name: 'Amount' });
+  const amount = grid(page).locator('[role="columnheader"][data-og-col-id="amount"] .og-sort');
   await amount.click();
   await expect.poll(() => page.evaluate(() => window.localWorkerProbes.length)).toBe(1);
   await amount.click();
@@ -112,7 +112,7 @@ test('@m2 ignores delayed Worker results and refreshes the local projection', as
 test('@m2 keeps the 5,000-row boundary on the local query path', async ({ page }) => {
   await probeWorker(page);
   await page.goto(host + '5000');
-  await grid(page).getByRole('button', { name: 'Amount' }).click();
+  await grid(page).locator('[role="columnheader"][data-og-col-id="amount"] .og-sort').click();
   await expect(grid(page).locator('[data-og-row-index="1"] [data-og-col-id="amount"]')).toHaveText('1');
   expect(page.workers()).toHaveLength(0);
   expect(await page.evaluate(() => window.localWorkerProbes)).toEqual([]);
@@ -125,7 +125,7 @@ test('@m2 preserves local query results when the Worker script is unavailable', 
     return route.abort();
   });
   await page.goto(host + '6000');
-  await grid(page).getByRole('button', { name: 'Amount' }).click();
+  await grid(page).locator('[role="columnheader"][data-og-col-id="amount"] .og-sort').click();
   await expect(grid(page).locator('[data-og-row-index="1"] [data-og-col-id="amount"]')).toHaveText('1');
   expect(failed).toBe(1);
 });

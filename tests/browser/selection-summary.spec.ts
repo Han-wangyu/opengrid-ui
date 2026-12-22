@@ -49,7 +49,7 @@ for (const engine of ['js', 'wasm']) {
     const row0 = grid.locator('[data-og-row-index="0"]');
     await expect(row0).toBeVisible();
     if (engine === 'wasm') {
-      await grid.getByRole('button', { name: 'Revenue' }).click();
+      await grid.locator('[role="columnheader"][data-og-col-id="revenue"] .og-sort').click();
       await expect(row0.locator('[data-og-col-id="revenue"]')).toHaveText('2');
     }
 

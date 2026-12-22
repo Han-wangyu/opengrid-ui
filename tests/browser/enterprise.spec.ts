@@ -132,7 +132,7 @@ test('@m4 renders and sorts scalar data with the browser WASM worker', async ({ 
   await page.goto('/benchmark/?engine=wasm');
   const grid = page.getByRole('grid', { name: 'Benchmark grid' });
   await expect(grid).toHaveAttribute('aria-rowcount', '500002');
-  await grid.getByRole('button', { name: 'Revenue' }).click();
+  await grid.locator('[role="columnheader"][data-og-col-id="revenue"] .og-sort').click();
   await expect(grid.locator('[data-og-row-index="0"] [data-og-col-id="revenue"]')).toHaveText('2');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

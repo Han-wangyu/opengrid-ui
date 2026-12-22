@@ -89,7 +89,7 @@ function SizeHandle({ id, label, width, min, max, reverse, change, autoSize }: {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       const delta = event.key === 'ArrowRight' ? 8 : -8;
-      change(id, Math.max(min, Math.min(max, width + (reverse ? -delta : delta))), true);
+      change(id, Math.max(min, Math.min(max, width + delta)), true);
     }}
   />;
 }

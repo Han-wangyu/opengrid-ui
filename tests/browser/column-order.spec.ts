@@ -54,7 +54,7 @@ test('@m1 reorders header groups as a unit and leaves pinning, sort and resize o
   await expect(header(grid, 'state')).toHaveAttribute('data-og-pinned', 'right');
 
   const amount = header(grid, 'amount');
-  await amount.getByRole('button', { name: 'Amount', exact: true }).click();
+  await amount.locator('.og-sort').click();
   await expect(amount).toHaveAttribute('aria-sort', 'ascending');
   const resizer = amount.getByRole('separator');
   const box = (await resizer.boundingBox())!;
@@ -182,7 +182,7 @@ test('@m1 auto-scrolls a 500k Worker grid during column drag after the grip unmo
   await expect(row(499_999).locator('[data-og-col-id="sequence"]')).toHaveText('500000');
   await expect(row(499_999).locator('[data-og-col-id="metric-0"]')).toHaveText(String((499_999 * 2) % 997));
   await page.getByRole('button', { name: 'First row' }).click();
-  await header(grid, 'revenue').getByRole('button', { name: 'Revenue', exact: true }).click();
+  await header(grid, 'revenue').locator('.og-sort').click();
   await expect(header(grid, 'revenue')).toHaveAttribute('aria-sort', 'ascending');
   await expect(row(0).locator('[data-og-col-id="revenue"]')).toHaveText('2');
 });

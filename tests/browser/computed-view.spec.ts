@@ -33,7 +33,7 @@ for (const engine of ['js', 'wasm']) {
     await first.click();
     await paste(grid, Array.from({ length: 8200 }, (_, index) => String(-90_000 - index)).join('\r\n'));
     await expect.poll(() => page.evaluate(() => typeof window.heldViewRead)).toBe('function');
-    await grid.getByRole('button', { name: 'Revenue', exact: true }).click();
+    await grid.locator('[role="columnheader"][data-og-col-id="revenue"] .og-sort').click();
     await page.evaluate(() => window.heldViewRead!());
     await expect(page.getByRole('alert')).toHaveText('Error: The source view was replaced');
     await expect(first).toHaveText('2');
