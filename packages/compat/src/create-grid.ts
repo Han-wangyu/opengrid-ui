@@ -145,10 +145,9 @@ export function createGridWith<T = CompatRow>(
   // createGrid: an invalid or throwing getRowId fails construction before any
   // mount, while empty/null containers create no nodes and pass.
   assertModelIdResolution(
-    options as CompatGridOptions<CompatRow>,
+    () => options,
     ROW_MODEL_KEYS,
     api,
-    () => options.context,
   );
   // v37 row-node identity rule: a rowData/pinned* commit cancels the full-row
   // session when the edited node's identity disappears from its own container.

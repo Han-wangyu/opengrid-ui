@@ -6,7 +6,7 @@ const api = { getGridId: () => 'grid-test' } as CompatGridApi;
 const MODEL_KEYS = ['pinnedTopRowData', 'pinnedBottomRowData', 'rowData'] as const;
 
 const validate = (options: CompatGridOptions, keys: readonly string[], api: CompatGridApi) =>
-  assertModelIdResolution(options, keys, api, () => options.context);
+  assertModelIdResolution(() => options, keys, api);
 
 describe('assertModelIdResolution', () => {
   it('stays silent when getRowId is undefined even with non-empty containers', () => {
@@ -112,6 +112,48 @@ describe('assertModelIdResolution', () => {
     expect(calls.map((call) => call.data)).toEqual([top, bottom, body]);
     expect(calls.map((call) => call.rowPinned)).toEqual(['top', 'bottom', undefined]);
     expect(calls.every((call) => call.parentKeys === undefined)).toBe(true);
+  });
+
+  it('reads a replacement getRowId and context for later rows and containers', () => {
+    const calls: string[] = [];
+    const replacement: NonNullable<CompatGridOptions['getRowId']> = (params) => {
+      calls.push(`new:${String(params.data.id)}:${String(params.context)}`);
+      return String(params.data.id);
+    };
+    const original: NonNullable<CompatGridOptions['getRowId']> = (params) => {
+      calls.push(`old:${String(params.data.id)}:${String(params.context)}`);
+      if (params.data.id === 'top') {
+        current = { ...current, getRowId: replacement, context: 'live' };
+      }
+      return String(params.data.id);
+    };
+    let current: CompatGridOptions = {
+      pinnedTopRowData: [{ id: 'top' }],
+      rowData: [{ id: 'center' }],
+      getRowId: original,
+      context: 'initial',
+    };
+
+    assertModelIdResolution(() => current, MODEL_KEYS, api);
+    expect(calls).toEqual(['old:top:initial', 'new:center:live']);
+  });
+
+  it('stops validation when a callback removes getRowId', () => {
+    const seen: string[] = [];
+    let current: CompatGridOptions = {
+      pinnedTopRowData: [{ id: 'top' }],
+      rowData: [{ id: 'center' }],
+      getRowId: (params) => {
+        seen.push(String(params.data.id));
+        if (params.data.id === 'top') {
+          current = { ...current, getRowId: undefined } as unknown as CompatGridOptions;
+        }
+        return String(params.data.id);
+      },
+    };
+
+    expect(() => assertModelIdResolution(() => current, MODEL_KEYS, api)).not.toThrow();
+    expect(seen).toEqual(['top']);
   });
 });
 

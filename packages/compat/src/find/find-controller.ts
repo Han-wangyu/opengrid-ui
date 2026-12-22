@@ -57,15 +57,15 @@ interface FiredFlags {
 export class FindController<T = CompatRow> {
   readonly engine: FindEngine<T>;
 
-  private raw: CompatGridOptions<T>;
+  private r: CompatGridOptions<T>;
 
-  private view: CompatGridOptions<T>;
+  private v: CompatGridOptions<T>;
 
-  private defs: CompatGridOptions<T>['columnDefs'];
+  private d: CompatGridOptions<T>['columnDefs'];
 
   private readonly p: FindControllerParams<T>;
 
-  private gone = false;
+  private g = false;
 
   // Option-snapshot changes (generic presentation keys, ...) do not bump the
   // engine, so CompatGrid needs a second notification channel to re-render on
@@ -76,9 +76,9 @@ export class FindController<T = CompatRow> {
     const initialOptions = { ...params.options };
     if ((initialOptions as CompatGridOptions<T>).columnDefs === null) delete initialOptions.columnDefs;
     this.p = params;
-    this.raw = initialOptions;
-    this.defs = initialOptions.columnDefs;
-    this.view = initialOptions.columnDefs !== undefined
+    this.r = initialOptions;
+    this.d = initialOptions.columnDefs;
+    this.v = initialOptions.columnDefs !== undefined
       ? {
         ...initialOptions,
         columnDefs: snapshotColumnDefs(initialOptions.columnDefs),
@@ -99,9 +99,9 @@ export class FindController<T = CompatRow> {
     // pure data and needs no DOM.
     this.engine.bindModel(
       buildFindModel(
-        this.view as CompatGridOptions<CompatRow>,
+        this.v as CompatGridOptions<CompatRow>,
         params.api,
-        () => this.raw.context,
+        () => this.r.context,
         params.columnIds,
         params.isColumnHidden,
         params.trackHistory,
@@ -110,14 +110,14 @@ export class FindController<T = CompatRow> {
   }
 
   get liveOptions(): CompatGridOptions<T> {
-    return this.view;
+    return this.v;
   }
 
   // One subscription for CompatGrid. A per-subscription wrapper goes into each
   // channel so registering the same callback twice yields two independent
   // subscriptions (each unsubscribe removes only its own wrapper).
   subscribe = (listener: () => void): (() => void) => {
-    if (this.gone) return () => undefined;
+    if (this.g) return () => undefined;
     const channel = (): void => listener();
     this.subs.add(channel);
     const unsubscribeEngine = this.engine.subscribe(channel);
@@ -130,7 +130,7 @@ export class FindController<T = CompatRow> {
   getVersion = (): number => this.engine.getVersion();
 
   setGridOption(name: unknown, value: unknown): void {
-    if (this.gone) return;
+    if (this.g) return;
     if (typeof name !== 'string') {
       throw new TypeError('key must be a string');
     }
@@ -138,7 +138,7 @@ export class FindController<T = CompatRow> {
   }
 
   updateGridOptions(partial: unknown): void {
-    if (this.gone) return;
+    if (this.g) return;
     if (!isRecord(partial)) {
       throw new Error('requires an object');
     }
@@ -146,9 +146,9 @@ export class FindController<T = CompatRow> {
   }
 
   private applyPartial(partial: Record<string, unknown>, update = false): void {
-    const previous = this.raw;
-    const previousView = this.view;
-    const previousRawDefs = this.defs;
+    const previous = this.r;
+    const previousView = this.v;
+    const previousRawDefs = this.d;
     const engine = this.engine;
     const next = { ...previous, ...partial } as CompatGridOptions<T>;
     if ((update || 'findSearchValue' in partial) && next.findSearchValue == null) {
@@ -171,16 +171,16 @@ export class FindController<T = CompatRow> {
     const resnapshot = (modelKeys.includes('columnDefs') && next.columnDefs !== undefined)
       || ((modelKeys + '').includes('default') && nextRawDefs);
     // Raw options commit before coercion; a snapshot throw retains them with the previous view.
-    this.raw = next;
-    this.defs = nextRawDefs;
+    this.r = next;
+    this.d = nextRawDefs;
     let defs: unknown = previousView.columnDefs;
     try {
       if (resnapshot) defs = snapshotColumnDefs(nextRawDefs, previousView.columnDefs);
     } catch (error) {
-      engine.commit(null, next, fired);
+      engine.commit(null, this.r, fired);
       throw error;
     }
-    const currentView = this.view;
+    const currentView = this.v;
     let commitKeys = modelKeys;
     if (currentView.columnDefs !== previousView.columnDefs) {
       commitKeys = modelKeys.filter(key =>
@@ -189,38 +189,39 @@ export class FindController<T = CompatRow> {
       defs = currentView.columnDefs;
     }
     const view = {
-      ...this.raw,
+      ...this.r,
       columnDefs: defs,
     } as CompatGridOptions<T>;
     for (const key of MODEL_OPTION_KEYS.slice(1)) {
       if (!(modelKeys.includes(key)
-        || key[0] === 'd' && modelKeys.includes('columnDefs'))) {
+        || key[0] === 'd' && modelKeys.includes('columnDefs')
+          && (key[10] === 'G' || next.columnDefs !== undefined))) {
         (view as Record<string, unknown>)[key] = (currentView as Record<string, unknown>)[key];
       }
     }
-    this.view = view;
+    this.v = view;
     const versionBefore = engine.getVersion();
     try {
       // Row-id resolution and model preparation failures roll back all three snapshots.
-      assertModelIdResolution(this.raw, modelKeys, this.p.api, () => this.raw.context);
+      assertModelIdResolution(() => this.r, modelKeys, this.p.api);
       const model = fired.model
         ? buildFindModel(
-          view as CompatGridOptions<CompatRow>,
+          this.v as CompatGridOptions<CompatRow>,
           this.p.api,
-          () => this.raw.context,
+          () => this.r.context,
           this.p.columnIds,
           this.p.isColumnHidden,
           this.p.trackHistory,
         ) as FindModel<T>
         : null;
-      engine.prepare(model, view, fired);
+      engine.prepare(model, this.v, fired);
     } catch (error) {
-      this.raw = previous;
-      this.view = previousView;
-      this.defs = previousRawDefs;
+      this.r = previous;
+      this.v = previousView;
+      this.d = previousRawDefs;
       throw error;
     }
-    if (fired.model) this.p.onRowModelCommit?.(view, commitKeys, next);
+    if (fired.model) this.p.onRowModelCommit?.(this.v, commitKeys, next);
     // A reentrant commit owns the notification flush when it parked this one.
     const parked = engine.notify.flush();
     if (engine.getVersion() === versionBefore && !parked) {
@@ -233,22 +234,22 @@ export class FindController<T = CompatRow> {
 
   getGridOption(name: unknown): unknown {
     if (typeof name !== 'string') return undefined;
-    return this.raw[name];
+    return this.r[name];
   }
 
   destroy(): void {
-    if (this.gone) return;
-    this.gone = true;
+    if (this.g) return;
+    this.g = true;
     this.subs.clear();
     this.engine.destroy();
   }
 
   private dispatch(event: CompatFindChangedEvent<T>): void {
-    if (this.gone) return;
+    if (this.g) return;
     const payload: Record<string, unknown> = {
       ...event,
       api: this.p.api,
-      context: this.raw.context,
+      context: this.r.context,
     };
     // Both channels are snapshot-at-dispatch, flush-later deliveries: the bus
     // owns listener invocation and every destroy-time liveness gate.

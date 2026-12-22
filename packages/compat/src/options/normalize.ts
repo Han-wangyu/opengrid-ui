@@ -157,22 +157,21 @@ export const ROW_MODEL_KEYS = ['pinnedTopRowData', 'pinnedBottomRowData', 'rowDa
 // throwing user callback propagates verbatim. Callers wrap the reaction in
 // try/catch so a throw here rolls the option snapshot back.
 export function assertModelIdResolution<T = CompatRow>(
-  options: CompatGridOptions<T>,
+  getOptions: () => CompatGridOptions<T>,
   modelKeys: readonly string[],
   api: CompatGridApi,
-  getContext: () => unknown,
 ): void {
-  const upstream = options.getRowId;
-  if (upstream === undefined) return;
   for (const key of ROW_MODEL_KEYS) {
-    const container = modelKeys.includes(key) && (options as Record<string, unknown>)[key];
+    const container = modelKeys.includes(key) && (getOptions() as Record<string, unknown>)[key];
     if (Array.isArray(container) && container.length) {
-      if (typeof upstream !== 'function') {
-        throw new TypeError(upstream ? 'callback is not a function' : 'getRowId is not a function');
-      }
       // "pinnedTopRowData" becomes "top"; center "rowData" becomes undefined.
       for (const row of container as T[]) {
-        upstream({ data: row, level: 0, rowPinned: (key.slice(6, -7).toLowerCase() || undefined) as 'top' | 'bottom' | undefined, parentKeys: undefined, api, context: getContext() });
+        const upstream = getOptions().getRowId;
+        if (upstream === undefined) return;
+        if (typeof upstream !== 'function') {
+          throw new TypeError(upstream ? 'callback is not a function' : 'getRowId is not a function');
+        }
+        upstream({ data: row, level: 0, rowPinned: (key.slice(6, -7).toLowerCase() || undefined) as 'top' | 'bottom' | undefined, parentKeys: undefined, api, context: getOptions().context });
       }
     }
   }

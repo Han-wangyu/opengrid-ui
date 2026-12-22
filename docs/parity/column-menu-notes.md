@@ -3068,3 +3068,38 @@ Chooser details:
   old-group recovery and reentrant-context rollback residuals from round83.
 - The compat entry is 9996 B gzip and core remains 44924 B under the unchanged
   size budgets.
+
+## 93. Round-85 reentrant row validation and default ownership
+
+- A failed definition snapshot followed by reentrant Find search/options work
+  now rolls the catch notification onto the current live raw map instead of
+  the stale outer map. The inner search value, Find options, active match and
+  later clear/retry behavior survive the outer error.
+- Leaf and group default ownership differs after an undefined `columnDefs`
+  commit. `defaultColDef` is promoted from live raw options only when this
+  batch has a defined column-definition value; `defaultColGroupDef` is still
+  promoted after `columnDefs: undefined`. `null` is deleted from normalized raw
+  options before this decision, and explicit default keys in the same batch
+  retain their ordinary model reaction.
+- Row-id validation reads live raw options at each container boundary and
+  rereads `getRowId` plus `context` before every row. A replacement callback is
+  used by later rows, removing `getRowId` stops validation, and a non-function
+  value still throws the established message. After validation, Find model
+  construction, preparation and the row-model commit seam read the current
+  view, so an inner row-data or column-definition commit is not overwritten by
+  the outer pre-reentry projection.
+- In-place array append during `getRowId` remains a narrow residual: the
+  reference visits the initial array length while OpenGrid's iterator also
+  visits appended rows. An initial-length indexed loop was measured at +44 B
+  gzip and was reverted under the fixed budget. V8 also retains the carried
+  inner throwing-batch/raw-defs recovery boundary; MB2, RE7, PG10/PG11 and D5
+  are unchanged.
+- Round85 adds seven controller cases, two row-id cases and six dual-browser
+  regressions. Full Vitest passes 164 files / 1539 tests. Review-probe replay is
+  0/11 for search/defaults, 1/10 for reentrant validation (V8 only), 1/6 for
+  synchronous/edge behavior (E3 only), 0/5 for chooser/state flows and 10/10
+  for real-ledger/runtime manifest checks.
+- The compat entry is 9999 B gzip and core remains 44924 B under the unchanged
+  budgets. The controller's four private snapshot/liveness fields use short
+  internal names to preserve this headroom; public option and API names are
+  unchanged.
