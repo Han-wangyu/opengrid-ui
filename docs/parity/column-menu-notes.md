@@ -3681,9 +3681,43 @@ Chooser details:
   updates, menu open/close and destroy without page or console errors. The
   prop-only standalone React17 `<CompatGrid>` path remains separately
   unverified.
-- A remaining distinct behavior is scroll restoration across a short-data
-  reset: in the round99 probe5 sequence, 60 rows are replaced by one row and
-  then restored before a column-only reveal. REF restores the prior
-  `scrollTop: 1080`; OG stays at 0. No row reveal occurs in that second
-  sequence, so this is not the same-tick tuple-loss defect and is tracked as
-  a separate candidate rather than a positioned-reveal failure.
+- A transient short-data reset observation was initially suspected to be
+  scroll restoration; §108 records the round100 isolation result: REF's prior
+  offset is only the row-exit animation state, not a stable restoration
+  contract, so no corresponding OpenGrid behavior is required.
+
+## 108. Round-100 menu wheel ownership and detached anchors
+
+- With `suppressScrollWhenPopupsAreOpen: true`, the menu's non-passive wheel
+  listener must be attached to a real layout element. The React bridge root is
+  `display: contents`; Chromium dispatches wheel events in that subtree as
+  non-cancelable, so preventing default there did not stop scrolling. The
+  guard now resolves `.og-scroll` (falling back to its supplied root), retains
+  the exact target and removes the listener from that node during cleanup.
+- REF locks grid wheels for the column menu but not for the direct or
+  menu-launched column chooser. OpenGrid therefore installs the guard only for
+  `kind: "menu"` and tears it down during menu-to-chooser handoff.
+- While a menu is open, a root-subtree `MutationObserver` checks that the
+  original anchor remains connected. Horizontal virtualization can unmount a
+  header after `findNext()` or `ensureColumnVisible()`; when that column is
+  still present and visible in the store, disconnect routes through the normal
+  `dismissPopup()` path, closing the popup and emitting
+  `columnMenuVisibleChanged({ visible: false })`. A hidden or already removed
+  column instead follows the existing model-change rules, preserving REF's
+  orphan menu after hide-then-remove. Vertical scrolling and small horizontal
+  scrolling that leave the anchor mounted do not close the menu.
+- `menu-feature.ts` stays at **350 lines**; the DOM guard lives in
+  `menu-anchor-guard.ts`. Focused coverage includes direct listener/observer
+  cleanup and both-host Chromium flows for menu versus chooser wheel behavior,
+  connected anchors, Find-driven detachment and the visible-event pair.
+- The round99 short-data scroll-restoration candidate is resolved as a REF
+  animation artifact rather than an OpenGrid defect. Across stable/different
+  row ids, empty and short datasets, direct replacement, manual scrolling and
+  1000 ms settlement, settled REF and OG agree. REF's `scrollTop: 1080` can
+  survive only while exiting rows still occupy layout; after roughly
+  400–450 ms it clamps to 0, and later restoring 60 rows leaves it at 0.
+- Full `verify:m7` result: **PASS** — 174 Vitest files / 1606 tests, coverage
+  99.17% statements / 97.23% branches / 98.84% functions / 99.17% lines,
+  139/139 product-browser tests, 639/639 differential tests, core/compat
+  44973/9999 B, 436 modules / 1646 dependencies, and parity 1034 total /
+  101 active / 933 mapped-pending with 0 dirty ledgers and 0 errors.

@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom';
 import type { HeaderMenuSeam } from '../react/types';
 import { measureColumnWidths } from './canvas-measure';
+import { guardMenuAnchor } from './menu-anchor-guard';
 import type { OgColumnRef } from './column-facade';
 import { type OgColumnSeeder, type OgLeafSeed } from './column-seed';
 import {
@@ -71,8 +72,7 @@ export class OgColumnMenuFeature {
   private stopChooserSync: (() => void) | null = null;
 
   private popupMountDepth = 0;
-
-  private announced = new Map<PopupKind, OgColumnRef | null>();
+  private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null;
 
   constructor(private readonly params: OgMenuFeatureParams) {
     this.headerSeam = {
@@ -139,14 +139,10 @@ export class OgColumnMenuFeature {
     this.openMenu(id, header, header, undefined, menuButton);
   }
 
-  hideMenu(): void {
-    if (this.openKind !== 'menu') return;
-    this.dismissPopup();
-  }
+  hideMenu(): void { if (this.openKind === 'menu') this.dismissPopup(); }
 
   hideChooser(): void {
-    if (this.openKind !== 'chooser' || this.popupMountDepth > 0) return;
-    this.dismissPopup();
+    if (this.openKind === 'chooser' && this.popupMountDepth === 0) this.dismissPopup();
   }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
@@ -156,7 +152,7 @@ export class OgColumnMenuFeature {
     this.popup.close();
     this.openKind = null;
     this.stopChooserSync?.(); this.stopChooserSync = null;
-    this.teardownScrollLock();
+    this.teardownMenuGuards();
     this.emitVisible(false, kind);
   };
 
@@ -254,7 +250,7 @@ export class OgColumnMenuFeature {
         ...(treeChanged ? { tree: chooser.tree, expanded: chooser.expanded } : {}),
       });
     });
-    this.setupScrollLock();
+    this.teardownMenuGuards();
     this.commitPopup(request);
   }
 
@@ -315,7 +311,7 @@ export class OgColumnMenuFeature {
     if (this.openKind === 'chooser') this.emitVisible(false, 'chooser');
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.openKind = 'menu';
-    this.setupScrollLock();
+    this.setupMenuGuards(request.anchor);
     this.commitPopup(request);
   }
 
@@ -335,16 +331,20 @@ export class OgColumnMenuFeature {
     this.params.sink.emit('menu-visible', { visible, switchingTab: false, key, column });
   }
 
-  private setupScrollLock(): void {
-    if (!this.params.readOptions().scrollLockWhenOpen || !this.rootEl) return;
-    this.rootEl.addEventListener('wheel', this.blockScroll, { passive: false });
+  private setupMenuGuards(anchor: HTMLElement): void {
+    this.teardownMenuGuards();
+    if (this.rootEl) {
+      this.menuCleanup = guardMenuAnchor(this.rootEl, anchor,
+        this.params.readOptions().scrollLockWhenOpen, () => {
+          const request = this.popup.getRequest(); const store = this.params.store;
+          if (request?.kind === 'menu' && store.has(request.columnId)
+            && !store.getHidden().has(request.columnId)) this.dismissPopup();
+        });
+    }
   }
 
-  private teardownScrollLock(): void {
-    this.rootEl?.removeEventListener('wheel', this.blockScroll);
+  private teardownMenuGuards(): void {
+    this.menuCleanup?.();
+    this.menuCleanup = null;
   }
-
-  private blockScroll = (event: WheelEvent): void => {
-    event.preventDefault();
-  };
 }
