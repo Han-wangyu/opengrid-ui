@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from 'react';
 import type { UIEvent } from 'react';
+import type { RevealTarget } from '../engine/geometry';
 
 interface ScrollViewport {
   width: number;
@@ -28,15 +29,15 @@ export function useViewport(initialHeight: number) {
   return { element, ref: setElement, viewport, onScroll: (event: UIEvent<HTMLDivElement>) => read(event.currentTarget) };
 }
 
-export function useReveal(perform: (index: number | null, columnId?: string) => void) {
-  const [target, setTarget] = useState<[number | null, string | undefined]>();
+export function useReveal(perform: (...args: RevealTarget) => void) {
+  const [targets, setTargets] = useState<RevealTarget[]>([]);
   useLayoutEffect(() => {
-    if (!target) return;
-    perform(...target);
-    setTarget(undefined);
+    if (!targets.length) return;
+    targets.forEach(target => perform(...target));
+    setTargets([]);
   });
-  return (index: number | null, columnId?: string): void => {
-    perform(index, columnId);
-    setTarget([index, columnId]);
+  return (...args: RevealTarget): void => {
+    perform(...args);
+    setTargets(previous => [...previous, args]);
   };
 }

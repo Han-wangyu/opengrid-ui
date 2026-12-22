@@ -6,8 +6,8 @@ import { manifest, KNOWN_API_METHODS } from '../manifest';
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
   return {
-    id: 'grid-test',
-    getHandle: () => handle as never,
+    i: 'grid-test',
+    h: () => handle as never,
     reveal: (...args) => handle?.scrollToRow(...args),
     isDestroyed: () => destroyed,
     destroy: () => { destroyed = true; },
@@ -29,7 +29,9 @@ describe('createGridApi', () => {
     const scrollToRow = vi.fn();
     const api = createGridApi(contextWith({ scrollToRow }));
     api.ensureIndexVisible?.(12);
-    expect(scrollToRow).toHaveBeenCalledWith(12);
+    expect(scrollToRow).toHaveBeenCalledWith(12, undefined, undefined);
+    api.ensureIndexVisible?.(13, 'top');
+    expect(scrollToRow).toHaveBeenLastCalledWith(13, undefined, 0);
   });
 
   it('returns documented empty results for mapped-pending reads', () => {

@@ -72,7 +72,7 @@ export function indexCellSpans(spans: readonly CellSpan[], length: number, layou
     const column = lookup.get(span.columnId);
     const row = span.row;
     if (!column || !Number.isInteger(row) || row < 0 || row >= length) continue;
-    const paneEnd = column.pin === 'left' ? layout.leftCount : column.pin === 'right' ? layout.boxes.length : layout.centerEnd;
+    const paneEnd = column.pin === 'left' ? layout.lc : column.pin === 'right' ? layout.boxes.length : layout.ce;
     const columns = Math.min(paneEnd - column.index, Math.trunc(span.colSpan ?? 1));
     const rows = Math.max(1, Math.min(length - row, Math.trunc(span.rowSpan ?? 1)));
     if (!(columns > 0 && rows > 0) || columns === 1 && rows === 1) continue;

@@ -113,8 +113,8 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
       const scope = model.bounds(id);
       const lead = scope && columns.get(scope.first);
       if (lead?.pin === null && scroller) {
-        const left = lead.start - config.layout.leftWidth;
-        const right = left + Math.min(28, lead.width) - (scroller.clientWidth - config.layout.leftWidth - config.layout.rightWidth);
+        const left = lead.start - config.layout.left;
+        const right = left + Math.min(28, lead.width) - (scroller.clientWidth - config.layout.left - config.layout.right);
         scroller.scrollLeft = Math.min(left, Math.max(right, scroller.scrollLeft));
       }
       const handle = [...root.current!.querySelectorAll<HTMLButtonElement>('.og-column-grip')]
@@ -185,10 +185,10 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
 
     if (active.y >= headerRect.top && active.y < Math.min(headerRect.bottom, scrollerRect.bottom) && x >= 0 && x < width) {
       const first = model.bounds(active.id)?.first;
-      const centerRight = width - layout.rightWidth;
-      if (allowScroll && first !== undefined && boxes.get(first)?.pin === null && x >= layout.leftWidth && x < centerRight) {
-        const edge = Math.min(36, (centerRight - layout.leftWidth) / 3);
-        const nearLeft = Math.max(0, layout.leftWidth + edge - x);
+      const centerRight = width - layout.right;
+      if (allowScroll && first !== undefined && boxes.get(first)?.pin === null && x >= layout.left && x < centerRight) {
+        const edge = Math.min(36, (centerRight - layout.left) / 3);
+        const nearLeft = Math.max(0, layout.left + edge - x);
         const nearRight = Math.max(0, x - centerRight + edge);
         const before = scroller.scrollLeft;
         scroller.scrollLeft += Math.round((nearRight - nearLeft) * 0.65);

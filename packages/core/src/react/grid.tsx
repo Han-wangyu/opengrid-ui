@@ -80,11 +80,10 @@ export function Grid<T>(props: GridProps<T>) {
     }
   }
 
-  function ensureRow(row: number) {
+  function ensureRow(row: number, position?: number) {
     if (!element) return;
-    element.scrollTop = revealRowOffset(
-      offsetAt(row), offsetAt(row + 1), offsetAt(length), availableHeight, element.scrollTop,
-    );
+    const height = Math.max(1, element.clientHeight - dragViewport.top - dragViewport.bottom);
+    element.scrollTop = revealRowOffset(offsetAt(row), offsetAt(row + 1), offsetAt(length), height, element.scrollTop, position);
   }
 
   function ensure(point: CellPoint) {
@@ -93,22 +92,23 @@ export function Grid<T>(props: GridProps<T>) {
     if (box) ensureColumnVisible(box.id);
   }
 
-  function ensureColumnVisible(columnId?: string) {
+  function ensureColumnVisible(columnId?: string, position?: number) {
     if (!element) return;
     const box = layout.boxes.find(candidate => candidate.id === columnId);
     if (!box || box.pin) return;
-    const left = element.scrollLeft + layout.leftWidth;
-    const right = element.scrollLeft + element.clientWidth - layout.rightWidth;
-    if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
-    else if (box.start + box.width > right) {
-      element.scrollLeft = Math.min(box.start - layout.leftWidth,
-        box.start + box.width - element.clientWidth + layout.rightWidth);
-    }
+    const left = element.scrollLeft + layout.left;
+    const right = element.scrollLeft + element.clientWidth - layout.right;
+    const leading = box.start - layout.left;
+    const trailing = box.start + box.width - element.clientWidth + layout.right;
+    const target = position === undefined ? undefined : leading + (trailing - leading) * position;
+    if (target !== undefined) element.scrollLeft = target;
+    else if (box.start < left) element.scrollLeft = leading;
+    else if (box.start + box.width > right) element.scrollLeft = Math.min(leading, trailing);
   }
 
-  const reveal = useReveal((index, columnId) => {
-    if (index !== null) ensureRow(index);
-    ensureColumnVisible(columnId);
+  const reveal = useReveal((index, columnId, rowPosition, columnPosition) => {
+    if (index !== null) ensureRow(index, rowPosition);
+    ensureColumnVisible(columnId, columnPosition);
   });
   function indexAt(y: number) {
     if (!element) return;
@@ -145,7 +145,7 @@ export function Grid<T>(props: GridProps<T>) {
   const sheet = useSpreadsheet(gridData, {
     rows: length, columns: viewColumnIds, merges, sheetRows,
     drag: {
-      ...dragViewport, horizontal: { left: layout.leftWidth, right: layout.rightWidth },
+      ...dragViewport, horizontal: { left: layout.left, right: layout.right },
       pointAt(x, y) {
         if (!element) return;
         const column = columnAt(layout, element.scrollLeft, element.clientWidth, x);
@@ -285,8 +285,8 @@ export function Grid<T>(props: GridProps<T>) {
                   let editor = editing && sheet.renderEditor();
                   if (editing && mergedBounds) {
                     const cellTop = top + mergedBounds.top;
-                    const centerLeft = viewport.left + layout.leftWidth;
-                    const centerRight = viewport.left + viewport.width - layout.rightWidth;
+                    const centerLeft = viewport.left + layout.left;
+                    const centerRight = viewport.left + viewport.width - layout.right;
                     const paneLeft = rendered.pin === 'left' ? viewport.left : rendered.pin === 'right' ? centerRight : centerLeft;
                     const paneRight = rendered.pin === 'left' ? centerLeft : rendered.pin === 'right' ? viewport.left + viewport.width : centerRight;
                     const left = Math.max(0, Math.max(viewport.left, paneLeft) - mergedBounds.left);

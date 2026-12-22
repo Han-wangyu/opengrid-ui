@@ -52,15 +52,20 @@ describe('createGridWith', () => {
     expect(controlled.mount).toHaveBeenCalledOnce();
   });
 
-  it('replays only the latest pre-mount index reveal when the handle attaches', () => {
+  it('replays pre-mount calls in order so both axes survive', () => {
     const controlled = controlledMount();
     const api = createGridWith(controlled.mount, {} as HTMLElement, {});
     const scrollToRow = vi.fn();
-    api.ensureIndexVisible?.(4);
-    api.ensureIndexVisible?.(8);
+    api.ensureIndexVisible?.(4, 'top');
+    api.ensureIndexVisible?.(8, 'bottom');
+    api.ensureColumnVisible?.('c9', 'middle');
     controlled.bridge?.setHandle({ scrollToRow } as never);
-    expect(scrollToRow).toHaveBeenCalledOnce();
-    expect(scrollToRow).toHaveBeenCalledWith(8);
+    expect(scrollToRow).toHaveBeenCalledTimes(3);
+    expect(scrollToRow.mock.calls).toEqual([
+      [4, undefined, 0],
+      [8, undefined, 1],
+      [null, 'c9', undefined, 0.5],
+    ]);
   });
 
   it('unmounts through the mounted root on destroy', async () => {
@@ -85,7 +90,7 @@ describe('createGridWith', () => {
     await Promise.resolve();
 
     api.ensureIndexVisible?.(10);
-    expect(scrollToRow).toHaveBeenCalledWith(10);
+    expect(scrollToRow).toHaveBeenCalledWith(10, undefined, undefined);
 
     api.destroy?.();
     api.ensureIndexVisible?.(11);

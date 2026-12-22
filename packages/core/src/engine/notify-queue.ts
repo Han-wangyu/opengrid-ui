@@ -9,7 +9,7 @@
 // exited, so a throwing user callback can never rewind a commit that has
 // already landed.
 export interface NotifyHost {
-  readonly destroyed: boolean;
+  readonly d: boolean;
   emitEvent(): void;
 }
 
@@ -50,7 +50,7 @@ export class NotifyQueue {
 
   dispatch(): void {
     if (this.hold) this.pending = 2;
-    else if (!this.host.destroyed) this.host.emitEvent();
+    else if (!this.host.d) this.host.emitEvent();
   }
 
   // Runs fn with notifications parked. Nested frames share the outermost hold.
@@ -88,7 +88,7 @@ export class NotifyQueue {
       while (this.pending) {
         if (this.pending === 2) shouldDispatch = true;
         this.pending = 0;
-        if (this.host.destroyed) break;
+        if (this.host.d) break;
         this.tick();
       }
     } catch (error) {
@@ -102,7 +102,7 @@ export class NotifyQueue {
       // loop that has already finished.
       this.hold = 0;
     }
-    if (shouldDispatch && !this.host.destroyed) this.host.emitEvent();
+    if (shouldDispatch && !this.host.d) this.host.emitEvent();
     return this.pending;
   }
 

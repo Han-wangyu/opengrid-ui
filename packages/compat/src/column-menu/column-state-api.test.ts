@@ -210,7 +210,7 @@ describe('column state reads', () => {
     methods.ensureColumnVisible?.('');
     expect(store.getRef).toHaveBeenCalledWith('');
     expect(store.getSeed).toHaveBeenCalledWith('');
-    expect(revealColumn).toHaveBeenCalledWith(null, '');
+    expect(revealColumn).toHaveBeenCalledWith(null, '', undefined, undefined);
   });
 
   it('routes pinned and center column reads by side', () => {
@@ -247,10 +247,10 @@ describe('column state reads', () => {
 
   it('forwards ensureColumnVisible keys through shared resolution', () => {
     const { methods, revealColumn } = setup();
-    methods.ensureColumnVisible?.('a');
+    methods.ensureColumnVisible?.('a', 'middle');
     methods.ensureColumnVisible?.(42);
-    expect(revealColumn).toHaveBeenNthCalledWith(1, null, 'a');
-    expect(revealColumn).toHaveBeenNthCalledWith(2, null, undefined);
+    expect(revealColumn).toHaveBeenNthCalledWith(1, null, 'a', undefined, 0.5);
+    expect(revealColumn).toHaveBeenNthCalledWith(2, null, undefined, undefined, undefined);
   });
 });
 

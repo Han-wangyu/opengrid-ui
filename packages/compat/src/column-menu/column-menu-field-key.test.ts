@@ -184,7 +184,7 @@ describe('ordinary column key resolution', () => {
       { id: 'other', key: 'score', newWidth: 240 },
       { key: 'other', newWidth: 100 },
     ]);
-    expect(revealColumn).toHaveBeenCalledWith(null, 'other');
+    expect(revealColumn).toHaveBeenCalledWith(null, 'other', undefined, undefined);
 
     methods.applyColumnState?.({ state: [{ colId: 'score', width: 250 }] });
     expect(store.applyColumnState).toHaveBeenCalledWith({

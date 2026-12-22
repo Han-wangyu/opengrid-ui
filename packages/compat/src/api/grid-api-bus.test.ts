@@ -4,8 +4,8 @@ import { createGridApi, type ApiContext } from './grid-api';
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
   return {
-    id: 'grid-bus-test',
-    getHandle: () => handle as never,
+    i: 'grid-bus-test',
+    h: () => handle as never,
     reveal: (...args) => handle?.scrollToRow(...args),
     isDestroyed: () => destroyed,
     destroy: () => { destroyed = true; },
@@ -50,7 +50,7 @@ describe('createGridApi deferred event bus', () => {
     let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
     const context: ApiContext = {
       ...contextWith(null),
-      registerEmitter: (registered) => { emit = registered; },
+      re: (registered) => { emit = registered; },
     };
     const api = createGridApi(context);
     const listener = vi.fn();
@@ -77,16 +77,16 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = false;
     let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
     const context: ApiContext = {
-      id: 'grid-teardown',
-      getHandle: () => null,
+      i: 'grid-teardown',
+      h: () => null,
       reveal: () => {},
       isDestroyed: () => destroyed,
       destroy: () => {
         destroyed = true;
         for (const teardown of teardowns) teardown();
       },
-      registerEmitter: (registered) => { emit = registered; },
-      registerTeardown: (fn) => teardowns.push(fn),
+      re: (registered) => { emit = registered; },
+      rt: (fn) => teardowns.push(fn),
     };
     const api = createGridApi(context);
     const listener = vi.fn();
@@ -144,12 +144,12 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = false;
     let enqueueOption: ((resolve: () => unknown, payload: unknown) => void) | undefined;
     const context: ApiContext = {
-      id: 'grid-option',
-      getHandle: () => null,
+      i: 'grid-option',
+      h: () => null,
       reveal: () => {},
       isDestroyed: () => destroyed,
       destroy: () => { destroyed = true; },
-      registerOptionEmitter: (enqueue) => { enqueueOption = enqueue; },
+      ro: (enqueue) => { enqueueOption = enqueue; },
     };
     const api = createGridApi(context);
     const optionListener = vi.fn();
@@ -167,7 +167,7 @@ describe('createGridApi deferred event bus', () => {
     let enqueueOption: ((resolve: () => unknown, payload: unknown) => void) | undefined;
     const context: ApiContext = {
       ...contextWith(null),
-      registerOptionEmitter: (enqueue) => { enqueueOption = enqueue; },
+      ro: (enqueue) => { enqueueOption = enqueue; },
     };
     createGridApi(context);
     const optionListener = vi.fn();
@@ -182,7 +182,7 @@ describe('createGridApi deferred event bus', () => {
     let enqueueOption: ((resolve: () => unknown, payload: unknown) => void) | undefined;
     const context: ApiContext = {
       ...contextWith(null),
-      registerOptionEmitter: (enqueue) => { enqueueOption = enqueue; },
+      ro: (enqueue) => { enqueueOption = enqueue; },
     };
     createGridApi(context);
     const calls: string[] = [];
@@ -219,14 +219,14 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = true;
     let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
     const context: ApiContext = {
-      id: 'grid-late-teardown',
-      getHandle: () => null,
+      i: 'grid-late-teardown',
+      h: () => null,
       reveal: () => {},
       isDestroyed: () => destroyed,
       // Mirrors create-grid: a late registration on a dead grid runs at once.
       destroy: () => { destroyed = true; },
-      registerEmitter: (registered) => { emit = registered; },
-      registerTeardown: (fn) => { if (destroyed) fn(); },
+      re: (registered) => { emit = registered; },
+      rt: (fn) => { if (destroyed) fn(); },
     };
     const api = createGridApi(context);
     const listener = vi.fn();

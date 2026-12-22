@@ -3,7 +3,7 @@ import { NotifyQueue } from './notify-queue';
 
 function harness() {
   const host = {
-    destroyed: false,
+    d: false,
     emitEvent: vi.fn(),
   };
   const notifier = new NotifyQueue(host);
@@ -142,7 +142,7 @@ describe('NotifyQueue parked mode', () => {
       notifier.bump();
       notifier.dispatch();
     });
-    host.destroyed = true;
+    host.d = true;
     notifier.flush();
     expect(listener).not.toHaveBeenCalled();
     expect(host.emitEvent).not.toHaveBeenCalled();
@@ -152,7 +152,7 @@ describe('NotifyQueue parked mode', () => {
   it('skips the emit when a subscriber destroys the host during a flush tick', () => {
     const { notifier, host } = harness();
     notifier.subscribe(() => {
-      host.destroyed = true;
+      host.d = true;
     });
     notifier.run(() => {
       notifier.bump();
@@ -306,7 +306,7 @@ describe('NotifyQueue parked mode', () => {
 
   it('never emits to a host already destroyed when dispatch() runs outside a hold', () => {
     const { notifier, host } = harness();
-    host.destroyed = true;
+    host.d = true;
     notifier.dispatch();
     expect(host.emitEvent).not.toHaveBeenCalled();
   });

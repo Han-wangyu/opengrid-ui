@@ -3642,6 +3642,48 @@ Chooser details:
   compat-dist smoke, parity and wire provenance. Final gzip sizes are core
   **44997/45000 B** and compat **9998/10000 B**. Parity remains 1034 total /
   101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
-- React 17 legacy standalone mounting and the optional position arguments to
-  `ensureIndexVisible(index, position)` / `ensureColumnVisible(key, position)`
-  remain unverified and are the next focused reveal-compatibility targets.
+- At the end of round98, React 17 legacy mounting and the optional position
+  arguments to `ensureIndexVisible(index, position)` /
+  `ensureColumnVisible(key, position)` were still unverified; §107 records
+  their round99 verification.
+
+## 107. Round-99 positioned reveal and ordered dual-axis replay
+
+- Public row positions `top/middle/bottom` and column positions
+  `start/middle/end` are normalized at the compat boundary to `0`, `0.5` and
+  `1`; Core receives only numeric coefficients. Omitted, null, `auto` and
+  invalid values retain minimal-visibility auto reveal. Explicit row targets
+  use `start + (end - viewport - start) * position` before virtual-scale
+  conversion, and explicit column targets interpolate between leading and
+  trailing offsets. Pinned columns remain no-ops.
+- Compat pre-attach reveal queues and Core post-commit replay now retain an
+  ordered list of targets rather than one overwritten tuple. Orthogonal row
+  and column calls therefore both survive same-tick updates and pre-mount
+  calls, including either order and explicit positions. `ensureRow` also
+  measures the live scroller height when invoked, avoiding the stale
+  short-list render height during same-tick expansion.
+- New unit coverage includes position normalization, geometry, ordered
+  queues, compat forwarding/replay and direct row-pane focus ordinals. A real
+  Chromium spec covers both axes' alignment vocabularies and both same-tick
+  call orders. Internal context/layout key compression and equivalent
+  focus-control-flow simplification keep the fixed budgets; public API names
+  and `og-compat-N` ids are unchanged.
+- Full `verify:m7` passes: **173 Vitest files / 1604 tests**, 139/139 product
+  browser tests and 637/637 differential tests, plus TypeScript/build, ESLint,
+  coverage (99.17 statements / 97.23 branches / 98.84 functions / 99.17
+  lines), both size budgets, dependency DAG (434 modules / 1643
+  dependencies), dead-code, isolated npm-pack and compatibility matrices,
+  compat-dist smoke, parity and wire provenance. Final gzip sizes are core
+  **44973/45000 B** and compat **9999/10000 B**. Parity remains 1034 total /
+  101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
+- After the pack/matrix refresh, real React 17.0.2 createGrid passes pre-mount
+  row+column reveal and Find navigation to row 45 / `c9`, then data/context
+  updates, menu open/close and destroy without page or console errors. The
+  prop-only standalone React17 `<CompatGrid>` path remains separately
+  unverified.
+- A remaining distinct behavior is scroll restoration across a short-data
+  reset: in the round99 probe5 sequence, 60 rows are replaced by one row and
+  then restored before a column-only reveal. REF restores the prior
+  `scrollTop: 1080`; OG stays at 0. No row reveal occurs in that second
+  sequence, so this is not the same-tick tuple-loss defect and is tracked as
+  a separate candidate rather than a positioned-reveal failure.

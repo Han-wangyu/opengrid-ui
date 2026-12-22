@@ -10,6 +10,7 @@ import type {
 import { KNOWN_API_METHODS } from '../manifest';
 import type { CompatGridApi, CompatRow, EmitGridEvent } from '../types';
 import type { ApiContext } from './api-context';
+import { revealAlign } from './reveal-align';
 
 export type {
   ApiContext,
@@ -122,7 +123,7 @@ function createActiveApi(
     SYNC_EVENT_TYPES,
     (error) => console.error('[opengrid/compat] event listener failed', error),
   );
-  context.registerEmitter?.((type: string, props: Record<string, unknown>): boolean => {
+  context.re?.((type: string, props: Record<string, unknown>): boolean => {
     if (context.isDestroyed()) return false;
     const event = new Event(type);
     // Event.type is a read-only accessor; assigning it via Object.assign throws
@@ -131,15 +132,15 @@ function createActiveApi(
     Object.assign(event, rest);
     return bus.dispatch(type, event);
   });
-  context.registerOptionEmitter?.((resolve, payload) => bus.enqueueOption(resolve, payload));
+  context.ro?.((resolve, payload) => bus.enqueueOption(resolve, payload));
   // Null prototype so Object.prototype names never shadow ledger methods.
   const active = Object.create(null) as Record<string, (...args: unknown[]) => unknown>;
   Object.assign(active, {
     destroy: () => context.destroy(),
     isDestroyed: () => context.isDestroyed(),
-    getGridId: () => context.id,
-    ensureIndexVisible: (index: unknown) => {
-      if (typeof index === 'number') context.reveal(index);
+    getGridId: () => context.i,
+    ensureIndexVisible: (index: unknown, position?: unknown) => {
+      if (typeof index === 'number') context.reveal(index, undefined, revealAlign(position));
     },
     addEventListener: (event: unknown, listener: unknown) => {
       if (typeof event !== 'string' || typeof listener !== 'function') return;
@@ -195,11 +196,11 @@ function createActiveApi(
       const target = asStartEditingTarget(params);
       if (!target) return;
       if (context.rowEdit?.enabled()) context.rowEdit.start(target);
-      else context.getHandle()?.batch?.startEditingCell(target);
+      else context.h()?.batch?.startEditingCell(target);
     },
     stopEditing: (cancel: unknown) => {
       if (context.rowEdit?.enabled()) context.rowEdit.stop(cancel === true);
-      else context.getHandle()?.batch?.stopEditing(cancel === true);
+      else context.h()?.batch?.stopEditing(cancel === true);
     },
     ...menu?.apiMethods(bus, context),
   } satisfies Record<string, (...args: unknown[]) => unknown>);

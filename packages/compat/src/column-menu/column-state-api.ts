@@ -1,5 +1,6 @@
 import { isRecord, type OgColumnStateStore } from '@opengrid-ui/core/column-menu';
 import type { ColumnIdSession } from '../options/column-id';
+import { revealAlign } from '../api/reveal-align';
 import { wrapColumnRef, wrapColumnRefs } from './column-ref-v37';
 import {
   resolveCompatColKey,
@@ -13,7 +14,7 @@ import {
 } from './column-defs-projection';
 
 export interface ColumnRevealContext {
-  reveal(index: number | null, columnId?: string): void;
+  reveal(index: number | null, columnId?: string, rowPosition?: number, columnPosition?: number): void;
 }
 
 // Minimal bus surface the onSortChanged shorthand needs; the harness binds
@@ -160,7 +161,8 @@ export function createColumnStateMethods(
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
-    ensureColumnVisible: (key: unknown) => revealContext?.reveal(null, resolveKey(key)),
+    ensureColumnVisible: (key: unknown, position?: unknown) =>
+      revealContext?.reveal(null, resolveKey(key), undefined, revealAlign(position)),
     isPinning: () => store()?.hasPinning() ?? false,
     isPinningLeft: () => store()?.hasPinning('left') ?? false,
     isPinningRight: () => store()?.hasPinning('right') ?? false,

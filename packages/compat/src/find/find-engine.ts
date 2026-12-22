@@ -50,7 +50,7 @@ export class FindEngine<T = CompatRow> {
 
   private readonly M = new FindModelState<T>();
 
-  destroyed = false;
+  d = false;
 
   private q: string | null | undefined;
   private w: CompatFindOptions | undefined;
@@ -98,15 +98,15 @@ export class FindEngine<T = CompatRow> {
   }
 
   U = (listener: () => void): (() => void) => {
-    if (this.destroyed) return () => undefined;
+    if (this.d) return () => undefined;
     return this.n.subscribe(listener);
   };
 
   // Drop every row reference and listener so a destroyed grid cannot retain
   // the dataset or notify stale subscribers.
   D(): void {
-    if (this.destroyed) return;
-    this.destroyed = true;
+    if (this.d) return;
+    this.d = true;
     Object.assign(this.C, createContainers<T>());
     this.M.clear();
     this.n.clear();
@@ -134,7 +134,7 @@ export class FindEngine<T = CompatRow> {
   }
 
   b(model: FindModel<T>): void {
-    if (this.destroyed) return;
+    if (this.d) return;
     const previous = this.M.model;
     if (!this.M.swap(model, false)) return;
     try {
@@ -160,7 +160,7 @@ export class FindEngine<T = CompatRow> {
   // Controller entry: notifications park until the controller's flush(),
   // which runs past its own option-snapshot rollback boundary.
   r(model: FindModel<T> | null, options: OptionInputs, flags: CommitFlags): void {
-    if (this.destroyed) return;
+    if (this.d) return;
     this.n.run(() => this.h(model, options, flags), true);
   }
 
@@ -231,7 +231,7 @@ export class FindEngine<T = CompatRow> {
   // Refresh with active-match retention: user callbacks run while counting
   // into fresh locals, so a throw leaves committed state untouched.
   x(maintainActive: boolean): void {
-    if (this.destroyed) return;
+    if (this.d) return;
     const epoch = ++this.e;
     const oldFindSearchValue = this.f;
     const oldFindOptions = this.o;
@@ -264,7 +264,7 @@ export class FindEngine<T = CompatRow> {
       ? resetActiveMatch(this.N, oldActiveMatch, nextContainers)
       : undefined;
     // Commit phase: only non-throwing state writes below this line.
-    if (this.destroyed || this.l > epoch) return;
+    if (this.d || this.l > epoch) return;
     this.l = epoch;
     this.o = findOptions;
     this.c = nextCaseFormat;
@@ -277,7 +277,7 @@ export class FindEngine<T = CompatRow> {
     // the match, and the queue below emits once for the whole recomputation.
     this.a = nextActive;
     this.n.bump();
-    if (this.destroyed) return;
+    if (this.d) return;
     // Upstream only fires an empty-search event on the active-to-inactive transition.
     if (!missing || oldFindSearchValue) this.n.dispatch();
   }
@@ -303,14 +303,14 @@ export class FindEngine<T = CompatRow> {
   }
 
   private s(match?: CompatFindMatch<T>): void {
-    if (this.destroyed) return;
+    if (this.d) return;
     this.a = match;
     this.n.bump();
-    if (this.destroyed) return;
+    if (this.d) return;
     // Pinned rows need no vertical reveal, but their center columns still do.
     if (match) this.p.s(match.node.rowPinned ? null : match.node.rowIndex, match.column?.colId);
     // The scroll callback is host code and may destroy the grid synchronously.
-    if (this.destroyed) return;
+    if (this.d) return;
     this.n.dispatch();
   }
 

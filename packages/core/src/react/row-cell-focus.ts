@@ -104,13 +104,8 @@ export function rowOrdinalOf(
   target: { rowIndex: number; rowPinned?: RowEditPinned },
   len: OrdinalLengths,
 ): RowOrdinal | undefined {
-  if (target.rowPinned === 'top') {
-    return target.rowIndex < len.top ? { container: 'top', index: target.rowIndex } : undefined;
-  }
-  if (target.rowPinned === 'bottom') {
-    return target.rowIndex < len.bottom ? { container: 'bottom', index: target.rowIndex } : undefined;
-  }
-  return target.rowIndex < len.body ? { container: 'body', index: target.rowIndex } : undefined;
+  const pane = target.rowPinned ?? 'body';
+  return target.rowIndex < len[pane] ? { container: pane, index: target.rowIndex } : undefined;
 }
 
 // Advance the roving cursor across the pinned-top/body/pinned-bottom container
@@ -120,28 +115,12 @@ export function nextRowOrdinal(
   direction: 1 | -1,
   len: OrdinalLengths,
 ): RowOrdinal | undefined {
-  if (direction === 1) {
-    if (current.container === 'top') {
-      if (current.index + 1 < len.top) return { container: 'top', index: current.index + 1 };
-      if (len.body) return { container: 'body', index: 0 };
-      if (len.bottom) return { container: 'bottom', index: 0 };
-    } else if (current.container === 'body') {
-      if (current.index + 1 < len.body) return { container: 'body', index: current.index + 1 };
-      if (len.bottom) return { container: 'bottom', index: 0 };
-    } else if (current.index + 1 < len.bottom) {
-      return { container: 'bottom', index: current.index + 1 };
-    }
-    return undefined;
-  }
-  if (current.container === 'bottom') {
-    if (current.index > 0) return { container: 'bottom', index: current.index - 1 };
-    if (len.body) return { container: 'body', index: len.body - 1 };
-    if (len.top) return { container: 'top', index: len.top - 1 };
-  } else if (current.container === 'body') {
-    if (current.index > 0) return { container: 'body', index: current.index - 1 };
-    if (len.top) return { container: 'top', index: len.top - 1 };
-  } else if (current.index > 0) {
-    return { container: 'top', index: current.index - 1 };
+  const panes = ['top', 'body', 'bottom'] as const;
+  const order = direction === 1 ? panes : [...panes].reverse();
+  const index = current.index + direction;
+  if (index >= 0 && index < len[current.container]) return { ...current, index };
+  for (const container of order.slice(order.indexOf(current.container) + 1)) {
+    if (len[container]) return { container, index: direction === 1 ? 0 : len[container] - 1 };
   }
   return undefined;
 }

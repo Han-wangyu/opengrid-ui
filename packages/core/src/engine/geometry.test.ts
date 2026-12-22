@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { columnWindow, layoutColumns, leadingColumnIndex, MAX_SCROLL_HEIGHT, physicalRowOffset, revealQueue, revealRowOffset, rowWindow } from './geometry';
+import { columnWindow, layoutColumns, leadingColumnIndex, MAX_SCROLL_HEIGHT, physicalRowOffset, revealQueue, revealRowOffset, rowWindow, type RevealTarget } from './geometry';
 
 it('clips small viewports and preserves logical positions without scaling', () => {
   expect(rowWindow(30, 30, 100, 83, 1)).toEqual({ start: 1, end: 8, height: 900, top: 30 });
@@ -150,21 +150,34 @@ it('keeps a stable grip host when all data columns are right-pinned', () => {
   expect(leadingColumnIndex(layout, narrow, 0, 140, ROW_NUMBER_ID)).toBe(1);
 });
 
-it('replays only the latest pending reveal and clears it after attach', () => {
-  type Handle = { scrollToRow(index: number | null, columnId?: string): void };
+it('aligns explicit row positions without duplicating browser edge clamping', () => {
+  expect(revealRowOffset(144, 180, 2160, 309, 0, 0)).toBe(144);
+  expect(revealRowOffset(144, 180, 2160, 309, 0, 0.5)).toBe(8);
+  expect(revealRowOffset(144, 180, 2160, 309, 0, 1)).toBe(-129);
+  expect(revealRowOffset(1080, 1116, 2160, 309, 0, 0)).toBe(1080);
+  expect(revealRowOffset(1080, 1116, 2160, 309, 0, 0.5)).toBe(944);
+  expect(revealRowOffset(1080, 1116, 2160, 309, 0, 1)).toBe(807);
+  expect(revealRowOffset(2124, 2160, 2160, 309, 0, 0)).toBe(2124);
+  expect(revealRowOffset(144, 180, 2160, 309, 0, undefined)).toBe(0);
+});
+
+it('replays pending calls in order and clears them after attach', () => {
+  type Handle = { scrollToRow(...args: RevealTarget): void };
   const [reveal, getHandle, setHandle] = revealQueue<Handle>();
-  const calls: Array<[number | null, string | undefined]> = [];
-  const handle: Handle = { scrollToRow: (index, columnId) => { calls.push([index, columnId]); } };
-  reveal(4, 'a');
+  const calls: RevealTarget[] = [];
+  const handle: Handle = { scrollToRow: (...args) => { calls.push(args); } };
+  reveal(4, 'a', 0, 0);
   reveal(9);
+  reveal(null, 'b', undefined, 1);
   expect(getHandle()).toBeNull();
   setHandle(handle);
-  expect(calls).toEqual([[9, undefined]]);
+  expect(calls).toEqual([[4, 'a', 0, 0], [9], [null, 'b', undefined, 1]]);
   reveal(10, 'b');
-  expect(calls).toEqual([[9, undefined], [10, 'b']]);
+  expect(calls).toHaveLength(4);
+  expect(calls[3]).toEqual([10, 'b']);
   setHandle(null);
   setHandle(handle);
-  expect(calls).toHaveLength(2);
+  expect(calls).toHaveLength(4);
 });
 
 it('returns undefined when the row-number column is the only column', () => {

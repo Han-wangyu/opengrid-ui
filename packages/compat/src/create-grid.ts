@@ -74,8 +74,8 @@ export function createGridWith<T = CompatRow>(
   };
 
   const context: ApiContext = {
-    id: `og-compat-${++gridSequence}`,
-    getHandle,
+    i: `og-compat-${++gridSequence}`,
+    h: getHandle,
     reveal,
     isDestroyed: () => destroyed,
     destroy: () => {
@@ -108,13 +108,13 @@ export function createGridWith<T = CompatRow>(
       setHandle(null);
       root?.unmount();
     },
-    registerEmitter: (emit: EmitGridEvent): void => {
+    re: (emit: EmitGridEvent): void => {
       emitEvent = emit;
     },
-    registerOptionEmitter: (enqueue): void => {
+    ro: (enqueue): void => {
       queueOption = enqueue;
     },
-    registerTeardown,
+    rt: registerTeardown,
     f: {
       e: () => findController?.E ?? null,
       S: (name, value) => findController?.S(name, value),
@@ -129,8 +129,8 @@ export function createGridWith<T = CompatRow>(
     },
     rowEdit: {
       enabled: () => findController?.l.editType === 'fullRow',
-      start: target => context.getHandle()?.rowEdit?.startEditingCell(target) ?? false,
-      stop: cancel => context.getHandle()?.rowEdit?.stopEditing(cancel),
+      start: target => context.h()?.rowEdit?.startEditingCell(target) ?? false,
+      stop: cancel => context.h()?.rowEdit?.stopEditing(cancel),
       isActive: () => rowEditBridge?.session.isActive() ?? false,
     },
   };

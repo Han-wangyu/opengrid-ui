@@ -27,10 +27,23 @@ export function physicalRowOffset(index: number, length: number, rowHeight: numb
     Math.max(0, Math.min(height, MAX_SCROLL_HEIGHT) - viewport);
 }
 
-export function revealRowOffset(start: number, end: number, height: number, viewport: number, scrollTop: number): number {
+export type RevealTarget = [
+  number | null,
+  (string | undefined)?,
+  (number | undefined)?,
+  (number | undefined)?,
+];
+
+export function revealRowOffset(
+  start: number, end: number, height: number, viewport: number, scrollTop: number,
+  position?: number,
+): number {
   const travel = Math.min(height, MAX_SCROLL_HEIGHT) - viewport;
   if (travel <= 0) return scrollTop;
   const scale = (height - viewport) / travel;
+  const target = position === undefined ? undefined
+    : start + (end - viewport - start) * position;
+  if (target !== undefined) return Math.round(target / scale);
   const logical = Math.min(travel, scrollTop) * scale;
   // A tall row can fill the viewport at any offset between its two edges.
   const leading = Math.min(start, end - viewport);
@@ -52,32 +65,32 @@ export interface ColumnBox {
 // Columns arrive in pane order: pinned left, center, pinned right.
 export function layoutColumns(columns: readonly Pick<ColumnBox, 'id' | 'width' | 'pin'>[]) {
   let total = 0;
-  let leftWidth = 0;
-  let rightWidth = 0;
-  let leftCount = 0;
-  let rightCount = 0;
+  let left = 0;
+  let right = 0;
+  let lc = 0;
+  let rc = 0;
   const boxes = columns.map((column, index): ColumnBox => {
     const start = total;
     total += column.width;
     if (column.pin === 'left') {
-      leftWidth += column.width;
-      leftCount++;
+      left += column.width;
+      lc++;
     }
     if (column.pin === 'right') {
-      rightWidth += column.width;
-      rightCount++;
+      right += column.width;
+      rc++;
     }
     return { ...column, start, index };
   });
-  return { boxes, total, leftWidth, rightWidth, leftCount, centerEnd: boxes.length - rightCount };
+  return { boxes, total, left, right, lc, ce: boxes.length - rc };
 }
 
 export function columnWindow(layout: ReturnType<typeof layoutColumns>, scrollLeft: number, viewport: number, overscan: number) {
-  const { boxes, leftCount, centerEnd } = layout;
-  const from = scrollLeft + layout.leftWidth - overscan;
-  const to = scrollLeft + viewport - layout.rightWidth + overscan;
-  let start = leftCount;
-  let end = centerEnd;
+  const { boxes, lc, ce } = layout;
+  const from = scrollLeft + layout.left - overscan;
+  const to = scrollLeft + viewport - layout.right + overscan;
+  let start = lc;
+  let end = ce;
   while (start < end) {
     const index = (start + end) >>> 1;
     const box = boxes[index]!;
@@ -86,18 +99,18 @@ export function columnWindow(layout: ReturnType<typeof layoutColumns>, scrollLef
   }
 
   const visible: ColumnBox[] = [];
-  for (let index = 0; index < leftCount; index++) {
+  for (let index = 0; index < lc; index++) {
     const box = boxes[index]!;
     visible.push({ ...box, start: box.start + scrollLeft });
   }
-  for (let index = start; index < centerEnd; index++) {
+  for (let index = start; index < ce; index++) {
     const box = boxes[index]!;
     if (box.start >= to) break;
     visible.push(box);
   }
-  const rightStart = layout.total - layout.rightWidth;
-  const pinnedRight = scrollLeft + Math.max(layout.leftWidth, viewport - layout.rightWidth);
-  for (let index = centerEnd; index < boxes.length; index++) {
+  const rightStart = layout.total - layout.right;
+  const pinnedRight = scrollLeft + Math.max(layout.left, viewport - layout.right);
+  for (let index = ce; index < boxes.length; index++) {
     const box = boxes[index]!;
     visible.push({ ...box, start: box.start - rightStart + pinnedRight });
   }
@@ -106,9 +119,9 @@ export function columnWindow(layout: ReturnType<typeof layoutColumns>, scrollLef
 
 export function columnAt(layout: ReturnType<typeof layoutColumns>, scrollLeft: number, viewport: number, x: number) {
   if (x < 0 || x >= viewport) return undefined;
-  const rightEdge = Math.max(layout.leftWidth, viewport - layout.rightWidth);
-  const pin = x < layout.leftWidth ? 'left' : x >= rightEdge ? 'right' : null;
-  const offset = pin === 'left' ? x : pin === 'right' ? layout.total - layout.rightWidth + x - rightEdge : scrollLeft + x;
+  const rightEdge = Math.max(layout.left, viewport - layout.right);
+  const pin = x < layout.left ? 'left' : x >= rightEdge ? 'right' : null;
+  const offset = pin === 'left' ? x : pin === 'right' ? layout.total - layout.right + x - rightEdge : scrollLeft + x;
   let start = 0;
   let end = layout.boxes.length;
   while (start < end) {
@@ -137,24 +150,24 @@ export function leadingColumnIndex(
   const firstDataBox = layout.boxes.find(box => box.id !== excludedId);
   if (firstDataBox?.pin === 'left') return firstDataBox.index;
   return windowed.find(box => box.id !== excludedId
-      && box.start >= scrollLeft + layout.leftWidth
-      && box.start < scrollLeft + viewportWidth - layout.rightWidth)?.index
-    ?? columnAt(layout, scrollLeft, viewportWidth, layout.leftWidth)?.index
+      && box.start >= scrollLeft + layout.left
+      && box.start < scrollLeft + viewportWidth - layout.right)?.index
+    ?? columnAt(layout, scrollLeft, viewportWidth, layout.left)?.index
     ?? firstDataBox?.index;
 }
 
-export function revealQueue<T extends { scrollToRow(index: number | null, columnId?: string): void }>() {
+export function revealQueue<T extends { scrollToRow(...args: RevealTarget): void }>() {
   let current: T | null = null;
-  let pending: [number | null, string?] | undefined;
-  const reveal = (...args: [number | null, string?]): void => {
+  let pending: RevealTarget[] = [];
+  const reveal = (...args: RevealTarget): void => {
     if (current) current.scrollToRow(...args);
-    else pending = args;
+    else pending.push(args);
   };
   return [reveal, () => current, (instance: T | null): void => {
     current = instance;
-    if (instance && pending) {
-      instance.scrollToRow(...pending);
-      pending = undefined;
+    if (instance && pending.length) {
+      pending.forEach(args => instance.scrollToRow(...args));
+      pending = [];
     }
   }] as const;
 }
