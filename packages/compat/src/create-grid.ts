@@ -1,4 +1,4 @@
-import type { GridHandle, RowEditStartTarget } from '@opengrid-ui/core';
+import { revealQueue, type GridHandle, type RowEditStartTarget } from '@opengrid-ui/core';
 import { createColumnMenuHarness } from '@opengrid-ui/compat/column-menu';
 import { createGridApi, type ApiContext } from './api/grid-api';
 import { createBatchController } from './batch/batch-controller';
@@ -18,10 +18,8 @@ let gridSequence = 0;
 // closures after destroy.
 export function runTeardowns(teardowns: Array<() => void>): void {
   while (teardowns.length) {
-    const teardown = teardowns.shift();
-    if (!teardown) continue;
     try {
-      teardown();
+      teardowns.shift()!();
     } catch (error) {
       console.error('[opengrid/compat] teardown failed', error);
     }
@@ -36,7 +34,7 @@ export function createGridWith<T = CompatRow>(
   // Fail synchronously at call time, not as an async render exception.
   assertNoExcludedOptions(options);
 
-  let handle: GridHandle<CompatRow> | null = null;
+  const [reveal, getHandle, setHandle] = revealQueue<GridHandle<CompatRow>>();
   let root: { unmount(): void } | null = null;
   let destroyed = false;
   // The api-level emitter is created inside createGridApi; the register hook
@@ -59,30 +57,26 @@ export function createGridWith<T = CompatRow>(
   };
   const optionBag = new Proxy({} as Record<string, unknown>, {
     get: (_target, key) => {
-      if (typeof key !== 'string' || !key.startsWith('on')) return undefined;
-      return enqueueOptionValue(key);
+      if (typeof key === 'string' && key.startsWith('on')) return enqueueOptionValue(key);
     },
   });
 
   const dispatchOption = (type: string, payload: Record<string, unknown>): void => {
-    const key = `on${type.charAt(0).toUpperCase()}${type.slice(1)}`;
-    enqueueOptionValue(key)(payload);
+    enqueueOptionValue(`on${type[0]!.toUpperCase()}${type.slice(1)}`)(payload);
   };
 
   const registerTeardown = (fn: () => void): void => {
     // A teardown registered after destroy cannot wait for the next destroy
     // (there is none): release its resource immediately, with the same
     // failure isolation the destroy-time run gets.
-    if (destroyed) {
-      runTeardowns([fn]);
-      return;
-    }
-    teardowns.push(fn);
+    if (destroyed) runTeardowns([fn]);
+    else teardowns.push(fn);
   };
 
   const context: ApiContext = {
-    gridId: `og-compat-${gridSequence += 1}`,
-    getHandle: () => handle,
+    id: `og-compat-${++gridSequence}`,
+    getHandle,
+    reveal,
     isDestroyed: () => destroyed,
     destroy: () => {
       if (destroyed) return;
@@ -111,7 +105,7 @@ export function createGridWith<T = CompatRow>(
       runTeardowns(teardowns);
       // Synchronous null-out: a renderer that defers ref cleanup until an
       // async unmount must not leave a stale GridHandle reachable from the api.
-      handle = null;
+      setHandle(null);
       root?.unmount();
     },
     registerEmitter: (emit: EmitGridEvent): void => {
@@ -189,8 +183,8 @@ export function createGridWith<T = CompatRow>(
     options: options as CompatGridOptions<CompatRow>,
     api,
     emit: (type, props) => emitEvent(type, props),
-    o: (type, props) => dispatchOption(type, props),
-    scroll: (index, colId) => handle?.scrollToRow(index, colId),
+    o: dispatchOption,
+    scroll: reveal,
     c: columnMenuHarness.wrapCommit(onRowModelCommit),
     i: columnMenuHarness.columnIds,
     h: id => columnMenuHarness.isColumnHidden(id),
@@ -227,16 +221,14 @@ export function createGridWith<T = CompatRow>(
     dispatchOption,
     registerTeardown,
   );
-  registerTeardown(menuFields.state.subscribe(() => {
-    findController?.y();
-  }));
+  registerTeardown(menuFields.state.subscribe(() => findController?.y()));
   findController?.y();
   const bridge = {
     setHandle: (instance: GridHandle<CompatRow> | null) => {
       // A late ref(instance) after destroy must never resurrect the handle;
       // ref(null) cleanup is always accepted.
       if (destroyed && instance !== null) return;
-      handle = instance;
+      setHandle(instance);
     },
     batch: batchController,
     rowEdit: rowEditBridge,

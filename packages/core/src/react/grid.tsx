@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useImperativeHandle, useMemo, useState }
 import { indexCellSpans, mergeAnchor } from '../engine/cell-spans';
 import type { ColumnPlacement } from '../engine/column-order';
 import { pruneSyntheticColumnWidth } from '../engine/column-width';
-import { columnAt, columnWindow, leadingColumnIndex, physicalRowOffset, revealRowOffset, rowWindow } from '../engine/geometry';
-import { variableRowAt, variableRowOffset, variableRowWindow } from '../engine/row-layout';
+import { columnAt, columnWindow, leadingColumnIndex, revealRowOffset, rowWindow } from '../engine/geometry';
+import { variableRowAt, variableRowWindow } from '../engine/row-layout';
 import type { CellPoint } from '../engine/selection';
 import { stepPastDetail } from '../engine/sheet-rows';
 import { PinnedRows, TreeControls, useRowModel } from './advanced-rows';
@@ -15,7 +15,7 @@ import { useRows } from './row-data';
 import { useRowReordering } from './row-reordering';
 import { ROW_NUMBER_COLUMN_ID } from './row-number';
 import { useSpreadsheet } from './spreadsheet';
-import { useViewport } from './viewport';
+import { useViewport, useReveal } from './viewport';
 import { useVisibleRowIds } from './visible-row-ids';
 import type { BatchStartTarget, GridProps } from './types';
 
@@ -59,8 +59,6 @@ export function Grid<T>(props: GridProps<T>) {
     : rowWindow(length, rowHeight, availableHeight, scrollTop, overscan);
   const range = bodyWindow(3);
   const offsetAt = (index: number) => offsets?.[index] ?? index * rowHeight;
-  const scrollAt = (index: number) => offsets ? variableRowOffset(index, offsets, availableHeight)
-    : physicalRowOffset(index, length, rowHeight, availableHeight);
   const boxes = useMemo(
     () => columnWindow(layout, viewport.left, viewport.width, 40),
     [layout, viewport.left, viewport.width],
@@ -84,9 +82,9 @@ export function Grid<T>(props: GridProps<T>) {
 
   function ensureRow(row: number) {
     if (!element) return;
-    const scrollTop = element.scrollTop;
-    const top = revealRowOffset(offsetAt(row), offsetAt(row + 1), offsetAt(length), availableHeight, scrollTop);
-    if (top !== scrollTop) element.scrollTop = top;
+    element.scrollTop = revealRowOffset(
+      offsetAt(row), offsetAt(row + 1), offsetAt(length), availableHeight, element.scrollTop,
+    );
   }
 
   function ensure(point: CellPoint) {
@@ -100,16 +98,18 @@ export function Grid<T>(props: GridProps<T>) {
     const box = layout.boxes.find(candidate => candidate.id === columnId);
     if (!box || box.pin) return;
     const left = element.scrollLeft + layout.leftWidth;
-    const right = element.scrollLeft + viewport.width - layout.rightWidth;
+    const right = element.scrollLeft + element.clientWidth - layout.rightWidth;
     if (box.start < left) element.scrollLeft = box.start - layout.leftWidth;
-    else if (box.start + box.width > right) element.scrollLeft = box.start + box.width - viewport.width + layout.rightWidth;
+    else if (box.start + box.width > right) {
+      element.scrollLeft = Math.min(box.start - layout.leftWidth,
+        box.start + box.width - element.clientWidth + layout.rightWidth);
+    }
   }
 
-  function reveal(index: number | null, columnId?: string) {
-    if (index !== null) element?.scrollTo({ top: scrollAt(index) });
+  const reveal = useReveal((index, columnId) => {
+    if (index !== null) ensureRow(index);
     ensureColumnVisible(columnId);
-  }
-
+  });
   function indexAt(y: number) {
     if (!element) return;
     const window = bodyWindow(0, element.scrollTop);

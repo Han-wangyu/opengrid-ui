@@ -52,6 +52,17 @@ describe('createGridWith', () => {
     expect(controlled.mount).toHaveBeenCalledOnce();
   });
 
+  it('replays only the latest pre-mount index reveal when the handle attaches', () => {
+    const controlled = controlledMount();
+    const api = createGridWith(controlled.mount, {} as HTMLElement, {});
+    const scrollToRow = vi.fn();
+    api.ensureIndexVisible?.(4);
+    api.ensureIndexVisible?.(8);
+    controlled.bridge?.setHandle({ scrollToRow } as never);
+    expect(scrollToRow).toHaveBeenCalledOnce();
+    expect(scrollToRow).toHaveBeenCalledWith(8);
+  });
+
   it('unmounts through the mounted root on destroy', async () => {
     const controlled = controlledMount();
     const api = createGridWith(controlled.mount, {} as HTMLElement, {});

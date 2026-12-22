@@ -142,3 +142,19 @@ export function leadingColumnIndex(
     ?? columnAt(layout, scrollLeft, viewportWidth, layout.leftWidth)?.index
     ?? firstDataBox?.index;
 }
+
+export function revealQueue<T extends { scrollToRow(index: number | null, columnId?: string): void }>() {
+  let current: T | null = null;
+  let pending: [number | null, string?] | undefined;
+  const reveal = (...args: [number | null, string?]): void => {
+    if (current) current.scrollToRow(...args);
+    else pending = args;
+  };
+  return [reveal, () => current, (instance: T | null): void => {
+    current = instance;
+    if (instance && pending) {
+      instance.scrollToRow(...pending);
+      pending = undefined;
+    }
+  }] as const;
+}

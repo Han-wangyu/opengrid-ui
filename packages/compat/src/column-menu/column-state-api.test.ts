@@ -61,7 +61,7 @@ function setup(overrides: Partial<ColumnMethodContext> = {}) {
   return {
     store: store as unknown as Record<string, ReturnType<typeof vi.fn>>,
     menu, bus, getDefs, revealColumn,
-    methods: createColumnStateMethods(context, bus, { getHandle: () => ({ scrollToRow: revealColumn }) }),
+    methods: createColumnStateMethods(context, bus, { reveal: revealColumn }),
   };
 }
 

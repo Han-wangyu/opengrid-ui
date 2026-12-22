@@ -6,8 +6,9 @@ import { manifest, KNOWN_API_METHODS } from '../manifest';
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
   return {
-    gridId: 'grid-test',
+    id: 'grid-test',
     getHandle: () => handle as never,
+    reveal: (...args) => handle?.scrollToRow(...args),
     isDestroyed: () => destroyed,
     destroy: () => { destroyed = true; },
   };

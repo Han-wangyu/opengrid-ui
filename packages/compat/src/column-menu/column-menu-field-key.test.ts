@@ -105,7 +105,7 @@ function setup() {
     state: { controller: () => store as unknown as OgColumnStateStore },
     menu,
     getDefs: () => seeds.map(seed => seed.def),
-  }, { add: vi.fn() }, { getHandle: () => ({ scrollToRow: revealColumn }) });
+  }, { add: vi.fn() }, { reveal: revealColumn });
   return { store, menu, methods, revealColumn };
 }
 

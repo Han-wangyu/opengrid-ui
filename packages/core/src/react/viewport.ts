@@ -27,3 +27,16 @@ export function useViewport(initialHeight: number) {
 
   return { element, ref: setElement, viewport, onScroll: (event: UIEvent<HTMLDivElement>) => read(event.currentTarget) };
 }
+
+export function useReveal(perform: (index: number | null, columnId?: string) => void) {
+  const [target, setTarget] = useState<[number | null, string | undefined]>();
+  useLayoutEffect(() => {
+    if (!target) return;
+    perform(...target);
+    setTarget(undefined);
+  });
+  return (index: number | null, columnId?: string): void => {
+    perform(index, columnId);
+    setTarget([index, columnId]);
+  };
+}

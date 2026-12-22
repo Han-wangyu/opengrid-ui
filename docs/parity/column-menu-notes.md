@@ -3598,5 +3598,50 @@ Chooser details:
   dependencies), dead-code, isolated npm-pack and compatibility matrices,
   compat-dist smoke, parity and wire provenance. Parity remains 1034 total /
   101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
-  Standalone prop-driven React updates and the raw-boolean inferred
-  `cellDataType` path remain separate unverified/data-type boundaries.
+  Standalone prop-driven React updates remained unverified at this round;
+  round98 probe4 subsequently exercised their mount, update, bridge and
+  unmount paths. Raw-boolean inferred `cellDataType` remains a separate
+  data-type boundary.
+
+## 106. Round-98 reveal settlement and grouped preference ranks
+
+- Reveal requests now survive both React commit timing and a null imperative
+  handle. Core performs immediately and replays the latest target after the
+  post-commit layout effect; compat keeps only the latest pre-attach request
+  and replays it when the handle arrives. Find, `ensureIndexVisible` and
+  `ensureColumnVisible` share that queue. Destroy still clears the handle and
+  rejects a late non-null attach.
+- Row reveal uses minimal-visibility `revealRowOffset` rather than unconditional
+  top alignment, so an already-visible row does not jump. Horizontal reveal uses
+  the live scroller `clientWidth` and clamps a wide target at its leading
+  offset instead of scrolling past its start. Pinned columns remain no-ops for
+  horizontal reveal, while `null` row indexes preserve pinned-row vertical
+  position.
+- Grouped preferences now inherit the minimum rank of their earliest listed
+  descendant. Root ordering is divided into `null`, left and right pin lanes;
+  this prevents a short leaf-only preference from moving a center group across
+  a pinned slot. Fixed columns retain their authored slots. A first full-gate
+  product-browser failure exposed the cross-lane regression; the final gate's
+  freshly packed matrix passes the controlled-order case. Direct browser runs
+  against `artifacts/matrix` must be preceded by the matrix pack/install step
+  because `pnpm build` alone does not update that served installation.
+- Regressions cover descendant group ranks, pin lanes, latest-pending queue
+  semantics, premount compat replay and a real-Chromium sequence for visible
+  row stability, deep rows, wide-column alignment and same-tick
+  `rowData` + Find. Unmodified round98 probes also pass the same-tick
+  visibility/move/resize/columnDefs, alias, pinned-row, viewport-resize and
+  real-click menu/chooser scenarios. Standalone React prop-driven mount,
+  updates, menu bridge and unmount complete without page or console errors;
+  prop-only `findSearchValue` does not create a standalone FindController and
+  is not evidence for the API-controlled Find path.
+- Full `verify:m7` passes: **171 Vitest files / 1599 tests**, 139/139 product
+  browser tests and 636/636 differential tests, plus TypeScript/build, ESLint,
+  coverage (99.17 statements / 97.23 branches / 98.84 functions / 99.17
+  lines), both size budgets, dependency DAG (431 modules / 1636
+  dependencies), dead-code, isolated npm-pack and compatibility matrices,
+  compat-dist smoke, parity and wire provenance. Final gzip sizes are core
+  **44997/45000 B** and compat **9998/10000 B**. Parity remains 1034 total /
+  101 active / 933 mapped-pending with zero dirty ledgers and zero errors.
+- React 17 legacy standalone mounting and the optional position arguments to
+  `ensureIndexVisible(index, position)` / `ensureColumnVisible(key, position)`
+  remain unverified and are the next focused reveal-compatibility targets.

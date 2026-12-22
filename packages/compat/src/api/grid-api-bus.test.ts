@@ -4,8 +4,9 @@ import { createGridApi, type ApiContext } from './grid-api';
 function contextWith(handle: { scrollToRow: ReturnType<typeof vi.fn> } | null): ApiContext {
   let destroyed = false;
   return {
-    gridId: 'grid-bus-test',
+    id: 'grid-bus-test',
     getHandle: () => handle as never,
+    reveal: (...args) => handle?.scrollToRow(...args),
     isDestroyed: () => destroyed,
     destroy: () => { destroyed = true; },
   };
@@ -76,8 +77,9 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = false;
     let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
     const context: ApiContext = {
-      gridId: 'grid-teardown',
+      id: 'grid-teardown',
       getHandle: () => null,
+      reveal: () => {},
       isDestroyed: () => destroyed,
       destroy: () => {
         destroyed = true;
@@ -142,8 +144,9 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = false;
     let enqueueOption: ((resolve: () => unknown, payload: unknown) => void) | undefined;
     const context: ApiContext = {
-      gridId: 'grid-option',
+      id: 'grid-option',
       getHandle: () => null,
+      reveal: () => {},
       isDestroyed: () => destroyed,
       destroy: () => { destroyed = true; },
       registerOptionEmitter: (enqueue) => { enqueueOption = enqueue; },
@@ -216,8 +219,9 @@ describe('createGridApi deferred event bus', () => {
     let destroyed = true;
     let emit: ((type: string, props: Record<string, unknown>) => boolean) | undefined;
     const context: ApiContext = {
-      gridId: 'grid-late-teardown',
+      id: 'grid-late-teardown',
       getHandle: () => null,
+      reveal: () => {},
       isDestroyed: () => destroyed,
       // Mirrors create-grid: a late registration on a dead grid runs at once.
       destroy: () => { destroyed = true; },

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { columnWindow, layoutColumns, leadingColumnIndex, MAX_SCROLL_HEIGHT, physicalRowOffset, revealRowOffset, rowWindow } from './geometry';
+import { columnWindow, layoutColumns, leadingColumnIndex, MAX_SCROLL_HEIGHT, physicalRowOffset, revealQueue, revealRowOffset, rowWindow } from './geometry';
 
 it('clips small viewports and preserves logical positions without scaling', () => {
   expect(rowWindow(30, 30, 100, 83, 1)).toEqual({ start: 1, end: 8, height: 900, top: 30 });
@@ -148,6 +148,23 @@ it('keeps a stable grip host when all data columns are right-pinned', () => {
   const narrow = columnWindow(layout, 0, 140, 40);
   expect(leadingColumnIndex(layout, wide, 0, 360, ROW_NUMBER_ID)).toBe(1);
   expect(leadingColumnIndex(layout, narrow, 0, 140, ROW_NUMBER_ID)).toBe(1);
+});
+
+it('replays only the latest pending reveal and clears it after attach', () => {
+  type Handle = { scrollToRow(index: number | null, columnId?: string): void };
+  const [reveal, getHandle, setHandle] = revealQueue<Handle>();
+  const calls: Array<[number | null, string | undefined]> = [];
+  const handle: Handle = { scrollToRow: (index, columnId) => { calls.push([index, columnId]); } };
+  reveal(4, 'a');
+  reveal(9);
+  expect(getHandle()).toBeNull();
+  setHandle(handle);
+  expect(calls).toEqual([[9, undefined]]);
+  reveal(10, 'b');
+  expect(calls).toEqual([[9, undefined], [10, 'b']]);
+  setHandle(null);
+  setHandle(handle);
+  expect(calls).toHaveLength(2);
 });
 
 it('returns undefined when the row-number column is the only column', () => {

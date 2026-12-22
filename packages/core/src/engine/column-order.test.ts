@@ -21,7 +21,7 @@ const columns = [
 ] as const;
 
 it('reorders sibling leaves or whole groups and emits the full tree in display preference order', () => {
-  const model = createColumnOrder<TestColumn>(columns, ['missing', 'b', 'b', 'a']);
+  const model = createColumnOrder<TestColumn>(columns, ['missing', 'first', 'b', 'b', 'a']);
   expect(model.ordered(columns[1].columns).map(column => column.id)).toEqual(['b', 'a', 'c']);
   expect(model.neighbor('b', -1)).toBeUndefined();
   expect(model.neighbor('a', 1)).toBe('c');
@@ -40,6 +40,28 @@ it('reorders sibling leaves or whole groups and emits the full tree in display p
   expect(model.move('a', { target: 'b', side: 'before' })?.slice(1, 5)).toEqual(['group', 'a', 'b', 'c']);
   expect(model.placement('a', 'b')).toEqual({ target: 'b', side: 'before' });
   expect(model.placement('b', 'a')).toEqual({ target: 'a', side: 'after' });
+});
+
+it('ranks an unlisted group by its earliest listed descendant', () => {
+  const definitions = [
+    { id: 'later' },
+    { id: 'group', columns: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'earlier' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(definitions, ['later', 'a', 'b', 'earlier']);
+  expect(model.ordered(definitions).map(column => column.id)).toEqual(['later', 'group', 'earlier']);
+});
+
+it('keeps inherited group ranks inside the center lane beside pinned columns', () => {
+  const definitions = [
+    { id: 'id', pin: 'left' },
+    { id: 'client', columns: [{ id: 'account' }, { id: 'region' }] },
+    { id: 'metrics', columns: [{ id: 'amount' }, { id: 'units' }] },
+    { id: 'state', pin: 'right' },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(definitions, ['region', 'account']);
+  expect(model.ordered(definitions).map(column => column.id))
+    .toEqual(['id', 'client', 'metrics', 'state']);
 });
 
 it('keeps split groups anchored and keeps ordering inside both inherited and explicit pin regions', () => {

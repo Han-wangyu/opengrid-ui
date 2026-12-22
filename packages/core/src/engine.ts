@@ -13,6 +13,7 @@ export type { CellPoint, CellRange, RangeBounds } from './engine/selection';
 export { coerceCell, formatTSV, parseTSV } from './engine/tsv';
 export { rangeStats } from './engine/range-stats';
 export { reorder } from './engine/row-layout';
+export { revealQueue } from './engine/geometry';
 export { NotifyQueue } from './engine/notify-queue';
 export type { NotifyHost } from './engine/notify-queue';
 export { DeferredEventBus } from './engine/deferred-event-bus';

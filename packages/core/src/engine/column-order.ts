@@ -29,23 +29,21 @@ interface Node {
 
 export function createColumnOrder<T extends Column<T>>(definitions: readonly T[], preference: readonly string[]) {
   const rank = new Map<string, number>();
-  for (const [index, id] of preference.entries()) if (!rank.has(id)) rank.set(id, index);
+  preference.forEach((id, index) => rank.has(id) || rank.set(id, index));
+  const rankOf = (column: T): number => rank.get(column.id)
+    ?? Math.min(...(column.columns ?? []).map(rankOf), preference.length);
   const nodes = new Map<string, Node>();
   const ordered = (columns: readonly T[]) => {
-    if (rank.size === 0) return columns;
-    // Slot lock: fixed (reorderable === false) columns keep their authored
-    // slots; movable columns are ranked by the flat preference and refill the
-    // remaining slots in that order. Global preference ranks must never be
-    // compared against local sibling indices, so stale ids, nested groups and
-    // short preferences cannot dislodge a fixed anchor. Boundary: a hand-made
-    // preference that omits columns can still swap movable slots across a
-    // mid-pane fixed anchor; move() never emits one (panes stay isolated
-    // regardless), so only externally persisted/corrupt preferences are affected.
-    const movable = columns
-      .filter(column => column.reorderable !== false)
-      .sort((a, b) => (rank.get(a.id) ?? preference.length) - (rank.get(b.id) ?? preference.length));
-    let cursor = 0;
-    return columns.map(column => (column.reorderable === false ? column : movable[cursor++]!));
+    if (!preference.length) return columns;
+    // Rank each pin lane independently: leaf-only preferences must not pull
+    // center groups through pinned slots. Fixed anchors keep their authored
+    // slots while movable columns refill the remaining slots in that lane.
+    // Stale ids can still swap movable slots across a mid-pane fixed anchor.
+    const lanes = new Map<Pane, T[]>(([null, 'left', 'right'] as Pane[]).map(pin => [pin, columns
+      .filter(column => column.reorderable !== false && (column.pin ?? null) === pin)
+      .sort((a, b) => rankOf(a) - rankOf(b))] as const));
+    return columns.map(column => column.reorderable === false ? column
+      : lanes.get(column.pin ?? null)!.shift()!);
   };
 
   function build(columns: readonly T[], parent?: Node, inheritedPin: Pane = null): Node[] {

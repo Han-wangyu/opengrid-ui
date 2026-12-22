@@ -24,8 +24,9 @@ export interface RowEditApiBridge {
 }
 
 export interface ApiContext {
-  readonly gridId: string;
+  readonly id: string;
   getHandle(): GridHandle<Record<string, unknown>> | null;
+  reveal(index: number | null, columnId?: string): void;
   destroy(): void;
   isDestroyed(): boolean;
   readonly registerEmitter?: (emit: EmitGridEvent) => void;

@@ -137,9 +137,9 @@ function createActiveApi(
   Object.assign(active, {
     destroy: () => context.destroy(),
     isDestroyed: () => context.isDestroyed(),
-    getGridId: () => context.gridId,
+    getGridId: () => context.id,
     ensureIndexVisible: (index: unknown) => {
-      if (typeof index === 'number') context.getHandle()?.scrollToRow(index);
+      if (typeof index === 'number') context.reveal(index);
     },
     addEventListener: (event: unknown, listener: unknown) => {
       if (typeof event !== 'string' || typeof listener !== 'function') return;

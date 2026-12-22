@@ -12,12 +12,8 @@ import {
   type ColumnGroupIdRegistry,
 } from './column-defs-projection';
 
-export interface ColumnRevealHandle {
-  scrollToRow(index: number | null, columnId?: string): void;
-}
-
 export interface ColumnRevealContext {
-  getHandle(): ColumnRevealHandle | null;
+  reveal(index: number | null, columnId?: string): void;
 }
 
 // Minimal bus surface the onSortChanged shorthand needs; the harness binds
@@ -164,7 +160,7 @@ export function createColumnStateMethods(
     },
     getDisplayNameForColumn: (key: unknown) =>
       key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
-    ensureColumnVisible: (key: unknown) => revealContext?.getHandle()?.scrollToRow(null, resolveKey(key)),
+    ensureColumnVisible: (key: unknown) => revealContext?.reveal(null, resolveKey(key)),
     isPinning: () => store()?.hasPinning() ?? false,
     isPinningLeft: () => store()?.hasPinning('left') ?? false,
     isPinningRight: () => store()?.hasPinning('right') ?? false,

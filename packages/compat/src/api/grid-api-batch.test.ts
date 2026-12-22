@@ -4,8 +4,9 @@ import { createGridApi, type ApiContext } from './grid-api';
 function contextWith(handle: unknown): ApiContext {
   let destroyed = false;
   return {
-    gridId: 'grid-batch-test',
+    id: 'grid-batch-test',
     getHandle: () => handle as never,
+    reveal: (...args) => (handle as { scrollToRow(...args: [number | null, string?]): void } | null)?.scrollToRow(...args),
     isDestroyed: () => destroyed,
     destroy: () => { destroyed = true; },
   };
