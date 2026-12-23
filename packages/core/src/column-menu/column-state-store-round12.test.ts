@@ -121,10 +121,20 @@ describe('round 12 order and visibility', () => {
     store.moveColumns(['c'], 1);
     setSeeds(['a', 'b', 'c', 'd'].map(id => seed(id, { label: id.toUpperCase() })));
     store.sync(null);
+    expect(store.getOrder()).toEqual(['a', 'c', 'b', 'd']);
     emit.mockClear();
     store.resetColumnState();
     expect(store.getOrder()).toEqual(['a', 'b', 'c', 'd']);
     expect(emit.mock.calls.some(call => call[0] === 'moved')).toBe(false);
+  });
+
+  it('adopts explicit definition order and bumps only when it changes', () => {
+    const { store, setSeeds } = setup(['a', 'b', 'c', 'd'].map(id => seed(id)));
+    const version = store.getVersion();
+    setSeeds(['a', 'c', 'b', 'd'].map(id => seed(id)));
+    store.sync(null, true);
+    expect(store.getOrder()).toEqual(['a', 'c', 'b', 'd']);
+    expect(store.getVersion()).toBeGreaterThan(version);
   });
 
   it('keeps direct visibility writes in request order', () => {

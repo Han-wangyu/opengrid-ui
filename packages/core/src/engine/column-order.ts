@@ -19,7 +19,7 @@ export interface ColumnPlacement {
 interface Node {
   id: string;
   parent: Node | undefined;
-  children: Node[];
+  children?: Node[];
   panes: Set<Pane>;
   first: string;
   last: string;
@@ -51,7 +51,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     return ordered(columns).map(column => {
       const pin = column.pin ?? inheritedPin;
       const node: Node = {
-        id: column.id, parent, children: [], panes: new Set([pin]), first: column.id, last: column.id, lane: [],
+        id: column.id, parent, panes: new Set([pin]), first: column.id, last: column.id, lane: [],
         draggable: column.draggable !== false,
       };
       nodes.set(node.id, node);
@@ -98,7 +98,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     const from = node.lane.indexOf(node);
     const at = node.lane.indexOf(anchor);
     const to = at + Number(side === 'after') - Number(from < at);
-    return from === to ? undefined : { lane: node.lane, from, to };
+    return from === to && !node.children ? undefined : { lane: node.lane, from, to };
   }
 
   return {
@@ -120,7 +120,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     },
     move(id: string, placement: ColumnPlacement): readonly string[] | undefined {
       const move = moveIndex(id, placement);
-      if (!move) return undefined;
+      if (!move) return;
       const next = [...move.lane];
       next.splice(move.to, 0, next.splice(move.from, 1)[0]!);
       const replacements = new Map(move.lane.map((node, index) => [node, next[index]!]));
@@ -129,7 +129,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
         for (const original of siblings) {
           const node = replacements.get(original) ?? original;
           ids.push(node.id);
-          append(node.children);
+          append(node.children ?? []);
         }
       }
       append(roots);

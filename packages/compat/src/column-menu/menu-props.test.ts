@@ -161,7 +161,69 @@ describe('applyCompatMenu', () => {
     (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
       [], 'g1__og1', { target: 'g1', side: 'after' },
     );
+    expect(feature.getStore().visibleOrder()).toEqual(['a', 'c', 'b', 'd']);
+    (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
+      [], 'g1__og1', { target: 'g1', side: 'before' },
+    );
     expect(feature.getStore().visibleOrder()).toEqual(['a', 'b', 'c', 'd']);
+    (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
+      [], 'g1__og1', { target: 'g2__og1', side: 'after' },
+    );
+    expect(feature.getStore().visibleOrder()).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('keeps adjacent same-pin leaves together and splits cross-pin group runs', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }, { colId: 'c' }] },
+          { headerName: 'G2', children: [{ colId: 'd' }, { colId: 'e' }] },
+        ], context: {},
+      }),
+      emit: vi.fn(),
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b'), column('c')] },
+      { id: 'g2', header: 'G2', columns: [column('d'), column('e')] },
+    ];
+    feature.getStore().setColumnsPinned(['b'], 'left');
+    const projected = applyCompatMenu(definitions, feature);
+    expect(projected.columns.filter(group => group.id.startsWith('g1'))
+      .map(group => group.columns?.map(child => child.id)))
+      .toEqual([['b'], ['a', 'c']]);
+    (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
+      [], 'g1__og1', { target: 'g2', side: 'after' },
+    );
+    expect(feature.getStore().getOrder()).toEqual(['d', 'e', 'a', 'b', 'c']);
+    expect(feature.getStore().getPinnedOf('b')).toBeUndefined();
+  });
+
+  it('anchors interleaved whole-group moves at the first target leaf', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+          { colId: 'x' },
+          { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+        ], context: {},
+      }),
+      emit: vi.fn(), emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b')] },
+      column('x'),
+      { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    feature.getStore().applyOrder(['a', 'c', 'x', 'b', 'd']);
+    const projected = applyCompatMenu(definitions, feature);
+    const reorder = () => (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange;
+    reorder()?.([], 'g1__og1', { target: 'x', side: 'before' });
+    expect(feature.getStore().getOrder()).toEqual(['c', 'x', 'a', 'b', 'd']);
+    reorder()?.([], 'g2__og1', { target: 'g1', side: 'before' });
+    expect(feature.getStore().getOrder()).toEqual(['x', 'a', 'c', 'd', 'b']);
   });
 
   it('projects store width changes back onto the matching column', () => {

@@ -4661,3 +4661,37 @@ Chooser details:
   0 dirty ledgers / 0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver
   checks, compat-dist smoke, release docs, ESLint, TypeScript and dead-code
   checks also passed.
+
+## 133. Round-125 whole-group fragment moves and pin-lane projection
+
+- Dragging any first or generated split fragment now resolves the source back
+  to its original definition group and moves all original leaves in current
+  store order, including hidden descendants. This supersedes the initial
+  fragment-only handling recorded in §132. The drop target remains the displayed
+  fragment. When every target leaf belongs to the moving group, the anchor is
+  the nearest non-source leaf outside that group; interleaved source/target
+  trees use the first target leaf with an `after` drop to reproduce REF's
+  boundary placement. Group lane drops may commit even when the group's own
+  lane index is unchanged, because its original descendants can still move.
+- Display-run ranking now preserves left, center and right lanes separately,
+  and a pin-lane change starts a new run. Adjacent center leaves therefore stay
+  in one group after an interleaving column is pinned elsewhere, while a group
+  spanning panes is split into single-pane fragments that retain a center drag
+  lane. After a real whole-group move to an unpinned target, pinned leftovers
+  from a mixed-pin source are unpinned with the existing `uiColumnMoved` pin
+  batch, matching REF's final order and pane state.
+- Explicit reactive `columnDefs` commits adopt the new definition order for
+  surviving columns and bump the store when that order changes. Default-only
+  definition commits continue preserving the user's drag order. The new
+  `column-menu-round125.spec.ts` adds **14** dual-host cases for first/later
+  fragments, hidden leaves, pin-lane keyboard navigation and dragging,
+  cross-pane unpinning, interleaved moves and moved events, and flat/grouped
+  definition updates. Focused runs passed **51/51** adjacent browser cases and
+  **63 files / 475 tests** in column-menu/order Vitest; `create-feature` also
+  has a dedicated default-only versus explicit-definition commit regression.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1618 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **761/761**; vendor provenance **2/2**;
+  core/compat gzip **44999/9704 B**. React17/18/19 pack/matrix, TS4.9/5.9
+  resolver checks, compat-dist smoke, release docs, ESLint, TypeScript, DAG,
+  parity-ledger and dead-code checks also passed without raising either budget.

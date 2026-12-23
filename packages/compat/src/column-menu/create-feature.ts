@@ -140,7 +140,7 @@ export function createColumnMenuHarness(
           committedDefs = snapshotColumnDefs(nextDefs);
           committedGroupDefault = next.defaultColGroupDef;
           hasCommittedDefs = true;
-          if (!promoteGroup) current?.store.sync(committedDefs);
+          if (!promoteGroup) current?.store.sync(committedDefs, modelKeys.includes('columnDefs'));
           if (current) {
             projectColumnDefs(committedDefs, current.store.getOrder(), new Map(), groupIds, new Map(), columnIds);
           }

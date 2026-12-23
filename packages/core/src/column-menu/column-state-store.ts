@@ -49,24 +49,25 @@ export class OgColumnStateStore implements OgStateApplier {
 
   getVersion = (): number => this.versionValue;
 
-  sync(defs: unknown): void {
+  sync(defs: unknown, adoptDefinitionOrder = false): void {
     const next = this.params.seeder.collectLeaves(defs);
+    const nextOrder = next.map(seed => seed.id);
     const everythingSource = this.ready ? 'api' : Array.isArray(defs) ? 'gridInitializing' : null;
     const nextIds = new Set(next.map(seed => seed.id));
     const treeKey = JSON.stringify(this.params.seeder.toChooserTree(defs));
-    const treeChanged = treeKey !== this.chooserTreeKey;
+    const treeChanged = treeKey !== this.chooserTreeKey
+      || (adoptDefinitionOrder && nextOrder.some((id, index) => id !== this.order[index]));
     this.chooserTreeKey = treeKey; const previousSeeds = this.seedById;
     reconcileDefinitionCyclePositions(this.sortCyclePositions, next, previousSeeds); const previous = new Set(this.order); const previousSort = this.sortState;
     this.seeds = next; this.fieldLookup.clear();
     this.seedById = new Map(next.map(seed => [seed.id, seed]));
     this.baseline = buildBaseline(next);
-    const preference = this.order.filter(id => nextIds.has(id));
+    const preference = adoptDefinitionOrder ? nextOrder : this.order;
     const prefRank = new Map(preference.map((id, index) => [id, index]));
-    const movable = next.map(seed => seed.id)
-      .filter(id => prefRank.has(id))
+    const movable = nextOrder.filter(id => prefRank.has(id))
       .sort((a, b) => prefRank.get(a)! - prefRank.get(b)!);
     let cursor = 0;
-    this.order = next.map(seed => (prefRank.has(seed.id) ? movable[cursor++]! : seed.id));
+    this.order = nextOrder.map(id => (prefRank.has(id) ? movable[cursor++]! : id));
     for (const id of [...this.hidden]) if (!nextIds.has(id)) this.hidden.delete(id);
     for (const id of [...this.widths.keys()]) if (!nextIds.has(id)) this.widths.delete(id);
     for (const id of [...this.pinnedMap.keys()]) if (!nextIds.has(id)) this.pinnedMap.delete(id);
@@ -97,7 +98,7 @@ export class OgColumnStateStore implements OgStateApplier {
     const memoryBefore = new Map(this.inactiveSortIndexes);
     const memoryChanged = rememberDefinitionSortIndexes(
       this.inactiveSortIndexes, next, this.sortState, previous, previousSort);
-    if (pinChanged || visibilityChanged || resized.length || treeChanged || (previous.size > 0 && (!sameModel || memoryChanged))) {
+    if (treeChanged || pinChanged || visibilityChanged || resized.length || (previous.size > 0 && (!sameModel || memoryChanged))) {
       if (memoryChanged || existingSortChanged(previousSort, this.sortState, previous, nextIds)) {
         const ids = applySortEventIds(previousSort, this.sortState, memoryBefore, this.inactiveSortIndexes, [], this.order)
           .filter(id => previous.has(id) && nextIds.has(id));

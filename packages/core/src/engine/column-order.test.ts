@@ -42,6 +42,17 @@ it('reorders sibling leaves or whole groups and emits the full tree in display p
   expect(model.placement('b', 'a')).toEqual({ target: 'a', side: 'after' });
 });
 
+it('allows a stationary group lane drop because other original leaves may move', () => {
+  const model = createColumnOrder<TestColumn>([
+    { id: 'first' }, { id: 'group', columns: [{ id: 'a' }] }, { id: 'last' },
+  ], []);
+  expect(model.canPlace('group', { target: 'first', side: 'after' })).toBe(true);
+  expect(model.move('group', { target: 'first', side: 'after' }))
+    .toEqual(['first', 'group', 'a', 'last']);
+  expect(model.canPlace('last', { target: 'group', side: 'after' })).toBe(false);
+  expect(model.move('last', { target: 'group', side: 'after' })).toBeUndefined();
+});
+
 it('ranks an unlisted group by its earliest listed descendant', () => {
   const definitions = [
     { id: 'later' },

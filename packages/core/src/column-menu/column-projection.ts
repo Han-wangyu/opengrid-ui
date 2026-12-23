@@ -19,7 +19,10 @@ export function projectStateToColumns<T>(
   columns: readonly GridColumn<T>[],
   state: OgProjectedState,
 ): GridColumn<T>[] {
-  const rank = new Map(state.visibleOrder().map((id, index) => [id, index]));
+  const visible = state.visibleOrder();
+  const rank = new Map((['left', undefined, 'right'] as const)
+    .flatMap(pin => visible.filter(id => state.getPinnedOf(id) === pin))
+    .map((id, index) => [id, index]));
   const rankOf = (id: string): number => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
   const byFirst = (a: Fragment<T>, b: Fragment<T>): number => rankOf(a.ids[0]!) - rankOf(b.ids[0]!);
   const usedIds = new Set<string>();
@@ -54,11 +57,14 @@ export function projectStateToColumns<T>(
     const runs: Fragment<T>[][] = [];
     let run = 0;
     let previous: number | undefined;
+    let previousPin: 'left' | 'right' | undefined;
     for (const id of ids) {
       const at = rankOf(id);
-      if (previous !== undefined && at !== previous + 1) run += 1;
+      const pin = state.getPinnedOf(id);
+      if (previous !== undefined && (at !== previous + 1 || pin !== previousPin)) run += 1;
       runOf.set(id, run);
       previous = at;
+      previousPin = pin;
     }
     for (const child of children) {
       const index = runOf.get(child.ids[0]!) ?? 0;

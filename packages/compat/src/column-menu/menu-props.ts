@@ -21,17 +21,53 @@ function leafIds<T>(column: GridColumn<T>): string[] {
   return column.columns?.length ? column.columns.flatMap(leafIds) : [column.id];
 }
 
-function reorderLeafIds<T>(
-  columns: readonly GridColumn<T>[], projected: readonly GridColumn<T>[],
-  id: string, hidden: ReadonlySet<string>,
+function sourceLeafIds<T>(columns: readonly GridColumn<T>[], id: string): string[] {
+  const exact = findColumn(columns, id);
+  if (exact) return leafIds(exact);
+  let original: GridColumn<T> | undefined;
+  const visit = (nodes: readonly GridColumn<T>[]): void => {
+    for (const column of nodes) {
+      if (column.columns?.length && id.startsWith(`${column.id}__og`)
+        && (!original || column.id.length > original.id.length)) original = column;
+      if (column.columns) visit(column.columns);
+    }
+  };
+  visit(columns);
+  return leafIds(original ?? { id, header: id });
+}
+
+function targetLeafIds<T>(
+  columns: readonly GridColumn<T>[], projected: readonly GridColumn<T>[], id: string,
 ): string[] {
-  const displayed = findColumn(projected, id);
-  const original = findColumn(columns, id);
-  if (displayed && original) {
-    const visible = new Set(leafIds(displayed));
-    return leafIds(original).filter(leaf => visible.has(leaf) || hidden.has(leaf));
+  return leafIds(findColumn(projected, id) ?? findColumn(columns, id) ?? { id, header: id });
+}
+
+interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
+
+function dropTarget(
+  order: readonly string[], source: readonly string[], target: readonly string[],
+  side: 'before' | 'after',
+): DropTarget {
+  const moving = new Set(source);
+  const indexes = target.map(id => order.indexOf(id)).filter(index => index >= 0);
+  if (!target.length || !indexes.length) return { ids: target, side };
+  if (target.every(id => moving.has(id))) {
+    const boundary = side === 'before' ? Math.min(...indexes) : Math.max(...indexes);
+    const increment = side === 'before' ? 1 : -1;
+    for (let index = boundary + increment; index >= 0 && index < order.length; index += increment) {
+      const id = order[index];
+      if (id !== undefined && !moving.has(id)) return { ids: [id], side };
+    }
+    return { ids: target, side };
   }
-  return leafIds(displayed ?? original ?? { id, header: id });
+  const sourceIndexes = source.map(id => order.indexOf(id)).filter(index => index >= 0);
+  const first = Math.min(...indexes);
+  const last = Math.max(...indexes);
+  if (side === 'before' && sourceIndexes.some(index => index < first)
+    && sourceIndexes.some(index => index > last)) {
+    return { ids: [order[first]!], side: 'after' };
+  }
+  return { ids: target, side };
 }
 
 // Single seam for normalizeOptions: applies hide/prune/pin/width/order state
@@ -50,12 +86,18 @@ export function applyCompatMenu<T>(
       order: store.visibleOrder(),
       onOrderChange: (_next, sourceId, placement) => {
         if (sourceId === undefined || placement === undefined) return;
-        const hidden = store.getHidden();
-        store.applyUiOrder(
-          reorderLeafIds(columns, projected, sourceId, hidden),
-          reorderLeafIds(columns, projected, placement.target, hidden),
-          placement.side,
-        );
+        const source = sourceLeafIds(columns, sourceId);
+        const drop = dropTarget(
+          store.getOrder(), source, targetLeafIds(columns, projected, placement.target), placement.side);
+        const target = drop.ids;
+        const previous = store.getOrder();
+        store.applyUiOrder(source, target, drop.side);
+        if (previous !== store.getOrder() && target.every(id => store.getPinnedOf(id) === undefined)) {
+          const pinned = source.filter(id => store.getPinnedOf(id) !== undefined);
+          if (pinned.length && pinned.length < source.length) {
+            store.setColumnsPinned(pinned, null, 'uiColumnMoved');
+          }
+        }
       },
     },
     headerMenu: feature.headerSeam,

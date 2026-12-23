@@ -126,6 +126,29 @@ describe('createColumnMenuHarness', () => {
     ])).toEqual([['e', 190], ['f', 140]]);
   });
 
+  it('adopts new definition order only for explicit columnDefs commits', () => {
+    const harness = createColumnMenuHarness(liveOptionsOf([
+      { colId: 'a' }, { colId: 'b' }, { colId: 'c' }, { colId: 'd' },
+    ]));
+    const fields = harness.install(api, liveOptionsOf([
+      { colId: 'a' }, { colId: 'b' }, { colId: 'c' }, { colId: 'd' },
+    ]), vi.fn(), vi.fn(), vi.fn());
+    const wrapped = harness.wrapCommit(vi.fn());
+    fields.state.moveColumns(['c'], 1);
+    expect(fields.state.getOrder()).toEqual(['a', 'c', 'b', 'd']);
+
+    wrapped({
+      columnDefs: [{ colId: 'a' }, { colId: 'b' }, { colId: 'd' }, { colId: 'c' }],
+      defaultColDef: { width: 180 },
+    }, ['defaultColDef']);
+    expect(fields.state.getOrder()).toEqual(['a', 'c', 'b', 'd']);
+
+    wrapped({
+      columnDefs: [{ colId: 'a' }, { colId: 'd' }, { colId: 'b' }, { colId: 'c' }],
+    }, ['columnDefs']);
+    expect(fields.state.getOrder()).toEqual(['a', 'd', 'b', 'c']);
+  });
+
   it('keeps committed definition snapshots independent from later caller mutations', () => {
     const rawLeaf = { colId: 'a', headerName: 'RawLeafInit' };
     const rawGroup = { headerName: 'RawGrpInit', children: [rawLeaf] };
