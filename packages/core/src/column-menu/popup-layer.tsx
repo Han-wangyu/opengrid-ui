@@ -31,7 +31,7 @@ export function OgPopupLayer({
   const gestureClose = useRef(false);
   const outsideClose = useRef(false);
   const previousKind = useRef<'menu' | 'chooser' | null>(null);
-  const openedParent = useRef<[number, HTMLElement] | null>(null);
+  const openedParent = useRef<[number, HTMLElement, HTMLElement] | null>(null);
 
   useEffect(() => controller.subscribe(forceRender), [controller]);
 
@@ -46,7 +46,8 @@ export function OgPopupLayer({
     }
     const focusFellToBody = document.activeElement === null || document.activeElement === document.body;
     const restoreChooser = previousKind.current === 'chooser' && !outsideClose.current && focusFellToBody;
-    const target = gestureClose.current || restoreChooser ? restoreTarget.current : null;
+    const restore = previousKind.current === 'chooser' ? restoreChooser : gestureClose.current;
+    const target = restore ? restoreTarget.current : null;
     gestureClose.current = false;
     outsideClose.current = false;
     previousKind.current = null;
@@ -78,7 +79,7 @@ export function OgPopupLayer({
   if (!request) return null;
   const openSequence = controller.getOpenSequence();
   if (openedParent.current?.[0] !== openSequence) {
-    openedParent.current = [openSequence, popupParent ?? document.body];
+    openedParent.current = [openSequence, popupParent ?? document.body, getPositionParent?.() ?? document.body];
   }
   const parent = openedParent.current[1];
   return request.kind === 'menu' ? (
@@ -95,7 +96,7 @@ export function OgPopupLayer({
       key={`chooser-${openSequence}`}
       request={request}
       parent={parent}
-      positionParent={getPositionParent?.()}
+      positionParent={openedParent.current[2]}
       close={handleGestureClose}
     />
   );

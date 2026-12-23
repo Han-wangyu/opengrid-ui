@@ -274,7 +274,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       for (const node of nodes.current) {
         if (node.contains(target)) return;
       }
-      for (const surface of getCloseSurfaces?.() ?? []) {
+      for (const surface of [parent, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
           blockMenuButtonPointerUp();
           onOutsideClose();
@@ -289,7 +289,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       pointerCleanups.clear();
       nodes.current.clear();
     };
-  }, [onOutsideClose, getCloseSurfaces]);
+  }, [onOutsideClose, getCloseSurfaces, parent]);
 
   const placement = useMemo(() => anchorPlacement(request.anchor.getBoundingClientRect()), [request.anchor]);
   useFixedViewportPosition(layerRef, placement.left, placement.top);

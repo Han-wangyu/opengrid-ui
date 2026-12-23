@@ -4071,3 +4071,43 @@ Chooser details:
   Enter-close focus remain recorded residuals. Unsupported custom
   renderer/header-value/detail/tree/row-group surfaces and core spreadsheet
   remain unverified rather than inferred from source.
+
+## 118. Round-110 chooser close ownership and opening-container geometry
+
+- Chooser close restoration now follows only the rule for focus that fell to
+  `body` while the dialog was closing, not every gesture-close flag. Clicking
+  the title-bar close button after moving focus to an external input or another
+  grid cell therefore leaves that focus and its keyboard ownership untouched.
+  A close from within the chooser still restores the launching cell and applies
+  the one-shot `__ogR` registration from §117. Menu gesture restoration is
+  unchanged.
+- The pinned opening menu parent is also an outside-pointerdown close surface,
+  alongside the live grid and current popup-parent surfaces. After `popupParent`
+  changes, pressing outside the menu but inside its original container still
+  dismisses it; the new container and grid paths continue to dismiss as before.
+- The opening-parent ref retains the opening position parent as well as the
+  portal parent. An open chooser therefore keeps its original coordinates when
+  the live option changes, while the next `openSequence` adopts both current
+  containers. Same-tick option update plus open already used the new values and
+  remains unchanged.
+- `column-menu-round110.spec.ts` adds two both-host regressions for close from
+  dialog/external/alternate-cell focus followed by row shrink, and for original
+  container dismissal plus stable chooser position. The original AGY CR1,
+  CR1b, PP2 and PP3 outputs now match; R3 ordinary focus, GS1 grouped pinned
+  columns and GS3 focused-column hide/removal probes also match. Focused runs
+  passed **2/2** new tests, **24/24** popup/round109/keyboard selections and
+  **3 files / 10 tests** in header/focus/menu unit suites.
+- `popup-layer.tsx` is **103 lines**, `menu-popup.tsx` **316 lines**, and the
+  new spec **155 lines**. Core/compat gzip remains **45000/9704 B** within the
+  unchanged limits; no line or size budget was raised.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **672/672**
+  plus vendor provenance **2/2**; DAG **437 modules / 1652 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
+  smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
+- H3, round104 chooser ordering/close-button Tab order and M6 batch-editor
+  Enter-close focus remain recorded residuals. Unsupported custom
+  renderer/header-value/detail/tree/row-group surfaces and core spreadsheet
+  remain unverified rather than inferred from source.
