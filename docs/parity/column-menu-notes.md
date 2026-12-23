@@ -4924,3 +4924,34 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 141. Round-133 lockPinned leaves in mixed-pin group drags
+
+- Compat drag reconciliation now excludes an original-source leaf from pin
+  conversion, source-pin inference and the UI move when it is outside the target
+  lane and its seed is not pinnable. Same-lane locked leaves and unlocked leaves
+  in other lanes still participate, including hidden leaves and the unlocked
+  right sibling in a three-pane source. This prevents spurious `columnPinned`
+  events and keeps pin-locked leaves in their original lane.
+- Group projection evaluates descendant drag locks relative to each displayed
+  fragment's pin lane. A `draggable: false` leaf in another lane no longer locks
+  the fragment when `lockPinned: true` excludes it from that drag; same-lane
+  hidden/split locks and cross-lane locks without `lockPinned` retain the
+  conservative behavior. State stubs without seed metadata also retain that
+  fallback.
+- The new `column-menu-round133.spec.ts` adds **7 scenarios × 2 hosts = 14**
+  cases covering center/left/right targets, hidden and three-pane sources,
+  no-spurious-pin event assertions, final moved indices, state, displayed order
+  and original definitions. Four new Vitest cases cover the filtering and
+  projection branches; eight focused files passed **116/116**. The new browser
+  file passed **14/14**, round127/131/132 controls passed **28/28**, and all six
+  LP1 plus LF2 B/F/G cases now report `MATCH`. PC1 A–E and LF1 A/B controls
+  remain `MATCH`; LF2 A/C and LF1 C remain the recorded non-defect observation
+  for cross-lane `suppressMovable` without `lockPinned`.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **839/839**; vendor provenance **2/2**;
+  core/compat gzip **44993/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

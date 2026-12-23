@@ -7,6 +7,7 @@ export interface OgProjectedState {
   getHidden(): ReadonlySet<string>;
   getPinnedOf(id: string): 'left' | 'right' | undefined;
   getWidths(): Readonly<Record<string, number>>;
+  getSeed?(id: string): { pinnable?: boolean } | undefined;
 }
 
 interface Fragment<T> { column: GridColumn<T>; ids: string[] }
@@ -33,8 +34,11 @@ export function projectStateToColumns<T>(
     }
   };
   reserve(columns);
-  const hasLockedDescendant = (column: GridColumn<T>): boolean =>
-    column.draggable === false || (column.columns?.some(hasLockedDescendant) ?? false);
+  const hasLockedDescendant = (column: GridColumn<T>, pin: 'left' | 'right' | undefined): boolean => {
+    if (column.draggable === false && (column.columns?.length
+      || state.getPinnedOf(column.id) === pin || state.getSeed?.(column.id)?.pinnable !== false)) return true;
+    return column.columns?.some(child => hasLockedDescendant(child, pin)) ?? false;
+  };
   const project = (column: GridColumn<T>): Fragment<T>[] => {
     if (!column.columns?.length) {
       if (state.getHidden().has(column.id)) return [];
@@ -71,6 +75,7 @@ export function projectStateToColumns<T>(
       (runs[index] ??= []).push(child);
     }
     return runs.map((parts, index) => {
+      const pin = state.getPinnedOf(parts[0]!.ids[0]!);
       let id = column.id;
       if (index) {
         let suffix = index;
@@ -81,7 +86,7 @@ export function projectStateToColumns<T>(
         ids: parts.flatMap(part => part.ids),
         column: {
           ...column, id, columns: parts.map(part => part.column),
-          ...(hasLockedDescendant(column) ? { draggable: false } : {}),
+          ...(hasLockedDescendant(column, pin) ? { draggable: false } : {}),
         },
       };
     });

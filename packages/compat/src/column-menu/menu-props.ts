@@ -110,10 +110,12 @@ export function applyCompatMenu<T>(
       order: store.visibleOrder(),
       onOrderChange: (_next, sourceId, placement) => {
         if (sourceId === undefined || placement === undefined) return;
-        const source = sourceLeafIds(columns, sourceId);
+        const allSource = sourceLeafIds(columns, sourceId);
         const displayedTarget = targetLeafIds(columns, projected, placement.target);
         const targetPin = displayedTarget[0] === undefined
           ? undefined : store.getPinnedOf(displayedTarget[0]) ?? null;
+        const source = targetPin === undefined ? allSource : allSource.filter(id =>
+          (store.getPinnedOf(id) ?? null) === targetPin || store.getSeed(id)?.pinnable !== false);
         const uniformTarget = displayedTarget.length > 0
           && displayedTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
         const sourcePins = new Set(source.map(id => store.getPinnedOf(id) ?? null));
