@@ -24,13 +24,14 @@ export function OgPopupLayer({
   controller, popupParent, onClose, getCloseSurfaces, getPositionParent,
 }: OgPopupLayerProps) {
   const [, forceRender] = useReducer((n: number) => n + 1, 0);
-  const restoreTarget = useRef<HTMLElement | null>(null);
+  const restoreTarget = useRef<(HTMLElement & { __ogR?: 1 }) | null>(null);
   // Imperative API closes (hidePopupMenu/hideColumnChooser) must leave focus
   // where it was; only in-popup gestures (Escape, activation, outside press)
   // restore focus to the anchor element.
   const gestureClose = useRef(false);
   const outsideClose = useRef(false);
   const previousKind = useRef<'menu' | 'chooser' | null>(null);
+  const openedParent = useRef<[number, HTMLElement] | null>(null);
 
   useEffect(() => controller.subscribe(forceRender), [controller]);
 
@@ -52,7 +53,10 @@ export function OgPopupLayer({
     restoreTarget.current = null;
     // Focus restoration happens after the popup unmounts so the header cell
     // receives it without a competing autofocus.
+    // Separate core entries keep separate keyboard state; the grid root consumes this marker.
+    if (restoreChooser && target) target.__ogR = 1;
     target?.focus?.();
+    if (target) delete target.__ogR;
   }, [request]);
 
   // Stable identity so the menu popup's document-level effect does not
@@ -72,8 +76,11 @@ export function OgPopupLayer({
   }, [controller, onClose]);
 
   if (!request) return null;
-  const parent = popupParent ?? document.body;
   const openSequence = controller.getOpenSequence();
+  if (openedParent.current?.[0] !== openSequence) {
+    openedParent.current = [openSequence, popupParent ?? document.body];
+  }
+  const parent = openedParent.current[1];
   return request.kind === 'menu' ? (
     <OgMenuPopup
       key={`menu-${openSequence}`}

@@ -223,7 +223,7 @@ export function Grid<T>(props: GridProps<T>) {
         onFocus: sheet.focus, onKeyDown: sheet.keydown, onCopy: sheet.copyCells, onPaste: sheet.pasteCells,
       })}
       {...(props.rowEdit && { onPointerDown: rowApi.rootPointerDown })}
-      {...(!sheet.enabled && !rowApi.enabled && { onBlur: basicBlur, onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length), onPointerDown: (event: React.PointerEvent<HTMLElement>) => basicPointerDown(event.currentTarget) })}
+      {...(!sheet.enabled && !rowApi.enabled && { onBlur: basicBlur, onFocus: (event: React.FocusEvent<HTMLElement>) => { const target = event.target as HTMLElement & { __ogR?: 1 }; if (target.__ogR) basicFocus(target); }, onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => basicKeyDown(event, headers, length, ensureColumnVisible, ensureRow, pinnedTop.length, pinnedBottom.length), onPointerDown: (event: React.PointerEvent<HTMLElement>) => basicPointerDown(event.currentTarget) })}
       {...((sheet.enabled || props.onRowMove) && {
         onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.move(event); sheet.move(event); },
         onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => { rowMove.end(event); sheet.end(event); },

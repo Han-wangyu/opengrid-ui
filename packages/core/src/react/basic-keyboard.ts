@@ -43,14 +43,14 @@ export function basicBlur(event: FocusEvent<HTMLElement>): void {
 }
 
 function cellNav(node: HTMLElement): Nav | undefined {
-  const pinned = node.closest<HTMLElement>('[data-og-pinned-row]');
-  if (pinned) {
-    const area = pinned.dataset.ogPinnedRow as Area;
-    const row = Number(pinned.dataset.ogPinnedRowIndex);
-    return Number.isInteger(row) ? { area, row, id: node.dataset.ogColId ?? '' } : undefined;
-  }
-  const row = Number(node.closest('.og-row')?.getAttribute('data-og-row-index'));
-  return Number.isInteger(row) ? { area: 'body', row, id: node.dataset.ogColId ?? '' } : undefined;
+  const row = node.closest<HTMLElement>('[data-og-pinned-row]')
+    ?? node.closest<HTMLElement>('.og-row');
+  const index = row?.dataset.ogPinnedRowIndex
+    ?? row?.getAttribute('data-og-row-index') ?? undefined;
+  const value = Number(index);
+  return Number.isInteger(value)
+    ? { area: (row?.dataset.ogPinnedRow ?? 'body') as Area, row: value, id: node.dataset.ogColId ?? '' }
+    : undefined;
 }
 
 function focusMounted(

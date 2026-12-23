@@ -4024,3 +4024,50 @@ Chooser details:
   `headerValueGetter`, detail/tree/row-group options, and core spreadsheet mode
   is not wired through that harness, so those areas remain unverified here. H3
   and the two round104 chooser residuals remain open.
+
+## 117. Round-109 chooser focus restoration and stable popup parent
+
+- The popup layer now retains the `popupParent` resolved for the current
+  `openSequence`. A live option update while a menu or chooser is open no
+  longer re-portals that surface: nested submenus, search value and active
+  element remain intact, and Escape continues through the original popup.
+  Closing and opening another surface reads the latest parent, including a
+  change back to `document.body` when the option is cleared.
+- Chooser restoration now re-registers the saved ordinary or pinned cell.
+  Because `column-menu` and `react` are separate package entry bundles with
+  separate module state, the popup marks the restore target only around its
+  synchronous focus call and the grid root consumes that marker through the
+  existing `basicFocus` path. Arbitrary programmatic `cell.focus()` does not
+  acquire this ownership; outside-click and menu-close behavior are unchanged.
+- `cellNav` shares pinned/body row-index reading without changing its area or
+  validity rules. This equivalent contraction offsets the restoration code;
+  `grid.tsx` remains **350 lines**, `basic-keyboard.ts` **307 lines**, and the
+  new spec is **202 lines**. Final focused core/compat gzip is
+  **45000/9704 B**, within the unchanged **45000/10000 B** limits.
+- `column-menu-round109.spec.ts` adds two both-host cases for Escape and
+  `hideColumnChooser()` followed by ordinary shrink, equal-length new-ID
+  replacement and pinned replacement; settled programmatic focus after shrink;
+  open submenu parent stability; filtered-chooser focus/search stability; and
+  adoption of an updated parent only on later opens. Focused verification
+  passed **20/20** across keyboard rounds105–109, **4/4** popup lifecycle
+  round18 and **3 files / 10 tests** in header/focus/menu unit suites.
+- The unmodified AGY C3 chooser/API-hide sequence now matches. Probe6 A/B/C
+  also match; its D sequence is distinct. At the probe's 180 ms checkpoint REF
+  can retain the outgoing programmatic-focus row until row-removal animation
+  settles, while a later main diagnostic found `body` on both hosts. The new
+  regression therefore checks the settled result rather than treating that
+  transient stale row as navigation ownership. Probe C1's remaining textual
+  aggregate differences are generated element ids; the semantic container,
+  focus identity, search and Escape results agree.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **670/670**
+  plus vendor provenance **2/2**; core/compat gzip **45000/9704 B**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- H3, round104 chooser ordering/close-button Tab order and M6 batch-editor
+  Enter-close focus remain recorded residuals. Unsupported custom
+  renderer/header-value/detail/tree/row-group surfaces and core spreadsheet
+  remain unverified rather than inferred from source.
