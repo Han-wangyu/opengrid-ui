@@ -9,44 +9,76 @@ export interface OgProjectedState {
   getWidths(): Readonly<Record<string, number>>;
 }
 
+interface Fragment<T> { column: GridColumn<T>; ids: string[] }
+
 // Projects live column state (visibility, order, pin, widths) onto the
 // framework-neutral GridColumn tree. Hidden leaves disappear and groups that
-// lose every child are pruned; ordering follows the visible leaf rank.
+// lose every child are pruned. Non-contiguous leaves split a displayed group
+// into repeated header runs without changing its effective definition tree.
 export function projectStateToColumns<T>(
   columns: readonly GridColumn<T>[],
   state: OgProjectedState,
 ): GridColumn<T>[] {
   const rank = new Map(state.visibleOrder().map((id, index) => [id, index]));
-  const leafRank = (column: GridColumn<T>): number => {
-    if (!column.columns?.length) return rank.get(column.id) ?? Number.MAX_SAFE_INTEGER;
-    return Math.min(...column.columns.map(child => leafRank(child)));
+  const rankOf = (id: string): number => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
+  const byFirst = (a: Fragment<T>, b: Fragment<T>): number => rankOf(a.ids[0]!) - rankOf(b.ids[0]!);
+  const usedIds = new Set<string>();
+  const reserve = (nodes: readonly GridColumn<T>[]): void => {
+    for (const node of nodes) {
+      usedIds.add(node.id);
+      if (node.columns) reserve(node.columns);
+    }
   };
+  reserve(columns);
   const hasLockedDescendant = (column: GridColumn<T>): boolean =>
     column.draggable === false || (column.columns?.some(hasLockedDescendant) ?? false);
-  const project = (column: GridColumn<T>): GridColumn<T> | undefined => {
-    if (column.columns?.length) {
-      const children = column.columns
-        .map(project)
-        .filter((child): child is GridColumn<T> => child !== undefined)
-        .sort((a, b) => leafRank(a) - leafRank(b));
-      if (!children.length) return undefined;
-      return {
-        ...column, columns: children,
-        ...(hasLockedDescendant(column) ? { draggable: false } : {}),
-      };
+  const project = (column: GridColumn<T>): Fragment<T>[] => {
+    if (!column.columns?.length) {
+      if (state.getHidden().has(column.id)) return [];
+      const pin = state.getPinnedOf(column.id);
+      const width = state.getWidths()[column.id];
+      const { pin: _initialPin, ...withoutInitialPin } = column;
+      return [{
+        ids: [column.id],
+        column: {
+          ...withoutInitialPin,
+          ...(pin ? { pin } : {}),
+          ...(width !== undefined ? { width } : {}),
+        },
+      }];
     }
-    if (state.getHidden().has(column.id)) return undefined;
-    const pin = state.getPinnedOf(column.id);
-    const width = state.getWidths()[column.id];
-    const { pin: _initialPin, ...withoutInitialPin } = column;
-    return {
-      ...withoutInitialPin,
-      ...(pin ? { pin } : {}),
-      ...(width !== undefined ? { width } : {}),
-    };
+    const children = column.columns.flatMap(project).sort(byFirst);
+    if (!children.length) return [];
+    const ids = children.flatMap(child => child.ids).sort((a, b) => rankOf(a) - rankOf(b));
+    const runOf = new Map<string, number>();
+    const runs: Fragment<T>[][] = [];
+    let run = 0;
+    let previous: number | undefined;
+    for (const id of ids) {
+      const at = rankOf(id);
+      if (previous !== undefined && at !== previous + 1) run += 1;
+      runOf.set(id, run);
+      previous = at;
+    }
+    for (const child of children) {
+      const index = runOf.get(child.ids[0]!) ?? 0;
+      (runs[index] ??= []).push(child);
+    }
+    return runs.map((parts, index) => {
+      let id = column.id;
+      if (index) {
+        let suffix = index;
+        do { id = `${column.id}__og${suffix++}`; } while (usedIds.has(id));
+        usedIds.add(id);
+      }
+      return {
+        ids: parts.flatMap(part => part.ids),
+        column: {
+          ...column, id, columns: parts.map(part => part.column),
+          ...(hasLockedDescendant(column) ? { draggable: false } : {}),
+        },
+      };
+    });
   };
-  return columns
-    .map(project)
-    .filter((column): column is GridColumn<T> => column !== undefined)
-    .sort((a, b) => leafRank(a) - leafRank(b));
+  return columns.flatMap(project).sort(byFirst).map(fragment => fragment.column);
 }

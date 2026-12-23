@@ -4626,3 +4626,38 @@ Chooser details:
   0 dirty ledgers / 0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver
   checks, compat-dist smoke, release docs, ESLint, TypeScript and dead-code
   checks also passed.
+
+## 132. Round-124 grouped display runs and full-subtree drag leaves
+
+- Live column projection now splits a group's visible leaves into contiguous
+  runs in `visibleOrder()`. The first run keeps the original group id; later
+  runs reserve `${group.id}__ogN` ids against the original and generated tree.
+  Each run sorts its children by visible leaf rank, so the compiled header
+  tree, body cells and keyboard column index all follow public move/order
+  state. `getColumnDefs()` still uses the separate effective-definition
+  projection and retains original group membership.
+- Compat reorder handling resolves source and target in that same projected
+  tree. A group move includes hidden leaves from the original definition when
+  they belong to the displayed subtree, preserving full-order events and
+  later unhide behavior; a split fragment moves only its visible run. The new
+  spec covers menu `Move Right`, `moveColumns` and `applyColumnState` for
+  `a,c,b,d`/`a,c,d,b`, including header, body and ArrowLeft behavior.
+- Unmodified AGY probe3 GM1/GM2/GM3 and S7/S8a/S8b now match; probe2 S1–S6
+  and probe4 C1–C3 also match. `column-menu-round124.spec.ts` passed **6/6**,
+  and round27 plus round124 passed **12/12** sequentially after the hidden
+  leaf correction. `column-projection.ts` is **84** lines, `menu-props.ts`
+  **64**, its test **178**, and the new spec **83**.
+- The first full gate failed the unchanged round27 nested-group drag case:
+  projected visible-only leaves dropped hidden `h` from a whole-group move,
+  producing `b,c,a,h` instead of `b,c,h,a`. The case reproduced alone, so it
+  was treated as a real regression rather than a load flake. Original hidden
+  leaves were restored to group drag IDs and a focused unit regression was
+  added without changing round27.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1613 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **747/747**; vendor provenance **2/2**;
+  core/compat gzip **44995/9704 B**; DAG **437 modules / 1653
+  dependencies**; parity **1034 total / 101 active / 933 mapped-pending**,
+  0 dirty ledgers / 0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver
+  checks, compat-dist smoke, release docs, ESLint, TypeScript and dead-code
+  checks also passed.

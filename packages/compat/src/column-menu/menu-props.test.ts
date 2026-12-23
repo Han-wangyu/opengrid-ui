@@ -113,6 +113,57 @@ describe('applyCompatMenu', () => {
     expect(unlocked?.draggable).toBeUndefined();
   });
 
+  it('keeps hidden original-group leaves in UI moves', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'h', hide: true }, { colId: 'a' }] },
+          { headerName: 'G2', children: [{ colId: 'b' }, { colId: 'c' }] },
+        ], context: {},
+      }),
+      emit: vi.fn(),
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('h'), column('a')] },
+      { id: 'g2', header: 'G2', columns: [column('b'), column('c')] },
+    ];
+    const projected = applyCompatMenu(definitions, feature);
+    (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
+      [], 'g1', { target: 'g2', side: 'after' },
+    );
+    expect(feature.getStore().getOrder()).toEqual(['b', 'c', 'h', 'a']);
+  });
+
+  it('splits non-contiguous groups into ordered display runs and resolves their drag leaves', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+          { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+        ], context: {},
+      }),
+      emit: vi.fn(),
+      emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b')] },
+      { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    feature.getStore().applyOrder(['a', 'c', 'b', 'd']);
+    const projected = applyCompatMenu(definitions, feature);
+    expect(projected.columns.map(group => [group.id, group.columns?.map(child => child.id)]))
+      .toEqual([
+        ['g1', ['a']], ['g2', ['c']], ['g1__og1', ['b']], ['g2__og1', ['d']],
+      ]);
+    (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
+      [], 'g1__og1', { target: 'g1', side: 'after' },
+    );
+    expect(feature.getStore().visibleOrder()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
   it('projects store width changes back onto the matching column', () => {
     const feature = createCompatColumnMenu({
       api,

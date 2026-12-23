@@ -21,6 +21,19 @@ function leafIds<T>(column: GridColumn<T>): string[] {
   return column.columns?.length ? column.columns.flatMap(leafIds) : [column.id];
 }
 
+function reorderLeafIds<T>(
+  columns: readonly GridColumn<T>[], projected: readonly GridColumn<T>[],
+  id: string, hidden: ReadonlySet<string>,
+): string[] {
+  const displayed = findColumn(projected, id);
+  const original = findColumn(columns, id);
+  if (displayed && original) {
+    const visible = new Set(leafIds(displayed));
+    return leafIds(original).filter(leaf => visible.has(leaf) || hidden.has(leaf));
+  }
+  return leafIds(displayed ?? original ?? { id, header: id });
+}
+
 // Single seam for normalizeOptions: applies hide/prune/pin/width/order state
 // to the host-rendered columns and builds the controlled grid-props fragment.
 export function applyCompatMenu<T>(
@@ -29,6 +42,7 @@ export function applyCompatMenu<T>(
 ): CompatMenuProjection<T> {
   const store = feature?.getStore() ?? null;
   if (!store || !feature) return { columns, props: null };
+  const projected = projectStateToColumns(columns, store);
   const props: CompatMenuProjection<T>['props'] = {
     sorting: store.getSorting(),
     onSortChange: (next, sourceId, multiSort) => store.applyUserSort(next, sourceId, multiSort),
@@ -36,14 +50,15 @@ export function applyCompatMenu<T>(
       order: store.visibleOrder(),
       onOrderChange: (_next, sourceId, placement) => {
         if (sourceId === undefined || placement === undefined) return;
+        const hidden = store.getHidden();
         store.applyUiOrder(
-          leafIds(findColumn(columns, sourceId) ?? { id: sourceId, header: sourceId }),
-          leafIds(findColumn(columns, placement.target) ?? { id: placement.target, header: placement.target }),
+          reorderLeafIds(columns, projected, sourceId, hidden),
+          reorderLeafIds(columns, projected, placement.target, hidden),
           placement.side,
         );
       },
     },
     headerMenu: feature.headerSeam,
   };
-  return { columns: projectStateToColumns(columns, store), props };
+  return { columns: projected, props };
 }
