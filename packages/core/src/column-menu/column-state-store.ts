@@ -37,10 +37,7 @@ export class OgColumnStateStore implements OgStateApplier {
   private baseline: OgBaseline | null = null; private chooserTreeKey = ''; private fieldLookup = new OgColumnFieldLookup(() => this.order, id => this.seedById.get(id));
   private versionValue = 0; private ready = false;
   private readonly listeners = new Set<() => void>();
-
-  constructor(private readonly params: OgStateStoreParams) {
-    this.sync(this.params.readDefs());
-  }
+  constructor(private readonly params: OgStateStoreParams) { this.sync(this.params.readDefs()); }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -59,6 +56,8 @@ export class OgColumnStateStore implements OgStateApplier {
       || (adoptDefinitionOrder && nextOrder.some((id, index) => id !== this.order[index]));
     this.chooserTreeKey = treeKey; const previousSeeds = this.seedById;
     reconcileDefinitionCyclePositions(this.sortCyclePositions, next, previousSeeds); const previous = new Set(this.order); const previousSort = this.sortState;
+    const movedIds = adoptDefinitionOrder && this.ready ? movedColumnIds([...previous].filter(id => nextIds.has(id)),
+      nextOrder.filter(id => previous.has(id))) : [];
     this.seeds = next; this.fieldLookup.clear();
     this.seedById = new Map(next.map(seed => [seed.id, seed]));
     this.baseline = buildBaseline(next);
@@ -83,7 +82,7 @@ export class OgColumnStateStore implements OgStateApplier {
         this.inactiveSortIndexes.set(seed.id, seed.sortIndex);
       }
     }
-    this.orderDirty = false;
+    if (adoptDefinitionOrder) this.orderDirty = false;
     if (resized.length) {
       const columns = resized.map(id => this.getRef(id));
       this.params.sink.emit('resized', {
@@ -106,7 +105,7 @@ export class OgColumnStateStore implements OgStateApplier {
       }
       this.bump();
     }
-    if (everythingSource) this.params.sink.emit('everything', { source: everythingSource });
+    if (movedIds.length) this.commitMoved(movedIds, undefined, 'api'); if (everythingSource) this.params.sink.emit('everything', { source: everythingSource });
     if (Array.isArray(defs)) this.ready = true;
   }
 

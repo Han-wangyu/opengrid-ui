@@ -99,8 +99,13 @@ export function toGridColumn(
     if (Array.isArray(children)) {
       allocateGroupId(def, usedIds, reservedIds);
       const childPrefix = fallbackColumnId(prefix, index);
+      let groupId = childPrefix;
+      for (let suffix = 1; usedIds.has(groupId) || reservedIds.has(groupId); suffix += 1) {
+        groupId = `${childPrefix}_${suffix}`;
+      }
+      usedIds.add(groupId);
       return {
-        id: childPrefix,
+        id: groupId,
         header,
         columns: children.map((child, childIndex) =>
           toGridColumn(child, childIndex, childPrefix, seen, dialect, usedIds, reservedIds, explicitColIds, allocation)),

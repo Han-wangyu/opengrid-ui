@@ -94,6 +94,18 @@ describe('toGridColumn', () => {
     expect(ids).toContain('og-col-1-0');
   });
 
+  it('avoids explicit leaf ids when assigning generated group ids', () => {
+    const columns = toGridColumns([
+      { headerName: 'G', children: [{ colId: 'og-col-0' }, { colId: 'c' }] },
+    ]);
+    expect(columns[0]?.id).toBe('og-col-0_1');
+    expect(columns[0]?.columns?.map(column => column.id)).toEqual(['og-col-0', 'c']);
+    const ids = columns.flatMap(function collect(column): string[] {
+      return [column.id, ...(column.columns?.flatMap(collect) ?? [])];
+    });
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('maps a full definition list', () => {
     expect(toGridColumns([{ field: 'a' }, { field: 'b' }]).map((column) => column.id)).toEqual(['a', 'b']);
   });

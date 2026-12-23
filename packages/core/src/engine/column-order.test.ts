@@ -96,6 +96,23 @@ it('keeps split groups anchored and keeps ordering inside both inherited and exp
     .toEqual(['other-left', 'left']);
 });
 
+it('allows cross-parent leaf drops only at the same depth and pin pane', () => {
+  const cross = [
+    { id: 'g1', columns: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'g2', columns: [{ id: 'c' }, { id: 'd' }] },
+    { id: 'left', pin: 'left', columns: [{ id: 'p' }] },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(cross, []);
+  expect(model.sibling('a', 'c')).toBe('c');
+  expect(model.canPlace('a', { target: 'c', side: 'after' })).toBe(true);
+  expect(model.move('a', { target: 'c', side: 'after' })).toEqual([
+    'g1', 'b', 'g2', 'c', 'a', 'd', 'left', 'p',
+  ]);
+  expect(model.sibling('a', 'g2')).toBeUndefined();
+  expect(model.sibling('p', 'a')).toBeUndefined();
+  expect(model.move('p', { target: 'a', side: 'before' })).toBeUndefined();
+});
+
 it('keeps a stationary column in its place without blocking its peers in other panes', () => {
   const model = createColumnOrder<TestColumn>([
     { id: 'leading', pin: 'left' },

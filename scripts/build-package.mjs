@@ -111,11 +111,17 @@ await Promise.all(entries.map(async entry => {
   const path = resolve('dist', entry.slice(4).replace(/\.ts$/, '.js'));
   const code = await readFile(path, 'utf8');
   const map = JSON.parse(await readFile(`${path}.map`, 'utf8'));
-  const result = await minify(code, {
-    module: true,
-    ecma: 2020,
-    sourceMap: { content: map, url: `${entry.split('/').pop().replace(/\.ts$/, '.js')}.map` },
-  });
+  let result;
+  for (let pass = 0; pass < 3; pass += 1) {
+    result = await minify(result?.code ?? code, {
+      module: true,
+      ecma: 2020,
+      sourceMap: {
+        content: result?.map ? JSON.parse(result.map) : map,
+        url: `${entry.split('/').pop().replace(/\.ts$/, '.js')}.map`,
+      },
+    });
+  }
   if (result.code) await writeFile(path, result.code);
   if (result.map) await writeFile(`${path}.map`, result.map);
 }));

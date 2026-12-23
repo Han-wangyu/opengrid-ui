@@ -161,7 +161,7 @@ describe('applyCompatMenu', () => {
     (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
       [], 'g1__og1', { target: 'g1', side: 'after' },
     );
-    expect(feature.getStore().visibleOrder()).toEqual(['a', 'c', 'b', 'd']);
+    expect(feature.getStore().visibleOrder()).toEqual(['a', 'b', 'c', 'd']);
     (projected.props?.columnReordering as ColumnReorderingOptions).onOrderChange?.(
       [], 'g1__og1', { target: 'g1', side: 'before' },
     );
@@ -170,6 +170,61 @@ describe('applyCompatMenu', () => {
       [], 'g1__og1', { target: 'g2__og1', side: 'after' },
     );
     expect(feature.getStore().visibleOrder()).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('finds an external anchor when a fragmented group drop reaches either edge', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+          { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+        ], context: {},
+      }),
+      emit: vi.fn(), emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b')] },
+      { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    const reorder = () => (applyCompatMenu(definitions, feature).props?.columnReordering as
+      ColumnReorderingOptions | undefined)?.onOrderChange;
+    feature.getStore().applyOrder(['a', 'c', 'd', 'b']);
+    reorder()?.([], 'g1', { target: 'g1__og1', side: 'before' });
+    expect(feature.getStore().getOrder()).toEqual(['c', 'd', 'a', 'b']);
+    feature.getStore().applyOrder(['a', 'c', 'd', 'b']);
+    reorder()?.([], 'g1__og1', { target: 'g1', side: 'after' });
+    expect(feature.getStore().getOrder()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('pins a mixed source before suppressing a move into a partial pinned target', () => {
+    const emit = vi.fn();
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({
+        columnDefs: [
+          { headerName: 'G1', children: [
+            { colId: 'a', pinned: 'left' }, { colId: 'b' }, { colId: 'c', pinned: 'left' },
+          ] },
+          { headerName: 'G2', children: [{ colId: 'd', pinned: 'left' }, { colId: 'e' }] },
+        ], context: {},
+      }),
+      emit, emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [
+        { ...column('a'), pin: 'left' }, column('b'), { ...column('c'), pin: 'left' },
+      ] },
+      { id: 'g2', header: 'G2', columns: [{ ...column('d'), pin: 'left' }, column('e')] },
+    ];
+    emit.mockClear();
+    const { props } = applyCompatMenu(definitions, feature);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)
+      ?.onOrderChange?.([], 'g1', { target: 'g2', side: 'after' });
+    expect(feature.getStore().getPinnedOf('b')).toBe('left');
+    expect(feature.getStore().getOrder()).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(emit.mock.calls.map(call => call[0])).toEqual(['columnPinned']);
+    expect(emit.mock.calls[0]?.[1]).toMatchObject({ pinned: 'left', source: 'uiColumnDragged' });
   });
 
   it('keeps adjacent same-pin leaves together and splits cross-pin group runs', () => {

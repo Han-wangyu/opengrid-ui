@@ -116,7 +116,7 @@ describe('round 12 order and visibility', () => {
     expect(columnIds(emit.mock.calls[0]?.[1] as Payload)).toEqual(['a', 'b']);
   });
 
-  it('clears dirty order on definition sync without emitting reset moved ids', () => {
+  it('keeps dirty order through default-only sync and emits reset moved ids', () => {
     const { store, emit, setSeeds } = setup(['a', 'b', 'c', 'd'].map(id => seed(id)));
     store.moveColumns(['c'], 1);
     setSeeds(['a', 'b', 'c', 'd'].map(id => seed(id, { label: id.toUpperCase() })));
@@ -125,7 +125,23 @@ describe('round 12 order and visibility', () => {
     emit.mockClear();
     store.resetColumnState();
     expect(store.getOrder()).toEqual(['a', 'b', 'c', 'd']);
-    expect(emit.mock.calls.some(call => call[0] === 'moved')).toBe(false);
+    const moved = emit.mock.calls.filter(call => call[0] === 'moved');
+    expect(moved).toHaveLength(1);
+    expect(columnIds(moved[0]?.[1] as Payload)).toEqual(['c', 'b']);
+  });
+
+  it('reports only surviving moved columns for explicit definition order', () => {
+    const { store, emit, setSeeds } = setup(['a', 'b', 'c', 'd'].map(id => seed(id)));
+    store.sync([]);
+    store.moveColumns(['c'], 1);
+    emit.mockClear();
+    setSeeds(['c', 'e', 'b', 'a'].map(id => seed(id)));
+    store.sync([], true);
+    expect(store.getOrder()).toEqual(['c', 'e', 'b', 'a']);
+    const moved = emit.mock.calls.filter(call => call[0] === 'moved');
+    expect(moved).toHaveLength(1);
+    expect(columnIds(moved[0]?.[1] as Payload)).toEqual(['a', 'c', 'b']);
+    expect(emit.mock.calls.at(-1)?.[0]).toBe('everything');
   });
 
   it('adopts explicit definition order and bumps only when it changes', () => {

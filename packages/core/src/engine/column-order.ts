@@ -3,6 +3,8 @@ import type { ColumnBox } from './geometry';
 type Pane = ColumnBox['pin'];
 type Side = 'before' | 'after';
 
+const paneBit = (pin: Pane): number => pin === 'left' ? 2 : pin === 'right' ? 4 : 1;
+
 interface Column<T> {
   id: string;
   reorderable?: boolean;
@@ -20,11 +22,22 @@ interface Node {
   id: string;
   parent: Node | undefined;
   children?: Node[];
-  panes: Set<Pane>;
-  first: string;
-  last: string;
+  panes: number;
   lane: Node[];
+  depth: number;
   draggable: boolean;
+}
+
+function flatten(items: Node[], replacements?: Map<Node, Node>): string[] {
+  return items.flatMap(original => {
+    const node = replacements?.get(original) ?? original;
+    return [node.id, ...flatten(node.children ?? [], replacements)];
+  });
+}
+
+function edge(node: Node, last = false): string {
+  while (node.children?.length) node = node.children[last ? node.children.length - 1 : 0]!;
+  return node.id;
 }
 
 export function createColumnOrder<T extends Column<T>>(definitions: readonly T[], preference: readonly string[]) {
@@ -46,29 +59,26 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
       : lanes.get(column.pin ?? null)!.shift()!);
   };
 
-  function build(columns: readonly T[], parent?: Node, inheritedPin: Pane = null): Node[] {
-    const lanes = new Map<Pane, Node[]>();
+  function build(columns: readonly T[], parent?: Node, inheritedPin: Pane = null, depth = 0): Node[] {
+    const lanes = new Map<number, Node[]>();
     return ordered(columns).map(column => {
       const pin = column.pin ?? inheritedPin;
       const node: Node = {
-        id: column.id, parent, panes: new Set([pin]), first: column.id, last: column.id, lane: [],
+        id: column.id, parent, panes: paneBit(pin), lane: [], depth,
         draggable: column.draggable !== false,
       };
       nodes.set(node.id, node);
       if (column.columns?.length) {
-        node.children = build(column.columns, node, pin);
-        node.first = node.children[0]!.first;
-        node.last = node.children[node.children.length - 1]!.last;
-        node.panes = new Set(node.children.flatMap(child => [...child.panes]));
+        node.children = build(column.columns, node, pin, depth + 1);
+        node.panes = node.children.reduce((mask, child) => mask | child.panes, 0);
         if (node.children.some(child => !child.draggable)) node.draggable = false;
       }
-      if (column.reorderable === false || node.panes.size > 1) {
+      if (column.reorderable === false || node.panes & (node.panes - 1)) {
         // Fixed headings split the reorder lane in each pane they occupy.
-        for (const pane of node.panes) lanes.delete(pane);
+        for (const bit of [1, 2, 4]) if (node.panes & bit) lanes.delete(bit);
       } else {
-        const pane = node.panes.values().next().value as Pane;
-        let lane = lanes.get(pane);
-        if (!lane) lanes.set(pane, lane = []);
+        let lane = lanes.get(node.panes);
+        if (!lane) lanes.set(node.panes, lane = []);
         node.lane = lane;
         lane.push(node);
       }
@@ -78,12 +88,18 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
 
   const roots = build(definitions);
 
+  function cross(a: Node, b: Node): boolean {
+    return a.parent !== b.parent && a.depth === b.depth
+      && a.panes === b.panes && !(a.panes & (a.panes - 1));
+  }
+
   function sibling(id: string, leaf: string): string | undefined {
     const source = nodes.get(id);
     if (!source) return undefined;
     let target = nodes.get(leaf);
-    while (target && target.parent !== source.parent) target = target.parent;
-    return target !== source && target?.lane === source.lane ? target.id : undefined;
+    while (target && target.parent !== source.parent && target.depth > source.depth) target = target.parent;
+    if (!target || target === source) return undefined;
+    return target.lane === source.lane || cross(source, target) ? target.id : undefined;
   }
 
   function neighbor(id: string, direction: -1 | 1) {
@@ -94,7 +110,11 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
   function moveIndex(id: string, { target, side }: ColumnPlacement) {
     const node = nodes.get(id);
     const anchor = nodes.get(target);
-    if (!node || !anchor || node === anchor || node.lane !== anchor.lane) return undefined;
+    if (!node || !anchor || node === anchor) return undefined;
+    if (node.parent !== anchor.parent) {
+      return cross(node, anchor) ? { node, anchor, side } : undefined;
+    }
+    if (node.lane !== anchor.lane) return undefined;
     const from = node.lane.indexOf(node);
     const at = node.lane.indexOf(anchor);
     const to = at + Number(side === 'after') - Number(from < at);
@@ -109,7 +129,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     },
     bounds(id: string) {
       const node = nodes.get(id);
-      return node && { first: node.first, last: node.last };
+      return node && { first: edge(node), last: edge(node, true) };
     },
     canPlace: (id: string, placement: ColumnPlacement) => moveIndex(id, placement) !== undefined,
     placement(id: string, target: string): ColumnPlacement | undefined {
@@ -121,19 +141,20 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     move(id: string, placement: ColumnPlacement): readonly string[] | undefined {
       const move = moveIndex(id, placement);
       if (!move) return;
+      if ('node' in move) {
+        const siblings = move.node!.parent!.children!;
+        const targets = move.anchor!.parent!.children!;
+        const from = siblings.indexOf(move.node!);
+        const at = targets.indexOf(move.anchor!) + Number(move.side === 'after');
+        siblings.splice(from, 1); targets.splice(at, 0, move.node!);
+        const ids = flatten(roots);
+        targets.splice(at, 1); siblings.splice(from, 0, move.node!);
+        return ids;
+      }
       const next = [...move.lane];
       next.splice(move.to, 0, next.splice(move.from, 1)[0]!);
       const replacements = new Map(move.lane.map((node, index) => [node, next[index]!]));
-      const ids: string[] = [];
-      function append(siblings: Node[]) {
-        for (const original of siblings) {
-          const node = replacements.get(original) ?? original;
-          ids.push(node.id);
-          append(node.children ?? []);
-        }
-      }
-      append(roots);
-      return ids;
+      return flatten(roots, replacements);
     },
   };
 }

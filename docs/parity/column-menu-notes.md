@@ -4695,3 +4695,40 @@ Chooser details:
   core/compat gzip **44999/9704 B**. React17/18/19 pack/matrix, TS4.9/5.9
   resolver checks, compat-dist smoke, release docs, ESLint, TypeScript, DAG,
   parity-ledger and dead-code checks also passed without raising either budget.
+
+## 134. Round-126 definition events, generated-id uniqueness and cross-parent drops
+
+- Same-group fragment drops now scan beyond both boundaries of the moving set,
+  reversing the anchor side when necessary. Before/after drops whose target
+  lies inside a split source span use the first target leaf's `after` boundary.
+  Pin reconciliation derives a uniform target pane for left/right/center
+  targets, emits the `uiColumnDragged` pin batch before movement and orders
+  hidden mismatched leaves last. A drop into only one displayed fragment of a
+  pinned original group can therefore complete pin unification without a
+  redundant full-order move, matching G3C/G3D and wide/right-pin variants.
+- Automatic group ids now avoid every explicit and already allocated id with
+  `_1`/`_2` suffixes while preserving the original nested-leaf prefixes.
+  Core order nodes use pin bitmasks and derive group edges from their current
+  children. Same-depth, single-pane nodes may move across parents in the same
+  pin lane; temporary parent-child relocation only builds the flattened id
+  sequence and is immediately restored, allowing nested split fragments to
+  reunite without changing public definition membership.
+- `orderDirty` survives default-only syncs and clears only when explicit
+  definition order is adopted. Explicit reorder/insert/remove commits compare
+  only surviving common columns and emit their reduced moved-id sequence
+  before `columnEverythingChanged`. `scripts/build-package.mjs` now performs
+  three deterministic terser passes with chained source maps, offsetting the
+  added core bytes without changing either size budget.
+- The new `column-menu-round126.spec.ts` adds **6 scenarios × 2 hosts = 12**
+  cases for both edge directions, pinned partial targets, generated-id
+  collision plus leaf dragging, reset moved events after default-only commits,
+  surviving ids after definition replacement, and nested cross-parent reunite
+  with hidden leaves. All **12/12** passed. Unmodified round126 probes match
+  except ID1's previously classified live mid-drag swap/threshold geometry;
+  adjacent D2b/D3/D4 outputs are unchanged from their prior passing state.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1623 tests**;
+  coverage **99.18 / 97.18 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **773/773**; vendor provenance **2/2**;
+  core/compat gzip **44991/9688 B**. React17/18/19 pack/matrix, TS4.9/5.9
+  resolver checks, source-map/build, compat-dist smoke, release docs, ESLint,
+  TypeScript, DAG, parity-ledger and dead-code checks also passed.

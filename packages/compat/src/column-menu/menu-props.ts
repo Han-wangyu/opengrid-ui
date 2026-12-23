@@ -58,12 +58,18 @@ function dropTarget(
       const id = order[index];
       if (id !== undefined && !moving.has(id)) return { ids: [id], side };
     }
+    for (let index = boundary - increment; index >= 0 && index < order.length; index -= increment) {
+      const id = order[index];
+      if (id !== undefined && !moving.has(id)) {
+        return { ids: [id], side: side === 'before' ? 'after' : 'before' };
+      }
+    }
     return { ids: target, side };
   }
   const sourceIndexes = source.map(id => order.indexOf(id)).filter(index => index >= 0);
   const first = Math.min(...indexes);
   const last = Math.max(...indexes);
-  if (side === 'before' && sourceIndexes.some(index => index < first)
+  if (sourceIndexes.some(index => index < first)
     && sourceIndexes.some(index => index > last)) {
     return { ids: [order[first]!], side: 'after' };
   }
@@ -87,17 +93,33 @@ export function applyCompatMenu<T>(
       onOrderChange: (_next, sourceId, placement) => {
         if (sourceId === undefined || placement === undefined) return;
         const source = sourceLeafIds(columns, sourceId);
-        const drop = dropTarget(
-          store.getOrder(), source, targetLeafIds(columns, projected, placement.target), placement.side);
-        const target = drop.ids;
-        const previous = store.getOrder();
-        store.applyUiOrder(source, target, drop.side);
-        if (previous !== store.getOrder() && target.every(id => store.getPinnedOf(id) === undefined)) {
-          const pinned = source.filter(id => store.getPinnedOf(id) !== undefined);
-          if (pinned.length && pinned.length < source.length) {
-            store.setColumnsPinned(pinned, null, 'uiColumnMoved');
+        const displayedTarget = targetLeafIds(columns, projected, placement.target);
+        const targetPin = displayedTarget[0] === undefined
+          ? undefined : store.getPinnedOf(displayedTarget[0]) ?? null;
+        const uniformTarget = displayedTarget.length > 0
+          && displayedTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
+        const sourcePins = new Set(source.map(id => store.getPinnedOf(id) ?? null));
+        if (uniformTarget && targetPin !== undefined) {
+          const hidden = store.getHidden();
+          const mismatched = source.filter(id => (store.getPinnedOf(id) ?? null) !== targetPin)
+            .sort((a, b) => Number(hidden.has(a)) - Number(hidden.has(b)));
+          if (mismatched.length) store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
+        }
+        let drop = dropTarget(store.getOrder(), source, displayedTarget, placement.side);
+        if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
+          const first = displayedTarget[0]!;
+          if (targetPin === null && sourcePins.has('right')) {
+            drop = { ids: [first], side: sourcePins.has('left') ? 'after' : 'before' };
+          } else if (targetPin === 'left' && sourcePins.has(null)) {
+            drop = { ids: [first], side: 'after' };
           }
         }
+        const completeTarget = sourceLeafIds(columns, placement.target);
+        const partialPinned = placement.side === 'after'
+          && (targetPin === 'left' || targetPin === 'right')
+          && sourcePins.has(targetPin)
+          && displayedTarget.length < completeTarget.length;
+        if (!partialPinned) store.applyUiOrder(source, drop.ids, drop.side);
       },
     },
     headerMenu: feature.headerSeam,
