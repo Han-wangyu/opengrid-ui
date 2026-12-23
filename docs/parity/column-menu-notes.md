@@ -5329,3 +5329,38 @@ Chooser details:
   parity-ledger and dead-code checks also passed. The first gate's only two
   failures were the fragment regressions described above; the final gate was
   fully green after narrowing the new branch.
+
+## 152. Round-144 cross-pin far-last widths and shifted straddle anchors
+
+- For `rawStraddle`, pinned and center targets now use the complete visible
+  trailing-source width in the far-last threshold; non-straddle drags retain
+  `convertedWidth`. This fixes left/right pinned targets whose converted width
+  was zero or omitted same-pin trailing leaves, and avoids counting leading
+  mismatched leaves on right-pinned targets. The direct far-last bypass remains
+  limited to raw straddles.
+- Forward compensated drops resolve the displayed target leaf spanning
+  `placement.at - trailingWidth`, rather than stepping back only one leaf.
+  Backward drops symmetrically use `placement.at + leadingWidth`, including
+  left-pinned leading leaves. Offsets below zero anchor `before` the first
+  visible leaf; offsets at or beyond total target width anchor the last leaf
+  `after`. Nested subgroup hidden edges are expanded at the resolved leaf.
+- The negative-offset path deliberately uses only the first visible leaf. The
+  first implementation called the general hidden-edge helper and absorbed a
+  hidden raw predecessor before that leaf; round135's OpenGrid regression
+  caught the difference. Restoring the narrow anchor preserved both U5 and the
+  historical hidden membership without changing any old assertion.
+- The new `column-menu-round144.spec.ts` adds **18 scenarios × 2 hosts = 36**
+  cases covering pinned thresholds, mixed leading/trailing widths, multi-leaf
+  and interior shifts, negative and over-total offsets, displayed-only
+  straddles, nested hidden edges/unhide, successive drags and resize. All four
+  unmodified AGY probes finished with **0 diffs across 38 scenarios** after the
+  fix. Eight focused Vitest files passed **116/116**; round135+144 browser
+  verification passed **56/56**, and the other historical round126/127/132/
+  137–143 controls passed **183/184** before that isolated hidden correction.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1065 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**; core/compat gzip **44979/9688 B**, without raising
+  either budget. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks,
+  source-map/build, compat-dist smoke, release docs, ESLint, TypeScript, DAG,
+  parity-ledger and dead-code checks also passed.

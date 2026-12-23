@@ -207,6 +207,9 @@ export function applyCompatMenu<T>(
         const convertedWidth = mismatched.filter(id => !hidden.has(id)
           && (targetPin !== null || displayed.indexOf(id) > displayedFirst))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+        const leadingWidth = source.filter(id => !hidden.has(id)
+          && displayed.indexOf(id) < displayedFirst)
+          .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         const trailingWidth = source.filter(id => !hidden.has(id)
           && displayed.indexOf(id) > displayedLast)
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
@@ -221,14 +224,46 @@ export function applyCompatMenu<T>(
         const laterHit = hitIndex >= 0 && hitIndex < displayedTarget.length - 1;
         const farLastHit = placement.at !== undefined && placement.side === 'after'
           && !laterHit && placement.at >= hitStart
-            + (targetPin === null && rawStraddle ? trailingWidth : convertedWidth);
+            + (rawStraddle ? trailingWidth : convertedWidth);
         const bypassStraddle = farLastHit && rawStraddle;
         let drop = dropTarget(order, displayed, source, expanded, placement.side,
           hidden, anchorIds, adjacentIds,
           placement.at === undefined || farLastHit);
+        let shiftedAnchor = false;
+        if (drop.straddle && placement.at !== undefined) {
+          const backward = placement.side === 'before';
+          const shiftedAt = placement.at + (backward ? leadingWidth : -trailingWidth);
+          const totalWidth = displayedTarget
+            .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+          let leaf = displayedTarget[0]!;
+          let side = placement.side;
+          if (shiftedAt < 0) {
+            side = 'before';
+          } else if (shiftedAt >= totalWidth) {
+            leaf = displayedTarget[displayedTarget.length - 1]!;
+            side = 'after';
+          } else {
+            let start = 0;
+            for (const id of displayedTarget) {
+              const width = store.getRef(id)?.getWidth() ?? 0;
+              leaf = id;
+              if (shiftedAt < start + width) break;
+              start += width;
+            }
+          }
+          const leafIndex = displayedTarget.indexOf(leaf);
+          const ids = shiftedAt < 0 ? [leaf]
+            : side === 'after' && leafIndex === displayedTarget.length - 1 && !backward
+              ? expanded
+              : expandHiddenEdge(columns, order, hidden, source, leaf, side,
+                backward && side === 'before' && !laterHit && rawStraddle);
+          drop = { ids, side, straddle: true };
+          shiftedAnchor = true;
+        }
         if (bypassStraddle) drop = { ids: expanded, side: placement.side, straddle: false };
         let hitAnchored = false;
-        if (!bypassStraddle && mixed && placement.at !== undefined && drop.ids === expanded
+        if (!bypassStraddle && !(shiftedAnchor && drop.ids === expanded)
+          && mixed && placement.at !== undefined && drop.ids === expanded
           && (placement.side === 'before' || !withinFirst || sourcePins.has('left')
             || laterHit || rawStraddle)) {
           drop = { ids: expandHiddenEdge(columns, order, hidden, source, hitLeaf!, placement.side,
