@@ -5065,3 +5065,37 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 145. Round-137 direction-adjacent straddle anchors and separate hidden sets
+
+- Backward right-edge hidden admission no longer reuses the first visible
+  leaf's left-edge set. A distinct set contains only hidden descendants of
+  ancestors whose current visible right edge is the actual hit leaf. This
+  prevents a later split fragment's displaced hidden leaves from moving across
+  the source while preserving a nested subgroup's own eligible hidden leaf.
+- Forward straddles onto a non-first visible target now anchor after the
+  previous displayed leaf, symmetric to the backward next-leaf rule. Hidden
+  same-group, nested-subgroup, multiple consecutive and unrelated flat columns
+  between the previous and hit leaves stay on the hit side. The compensated
+  drop remains `after`, allowing the existing mixed-pin first-leaf width
+  rewrite when its threshold applies; first-leaf forward behavior is unchanged.
+- The new `column-menu-round137.spec.ts` adds **8 scenarios × 2 hosts = 16**
+  cases for split-target pollution, nested parent/subgroup hidden membership,
+  forward interior hits, unrelated and multiple hidden leaves, and two
+  mixed-pin width thresholds. State, displayed order, moved columns/final index
+  and post-unhide order are asserted. The new file passed **16/16**, prior
+  round125/127/128/129/130/131/134/135/136 controls passed **120/120**, eight
+  focused Vitest files passed **116/116**, and the main extended straddle
+  matrix matched **13/13**.
+- Unmodified AGY probe1/2 actionable scenarios all matched after the fix, as
+  did probe3's mixed-pin control, reactive menu/re-parent/remove/reinsert/reset
+  chain, colliding group-id fragment drag and public pin/order/sort API checks.
+  The deeper-group subgroup chain still differs only at its recorded GD1
+  splitting steps and converges at the later root-flat drop.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **915/915**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
