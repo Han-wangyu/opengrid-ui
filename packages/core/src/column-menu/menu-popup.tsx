@@ -58,8 +58,8 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const focusAt = useCallback((index: number) => {
     if (!focusable.length) return;
     setActive((index + focusable.length) % focusable.length);
-    setOpenSub(null);
-  }, [focusable.length]);
+    setOpenSub(open => open === active ? null : open);
+  }, [focusable.length, active]);
 
   // Real DOM focus must follow the roving index, otherwise keyboard users see
   // the highlight move while activeElement stays on the first option.
@@ -71,16 +71,24 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     (node ?? ref.current)?.focus();
   }, [focusable, active, depth]);
 
+  const openSubmenu = useCallback((index: number, keyboard: boolean) => {
+    setOpenWithKeyboard(keyboard);
+    if (keyboard && openSub === index) {
+      ref.current?.querySelector<HTMLElement>(
+        ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])',
+      )?.focus();
+    } else setOpenSub(index);
+  }, [openSub]);
+
   const activate = useCallback((item: OgResolvedMenuItem, pointer = false) => {
     if (item.disabled) return;
     if (item.custom?.action === undefined && item.subMenu !== undefined) {
-      const index = items.indexOf(item);
-      setOpenSub(pointer ? index : openSub === index ? null : index);
+      openSubmenu(items.indexOf(item), !pointer);
       return;
     }
     onActivate(item);
     if (!item.suppressCloseOnSelect) onCloseAll();
-  }, [items, onActivate, onCloseAll, openSub]);
+  }, [items, onActivate, onCloseAll, openSubmenu]);
 
   const onKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     // Nested layers own every key that reaches them; otherwise ArrowDown or
@@ -101,13 +109,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       focusAt(focusable.length - 1);
     } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined) {
       event.preventDefault();
-      const index = items.indexOf(current);
-      setOpenWithKeyboard(true);
-      if (openSub === index) {
-        event.currentTarget.querySelector<HTMLElement>(
-          ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])',
-        )?.focus();
-      } else setOpenSub(index);
+      openSubmenu(items.indexOf(current), true);
     } else if (event.key === 'ArrowLeft' && depth > 0) {
       // Stop propagation so the root layer does not dismiss too.
       event.preventDefault();
@@ -124,7 +126,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       event.preventDefault();
       event.stopPropagation();
     }
-  }, [active, focusable, focusAt, activate, items, openSub, depth, onCloseSelf, onCloseAll]);
+  }, [active, focusable, focusAt, activate, items, openSubmenu, depth, onCloseSelf, onCloseAll]);
 
   const subItem = openSub !== null ? items[openSub] : undefined;
   const closeSubmenu = useCallback(() => {

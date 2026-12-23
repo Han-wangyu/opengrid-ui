@@ -4283,3 +4283,42 @@ Chooser details:
   button Tab order and M6 batch-editor Enter-close focus are unchanged.
   Unsupported custom renderer/header-value/detail/tree/row-group surfaces,
   interactive chooser drag/resize and core spreadsheet remain unverified.
+
+## 123. Round-115 submenu activation and context-menu replacement
+
+- Submenu-parent activation shares one path for pointer clicks, Enter, Space
+  and ArrowRight. Keyboard activation opens the child and focuses its first
+  option when already open; pointer and programmatic parent clicks preserve
+  root focus. Root arrow navigation now closes a child only when the open
+  submenu belongs to the currently focused parent, so moving from another
+  root item does not dismiss a programmatically opened child.
+- Pointerless `contextmenu` replacement captures the previously announced
+  column and emits its `visible:false` after the new column's `visible:true`.
+  The outgoing event is emitted directly through the sink, leaving the new
+  column's announced state available for later Escape/outside close. Same-
+  column and fresh-open pointerless contextmenu sequences also match REF.
+- `column-menu-round115.spec.ts` adds two both-host tests for Enter/Space/
+  ArrowRight, hover-to-keyboard Pin Left activation, programmatic parent
+  click followed by root ArrowDown, and exact other/same-column contextmenu
+  visibility events through Escape.
+- Focused runs passed **2/2** new dual-host tests, **38/38** menu/keyboard/
+  pointer conformance selections and **40 files / 291 tests** in the core
+  menu/react unit selection. Unmodified AGY probe5 C1/C2/C3/M3 and probe6
+  K1/K2 all report `MATCH:true`; the main-session same/fresh contextmenu
+  probe also matches.
+- `menu-feature.ts` remains **349 lines**, `menu-popup.tsx` is **328 lines**,
+  `header-menu-button.tsx` remains **62 lines**, and the new spec is **201
+  lines**. Core/compat gzip is **44997/9704 B**; no line or size budget was
+  raised.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**,
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines, product browser **139/139**, differential/wire **681/681** and vendor
+  provenance **2/2**. DAG **437 modules / 1652 dependencies**; parity **1034
+  total / 101 active / 933 mapped-pending**, 0 dirty ledgers and 0 errors.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist smoke,
+  release docs, ESLint, TypeScript and dead-code checks also passed.
+- Recorded direct-API stacking/submenu surface counts, action-focus, H3,
+  round104 chooser ordering/close-button Tab order and M6 batch-editor focus
+  residuals are unchanged. Unsupported custom renderer/header-value/detail/
+  tree/row-group surfaces, interactive chooser drag/resize and core
+  spreadsheet remain unverified.

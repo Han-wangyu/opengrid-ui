@@ -100,7 +100,8 @@ export class OgColumnMenuFeature {
           || this.params.readOptions().headerContextMenuSuppressed;
         if (!suppressed) {
           event.preventDefault();
-          this.openMenu(id, restoreTarget, restoreTarget, event);
+          const replaced = this.openKind === 'menu' ? this.announced.get('menu') ?? null : undefined;
+          this.openMenu(id, restoreTarget, restoreTarget, event, undefined, replaced);
         }
         this.params.sink.emit('header-context', { id, event, column });
       },
@@ -111,18 +112,14 @@ export class OgColumnMenuFeature {
 
   getStore(): OgColumnStateStore { return this.params.store; }
 
-  getPopupParent(): HTMLElement | undefined {
-    return this.params.readOptions().popupParent;
-  }
+  getPopupParent(): HTMLElement | undefined { return this.params.readOptions().popupParent; }
 
   // Chooser centering container: an explicit popupParent, else the rendered
   // grid surface inside the display:contents root wrapper, else body.
   getPositionParent = (): HTMLElement => {
-    const explicit = this.params.readOptions().popupParent;
-    if (explicit) return explicit;
+    const explicit = this.params.readOptions().popupParent; if (explicit) return explicit;
     const grid = this.rootEl?.querySelector<HTMLElement>('.og-grid');
-    return grid ?? this.rootEl ?? document.body;
-  };
+    return grid ?? this.rootEl ?? document.body;  };
 
   showMenu(key: unknown): void {
     const id = this.params.seeder.resolveKey(key);
@@ -130,13 +127,10 @@ export class OgColumnMenuFeature {
     // Hidden columns have no header cell and cannot be opened by API.
     if (this.params.store.getHidden().has(id)) return;
     // Group placeholders with the same attribute are not the focusable leaf header.
-    const header = this.rootEl?.querySelector(
-      `${headerSelector(id)}[role="columnheader"]`,
-    ) as HTMLElement | null;
+    const header = this.rootEl?.querySelector(`${headerSelector(id)}[role="columnheader"]`) as HTMLElement | null;
     if (!header) return;
     // Programmatic menu opens report the header button without a DOM event.
-    const menuButton = header.querySelector<HTMLElement>('.og-header-menu-button');
-    this.openMenu(id, header, header, undefined, menuButton);
+    const menuButton = header.querySelector<HTMLElement>('.og-header-menu-button'); this.openMenu(id, header, header, undefined, menuButton);
   }
 
   hideMenu(): void { if (this.openKind === 'menu') this.dismissPopup(); }
@@ -268,6 +262,7 @@ export class OgColumnMenuFeature {
     restoreTarget: HTMLElement,
     event?: unknown,
     eventSource?: HTMLElement | null,
+    replacedColumn?: OgColumnRef | null,
   ): void {
     const { store, menuDialect, readOptions } = this.params;
     const column = store.getRef(id);
@@ -301,7 +296,12 @@ export class OgColumnMenuFeature {
         });
         // postProcessPopup may have hidden or replaced this request; a stale
         // mount must not announce visible:true after its visible:false.
-        if (this.popup.getRequest() === request) this.emitVisible(true, 'menu', column);
+        if (this.popup.getRequest() === request) {
+          this.emitVisible(true, 'menu', column);
+          if (replacedColumn !== undefined && this.popup.getRequest() === request) {
+            this.params.sink.emit('menu-visible', { visible: false, switchingTab: false, key: 'menu', column: replacedColumn });
+          }
+        }
       } finally {
         this.popupMountDepth -= 1;
       }
