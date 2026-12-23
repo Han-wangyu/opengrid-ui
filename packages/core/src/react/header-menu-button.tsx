@@ -51,8 +51,7 @@ export function OgHeaderMenuButton({ alwaysVisible, suppressed, open, onOpen, on
         event.preventDefault();
         onPointerDown?.(event);
       }}
-      onPointerUp={(event) => {
-        if (event.button !== 0) return;
+      onClick={(event) => {
         event.preventDefault();
         onOpen(event.currentTarget);
       }}

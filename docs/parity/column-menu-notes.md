@@ -4199,3 +4199,42 @@ Chooser details:
   renderer/header-value/detail/tree/row-group surfaces, interactive chooser
   drag/resize and core spreadsheet remain unverified rather than inferred
   from source.
+
+## 121. Round-113 same-click header activation and drag suppression
+
+- `OgHeaderMenuButton` now opens on native `click` instead of every primary
+  `pointerup`. A press that starts on a body cell, page background or another
+  header button and is released over a menu button no longer opens the target
+  column. Normal same-button clicks still open, and the existing pointerdown
+  prevention keeps header focus and drag behavior unchanged.
+- The one-shot outside-dismiss suppressor now handles the matching `click`
+  inside the closing request's own anchor rather than suppressing pointerup.
+  Its pointerup/cancel cleanup and zero-delay fallback remove a click listener
+  when no matching click follows, so a cross-element drag cannot swallow the
+  next legitimate click. Other-column clicks continue to close B and open A.
+- `column-menu-round113.spec.ts` adds one both-host test for open outside→A,
+  own-B→A, closed body-cell→A and closed outside→A drags, exact visible-event
+  counts, and a subsequent normal click after every drag.
+- Focused runs passed **1/1** new dual-host test, **34/34** menu/keyboard/
+  pointer conformance selections and **68 files / 573 tests** in core
+  menu/react and compat column-menu unit suites. AGY probe4 C1/C2 and probe5
+  P5 match completely; probe2 P1/P2/P3/P5/P6/P7 also match. P4's first pad
+  center is covered by OG's open menu, so it is not the clean outside-pad
+  gesture established by C1 and the formal regression.
+- `menu-feature.ts` remains **350 lines**, `menu-popup.tsx` is **322 lines**,
+  `header-menu-button.tsx` is **62 lines**, and the new spec is **134 lines**.
+  Core/compat gzip is **44997/9704 B**; no line or size budget was raised.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **677/677**
+  plus vendor provenance **2/2**; core/compat gzip **44997/9704 B**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- Round112's A4 4a chain and A1 action-focus difference remain unexpanded
+  observations. H3, round104 chooser ordering/close-button Tab order and M6
+  batch-editor Enter-close focus remain recorded residuals. Unsupported
+  custom renderer/header-value/detail/tree/row-group surfaces, interactive
+  chooser drag/resize and core spreadsheet remain unverified rather than
+  inferred from source.

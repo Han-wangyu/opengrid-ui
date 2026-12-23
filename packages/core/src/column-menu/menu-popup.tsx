@@ -245,23 +245,37 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
 
   useEffect(() => {
     ensurePopupStyles();
-    // A pointerdown that dismisses the menu must not also fire the opening
-    // header button's open gesture on the way back up: it toggles closed,
-    // while another column's button keeps its normal close-and-open action.
-    // Background controls keep their full gesture; only this one press is
-    // swallowed, and its pointerup listener survives popup unmount.
-    const blockMenuButtonPointerUp = (): void => {
-      const finish = (up: PointerEvent): void => {
+    // A press that dismisses the menu must not also fire the opening header
+    // button's click on the way back up: it toggles closed, while another
+    // column's button keeps its normal close-and-open action. The click
+    // listener survives popup unmount, but a drag without a matching click
+    // removes it on the next task so later gestures are never swallowed.
+    const blockMenuButtonClick = (): void => {
+      const removeClick = (): void => document.removeEventListener('click', finish, true);
+      const cleanup = (): void => {
+        removeClick();
         document.removeEventListener('pointerup', finish, true);
         document.removeEventListener('pointercancel', finish, true);
-        const el = up.target as Element | null;
-        if (el?.closest?.('.og-header-menu-button') && request.anchor.contains(el)) {
-          up.stopPropagation();
-          up.preventDefault();
+      };
+      const finish = (event: Event): void => {
+        const el = event.target as Element | null;
+        const ownButton = Boolean(el?.closest?.('.og-header-menu-button') && request.anchor.contains(el));
+        if (event.type === 'pointerup') {
+          document.removeEventListener('pointerup', finish, true);
+          document.removeEventListener('pointercancel', finish, true);
+          if (ownButton) setTimeout(removeClick, 0);
+          else removeClick();
+          return;
+        }
+        cleanup();
+        if (event.type === 'click' && ownButton) {
+          event.stopPropagation();
+          event.preventDefault();
         }
       };
       document.addEventListener('pointerup', finish, true);
       document.addEventListener('pointercancel', finish, true);
+      document.addEventListener('click', finish, true);
     };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target as Node;
@@ -270,7 +284,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       }
       for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
-          blockMenuButtonPointerUp();
+          blockMenuButtonClick();
           onOutsideClose();
           return;
         }
