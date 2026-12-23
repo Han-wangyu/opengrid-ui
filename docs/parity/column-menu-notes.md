@@ -5025,3 +5025,43 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 144. Round-136 subgroup depth and straddle hidden right edges
+
+- Core pointer ordering now allows a nested group source to cross onto a
+  shallower leaf target. The previous unequal-depth exception required a leaf
+  source and silently blocked depth-1/2 subgroups over root flat columns or
+  shallower grouped leaves. Group-to-group crosses still require equal depth,
+  and existing leaf-to-deeper-group climbing is unchanged. A unit assertion
+  covers the full emitted tree for a subgroup-to-root-flat move.
+- Compat's mixed-pin first-leaf live-shift rewrite now runs only when the
+  compensated drop side is `after`. A forward straddle flipped to `before`
+  keeps its hit-leaf anchor instead of being overwritten into an after-drop
+  that split the target group.
+- Backward straddles with another displayed leaf after the actual hit now
+  anchor before that next visible leaf, preserving all full-order hidden
+  columns between them without claiming those hidden leaves as target members.
+  If the hit is the last visible leaf of its target fragment, compat separately
+  scans that hit leaf's ancestors for a current right-edge boundary and adds
+  eligible hidden descendants to the forward absorption set. This covers
+  previously split and three-level nested targets while retaining the
+  source-overlap and unrelated-flat-hidden controls.
+- The new `column-menu-round136.spec.ts` adds **11 scenarios × 2 hosts = 22**
+  cases for forward/backward and pinned subgroup crosses, depth-2 sources,
+  right/wide/left mixed-pin straddles, split/nested right hidden edges,
+  interior hits and an unrelated hidden flat column. State, displayed order,
+  moved columns/final index and post-unhide order are asserted. The new file
+  passed **22/22**, neighboring round125/127/128/129/130/131/134/135 controls
+  passed **98/98**, and eight focused Vitest files passed **116/116**.
+- All unmodified AGY probe1/2/3 scenarios and controls matched after the fix,
+  including reactive re-parent/remove/reinsert, colliding fragment ids and
+  public state-width/`getColumnDef` checks. Prior hidden/straddle diagnostics
+  also remain matched; RC3 retains its documented submenu serialization-count
+  difference rather than a final state/focus/event mismatch.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **899/899**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

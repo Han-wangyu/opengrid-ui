@@ -65,6 +65,7 @@ interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
 function dropTarget(
   order: readonly string[], source: readonly string[], target: readonly string[],
   side: 'before' | 'after', hitLeaf?: string, hiddenEdges?: ReadonlySet<string>,
+  nextLeaf?: string,
 ): DropTarget {
   const moving = new Set(source);
   const indexes = target.map(id => order.indexOf(id)).filter(index => index >= 0);
@@ -90,6 +91,7 @@ function dropTarget(
   if (sourceIndexes.some(index => index < first)
     && sourceIndexes.some(index => index > last)) {
     const anchor = hitLeaf ?? order[first]!;
+    if (side === 'before' && nextLeaf) return { ids: [nextLeaf], side };
     const ids = [anchor];
     if (side === 'before') {
       let at = order.indexOf(anchor);
@@ -164,10 +166,22 @@ export function applyCompatMenu<T>(
             start += width;
           }
         }
-        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side, hitLeaf, edgeHidden);
+        if (placement.side === 'before' && hitLeaf !== undefined) {
+          for (const ancestor of findAncestors(columns, hitLeaf)) {
+            const leaves = leafIds(ancestor);
+            const visible = leaves.filter(id => !hidden.has(id))
+              .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+            if (visible[visible.length - 1] !== hitLeaf || source.some(id => leaves.includes(id))) continue;
+            for (const id of leaves) if (hidden.has(id)) edgeHidden.add(id);
+          }
+        }
+        const hitIndex = hitLeaf === undefined ? -1 : displayedTarget.indexOf(hitLeaf);
+        const nextLeaf = displayedTarget[hitIndex + 1];
+        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side,
+          hitLeaf, edgeHidden, nextLeaf);
         const convertedWidth = mismatched.filter(id => !hidden.has(id))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
-        if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget
+        if (drop.side === 'after' && displayedTarget.length > 1 && uniformTarget
           && (placement.at === undefined
             || placement.at < (store.getRef(displayedTarget[0]!)?.getWidth() ?? 0) + convertedWidth)) {
           const first = displayedTarget[0]!;

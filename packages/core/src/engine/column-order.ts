@@ -88,7 +88,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
   const roots = build(definitions);
 
   function cross(a: Node, b: Node): boolean {
-    return (a.depth === b.depth || (!a.children && (!b.children || b.depth > a.depth)))
+    return (!b.children || a.depth === b.depth || (!a.children && b.depth > a.depth))
       && a.panes === b.panes && !(a.panes & (a.panes - 1));
   }
 

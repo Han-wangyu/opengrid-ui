@@ -130,6 +130,10 @@ it('allows leaf drops across depths and root boundaries and drags singleton lane
   expect(model.sibling('a', 'flat0')).toBe('flat0');
   expect(model.sibling('flat0', 'c')).toBe('c');
   expect(model.sibling('a', 'c')).toBe('c');
+  expect(model.sibling('sub', 'flat0')).toBe('flat0');
+  expect(model.move('sub', { target: 'flat0', side: 'after' })).toEqual([
+    'flat0', 'sub', 'c', 'd', 'g1', 'a', 'b', 'outer', 'e',
+  ]);
   expect(model.move('a', { target: 'flat0', side: 'before' })).toEqual([
     'a', 'flat0', 'g1', 'b', 'outer', 'sub', 'c', 'd', 'e',
   ]);
