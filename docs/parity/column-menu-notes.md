@@ -4430,7 +4430,7 @@ Chooser details:
   adjacent conformance tests and **68 files / 573 tests** in menu/react/compat
   Vitest. Unmodified AGY probe1 PP1/PP2/PP3 and probe4 PP5 now match, as do
   probe4 X2b/S1/S2 and probe3 X1/X3/X4. `menu-feature.ts` and
-  `menu-popup.tsx` remain exactly **350 lines**, the new spec is **233**, and
+  `menu-popup.tsx` remain exactly **350 lines**, the new spec is **234**, and
   core/compat gzip remains **44997/9704 B**.
 - Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
   coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
@@ -4444,3 +4444,37 @@ Chooser details:
 - The one-item all-disabled root's immediate initial ArrowRight (X2), direct
   API stacking in X5 and X6's header-focus/context-event observations remain
   recorded boundaries; they were not expanded into this callback fix.
+
+## 127. Round-119 submenu timer cancellation and ancestor reopening
+
+- Pending 300ms hover opens are now cancelled by keyboard focus movement and
+  by pointer leave from the launching item. This prevents an unfocused parent
+  from opening later and suppresses the associated stale `subMenu`
+  post-process callback for both custom and built-in items.
+- Each explicit hover/click open attempt advances a per-layer generation. The
+  child layer key includes that generation, so returning from `L2` to its
+  `L1` parent remounts the `L1` child, discards deeper `L2`/Leaf state and
+  notifies `postProcessPopup` again. Clicking an already hover-open parent
+  likewise remounts and forwards the native `click` event. Keyboard re-entry
+  retains its direct focus-first-child path.
+- `column-menu-round119.spec.ts` adds six dual-host cases for hover followed
+  by ArrowDown, hover followed by pointer leave, hover-open then click and a
+  second click, and `L1 -> L2 -> L1` descendant collapse with renewed
+  notification. Focused verification passed **6/6** new tests, **29/29**
+  round102/114–119 adjacent tests and **62 files / 454 tests** in column-menu
+  Vitest. Unmodified AGY probes T1/T2/T3b/T4/T5/T5b/T8 and built-in T1b/T2b now
+  match; S2/S3 and settled chooser S1b also match.
+- `menu-feature.ts` and `menu-popup.tsx` remain exactly **350 lines**, the new
+  spec is **166**, and core/compat gzip remains **44997/9704 B**. A second
+  repeated click can additionally produce a REF-only eventless reprocess
+  callback; the regression asserts the required native click and stable two
+  menu surfaces without forcing that extra callback. The REF-only `Stay`
+  reprocess callback and disabled-hover close behavior remain previously
+  recorded observations rather than part of this fix.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **704/704**; vendor provenance **2/2**;
+  core/compat gzip **44997/9704 B**; DAG **437 modules / 1652 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
+  smoke, release docs, ESLint, TypeScript and dead-code checks also passed.

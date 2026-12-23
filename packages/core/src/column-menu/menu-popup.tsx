@@ -54,7 +54,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
   const first = focusable.findIndex(item => !item.disabled);
   const [active, setActive] = useState(focusOnMount ? (depth && first < 0 ? -1 : Math.max(0, first)) : -1);
-  const [openSub, setOpenSub] = useState<number | null>(null);
+  const [openSub, setOpenSub] = useState<number | null>(null); const [subRun, setSubRun] = useState(0);
   const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
   const openEvent = useRef<MouseEvent | undefined>(undefined);
@@ -63,13 +63,12 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const childPosition = parentRect ? childPlacement(parentRect) : null;
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
-
   const focusAt = useCallback((index: number) => {
+    clearTimeout(hoverTimer.current);
     if (first < 0) return;
     setActive((index + focusable.length) % focusable.length);
     setOpenSub(open => open === items.indexOf(focusable[active]!) ? null : open);
   }, [first, active, items]);
-
   useLayoutEffect(() => {
     if (active < 0) return;
     if (!focusable.length && depth > 0) return;
@@ -77,9 +76,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     const node = current ? optionRefs.current.get(current.key) : undefined;
     (node ?? ref.current)?.focus();
   }, [focusable, active, depth]);
-
   useLayoutEffect(() => { if (depth && !subMenuNotified.current) { subMenuNotified.current = true; onSubMenuMount?.(ref.current!, subMenuSource!, subMenuEvent); } });
-
   const openSubmenu = useCallback((index: number, keyboard: boolean, event?: MouseEvent) => {
     clearTimeout(hoverTimer.current); setOpenWithKeyboard(keyboard);
     openEvent.current = event;
@@ -89,7 +86,9 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
         ':scope > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])',
       )?.focus();
       const source = optionRefs.current.get(items[index]!.key); if (child && source) onSubMenuMount?.(child.parentElement!, source);
-    } else setOpenSub(index);
+    } else {
+      setOpenSub(index); setSubRun(run => run + 1);
+    }
   }, [openSub, items, onSubMenuMount]);
 
   const activate = useCallback((item: OgResolvedMenuItem, pointer = false, event?: MouseEvent) => {
@@ -207,9 +206,10 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               }
               setActive(activeIndex);
               openEvent.current = undefined;
-              if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => setOpenSub(items.indexOf(item)), 300);
+              if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(items.indexOf(item), false), 300);
               else setOpenSub(null);
             }}
+            onPointerLeave={() => clearTimeout(hoverTimer.current)}
             onClick={event => activate(item, true, event.nativeEvent)}
           >
             <span className="og-menu-option-text">{item.text}</span>
@@ -221,7 +221,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       </MenuList>
       {subItem?.subMenu !== undefined && optionRefs.current.get(subItem.key) && (
         <MenuLayer
-          key={subItem.key}
+          key={`${subItem.key}:${subRun}`}
           items={subItem.subMenu}
           parentRect={optionRefs.current.get(subItem.key)!.getBoundingClientRect()}
           depth={depth + 1}
