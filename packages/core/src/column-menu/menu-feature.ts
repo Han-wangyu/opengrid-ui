@@ -148,16 +148,16 @@ export class OgColumnMenuFeature {
   dismissPopup = (): void => {
     if (!this.openKind) return;
     const kind = this.openKind;
-    this.popup.close();
+    flushSync(() => this.popup.close());
     this.openKind = null;
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.teardownMenuGuards();
     this.emitVisible(false, kind);
   };
 
-  // An outside pointerdown dismisses the menu only inside a managed surface
-  // (the grid root or the popup parent); clicks on unrelated document areas
-  // leave the menu open, matching the 37.0.0 popup service.
+  // Live grid/popup-parent surfaces supplement the opening parent and body
+  // handled by the popup layer. Clicks outside all of them, notably below
+  // body, remain open, matching the 37.0.0 popup service.
   getCloseSurfaces(): HTMLElement[] {
     const surfaces: HTMLElement[] = [];
     if (this.rootEl) surfaces.push(this.rootEl);

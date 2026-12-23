@@ -4111,3 +4111,46 @@ Chooser details:
   Enter-close focus remain recorded residuals. Unsupported custom
   renderer/header-value/detail/tree/row-group surfaces and core spreadsheet
   remain unverified rather than inferred from source.
+
+## 119. Round-111 synchronous replacement close and body dismissal surface
+
+- `dismissPopup()` now flushes the controller close before clearing menu state.
+  The passive popup effect can therefore restore focus and register the saved
+  cell before an immediate `hideColumnChooser()` followed by
+  `showColumnChooser()` resolves the next request's restore target. Sync,
+  microtask and `setTimeout(0)` replacement choosers retain body, header and
+  pinned-top origins; a later row shrink clamps the same owned navigation
+  point instead of falling back to the dying search input or `body`.
+- Menu pointerdown dismissal now always includes `document.body` in addition
+  to the pinned opening parent and live grid/popup-parent surfaces. With an
+  explicit popup parent, unrelated body siblings and external inputs now
+  dismiss on a real press as in v37. Programmatic focus without a pointer
+  gesture still leaves the menu open. Because body does not contain the root
+  `html` node, the recorded below-body outside-html behavior is unchanged.
+- `column-menu-round111.spec.ts` adds two both-host regressions covering all
+  three replacement timings from body/header/pinned-top origins, Escape and
+  shrink behavior, plus initial and updated explicit parents, background and
+  input presses, and programmatic focus. The original AGY probe4 S1 and probe5
+  P1 now match; probe6 C1 closes in both parent-update stages. Probe5's
+  pinned-top textual label lacks the pinned-row-index fallback; the new driver
+  reads it and verifies `gridcell:b:t-0`.
+- Probe1 R1b/R2/R3/R4 and probe3 S1/S2/S3/S4/S4b/S7 retain matching close and
+  visible-event behavior, including close-listener reopen. Focused runs passed
+  **2/2** new tests, **26/26** existing popup/round109/round110/keyboard
+  selections and **3 files / 10 tests** in header/focus/menu unit suites.
+- `menu-feature.ts` remains **350 lines**, `menu-popup.tsx` **316 lines**, and
+  the new spec **158 lines**. Core/compat gzip remains **45000/9704 B** within
+  the unchanged limits; no line or size budget was raised.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **674/674**
+  plus vendor provenance **2/2**; core/compat gzip **45000/9704 B**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- H3, round104 chooser ordering/close-button Tab order and M6 batch-editor
+  Enter-close focus remain recorded residuals. Unsupported custom
+  renderer/header-value/detail/tree/row-group surfaces, interactive chooser
+  drag/resize and core spreadsheet remain unverified rather than inferred
+  from source.

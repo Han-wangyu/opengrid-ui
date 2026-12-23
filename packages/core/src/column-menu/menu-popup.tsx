@@ -274,7 +274,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       for (const node of nodes.current) {
         if (node.contains(target)) return;
       }
-      for (const surface of [parent, ...(getCloseSurfaces?.() ?? [])]) {
+      for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
           blockMenuButtonPointerUp();
           onOutsideClose();
