@@ -203,9 +203,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
         const start = boxes.get(scope.first);
         if (start) {
           const at = hit.offset - start.start;
-          const before = target === hit.id
-            ? at * 2 < start.width
-            : lead!.index >= hit.index;
+          const before = lead!.index >= hit.index;
           const side = before ? 'before' : 'after';
           const candidate: ColumnPlacement = { target, side, at };
           if (model.canPlace(active.id, candidate)) placement = candidate;

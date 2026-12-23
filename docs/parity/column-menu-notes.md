@@ -4955,3 +4955,39 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 142. Round-134 pointer direction during leaf drops
+
+- Main-session replay did not support treating the reported ST_clean cases as
+  stationary no-ops. With the normal stepped pointer path, AG Grid moves a leaf
+  dragged from the right to the left of the target even when the pointer is in
+  the target's right half; dragging from left to right analogously keeps the
+  target's after side even in its left half. This holds across parents, in the
+  same parent, across visible siblings, and beside hidden or other-pin leaves.
+- Pointer placement therefore uses source/target display order for both hit
+  leaves and promoted group targets. The final hit offset remains in the
+  placement for compat's mixed-pin width heuristic, and keyboard placements
+  still use their explicit arrow direction. Normalizing the side before
+  `canPlace` also lets same-parent leaves produce a real move instead of
+  hitting the old `from === to` suppression; no stationary-drop special case
+  or hidden-order early return was added in compat.
+- The new `column-menu-round134.spec.ts` adds **9 scenarios × 2 hosts = 18**
+  cases for right/left pins, intervening pinned and hidden columns, forward
+  and backward swaps, same-parent hidden siblings, and nonadjacent same- and
+  cross-parent targets. State, displayed order, moved columns/final index and
+  post-unhide order are asserted. Eight focused Vitest files passed
+  **116/116**; round127/131/132/133 controls passed **42/42**.
+- The main pointer matrix matched **50/50** scenario/ratio pairs, including an
+  isolated full NF layout with `applyColumnState`, viewport 1000 and horizontal
+  scroll at the end. Unmodified probe4 ST_clean A–E and probe5 both stationary
+  controls plus RC2 now report `MATCH`; probe4 ID5 s3/s4 also match after the
+  direction correction, and LP2 A–D remain `MATCH`. NF1's earlier s3 mixed-pin
+  group residual still cascades through s4–s7 and its post-s3 s6b state is not
+  claimed as independently fixed; a fresh full-layout s6 setup matches.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **857/857**; vendor provenance **2/2**;
+  core/compat gzip **44978/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
