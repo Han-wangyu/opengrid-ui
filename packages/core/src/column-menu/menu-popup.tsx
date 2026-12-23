@@ -67,8 +67,9 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     clearTimeout(hoverTimer.current);
     if (first < 0) return;
     setActive((index + focusable.length) % focusable.length);
-    setOpenSub(open => open === items.indexOf(focusable[active]!) ? null : open);
-  }, [first, active, items]);
+    const current = focusable[active];
+    setOpenSub(open => open === items.indexOf(current!) || current?.subMenu !== undefined ? null : open);
+  }, [first, active, items, focusable]);
   useLayoutEffect(() => {
     if (active < 0) return;
     if (!focusable.length && depth > 0) return;
@@ -80,16 +81,8 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const openSubmenu = useCallback((index: number, keyboard: boolean, event?: MouseEvent) => {
     clearTimeout(hoverTimer.current); setOpenWithKeyboard(keyboard);
     openEvent.current = event;
-    if (keyboard && openSub === index) {
-      const child = ref.current?.querySelector<HTMLElement>(':scope > .og-column-menu > .og-menu-list');
-      child?.querySelector<HTMLElement>(
-        ':scope > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])',
-      )?.focus();
-      const source = optionRefs.current.get(items[index]!.key); if (child && source) onSubMenuMount?.(child.parentElement!, source);
-    } else {
-      setOpenSub(index); setSubRun(run => run + 1);
-    }
-  }, [openSub, items, onSubMenuMount]);
+    setOpenSub(index); setSubRun(run => run + 1);
+  }, [onSubMenuMount]);
 
   const activate = useCallback((item: OgResolvedMenuItem, pointer = false, event?: MouseEvent) => {
     if (item.disabled) return;
@@ -159,6 +152,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       className="og-column-menu"
       style={childPosition ? { ...childPosition, position: 'fixed' } : undefined}
       onKeyDown={onKeyDown}
+      onPointerLeave={() => { clearTimeout(hoverTimer.current); setOpenSub(null); }}
     >
       <MenuList depth={depth}>
       {items.map((item) => {

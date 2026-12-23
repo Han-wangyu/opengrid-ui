@@ -71,7 +71,7 @@ export class OgColumnMenuFeature {
 
   private stopChooserSync: (() => void) | null = null;
 
-  private popupMountDepth = 0;
+  private popupMountDepth = 0; private chooserMountActive = false; private chooserClosePending = false;
   private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null; private menuAction = false; private closingKind: PopupKind | null = null;
   constructor(private readonly params: OgMenuFeatureParams) {
     this.headerSeam = {
@@ -135,13 +135,13 @@ export class OgColumnMenuFeature {
 
   hideMenu(): void { if (this.openKind === 'menu') this.dismissPopup(); }
 
-  hideChooser(): void { if (this.openKind === 'chooser' && this.popupMountDepth === 0) this.dismissPopup(); }
+  hideChooser(): void { if (this.openKind === 'chooser' && !this.chooserMountActive) { if (this.popupMountDepth > 0) this.chooserClosePending = true; else this.dismissPopup(); } }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
   dismissPopup = (reopenId?: string): void => {
     if (!this.openKind) return;
     const kind = this.openKind; const sequence = this.popup.getOpenSequence();
-    this.openKind = null;
+    this.openKind = null; this.chooserClosePending = false;
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.teardownMenuGuards();
     this.closingKind = kind; flushSync(() => this.popup.close());
@@ -205,8 +205,7 @@ export class OgColumnMenuFeature {
       },
       onPopupMount: element => {
         if (chooserMounted) return;
-        chooserMounted = true;
-        this.popupMountDepth += 1;
+        chooserMounted = true; this.popupMountDepth += 1; this.chooserMountActive = true;
         try {
           this.emitVisible(true, 'chooser', column);
           if (handoffPending) {
@@ -222,7 +221,8 @@ export class OgColumnMenuFeature {
             eventSource: handoffAnchor ?? restoreTarget ?? body,
           });
         } finally {
-          this.popupMountDepth -= 1;
+          this.popupMountDepth -= 1; this.chooserMountActive = false;
+          if (this.chooserClosePending) { this.chooserClosePending = false; queueMicrotask(() => { if (this.openKind === 'chooser' && this.popup.getRequest() === request) this.dismissPopup(); }); }
         }
       },
     };
@@ -278,7 +278,7 @@ export class OgColumnMenuFeature {
     const activate = request.onActivate; request.onActivate = item => { this.menuAction = true; try { activate(item); } finally { this.menuAction = false; } };
     const mouseEvent = toNativeMouseEvent(event); const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
     request.eventSource = popupEventSource;
-    request.onSubMenuMount = (element, source, nativeEvent) => this.params.postProcess?.({ kind: 'subMenu', column, element, eventSource: source, ...(nativeEvent ? { mouseEvent: nativeEvent } : {}) });
+    request.onSubMenuMount = (element, source, nativeEvent) => { this.popupMountDepth += 1; try { this.params.postProcess?.({ kind: 'subMenu', column, element, eventSource: source, ...(nativeEvent ? { mouseEvent: nativeEvent } : {}) }); } finally { this.popupMountDepth -= 1; } };
     // Fires after the menu DOM is connected: the contextmenu path carries the
     // native pointer event and no event source; button/API opens carry the
     // header menu button instead, matching the host envelope.

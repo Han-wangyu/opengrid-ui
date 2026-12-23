@@ -4478,3 +4478,42 @@ Chooser details:
   parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
   0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
   smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
+
+## 128. Round-120 sibling dismissal, keyboard re-entry and mount reentrancy
+
+- Leaving a menu layer clears its open child. Vertical focus movement closes a
+  stale sibling when the focused item is a submenu parent or navigation leaves
+  the open parent; ordinary-item focus retained by a programmatic parent click
+  still preserves that parent's child, matching round115.
+- Keyboard `ArrowRight` and `Enter` on an already-open ancestor now always
+  advance the child generation instead of only focusing the existing layer.
+  Returning from `L2` to `L1` and re-entering therefore remounts `L2`, removes
+  deeper `Leaf` descendants and emits a fresh callback. REF body-focus and
+  duplicate-callback timing in G4/G7/G8/G9 is intentionally not copied.
+- Submenu post-process callbacks participate in popup mount-depth accounting.
+  If that callback or another root/submenu mount calls
+  `showColumnChooser(); hideColumnChooser()`, the close is pending until the
+  chooser layout mount finishes, then closes that same request from a
+  microtask. Chooser true/false and menu handoff false are therefore paired.
+  The §53 rule remains: hide called from the chooser's own initial
+  post-process mount callback is ignored.
+- `column-menu-round120.spec.ts` adds **10** dual-host cases for sibling
+  ArrowDown/leave cleanup, plain pointer leave, ArrowRight/Enter ancestor
+  re-entry and chooser reentrancy. Focused verification passed **10/10** new
+  tests, **46/46** round44/102/112/114–120 adjacent tests and **62 files /
+  454 tests** in column-menu Vitest. `menu-feature.ts` is **350** lines,
+  `menu-popup.tsx` **344**, the new spec **170**, and gzip is
+  **44997/9704 B**.
+- G1b's immediate active-item timing, G4b/G4c body-focus/surface timing,
+  RE1/RE2 multi-surface coexistence, RE2 event-source/order and the recorded
+  S2 scroll-after-close probe artifact remain outside this fix. OpenGrid's
+  single popup surface still emits its own menu false during chooser handoff;
+  the repaired guarantee is that this announcement is no longer lost and the
+  requested chooser close is not discarded.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **714/714**; vendor provenance **2/2**;
+  core/compat gzip **44997/9704 B**; DAG **437 modules / 1652 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
+  smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
