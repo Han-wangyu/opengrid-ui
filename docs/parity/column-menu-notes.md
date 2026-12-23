@@ -4238,3 +4238,48 @@ Chooser details:
   custom renderer/header-value/detail/tree/row-group surfaces, interactive
   chooser drag/resize and core spreadsheet remain unverified rather than
   inferred from source.
+
+## 122. Round-114 menu-item clicks and pointer ownership
+
+- Menu options activate on native `click` instead of every primary
+  `pointerup`. A drag from Sort Ascending to Sort Descending or Reset Columns
+  no longer executes the release target; the menu stays open and column state
+  is unchanged. Programmatic and assistive `menuitem.click()` now activates
+  the item and applies the same action/close path as a real click.
+- Header-button activation distinguishes a genuine replacement from the
+  pointerdown dismissal that precedes a real click. When no pointerdown has
+  dismissed the menu, a programmatic click on the same column toggles it
+  closed; a click on another column emits ordered `visible:false` for the old
+  menu before `visible:true` for the replacement.
+- The one-shot header-click suppressor is scoped to the initiating
+  `pointerId`. Another pointer's up/cancel or click cannot consume the first
+  pointer's pending suppression. Synthetic clicks without a pointerId retain
+  the prior own-button behavior, while a non-own pointerless click leaves the
+  pending suppressor alive for its original gesture.
+- `column-menu-round114.spec.ts` adds two both-host tests covering cross-item
+  drag, programmatic item activation and sort state, same/other programmatic
+  header clicks with exact events, and concurrent pointer interleaving
+  followed by a normal click.
+- Focused runs passed **2/2** new dual-host tests, **43/43** menu/keyboard/
+  pointer conformance selections and **43 files / 385 tests** in the core
+  menu/react unit selection. Unmodified AGY probe2 S1–S6 and probe4 C2 match;
+  C1's drag/programmatic-item cases now match apart from the recorded
+  direct-API/submenu surface-count difference, and C3 remains the known
+  action-focus residual.
+- `menu-feature.ts` is **349 lines**, `menu-popup.tsx` is **326 lines**,
+  `header-menu-button.tsx` remains **62 lines**, and the new spec is **189
+  lines**. Core/compat gzip is **44997/9704 B**; no line or size budget was
+  raised.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **679/679**
+  plus vendor provenance **2/2**; core/compat gzip **44997/9704 B**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- The direct-API/submenu surface-count difference and C3 action-focus
+  difference remain recorded residuals. H3, round104 chooser ordering/close-
+  button Tab order and M6 batch-editor Enter-close focus are unchanged.
+  Unsupported custom renderer/header-value/detail/tree/row-group surfaces,
+  interactive chooser drag/resize and core spreadsheet remain unverified.

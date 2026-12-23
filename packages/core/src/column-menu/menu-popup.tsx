@@ -193,9 +193,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               setActive(activeIndex);
               setOpenSub(item.subMenu !== undefined ? items.indexOf(item) : null);
             }}
-            onPointerUp={(event) => {
-              if (event.button === 0) activate(item, true);
-            }}
+            onClick={() => activate(item, true)}
           >
             <span className="og-menu-option-text">{item.text}</span>
             {item.shortcut && <span className="og-menu-option-shortcut">{item.shortcut}</span>}
@@ -250,7 +248,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
     // column's button keeps its normal close-and-open action. The click
     // listener survives popup unmount, but a drag without a matching click
     // removes it on the next task so later gestures are never swallowed.
-    const blockMenuButtonClick = (): void => {
+    const blockMenuButtonClick = (pointerId: number): void => {
       const removeClick = (): void => document.removeEventListener('click', finish, true);
       const cleanup = (): void => {
         removeClick();
@@ -258,6 +256,8 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
         document.removeEventListener('pointercancel', finish, true);
       };
       const finish = (event: Event): void => {
+        const eventPointerId = (event as PointerEvent).pointerId;
+        if (event.type !== 'click' && eventPointerId !== pointerId) return;
         const el = event.target as Element | null;
         const ownButton = Boolean(el?.closest?.('.og-header-menu-button') && request.anchor.contains(el));
         if (event.type === 'pointerup') {
@@ -266,6 +266,10 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
           if (ownButton) setTimeout(removeClick, 0);
           else removeClick();
           return;
+        }
+        if (event.type === 'click') {
+          if (eventPointerId !== undefined && eventPointerId !== pointerId) return;
+          if (!ownButton && eventPointerId === undefined) return;
         }
         cleanup();
         if (event.type === 'click' && ownButton) {
@@ -284,7 +288,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       }
       for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
-          blockMenuButtonClick();
+          blockMenuButtonClick(event.pointerId);
           onOutsideClose();
           return;
         }

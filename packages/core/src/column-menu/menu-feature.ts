@@ -85,7 +85,12 @@ export class OgColumnMenuFeature {
           open: request?.kind === 'menu' && request.columnId === id,
         };
       },
-      onOpen: (id, anchor, restoreTarget) => this.openMenu(id, anchor, restoreTarget),
+      onOpen: (id, anchor, restoreTarget) => {
+        const request = this.popup.getRequest(); const wasOpen = this.openKind === 'menu';
+        if (wasOpen) this.dismissPopup();
+        if (wasOpen && request?.kind === 'menu' && request.columnId === id) return;
+        this.openMenu(id, anchor, restoreTarget);
+      },
       autoSize: id => { if (this.params.store.getSeed(id)?.autoSize) this.params.store.autoSize([id], this.params.readOptions().skipHeaderOnAutoSize); },
       onContextMenu: (id, event, restoreTarget) => {
         const seed = this.params.store.getSeed(id);
@@ -102,13 +107,9 @@ export class OgColumnMenuFeature {
     };
   }
 
-  attachRoot(element: HTMLElement | null): void {
-    this.rootEl = element;
-  }
+  attachRoot(element: HTMLElement | null): void { this.rootEl = element; }
 
-  getStore(): OgColumnStateStore {
-    return this.params.store;
-  }
+  getStore(): OgColumnStateStore { return this.params.store; }
 
   getPopupParent(): HTMLElement | undefined {
     return this.params.readOptions().popupParent;
@@ -140,9 +141,7 @@ export class OgColumnMenuFeature {
 
   hideMenu(): void { if (this.openKind === 'menu') this.dismissPopup(); }
 
-  hideChooser(): void {
-    if (this.openKind === 'chooser' && this.popupMountDepth === 0) this.dismissPopup();
-  }
+  hideChooser(): void { if (this.openKind === 'chooser' && this.popupMountDepth === 0) this.dismissPopup(); }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
   dismissPopup = (): void => {
