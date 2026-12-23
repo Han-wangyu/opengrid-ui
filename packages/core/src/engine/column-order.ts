@@ -3,8 +3,6 @@ import type { ColumnBox } from './geometry';
 type Pane = ColumnBox['pin'];
 type Side = 'before' | 'after';
 
-const paneBit = (pin: Pane): number => pin === 'left' ? 2 : pin ? 4 : 1;
-
 interface Column<T> {
   id: string;
   reorderable?: boolean;
@@ -64,7 +62,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     return ordered(columns).map(column => {
       const pin = column.pin ?? inheritedPin;
       const node: Node = {
-        id: column.id, parent, panes: paneBit(pin), lane: [], depth,
+        id: column.id, parent, panes: pin === 'left' ? 2 : pin ? 4 : 1, lane: [], depth,
         draggable: column.draggable !== false,
       };
       nodes.set(node.id, node);
@@ -89,7 +87,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
   const roots = build(definitions);
 
   function cross(a: Node, b: Node): boolean {
-    return a.parent !== b.parent && (a.depth === b.depth || (a.depth > 0 && !a.children && !b.children))
+    return (a.depth === b.depth || (!a.children && (!b.children || b.depth > a.depth)))
       && a.panes === b.panes && !(a.panes & (a.panes - 1));
   }
 
@@ -97,7 +95,9 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     const source = nodes.get(id);
     if (!source) return undefined;
     let target = nodes.get(leaf);
-    while (target && target.parent !== source.parent && target.depth > source.depth) target = target.parent;
+    const direction = rank.get(leaf)! - rank.get(id)!;
+    while (target?.parent && target.depth > source.depth
+      && (source.children || direction && edge(target.parent, direction > 0) === target.id)) target = target.parent;
     if (!target || target === source) return undefined;
     return target.lane === source.lane || cross(source, target) ? target.id : undefined;
   }
@@ -111,10 +111,8 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     const node = nodes.get(id);
     const anchor = nodes.get(target);
     if (!node || !anchor || node === anchor) return undefined;
-    if (node.parent !== anchor.parent) {
-      return cross(node, anchor) && { node, anchor, side };
-    }
-    if (node.lane !== anchor.lane) return undefined;
+    if (node.lane !== anchor.lane)
+      return node.parent !== anchor.parent && cross(node, anchor);
     const from = node.lane.indexOf(node);
     const at = node.lane.indexOf(anchor);
     const to = at + Number(side === 'after') - Number(from < at);
@@ -141,14 +139,16 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     move(id: string, placement: ColumnPlacement): readonly string[] | undefined {
       const move = moveIndex(id, placement);
       if (!move) return;
-      if ('node' in move) {
-        const siblings = move.node!.parent?.children ?? roots;
-        const targets = move.anchor!.parent?.children ?? roots;
-        const from = siblings.indexOf(move.node!);
-        const at = targets.indexOf(move.anchor!) + Number(move.side === 'after');
-        siblings.splice(from, 1); targets.splice(at, 0, move.node!);
+      if (move === true) {
+        const node = nodes.get(id)!;
+        const anchor = nodes.get(placement.target)!;
+        const siblings = node.parent?.children ?? roots;
+        const targets = anchor.parent?.children ?? roots;
+        const from = siblings.indexOf(node);
+        const at = targets.indexOf(anchor) + Number(placement.side === 'after');
+        siblings.splice(from, 1); targets.splice(at, 0, node);
         const ids = flatten(roots);
-        targets.splice(at, 1); siblings.splice(from, 0, move.node!);
+        targets.splice(at, 1); siblings.splice(from, 0, node);
         return ids;
       }
       const next = [...move.lane];

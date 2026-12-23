@@ -8,7 +8,10 @@ export function guardMenuAnchor(
   const block = (event: WheelEvent): void => event.preventDefault();
   if (lockWheel) scroll.addEventListener('wheel', block, { passive: false });
   const observer = new MutationObserver(() => {
-    if (!anchor.isConnected) onDetach();
+    if (!anchor.isConnected) {
+      observer.disconnect();
+      onDetach();
+    }
   });
   observer.observe(root, { childList: true, subtree: true });
   return () => {

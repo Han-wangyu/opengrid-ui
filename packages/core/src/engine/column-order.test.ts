@@ -25,7 +25,7 @@ it('reorders sibling leaves or whole groups and emits the full tree in display p
   expect(model.ordered(columns[1].columns).map(column => column.id)).toEqual(['b', 'a', 'c']);
   expect(model.neighbor('b', -1)).toBeUndefined();
   expect(model.neighbor('a', 1)).toBe('c');
-  expect(model.sibling('first', 'c')).toBe('group');
+  expect(model.sibling('first', 'c')).toBe('c');
   expect(model.sibling('group', 'first')).toBe('first');
   expect(model.bounds('group')).toEqual({ first: 'b', last: 'c' });
   expect(model.bounds('missing')).toBeUndefined();
@@ -106,6 +106,7 @@ it('allows cross-parent leaf drops only at the same depth and pin pane', () => {
   ] as const;
   const model = createColumnOrder<TestColumn>(cross, []);
   expect(model.sibling('a', 'c')).toBe('c');
+  expect(model.sibling('b', 'd')).toBe('d');
   expect(model.canPlace('a', { target: 'c', side: 'after' })).toBe(true);
   expect(model.move('a', { target: 'c', side: 'after' })).toEqual([
     'g1', 'b', 'g2', 'c', 'a', 'd', 'left', 'p',
@@ -127,15 +128,47 @@ it('allows leaf drops across depths and root boundaries and drags singleton lane
     'flat0', 'g1', 'a', 'b', 'outer', 'sub', 'd', 'e', 'c',
   ]);
   expect(model.sibling('a', 'flat0')).toBe('flat0');
-  expect(model.sibling('flat0', 'c')).toBe('outer');
+  expect(model.sibling('flat0', 'c')).toBe('c');
+  expect(model.sibling('a', 'c')).toBe('c');
   expect(model.move('a', { target: 'flat0', side: 'before' })).toEqual([
     'a', 'flat0', 'g1', 'b', 'outer', 'sub', 'c', 'd', 'e',
+  ]);
+  expect(model.move('a', { target: 'c', side: 'before' })).toEqual([
+    'flat0', 'g1', 'b', 'outer', 'sub', 'a', 'c', 'd', 'e',
+  ]);
+  expect(model.move('flat0', { target: 'd', side: 'before' })).toEqual([
+    'g1', 'a', 'b', 'outer', 'sub', 'c', 'flat0', 'd', 'e',
   ]);
   const single = createColumnOrder<TestColumn>([
     { id: 'outer', columns: [{ id: 'sub', columns: [{ id: 'a' }] }] },
   ], []);
   expect(single.canMove('sub')).toBe(true);
   expect(single.canMove('a')).toBe(true);
+});
+
+it('uses parent anchors at outer edges of deeper target groups', () => {
+  const definitions = [
+    { id: 'flat0' },
+    { id: 'g1', columns: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'outer', columns: [{ id: 'sub', columns: [{ id: 'c' }, { id: 'd' }] }, { id: 'e' }] },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(definitions, ['flat0', 'a', 'b', 'c', 'd', 'e']);
+  expect(model.sibling('flat0', 'b')).toBe('g1');
+  expect(model.sibling('flat0', 'd')).toBe('sub');
+  expect(model.sibling('a', 'd')).toBe('sub');
+  expect(model.sibling('e', 'd')).toBe('d');
+  expect(model.sibling('e', 'c')).toBe('sub');
+  expect(model.move('e', { target: 'sub', side: 'before' })).toEqual([
+    'flat0', 'g1', 'a', 'b', 'outer', 'e', 'sub', 'c', 'd',
+  ]);
+  expect(model.move('flat0', { target: 'sub', side: 'after' })).toEqual([
+    'g1', 'a', 'b', 'outer', 'sub', 'c', 'd', 'flat0', 'e',
+  ]);
+  expect(model.move('a', { target: 'sub', side: 'after' })).toEqual([
+    'flat0', 'g1', 'b', 'outer', 'sub', 'c', 'd', 'a', 'e',
+  ]);
+  const reverse = createColumnOrder<TestColumn>(definitions, ['a', 'b', 'c', 'd', 'e', 'flat0']);
+  expect(reverse.sibling('flat0', 'd')).toBe('d');
 });
 
 it('keeps a stationary column in its place without blocking its peers in other panes', () => {

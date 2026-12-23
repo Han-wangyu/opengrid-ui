@@ -4774,3 +4774,39 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 136. Round-128 depth anchors, intact unpinned targets and definition APIs
+
+- Leaf sources no longer climb indiscriminately to a deeper target's ancestor.
+  At the outer edge of a deeper target group, direction still selects the group
+  boundary: rightward source-to-target motion can promote the last leaf's group,
+  and leftward motion can promote the first leaf's group. Same-depth targets and
+  reverse-direction drags keep the leaf anchor, avoiding both shallow-to-deep
+  no-ops and the U4 group-boundary regression. Root leaves may cross into
+  grouped leaves. Cross-parent moves temporarily relocate the actual nodes and
+  restore them after producing the complete flat id sequence.
+- Complete-target pin ordering now covers the center lane as well as left and
+  right. It applies only when all complete target leaves share the displayed
+  target pin and every non-hidden complete leaf belongs to the displayed target
+  fragment. Thus an intact unpinned group with a hidden leaf remains contiguous
+  after a drag and later unhide, while an already-split target still orders
+  against its displayed fragment.
+- `getColumns()` now returns definition-order leaf refs, distinct from
+  `getAllGridColumns()`, which retains current moved/order state. The menu
+  anchor observer disconnects immediately on a disconnected header before its
+  detach callback, so a later unhide mutation cannot dismiss the reopened or
+  still-announced menu through a stale observer.
+- The new `column-menu-round128.spec.ts` adds **5 scenarios × 2 hosts = 10**
+  cases for sequential depth anchors, same-depth protection, intact hidden
+  unpinned targets, definition-versus-grid order, and hide/unhide menu survival.
+  Seven adjacent Vitest files passed **112/112**; round126–128 browser regressions
+  passed **38/38**. Unmodified probes U1/U2/U3a/U3b/U4, C1/C2/S1/S2 and GC1/HM1
+  all report `MATCH`. RE3's later removal close remains the recorded OM3/§27
+  residual after the hide/unhide phase now agrees.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1628 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **799/799**; vendor provenance **2/2**;
+  core/compat gzip **44995/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

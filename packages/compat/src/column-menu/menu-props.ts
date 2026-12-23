@@ -106,8 +106,9 @@ export function applyCompatMenu<T>(
           store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
         }
         const completeTarget = sourceLeafIds(columns, placement.target);
-        const samePinnedTarget = (targetPin === 'left' || targetPin === 'right')
-          && completeTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
+        const samePinnedTarget = targetPin !== undefined
+          && completeTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin)
+          && completeTarget.filter(id => !hidden.has(id)).length === displayedTarget.length;
         let drop = dropTarget(store.getOrder(), source, samePinnedTarget ? completeTarget : displayedTarget, placement.side);
         if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
           const first = displayedTarget[0]!;

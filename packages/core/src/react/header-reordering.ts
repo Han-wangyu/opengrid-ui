@@ -197,15 +197,13 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
 
       const hit = columnAt(layout, scroller.scrollLeft, width, x);
       const target = hit && model.sibling(active.id, hit.id);
-      const scope = target === undefined ? undefined : model.bounds(target);
-      if (scope && hit && target !== undefined) {
-        const start = boxes.get(scope.first);
-        const end = boxes.get(scope.last);
-        if (start && end) {
-          const side = hit.offset < (start.start + end.start + end.width) / 2 ? 'before' : 'after';
-          const candidate: ColumnPlacement = { target, side };
-          if (model.canPlace(active.id, candidate)) placement = candidate;
-        }
+      const scope = target && model.bounds(target);
+      const start = scope && boxes.get(scope.first);
+      const end = scope && boxes.get(scope.last);
+      if (hit && start && end && target) {
+        const side = hit.offset < (start.start + end.start + end.width) / 2 ? 'before' : 'after';
+        const candidate: ColumnPlacement = { target, side };
+        if (model.canPlace(active.id, candidate)) placement = candidate;
       }
     }
     if (active.placement?.target !== placement?.target || active.placement?.side !== placement?.side) {

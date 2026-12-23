@@ -294,6 +294,22 @@ describe('applyCompatMenu', () => {
     expect(feature.getStore().getPinnedOf('b')).toBeUndefined();
   });
 
+  it('uses the complete intact unpinned target when one leaf is hidden', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({ columnDefs: [
+        { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] }, { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd', hide: true }] },
+      ], context: {} }),
+      emit: vi.fn(), emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), column('b')] }, { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    const { props } = applyCompatMenu(definitions, feature);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)?.onOrderChange?.([], 'g1', { target: 'g2', side: 'after' });
+    expect(feature.getStore().getOrder()).toEqual(['c', 'd', 'a', 'b']);
+  });
+
   it('anchors interleaved whole-group moves at the first target leaf', () => {
     const feature = createCompatColumnMenu({
       api,

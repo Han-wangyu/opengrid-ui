@@ -98,6 +98,10 @@ export function createColumnStateMethods(
     const controller = store();
     return controller ? wrapColumnRefs(controller.getPinnedRefs(pin)) : [];
   };
+  const getDefinitionColumns = () => {
+    const controller = store();
+    return controller ? wrapColumnRefs(controller.getLeafIds().map(id => controller.getRef(id)).filter(ref => ref !== null)) : [];
+  };
   const getAllColumns = () => {
     const controller = store();
     return controller ? wrapColumnRefs(controller.getRefs(false)) : [];
@@ -145,7 +149,7 @@ export function createColumnStateMethods(
       return controller ? toCompatState(controller.getColumnState()) : [];
     },
     getColumn: refOf,
-    getColumns: getAllColumns,
+    getColumns: getDefinitionColumns,
     getAllGridColumns: getAllColumns,
     getAllDisplayedColumns: getDisplayedColumns,
     getAllDisplayedVirtualColumns: getDisplayedColumns,

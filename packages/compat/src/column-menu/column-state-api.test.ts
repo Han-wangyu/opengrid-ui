@@ -27,7 +27,7 @@ function setup(overrides: Partial<ColumnMethodContext> = {}) {
     getLeafIds: vi.fn(() => ['a', 'b']),
     getOrder: vi.fn(() => ['a', 'b']),
     getSeed: vi.fn((id: string) => ({ id, label: 'Column A', def: { colId: id } })),
-    getRefs: vi.fn(() => [fakeRef('a'), fakeRef('b')]),
+    getRefs: vi.fn(() => [fakeRef('b'), fakeRef('a')]),
     getPinnedRefs: vi.fn((side: string | null) => {
       if (side === 'left') return [fakeRef('left')];
       if (side === 'right') return [fakeRef('right')];
@@ -152,8 +152,11 @@ describe('column state reads', () => {
     const { methods, store } = setup();
     expect(columnOf(methods.getColumn?.('a'))?.colId).toBe('a');
     expect(columnOf(methods.getColumn?.({ colId: 'a' }))?.colId).toBe('a');
+    store.getRef?.mockClear();
+    store.getRefs?.mockClear();
     expect(columnsOf(methods.getColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
-    expect(columnsOf(methods.getAllGridColumns?.()).map(column => column.colId)).toEqual(['a', 'b']);
+    expect(columnsOf(methods.getAllGridColumns?.()).map(column => column.colId)).toEqual(['b', 'a']);
+    expect(store.getRef?.mock.calls.map(call => call[0])).toEqual(['a', 'b']);
     expect(store.getRefs).toHaveBeenCalledWith(false);
     const displayed = columnsOf(methods.getAllDisplayedColumns?.());
     expect(displayed.map(column => column.colId)).toEqual(['left', 'a', 'b', 'right']);

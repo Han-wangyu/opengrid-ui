@@ -4,14 +4,17 @@ import { guardMenuAnchor } from './menu-anchor-guard';
 const observe = vi.fn();
 const disconnect = vi.fn();
 let mutate = (): void => {};
+let observing = false;
 
 beforeEach(() => {
   observe.mockClear();
-  disconnect.mockClear();
+  disconnect.mockReset();
+  observing = true;
+  disconnect.mockImplementation(() => { observing = false; });
   mutate = () => {};
   vi.stubGlobal('MutationObserver', class {
     constructor(callback: MutationCallback) {
-      mutate = () => callback([], {} as MutationObserver);
+      mutate = () => { if (observing) callback([], {} as MutationObserver); };
     }
     observe = observe;
     disconnect = disconnect;
@@ -49,10 +52,13 @@ describe('guardMenuAnchor', () => {
     anchor.isConnected = false;
     mutate();
     expect(detach).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledOnce();
+    mutate();
+    expect(detach).toHaveBeenCalledOnce();
 
     cleanup();
     expect(remove).toHaveBeenCalledWith('wheel', block);
-    expect(disconnect).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
   it('falls back to the root and observes without adding a wheel lock', () => {
