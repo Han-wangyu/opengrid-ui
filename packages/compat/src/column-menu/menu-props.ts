@@ -124,16 +124,6 @@ export function applyCompatMenu<T>(
           store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
         }
         const completeTarget = sourceLeafIds(columns, placement.target);
-        const parent = findAncestors(projected, placement.target).pop();
-        const edge = parent?.columns;
-        const edgeGroup = edge && (placement.side === 'before' ? edge[0] : edge[edge.length - 1])?.id === placement.target
-          ? parent : undefined;
-        const groupTarget = edgeGroup ? sourceLeafIds(columns, edgeGroup.id) : completeTarget;
-        const displayedGroup = edgeGroup ? leafIds(edgeGroup) : displayedTarget;
-        const samePinnedTarget = targetPin !== undefined
-          && (!edgeGroup || groupTarget.every(id => !source.includes(id)))
-          && groupTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin)
-          && groupTarget.filter(id => !hidden.has(id)).length === displayedGroup.length;
         const order = store.getOrder();
         const edgeLeaf = placement.side === 'before'
           ? displayedTarget[0] : displayedTarget[displayedTarget.length - 1];
@@ -144,12 +134,11 @@ export function applyCompatMenu<T>(
             const visible = leaves.filter(id => !hidden.has(id))
               .sort((a, b) => order.indexOf(a) - order.indexOf(b));
             const boundary = placement.side === 'before' ? visible[0] : visible[visible.length - 1];
-            if (boundary !== edgeLeaf || source.some(id => leaves.includes(id))
-              || !leaves.every(id => (store.getPinnedOf(id) ?? null) === targetPin)) continue;
+            if (boundary !== edgeLeaf || source.some(id => leaves.includes(id))) continue;
             for (const id of leaves) if (hidden.has(id)) edgeHidden.add(id);
           }
         }
-        const expanded = [...(samePinnedTarget ? groupTarget : displayedTarget)];
+        const expanded = [...displayedTarget];
         let at = edgeLeaf === undefined ? -1 : order.indexOf(edgeLeaf);
         const step = placement.side === 'before' ? -1 : 1;
         while (at >= 0) {

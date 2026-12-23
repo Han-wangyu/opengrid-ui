@@ -4866,3 +4866,32 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 139. Round-131 displaced hidden leaves and mixed-pin ancestors
+
+- Compat ordering no longer seeds a drop anchor with every original leaf of an
+  intact target group. It starts from the displayed target leaves and extends
+  only through contiguous hidden leaves in current full order. A hidden leaf
+  moved beyond unrelated visible columns therefore cannot make the drop leap
+  over those columns; leaf and whole-group sources retain the same boundary.
+- Ancestor hidden-edge admission no longer requires the complete subtree to
+  share the target pin. The first/last visible leaf in current order must still
+  be the displayed edge leaf and the ancestor must not overlap the source.
+  Hidden siblings pinned to another lane can join the contiguous outer hidden
+  run, while a visible sibling beyond the edge still stops expansion.
+- The new `column-menu-round131.spec.ts` adds **3 scenarios × 2 hosts = 6**
+  cases for displaced leading/trailing hidden leaves with leaf and group
+  sources, hidden/visible differently pinned siblings, and contiguous hidden
+  leaves with mixed pins, including final `columnMoved.toIndex` assertions.
+  Seven adjacent Vitest files passed **112/112**, and the new browser file
+  passed **6/6**. Unmodified DH1/MP1/IR1 and MP2/NS1 probes report `MATCH`;
+  round130 N1–N4/G1–G3/SP1/FM1, round129 E/H and round128 U/C/S/GC/HM controls
+  remain `MATCH`. GD1's interior-leaf group splitting remains the recorded
+  structural boundary.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1628 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **819/819**; vendor provenance **2/2**;
+  core/compat gzip **44995/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
