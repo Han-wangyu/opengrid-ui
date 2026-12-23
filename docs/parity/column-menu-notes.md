@@ -5137,3 +5137,44 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 147. Round-139 raw/displayed stable straddle and actual-hit mixed-pin anchors
+
+- Straddle detection now requires each visible source leaf to be outside the
+  target on the same side in both full store order and pre-conversion displayed
+  lane order. Cross-pin leaves whose displayed side changes no longer create a
+  false raw-order straddle, while a genuine bilateral source still uses the
+  existing adjacent or hit-leaf anchor. Hidden source leaves remain in the
+  complete moved set but do not contribute side indexes.
+- Mixed-pin pointer drops distinguish first-leaf live-shift compensation from
+  actual-hit insertion. Left-plus-center sources, non-last leaf hits and raw
+  bilateral sources retain the actual hit anchor; right-pinned sources hitting
+  the last target leaf keep the established first-leaf rewrite. This preserves
+  round127's adjacent/far center-target ordering and round132's wide-target
+  controls. Pointer-only left-center rewriting does not alter keyless or
+  programmatic placements without `at`.
+- First-leaf rewrite ids pass through `expandHiddenEdge()`. The direct backward
+  hit path may also absorb a contiguous unrelated flat hidden predecessor only
+  at that actual-hit boundary; ordinary straddle and direction-adjacent anchors
+  still exclude unrelated hidden columns.
+- The new `column-menu-round139.spec.ts` adds **12 scenarios × 2 hosts = 24**
+  cases for cross-lane side changes, later forward/backward hits, false
+  center/left and center/right straddles, left-plus-center conversion, hidden
+  source and target edges, three-leaf targets and an unrelated hidden
+  predecessor. Raw state, displayed order, moved ids/final index and
+  post-unhide state/displayed order are asserted. The new file passed **24/24**.
+  A final focused round127/132/135/137/139 run passed **82/82** after correcting
+  two round127 regressions found by the round125–134 sweep, and eight focused
+  Vitest files passed **116/116**.
+- Unmodified AGY probe1 and probe2 each matched **10/10** after the final
+  adjustment. Probe4's M4 drag and RC7 menu-open confirmation matched; RC7
+  probe3's earlier `menuOpen:false` was a selector miss. The main lane and
+  hidden-edge followup matched **11/11**, including left/right hits at 0.1/0.5/
+  0.9, three-leaf c/d hits and unrelated hidden-column unhide order.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **963/963**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

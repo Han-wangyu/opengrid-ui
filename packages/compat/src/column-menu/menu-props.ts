@@ -62,7 +62,7 @@ function targetLeafIds<T>(
 
 function expandHiddenEdge<T>(
   columns: readonly GridColumn<T>[], order: readonly string[], hidden: ReadonlySet<string>,
-  source: readonly string[], leaf: string, side: 'before' | 'after',
+  source: readonly string[], leaf: string, side: 'before' | 'after', includeUnrelated = false,
 ): string[] {
   const edges = new Set<string>();
   for (const ancestor of findAncestors(columns, leaf)) {
@@ -76,9 +76,11 @@ function expandHiddenEdge<T>(
   const ids = [leaf];
   let at = order.indexOf(leaf);
   const step = side === 'before' ? -1 : 1;
-  while (edges.has(order[at + step] ?? '')) {
+  while (true) {
+    const id = order[at + step] ?? '';
+    if (!hidden.has(id) || (!includeUnrelated && !edges.has(id))) break;
     at += step;
-    ids.push(order[at]!);
+    ids.push(id);
   }
   return ids;
 }
@@ -86,8 +88,8 @@ function expandHiddenEdge<T>(
 interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
 
 function dropTarget(
-  order: readonly string[], source: readonly string[], target: readonly string[],
-  side: 'before' | 'after', hidden: ReadonlySet<string>,
+  order: readonly string[], displayed: readonly string[], source: readonly string[],
+  target: readonly string[], side: 'before' | 'after', hidden: ReadonlySet<string>,
   anchorIds?: readonly string[], adjacentIds?: readonly string[],
 ): DropTarget {
   const moving = new Set(source);
@@ -108,14 +110,24 @@ function dropTarget(
     }
     return { ids: target, side };
   }
-  const sourceIndexes = source.filter(id => !hidden.has(id))
-    .map(id => order.indexOf(id)).filter(index => index >= 0);
   const first = Math.min(...indexes);
   const last = Math.max(...indexes);
-  if (sourceIndexes.some(index => index < first)
-    && sourceIndexes.some(index => index > last)) {
+  const displayedIndexes = target.map(id => displayed.indexOf(id)).filter(index => index >= 0);
+  const displayedFirst = Math.min(...displayedIndexes);
+  const displayedLast = Math.max(...displayedIndexes);
+  let before = false;
+  let after = false;
+  for (const id of source) {
+    if (hidden.has(id)) continue;
+    const index = order.indexOf(id);
+    const displayedIndex = displayed.indexOf(id);
+    if (index < 0 || displayedIndex < 0) continue;
+    if (index < first && displayedIndex < displayedFirst) before = true;
+    if (index > last && displayedIndex > displayedLast) after = true;
+  }
+  if (before && after) {
     if (adjacentIds) return { ids: adjacentIds, side };
-    return { ids: anchorIds ?? [order[first]!], side: side === 'before' ? 'after' : 'before' };
+    return { ids: anchorIds ?? [target[0]!], side: side === 'before' ? 'after' : 'before' };
   }
   return { ids: target, side };
 }
@@ -146,6 +158,9 @@ export function applyCompatMenu<T>(
           && displayedTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
         const sourcePins = new Set(source.map(id => store.getPinnedOf(id) ?? null));
         const hidden = store.getHidden();
+        const visible = store.visibleOrder();
+        const displayed = (['left', undefined, 'right'] as const)
+          .flatMap(pin => visible.filter(id => store.getPinnedOf(id) === pin));
         const mismatched = targetPin === undefined ? [] : source.filter(id => (store.getPinnedOf(id) ?? null) !== targetPin)
           .sort((a, b) => Number(hidden.has(a)) - Number(hidden.has(b)));
         if (uniformTarget && targetPin !== undefined && mismatched.length) {
@@ -176,18 +191,35 @@ export function applyCompatMenu<T>(
         );
         const anchorIds = hitLeaf === undefined ? undefined : placement.side === 'before'
           ? expandHiddenEdge(columns, order, hidden, source, hitLeaf, 'after') : [hitLeaf];
-        let drop = dropTarget(order, source, expanded, placement.side,
-          hidden, anchorIds, adjacentIds);
         const convertedWidth = mismatched.filter(id => !hidden.has(id))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
-        if (drop.side === 'after' && displayedTarget.length > 1 && uniformTarget
-          && (placement.at === undefined
-            || placement.at < (store.getRef(displayedTarget[0]!)?.getWidth() ?? 0) + convertedWidth)) {
+        const mixed = displayedTarget.length > 1 && uniformTarget && mismatched.length > 0;
+        const withinFirst = !mixed || placement.at === undefined
+          || placement.at < (store.getRef(displayedTarget[0]!)?.getWidth() ?? 0) + convertedWidth;
+        const targetIndexes = displayedTarget.map(id => order.indexOf(id)).filter(index => index >= 0);
+        const sourceIndexes = source.filter(id => !hidden.has(id))
+          .map(id => order.indexOf(id)).filter(index => index >= 0);
+        const rawStraddle = targetIndexes.length > 0
+          && sourceIndexes.some(index => index < Math.min(...targetIndexes))
+          && sourceIndexes.some(index => index > Math.max(...targetIndexes));
+        const laterHit = hitIndex >= 0 && hitIndex < displayedTarget.length - 1;
+        let drop = dropTarget(order, displayed, source, expanded, placement.side,
+          hidden, anchorIds, adjacentIds);
+        let hitAnchored = false;
+        if (mixed && placement.at !== undefined && drop.ids === expanded
+          && (placement.side === 'before' || !withinFirst || sourcePins.has('left')
+            || laterHit || rawStraddle)) {
+          drop = { ids: expandHiddenEdge(columns, order, hidden, source, hitLeaf!, placement.side,
+            placement.side === 'before'), side: placement.side };
+          hitAnchored = true;
+        }
+        if (!hitAnchored && drop.side === 'after' && mixed && withinFirst) {
           const first = displayedTarget[0]!;
-          if (targetPin === null && sourcePins.has('right')) {
-            drop = { ids: [first], side: sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before' };
-          } else if (targetPin === 'left' && sourcePins.has(null)) {
-            drop = { ids: [first], side: 'after' };
+          const leftRewrite = targetPin === 'left' && sourcePins.has(null);
+          if (leftRewrite || (targetPin === null && (sourcePins.has('right')
+            || (placement.at !== undefined && sourcePins.has('left'))))) {
+            const side = leftRewrite || sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before';
+            drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, side), side };
           }
         }
         const partialPinned = placement.side === 'after'
