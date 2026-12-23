@@ -202,10 +202,13 @@ export function applyCompatMenu<T>(
         const anchorIds = hitLeaf === undefined ? undefined : placement.side === 'before'
           ? expandHiddenEdge(columns, order, hidden, source, hitLeaf, 'after') : [hitLeaf];
         const targetIndexes = displayedTarget.map(id => order.indexOf(id)).filter(index => index >= 0);
-        const targetFirst = targetIndexes.length ? Math.min(...targetIndexes) : -1;
         const displayedFirst = Math.min(...displayedTarget.map(id => displayed.indexOf(id)));
+        const displayedLast = Math.max(...displayedTarget.map(id => displayed.indexOf(id)));
         const convertedWidth = mismatched.filter(id => !hidden.has(id)
-          && (targetPin !== null || displayed.indexOf(id) > displayedFirst || order.indexOf(id) >= targetFirst))
+          && (targetPin !== null || displayed.indexOf(id) > displayedFirst))
+          .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+        const trailingWidth = source.filter(id => !hidden.has(id)
+          && displayed.indexOf(id) > displayedLast)
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         const mixed = displayedTarget.length > 1 && uniformTarget && mismatched.length > 0;
         const withinFirst = !mixed || placement.at === undefined
@@ -217,12 +220,15 @@ export function applyCompatMenu<T>(
           && sourceIndexes.some(index => index > Math.max(...targetIndexes));
         const laterHit = hitIndex >= 0 && hitIndex < displayedTarget.length - 1;
         const farLastHit = placement.at !== undefined && placement.side === 'after'
-          && !laterHit && placement.at >= hitStart + convertedWidth;
+          && !laterHit && placement.at >= hitStart
+            + (targetPin === null && rawStraddle ? trailingWidth : convertedWidth);
+        const bypassStraddle = farLastHit && rawStraddle;
         let drop = dropTarget(order, displayed, source, expanded, placement.side,
           hidden, anchorIds, adjacentIds,
           placement.at === undefined || farLastHit);
+        if (bypassStraddle) drop = { ids: expanded, side: placement.side, straddle: false };
         let hitAnchored = false;
-        if (mixed && placement.at !== undefined && drop.ids === expanded
+        if (!bypassStraddle && mixed && placement.at !== undefined && drop.ids === expanded
           && (placement.side === 'before' || !withinFirst || sourcePins.has('left')
             || laterHit || rawStraddle)) {
           drop = { ids: expandHiddenEdge(columns, order, hidden, source, hitLeaf!, placement.side,

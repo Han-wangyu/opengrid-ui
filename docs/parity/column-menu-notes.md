@@ -5286,3 +5286,46 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 151. Round-143 raw-straddle far-last thresholds and animation-settle control
+
+- Center-target `convertedWidth` no longer counts a left-pinned source leaf
+  merely because its raw order is at or after the target's first raw index.
+  Only visible mismatched leaves displayed after the first target leaf qualify;
+  the raw-order disjunction had counted already-leading left pins and inflated
+  both first-leaf and far-last thresholds. Pinned targets retain all visible
+  mismatched widths, and raw-after right-pinned leaves still count through
+  displayed order, preserving round137 and round142 controls.
+- For a raw straddle, center-target far-last width now includes every visible
+  source leaf displayed after the last target, including unpinned trailing
+  leaves absent from `mismatched`. At or beyond that threshold the expanded
+  target stays intact with `after` placement and skips both compensated
+  adjacent/anchor selection and the mixed hit-anchor rewrite. The trailing
+  width and direct bypass are deliberately limited to `rawStraddle`; the first
+  full gate exposed regressions in round126/127 fragment drags when they were
+  applied to non-straddle center drops, and isolating the condition restored
+  both without weakening either historical assertion.
+- AGY M3 proposed a universal `before` anchor for backward three-pane drops
+  onto the last center target. Main-session replay with an unmodified probe
+  reproduced its 160ms result, but a main-only timing copy showed REF before
+  the target at 0/160ms and after it at 180/320/500ms; at 320ms all tested
+  ratios agreed on after. REF rectangles were still animating after
+  `applyColumnState({applyOrder:true})`. The experimental product override was
+  therefore reverted as a transient-driven rule, not adopted as parity.
+- The new `column-menu-round143.spec.ts` adds **7 scenarios × 2 hosts = 14**
+  cases: raw-after left pins below/above the rewrite boundary, right-pinned
+  and unpinned far-last raw straddles, nested hidden subgroup edges followed
+  by unhide, and two settled backward-three-pane after controls. The latter
+  wait 400ms after applyOrder so animation-time placement cannot become the
+  expected contract. Round126+127+143 focused browser verification passed
+  **42/42** after the raw-straddle gate; eight focused Vitest files passed
+  **116/116**, and changed-file ESLint and `git diff --check` passed.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1029 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**; core/compat gzip **44979/9688 B**, without raising
+  either budget. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks,
+  source-map/build, compat-dist smoke, release docs, ESLint, TypeScript, DAG,
+  parity-ledger and dead-code checks also passed. The first gate's only two
+  failures were the fragment regressions described above; the final gate was
+  fully green after narrowing the new branch.
