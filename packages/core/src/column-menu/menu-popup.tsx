@@ -47,19 +47,19 @@ function childPlacement(parentRect: DOMRect): Placement {
 
 function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActivate, register, onRootNode, focusOnMount = true }: MenuLayerProps) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const [active, setActive] = useState(focusOnMount ? 0 : -1);
+  const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
+  const [active, setActive] = useState(focusOnMount ? Math.max(0, focusable.findIndex(item => !item.disabled)) : -1);
   const [openSub, setOpenSub] = useState<number | null>(null);
   const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
-  const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
   const childPosition = parentRect ? childPlacement(parentRect) : null;
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
 
   const focusAt = useCallback((index: number) => {
     if (!focusable.length) return;
     setActive((index + focusable.length) % focusable.length);
-    setOpenSub(open => open === active ? null : open);
-  }, [focusable.length, active]);
+    setOpenSub(open => open === items.indexOf(focusable[active]!) ? null : open);
+  }, [focusable.length, active, items]);
 
   // Real DOM focus must follow the roving index, otherwise keyboard users see
   // the highlight move while activeElement stays on the first option.
@@ -224,7 +224,7 @@ export interface OgMenuPopupProps {
   request: OgMenuRequest;
   parent: HTMLElement;
   close(): void;
-  onOutsideClose(): void;
+  onOutsideClose(reopenId?: string): void;
   getCloseSurfaces?: (() => readonly HTMLElement[]) | undefined;
 }
 
@@ -245,9 +245,8 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
 
   useEffect(() => {
     ensurePopupStyles();
-    // A press that dismisses the menu must not also fire the opening header
-    // button's click on the way back up: it toggles closed, while another
-    // column's button keeps its normal close-and-open action. The click
+    // Button/API opens swallow the same-button click after outside dismissal;
+    // context-menu opens instead match REF's close-and-reopen click. The click
     // listener survives popup unmount, but a drag without a matching click
     // removes it on the next task so later gestures are never swallowed.
     const blockMenuButtonClick = (pointerId: number): void => {
@@ -290,8 +289,11 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       }
       for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
+          const button = target instanceof Element ? target.closest('.og-header-menu-button') : null;
+          const reopenId = event.button === 0 && request.eventSource === null
+            && button && request.anchor.contains(button) ? request.columnId : undefined;
           blockMenuButtonClick(event.pointerId);
-          onOutsideClose();
+          onOutsideClose(reopenId);
           return;
         }
       }

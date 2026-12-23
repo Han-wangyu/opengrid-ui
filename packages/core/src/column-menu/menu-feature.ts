@@ -138,7 +138,7 @@ export class OgColumnMenuFeature {
   hideChooser(): void { if (this.openKind === 'chooser' && this.popupMountDepth === 0) this.dismissPopup(); }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
-  dismissPopup = (): void => {
+  dismissPopup = (reopenId?: string): void => {
     if (!this.openKind) return;
     const kind = this.openKind; const sequence = this.popup.getOpenSequence();
     this.openKind = null;
@@ -146,6 +146,7 @@ export class OgColumnMenuFeature {
     this.teardownMenuGuards();
     this.closingKind = kind; flushSync(() => this.popup.close());
     this.closingKind = null; if (this.popup.getOpenSequence() === sequence) this.emitVisible(false, kind);
+    if (reopenId) this.showMenu(reopenId);
   };
 
   // Live grid/popup-parent surfaces supplement the opening parent and body.
@@ -273,7 +274,7 @@ export class OgColumnMenuFeature {
       skipHeaderOnAutoSize: readOptions().skipHeaderOnAutoSize,
       openChooser: launcherId => this.showChooser(undefined, launcherId),
     });
-    if (!request) return;
+    if (!request) { if (replacedColumn !== undefined && this.openKind === 'menu') this.dismissPopup(); return; }
     const activate = request.onActivate; request.onActivate = item => { this.menuAction = true; try { activate(item); } finally { this.menuAction = false; } };
     const mouseEvent = toNativeMouseEvent(event);
     const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);

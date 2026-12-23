@@ -9,7 +9,7 @@ export interface OgPopupLayerProps {
   // default popup-parent resolution.
   popupParent?: HTMLElement | undefined;
   // UI-gesture dismissal seam; defaults to the controller's bare close.
-  onClose?: (() => void) | undefined;
+  onClose?: ((reopenId?: string) => void) | undefined;
   // Getter for surfaces whose outside-pointerdown dismisses the menu. Read at
   // event time (not render time) so a root element attached after first render
   // still enters the surface set.
@@ -70,9 +70,9 @@ export function OgPopupLayer({
 
   // A pointer press elsewhere must leave focus to the browser's default
   // pointer action instead of pulling it back to the old header cell.
-  const handleOutsideClose = useCallback((): void => {
+  const handleOutsideClose = useCallback((reopenId?: string): void => {
     outsideClose.current = true;
-    if (onClose) onClose();
+    if (onClose) onClose(reopenId);
     else controller.close();
   }, [controller, onClose]);
 

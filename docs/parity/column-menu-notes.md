@@ -4322,3 +4322,49 @@ Chooser details:
   residuals are unchanged. Unsupported custom renderer/header-value/detail/
   tree/row-group surfaces, interactive chooser drag/resize and core
   spreadsheet remain unverified.
+
+## 124. Round-116 submenu indexes and context-button replacement
+
+- `openSub` indexes the complete item array while keyboard roving `active`
+  indexes only non-separator items. Parent-arrow dismissal now compares the
+  full index of `focusable[active]`, so moving away from the owning parent
+  closes its child, while moving within another parent does not use a
+  separator-shifted index. Keyboard mount focus skips a disabled first child.
+- Pointerless `contextmenu` on an explicitly empty item list now dismisses a
+  previously open menu and emits its outgoing `visible:false`; a fresh empty
+  target remains a no-op. API and real-pointer empty-target paths are
+  unchanged.
+- A menu opened through `contextmenu` has `request.eventSource === null`.
+  For that origin only, left `pointerdown` on the same header button closes
+  and immediately reopens the column, matching REF's event order and timing.
+  The existing capture suppressor consumes the following native click.
+  Button/API-origin menus retain close-on-pointerdown without reopening.
+- The AGY round116 process exited on the geographic restriction before its
+  report; the main session replayed its unmodified probes. Probe1 S2–S5 and
+  probe3 G1–G6 match after the fixes. Probe2 R1 and non-stacking event/action
+  cases match; remaining R2b/R2c/R3b/R3c/R4 differences are the recorded
+  direct-API/chooser single-surface residual. Home/End remain the recorded
+  minor focus-navigation residual.
+- `column-menu-round116.spec.ts` adds four dual-host tests for parent
+  navigation, disabled-first custom children, empty contextmenu replacement
+  and source-specific same-button pointerdown reopening. It passed **4/4**;
+  focused conformance passed **38/38**, and the menu/react Vitest selection
+  passed **43 files / 385 tests**.
+- `menu-feature.ts` is exactly **350 lines**, `menu-popup.tsx` **330**,
+  `popup-layer.tsx` **103**, and the new spec **212**. Core/compat gzip is
+  **44997/9704 B** under unchanged budgets.
+- Full `verify:m7`: **PASS** (exit 0) on rerun — Vitest **174 files /
+  1611 tests**; coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser
+  **139/139**; differential/wire Chromium **685/685**; vendor provenance
+  **2/2**; DAG **437 modules / 1652 dependencies**; parity **1034 total /
+  101 active / 933 mapped-pending**, 0 dirty ledgers / 0 errors. The first
+  run had one OpenGrid `rich-select-round2` editor-start timeout among
+  **684 passed**; it passed immediately when rerun sequentially and the
+  complete rerun was green. React17/18/19 pack/matrix, TS4.9/5.9 resolver
+  checks, compat-dist smoke, release docs, ESLint, TypeScript and dead-code
+  checks also passed.
+- Direct-API stacking and simultaneous menu+chooser surfaces, Home/End,
+  action-focus, H3, round104 chooser ordering/close-button Tab order and M6
+  batch-editor focus remain recorded residuals. Unsupported renderer/
+  header-value/detail/tree/row-group surfaces, chooser drag/resize and core
+  spreadsheet remain unverified.
