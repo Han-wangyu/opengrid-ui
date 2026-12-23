@@ -99,26 +99,28 @@ export function applyCompatMenu<T>(
         const uniformTarget = displayedTarget.length > 0
           && displayedTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
         const sourcePins = new Set(source.map(id => store.getPinnedOf(id) ?? null));
-        if (uniformTarget && targetPin !== undefined) {
-          const hidden = store.getHidden();
-          const mismatched = source.filter(id => (store.getPinnedOf(id) ?? null) !== targetPin)
-            .sort((a, b) => Number(hidden.has(a)) - Number(hidden.has(b)));
-          if (mismatched.length) store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
+        const hidden = store.getHidden();
+        const mismatched = targetPin === undefined ? [] : source.filter(id => (store.getPinnedOf(id) ?? null) !== targetPin)
+          .sort((a, b) => Number(hidden.has(a)) - Number(hidden.has(b)));
+        if (uniformTarget && targetPin !== undefined && mismatched.length) {
+          store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
         }
-        let drop = dropTarget(store.getOrder(), source, displayedTarget, placement.side);
+        const completeTarget = sourceLeafIds(columns, placement.target);
+        const samePinnedTarget = (targetPin === 'left' || targetPin === 'right')
+          && completeTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin);
+        let drop = dropTarget(store.getOrder(), source, samePinnedTarget ? completeTarget : displayedTarget, placement.side);
         if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
           const first = displayedTarget[0]!;
           if (targetPin === null && sourcePins.has('right')) {
-            drop = { ids: [first], side: sourcePins.has('left') ? 'after' : 'before' };
+            drop = { ids: [first], side: sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before' };
           } else if (targetPin === 'left' && sourcePins.has(null)) {
             drop = { ids: [first], side: 'after' };
           }
         }
-        const completeTarget = sourceLeafIds(columns, placement.target);
         const partialPinned = placement.side === 'after'
           && (targetPin === 'left' || targetPin === 'right')
-          && sourcePins.has(targetPin)
-          && displayedTarget.length < completeTarget.length;
+          && mismatched.length > 0
+          && completeTarget.some(id => (store.getPinnedOf(id) ?? null) !== targetPin);
         if (!partialPinned) store.applyUiOrder(source, drop.ids, drop.side);
       },
     },

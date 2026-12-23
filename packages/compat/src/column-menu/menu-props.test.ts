@@ -227,6 +227,45 @@ describe('applyCompatMenu', () => {
     expect(emit.mock.calls[0]?.[1]).toMatchObject({ pinned: 'left', source: 'uiColumnDragged' });
   });
 
+  it('moves a fully pinned source after a pinned target with hidden leaves', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({ columnDefs: [
+        { headerName: 'G1', children: [{ colId: 'a', pinned: 'left' }, { colId: 'b', pinned: 'left' }] },
+        { headerName: 'G2', children: [{ colId: 'c', pinned: 'left' }, { colId: 'd', pinned: 'left', hide: true }] },
+      ], context: {} }),
+      emit: vi.fn(), emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [{ ...column('a'), pin: 'left' }, { ...column('b'), pin: 'left' }] },
+      { id: 'g2', header: 'G2', columns: [{ ...column('c'), pin: 'left' }, { ...column('d'), pin: 'left' }] },
+    ];
+    const { props } = applyCompatMenu(definitions, feature);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)
+      ?.onOrderChange?.([], 'g1', { target: 'g2', side: 'after' });
+    expect(feature.getStore().getOrder()).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('keeps an after anchor for center leaves in a center-right source', () => {
+    const feature = createCompatColumnMenu({
+      api,
+      liveOptions: () => ({ columnDefs: [
+        { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b', pinned: 'right' }] },
+        { headerName: 'G2', children: [{ colId: 'c' }, { colId: 'd' }] },
+      ], context: {} }),
+      emit: vi.fn(), emitOption: vi.fn(),
+    }).feature;
+    const definitions: GridColumn<CompatRow>[] = [
+      { id: 'g1', header: 'G1', columns: [column('a'), { ...column('b'), pin: 'right' }] },
+      { id: 'g2', header: 'G2', columns: [column('c'), column('d')] },
+    ];
+    const { props } = applyCompatMenu(definitions, feature);
+    (props?.columnReordering as ColumnReorderingOptions | undefined)
+      ?.onOrderChange?.([], 'g1', { target: 'g2', side: 'after' });
+    expect(feature.getStore().getPinnedOf('b')).toBeUndefined();
+    expect(feature.getStore().getOrder()).toEqual(['c', 'a', 'b', 'd']);
+  });
+
   it('keeps adjacent same-pin leaves together and splits cross-pin group runs', () => {
     const feature = createCompatColumnMenu({
       api,

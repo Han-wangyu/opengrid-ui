@@ -49,6 +49,7 @@ it('allows a stationary group lane drop because other original leaves may move',
   expect(model.canPlace('group', { target: 'first', side: 'after' })).toBe(true);
   expect(model.move('group', { target: 'first', side: 'after' }))
     .toEqual(['first', 'group', 'a', 'last']);
+  expect(model.canMove('a')).toBe(true);
   expect(model.canPlace('last', { target: 'group', side: 'after' })).toBe(false);
   expect(model.move('last', { target: 'group', side: 'after' })).toBeUndefined();
 });
@@ -83,7 +84,8 @@ it('keeps split groups anchored and keeps ordering inside both inherited and exp
   expect(model.canMove('missing')).toBe(false);
   expect(model.canMove('x')).toBe(true);
   expect(model.placement('c', 'first')).toBeUndefined();
-  expect(model.sibling('c', 'first')).toBeUndefined();
+  expect(model.sibling('c', 'first')).toBe('first');
+  expect(model.canPlace('c', { target: 'first', side: 'before' })).toBe(true);
   expect(model.sibling('missing', 'first')).toBeUndefined();
   expect(model.sibling('c', 'c')).toBeUndefined();
   expect(model.sibling('c', 'missing')).toBeUndefined();
@@ -111,6 +113,29 @@ it('allows cross-parent leaf drops only at the same depth and pin pane', () => {
   expect(model.sibling('a', 'g2')).toBeUndefined();
   expect(model.sibling('p', 'a')).toBeUndefined();
   expect(model.move('p', { target: 'a', side: 'before' })).toBeUndefined();
+});
+
+it('allows leaf drops across depths and root boundaries and drags singleton lanes', () => {
+  const definitions = [
+    { id: 'flat0' },
+    { id: 'g1', columns: [{ id: 'a' }, { id: 'b' }] },
+    { id: 'outer', columns: [{ id: 'sub', columns: [{ id: 'c' }, { id: 'd' }] }, { id: 'e' }] },
+  ] as const;
+  const model = createColumnOrder<TestColumn>(definitions, []);
+  expect(model.sibling('c', 'e')).toBe('e');
+  expect(model.move('c', { target: 'e', side: 'after' })).toEqual([
+    'flat0', 'g1', 'a', 'b', 'outer', 'sub', 'd', 'e', 'c',
+  ]);
+  expect(model.sibling('a', 'flat0')).toBe('flat0');
+  expect(model.sibling('flat0', 'c')).toBe('outer');
+  expect(model.move('a', { target: 'flat0', side: 'before' })).toEqual([
+    'a', 'flat0', 'g1', 'b', 'outer', 'sub', 'c', 'd', 'e',
+  ]);
+  const single = createColumnOrder<TestColumn>([
+    { id: 'outer', columns: [{ id: 'sub', columns: [{ id: 'a' }] }] },
+  ], []);
+  expect(single.canMove('sub')).toBe(true);
+  expect(single.canMove('a')).toBe(true);
 });
 
 it('keeps a stationary column in its place without blocking its peers in other panes', () => {

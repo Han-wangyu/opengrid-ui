@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { toGridColumn, toGridColumns } from './columns';
 import { findColumnDefById } from './column-id';
 import { resolveEffectiveColumnDefs } from './effective-defs';
-import type { CompatValueGetterParams } from '../types';
+import type { CompatColDef, CompatValueGetterParams } from '../types';
+import { compatColumnSeeder } from '../column-menu/column-seeder';
 
 describe('toGridColumn', () => {
   it('maps field and header semantics', () => {
@@ -94,12 +95,19 @@ describe('toGridColumn', () => {
     expect(ids).toContain('og-col-1-0');
   });
 
-  it('avoids explicit leaf ids when assigning generated group ids', () => {
-    const columns = toGridColumns([
-      { headerName: 'G', children: [{ colId: 'og-col-0' }, { colId: 'c' }] },
-    ]);
-    expect(columns[0]?.id).toBe('og-col-0_1');
-    expect(columns[0]?.columns?.map(column => column.id)).toEqual(['og-col-0', 'c']);
+  it('keeps generated group ids away from explicit leaves without consuming future leaf ids', () => {
+    const defs: CompatColDef[] = [
+      { headerName: 'G1', children: [{ colId: 'a' }, { colId: 'b' }] },
+      { headerName: 'G2', children: [
+        { field: 'og-col-0', headerName: 'X1' },
+        { field: 'og-col-0', headerName: 'X2' },
+      ] },
+    ];
+    const columns = toGridColumns(defs);
+    expect(columns[0]?.id).toBe('og-col-0__group1');
+    expect(columns[1]?.columns?.map(column => column.id)).toEqual(['og-col-0', 'og-col-0_1']);
+    expect(compatColumnSeeder.collectLeaves(defs).map(leaf => leaf.id))
+      .toEqual(['a', 'b', 'og-col-0', 'og-col-0_1']);
     const ids = columns.flatMap(function collect(column): string[] {
       return [column.id, ...(column.columns?.flatMap(collect) ?? [])];
     });

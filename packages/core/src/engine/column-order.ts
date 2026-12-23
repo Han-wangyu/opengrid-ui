@@ -3,7 +3,7 @@ import type { ColumnBox } from './geometry';
 type Pane = ColumnBox['pin'];
 type Side = 'before' | 'after';
 
-const paneBit = (pin: Pane): number => pin === 'left' ? 2 : pin === 'right' ? 4 : 1;
+const paneBit = (pin: Pane): number => pin === 'left' ? 2 : pin ? 4 : 1;
 
 interface Column<T> {
   id: string;
@@ -89,7 +89,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
   const roots = build(definitions);
 
   function cross(a: Node, b: Node): boolean {
-    return a.parent !== b.parent && a.depth === b.depth
+    return a.parent !== b.parent && (a.depth === b.depth || (a.depth > 0 && !a.children && !b.children))
       && a.panes === b.panes && !(a.panes & (a.panes - 1));
   }
 
@@ -112,7 +112,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     const anchor = nodes.get(target);
     if (!node || !anchor || node === anchor) return undefined;
     if (node.parent !== anchor.parent) {
-      return cross(node, anchor) ? { node, anchor, side } : undefined;
+      return cross(node, anchor) && { node, anchor, side };
     }
     if (node.lane !== anchor.lane) return undefined;
     const from = node.lane.indexOf(node);
@@ -125,13 +125,13 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     ordered, sibling, neighbor,
     canMove: (id: string) => {
       const node = nodes.get(id);
-      return node?.draggable === true && node.lane.length > 1;
+      return !!node?.draggable && node.lane.length > +!node.parent;
     },
     bounds(id: string) {
       const node = nodes.get(id);
       return node && { first: edge(node), last: edge(node, true) };
     },
-    canPlace: (id: string, placement: ColumnPlacement) => moveIndex(id, placement) !== undefined,
+    canPlace: (id: string, placement: ColumnPlacement) => !!moveIndex(id, placement),
     placement(id: string, target: string): ColumnPlacement | undefined {
       const node = nodes.get(id);
       const anchor = nodes.get(target);
@@ -142,8 +142,8 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
       const move = moveIndex(id, placement);
       if (!move) return;
       if ('node' in move) {
-        const siblings = move.node!.parent!.children!;
-        const targets = move.anchor!.parent!.children!;
+        const siblings = move.node!.parent?.children ?? roots;
+        const targets = move.anchor!.parent?.children ?? roots;
         const from = siblings.indexOf(move.node!);
         const at = targets.indexOf(move.anchor!) + Number(move.side === 'after');
         siblings.splice(from, 1); targets.splice(at, 0, move.node!);

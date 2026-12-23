@@ -4732,3 +4732,45 @@ Chooser details:
   core/compat gzip **44991/9688 B**. React17/18/19 pack/matrix, TS4.9/5.9
   resolver checks, source-map/build, compat-dist smoke, release docs, ESLint,
   TypeScript, DAG, parity-ledger and dead-code checks also passed.
+
+## 135. Round-127 generated leaf ids, hidden pin targets and singleton drags
+
+- Automatic group collision ids now use `${childPrefix}__groupN` and no longer
+  consume the leaf `_1`/`_2` allocation sequence. Repeated fields therefore
+  retain the seeder/store ids used by the live header tree, and hide/unhide
+  followed by dragging the duplicate leaf works through the real pointer path.
+  The strengthened columns regression checks definition ids, seeded leaf ids
+  and uniqueness together.
+- Pinned reconciliation distinguishes a target with hidden same-pane leaves
+  from an original group that actually spans pin panes. Hidden mismatched
+  leaves no longer trigger the partial-pinned order suppression by themselves.
+  A uniformly pinned complete target, including hidden descendants, supplies
+  the ordering anchor, so unhiding after the drop exposes REF's complete-leaf
+  order. The existing mixed-pin partial-target behavior remains intact.
+- Nested singleton fragments, leaves and only-child groups are movable while
+  root lanes still require more than one node. Cross-parent leaf placement now
+  permits unequal depths when both nodes are leaves in the same single pin
+  pane, and root drops use the root children array. The original ancestor
+  convergence remains for group-to-group placement; keyboard placement was
+  not broadened.
+- An `after` drop with a center+right source retains the first-target `after`
+  anchor when the source also contains a center or left leaf. The previous
+  `before` rewrite is limited to sources without those leaves, fixing both the
+  adjacent no-op and the far-target insertion position.
+- The new `column-menu-round127.spec.ts` adds **8 scenarios × 2 hosts = 16**
+  cases for duplicate-field ids, singleton fragments/leaves/groups, unequal
+  depths and root crossings, hidden pinned targets, and adjacent/far mixed-pin
+  sources. Together with round126 it passed **28/28** focused browser cases.
+  Directly affected Vitest files passed **71/71**, with the wider five-file
+  selection at **108/108**. Unmodified AGY probes D1A–D1E and the clean ID1,
+  hidden-pin, far-move and chooser confirmations match. Probe2's complete JSON
+  still includes its broad group-header/menu-button serializer difference;
+  ID1/ID2 state, displayed columns, hide/drag behavior and moved events agree,
+  so no product change was made for that probe artifact.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1626 tests**;
+  coverage **99.18 / 97.15 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **789/789**; vendor provenance **2/2**;
+  core/compat gzip **45000/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

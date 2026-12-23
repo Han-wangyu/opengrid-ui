@@ -101,9 +101,8 @@ export function toGridColumn(
       const childPrefix = fallbackColumnId(prefix, index);
       let groupId = childPrefix;
       for (let suffix = 1; usedIds.has(groupId) || reservedIds.has(groupId); suffix += 1) {
-        groupId = `${childPrefix}_${suffix}`;
+        groupId = `${childPrefix}__group${suffix}`;
       }
-      usedIds.add(groupId);
       return {
         id: groupId,
         header,
