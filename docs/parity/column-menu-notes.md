@@ -5364,3 +5364,37 @@ Chooser details:
   either budget. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks,
   source-map/build, compat-dist smoke, release docs, ESLint, TypeScript, DAG,
   parity-ledger and dead-code checks also passed.
+
+## 153. Round-145 backward shifted-anchor preservation
+
+- A resolved backward `shiftedAt` anchor is no longer overwritten by the
+  legacy mixed-pin first-leaf rewrite on interior hits. The exception is
+  deliberately narrow: a right-pinned source hitting the first target leaf
+  without a left-pinned or later/interior hit keeps the old `b:after` live-shift
+  behavior, as required by the matching `BM2b` control. Left/mixed sources and
+  interior hits retain the exact last/interior leaf and side selected by the
+  compensated offset.
+- The shifted-anchor hidden-edge call no longer admits unrelated flat hidden
+  predecessors. Nested hidden descendants of the selected target leaf's
+  non-overlapping ancestor still move with the anchor; the seventh
+  `includeUnrelated` argument remains only on the non-straddle direct-backward
+  hit path established in round139.
+- The new `column-menu-round145.spec.ts` adds **12 scenarios × 2 hosts = 24**
+  cases for two-/three-/four-leaf over-total drops, pinned targets and moved
+  ids, successive drags, nested hidden groups, the right-pinned first-leaf
+  control, and unrelated flat versus nested hidden edges with unhide. The
+  three AGY probes reproduced all actionable findings; after the fix probe1
+  was **0/11**, probe3 **0/10**, and probe2 matched `BM2b`/`BM2c` plus its
+  hidden, lock and fragment controls. `BM2a` remains the recorded live
+  mixed-pin coordinate-shift transient.
+- Focused verification: new spec **24/24**; round126/127/132/135/137–144
+  historical controls **220/220**; eight Vitest files **116/116**. The first
+  broad `!shiftedAnchor` rewrite suppression was narrowed after `BM2b`
+  regressed, before the final green runs.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1089 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**; core/compat gzip **44979/9688 B**. Release docs,
+  TypeScript, ESLint, size, DAG, dead-code, isolated npm pack and
+  React17/18/19 + TS4.9/5.9 matrix, compat-dist smoke and parity-ledger checks
+  all passed.

@@ -255,8 +255,7 @@ export function applyCompatMenu<T>(
           const ids = shiftedAt < 0 ? [leaf]
             : side === 'after' && leafIndex === displayedTarget.length - 1 && !backward
               ? expanded
-              : expandHiddenEdge(columns, order, hidden, source, leaf, side,
-                backward && side === 'before' && !laterHit && rawStraddle);
+              : expandHiddenEdge(columns, order, hidden, source, leaf, side);
           drop = { ids, side, straddle: true };
           shiftedAnchor = true;
         }
@@ -271,7 +270,9 @@ export function applyCompatMenu<T>(
           hitAnchored = true;
         }
         if (!hitAnchored && drop.side === 'after' && mixed && withinFirst
-          && !(drop.straddle && placement.side === 'before' && !laterHit)) {
+          && !(placement.side === 'before' && ((drop.straddle && !laterHit)
+            || (shiftedAnchor && (!sourcePins.has('right') || sourcePins.has('left')
+              || hitIndex > 0))))) {
           const first = displayedTarget[0]!;
           const leftRewrite = targetPin === 'left' && sourcePins.has(null);
           if (leftRewrite || (targetPin === null && (sourcePins.has('right')
