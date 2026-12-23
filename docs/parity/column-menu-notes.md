@@ -4551,3 +4551,47 @@ Chooser details:
   parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
   0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
   smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
+
+## 130. Round-122 deferred-close identity and replaced-column ownership
+
+- A chooser mount captures the popup `openSequence`. The deferred close checks
+  that sequence instead of request object identity, so `updateChooser()` clones
+  caused by visibility, pin or other column-state mutations no longer leave the
+  dialog stuck open. A genuinely newer `open()` still changes the sequence and
+  invalidates the old close; round121 cross-request protection is unchanged.
+- When a pointerless contextmenu replacement is itself replaced during mount,
+  the stale mount now emits the outgoing replaced column's menu false if that
+  column is still announced. Hide-first reentrancy has already removed the
+  announcement and therefore does not duplicate it. Chooser replacement keeps
+  the established chooser-true/menu-false handoff order.
+- `column-menu-round122.spec.ts` adds **12** dual-host cases for mutation after
+  show/hide, mutation between show and hide, mutation during chooser mount,
+  root-menu reentrancy, and contextmenu replacement by another or the same
+  column. Focused verification passed **12/12** new tests, **61/61**
+  round44/102/110–121 adjacent tests and **63 files / 471**
+  column-menu/engine/compat Vitest. Changed-file ESLint passed;
+  `menu-feature.ts` remains **350** lines, `menu-popup.tsx` **347**, the new
+  spec **154**, and size-limit reports **44995/9704 B**.
+- Full-gate repetition exposed an independent batch-editor navigation bug.
+  After Tab from a rich-select editor, opening another cell could reuse a
+  disconnected bottom-guard/last-column navigation, horizontally reveal the
+  old column and unmount the new editor. A batch host mount now calls
+  `basicFocus(node)`, canceling pending restoration and replacing the previous
+  navigation with the host's empty-column id, which `focusCell()` ignores.
+  `rich-select-navigation-round122.spec.ts` adds a deterministic dual-host
+  regression; removing the host call makes the OpenGrid editor count zero.
+  The previously failing rich-select case then passed **20/20** repetitions
+  with nine workers, and the final focused menu/keyboard/batch/rich-select run
+  passed **40/40**.
+- F3's all-disabled child pointer-leave difference remains a low-impact
+  residual: OG closes that child while REF keeps it, but focus stays on the
+  parent and Escape, root close, header restoration and menu false agree.
+  REF stacked menus and transient intermediate `a:true` events in R5/R5b are
+  also left outside the single-popup implementation.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **737/737**; vendor provenance **2/2**;
+  core/compat gzip **44995/9704 B**; DAG **437 modules / 1653 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
+  smoke, release docs, ESLint, TypeScript and dead-code checks also passed.

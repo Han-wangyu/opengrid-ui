@@ -205,7 +205,7 @@ export class OgColumnMenuFeature {
       },
       onPopupMount: element => {
         if (chooserMounted) return;
-        chooserMounted = true; this.popupMountDepth += 1; this.chooserMountActive = true;
+        chooserMounted = true; this.popupMountDepth += 1; this.chooserMountActive = true; const sequence = this.popup.getOpenSequence();
         try {
           this.emitVisible(true, 'chooser', column);
           if (handoffPending) {
@@ -222,7 +222,7 @@ export class OgColumnMenuFeature {
           });
         } finally {
           this.popupMountDepth -= 1; this.chooserMountActive = false;
-          if (this.chooserClosePending) { this.chooserClosePending = false; queueMicrotask(() => { if (this.openKind === 'chooser' && this.popup.getRequest() === request) this.dismissPopup(); }); }
+          if (this.chooserClosePending) { this.chooserClosePending = false; queueMicrotask(() => { if (this.openKind === 'chooser' && this.popup.getOpenSequence() === sequence) this.dismissPopup(); }); }
         }
       },
     };
@@ -302,7 +302,7 @@ export class OgColumnMenuFeature {
           if (replacedColumn !== undefined && this.popup.getRequest() === request) {
             this.params.sink.emit('menu-visible', { visible: false, switchingTab: false, key: 'menu', column: replacedColumn });
           }
-        }
+        } else if (this.popup.getRequest()?.kind === 'menu' && replacedColumn !== undefined && this.announced.get('menu') === replacedColumn) this.emitVisible(false, 'menu');
       } finally {
         this.popupMountDepth -= 1;
       }

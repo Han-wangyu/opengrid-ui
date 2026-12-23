@@ -2,6 +2,7 @@ import React from 'react';
 import type { CellValue } from '../engine/protocol';
 import type { BatchRowPinned } from '../engine/batch-edit';
 import type { BatchEditorTarget, ColumnEditor } from './types';
+import { basicFocus } from './basic-keyboard';
 import { CellEditor } from './cell-editor';
 import { RichSelectEditor } from './rich-select';
 
@@ -33,6 +34,7 @@ export function BatchEditorHost<T>({
     <div
       ref={(node) => {
         hostRef.current = node;
+        if (node) basicFocus(node);
         onHostAttach(open, node);
       }}
       key={`${open.rowPinned ?? 'body'}-${open.rowIndex}-${open.columnId}-${epoch}`}

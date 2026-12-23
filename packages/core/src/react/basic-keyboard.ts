@@ -4,7 +4,7 @@ import { headerArrowTarget, headerPathAt, headerTabOrder } from '../engine/heade
 import { ROW_NUMBER_COLUMN_ID } from './row-number';
 
 type Area = 'top' | 'body' | 'bottom';
-interface Nav { area: Area; row: number; id: string }
+interface Nav { a: Area; row: number; id: string }
 interface Position { headers: unknown; at: number; node: HTMLElement }
 interface Previous { nav: Nav; node: HTMLElement }
 
@@ -49,7 +49,7 @@ function cellNav(node: HTMLElement): Nav | undefined {
     ?? row?.getAttribute('data-og-row-index') ?? undefined;
   const value = Number(index);
   return Number.isInteger(value)
-    ? { area: (row?.dataset.ogPinnedRow ?? 'body') as Area, row: value, id: node.dataset.ogColId ?? '' }
+    ? { a: (row?.dataset.ogPinnedRow ?? 'body') as Area, row: value, id: node.dataset.ogColId ?? '' }
     : undefined;
 }
 
@@ -83,9 +83,9 @@ function findHeader<T>(root: HTMLElement, next: HeaderPath<T>): HTMLElement | un
 function findCell(root: HTMLElement, nav: Nav): HTMLElement | undefined {
   return Array.from(root.querySelectorAll<HTMLElement>(cellSelector)).find(node => {
     if (node.dataset.ogColId !== nav.id) return false;
-    if (nav.area === 'body') return node.closest('.og-row')?.getAttribute('data-og-row-index') === String(nav.row);
+    if (nav.a === 'body') return node.closest('.og-row')?.getAttribute('data-og-row-index') === String(nav.row);
     const row = node.closest<HTMLElement>('[data-og-pinned-row]');
-    return row?.dataset.ogPinnedRow === nav.area
+    return row?.dataset.ogPinnedRow === nav.a
       && row.dataset.ogPinnedRowIndex === String(nav.row);
   });
 }
@@ -112,7 +112,7 @@ function focusCell(
   if (!nav.id) return;
   pendingCell.set(root, nav);
   focusMounted(root, () => findCell(root, nav), () => {
-    if (nav.area === 'body') revealRow(nav.row);
+    if (nav.a === 'body') revealRow(nav.row);
     revealColumn(nav.id);
   }, node => {
     pendingCell.delete(root);
@@ -129,13 +129,13 @@ export function basicRowsChanged<T>(
   const last = previous.get(root);
   const nav = pendingNav ?? last?.nav;
   if (!nav || (!pendingNav && last?.node.isConnected)) return;
-  if (nav.area !== 'body') {
-    const count = nav.area === 'top' ? topRows : bottomRows;
+  if (nav.a !== 'body') {
+    const count = nav.a === 'top' ? topRows : bottomRows;
     if (nav.row < count) focusCell(root, nav, revealColumn, revealRow);
   } else if (rowCount > 0 || topRows > 0) {
     const next: Nav = rowCount > 0
       ? { ...nav, row: Math.min(nav.row, rowCount - 1) }
-      : { area: 'top', row: topRows - 1, id: nav.id };
+      : { a: 'top', row: topRows - 1, id: nav.id };
     focusCell(root, next, revealColumn, revealRow);
   } else {
     const path = headers.paths.get(nav.id);
@@ -189,14 +189,14 @@ export function basicKeyDown<T>(
   const areas: Area[] = ['top', 'body', 'bottom'];
   const firstRow = (): Nav | undefined => {
     const area = areas.find(item => counts[item] > 0);
-    return area ? { area, row: 0, id } : undefined;
+    return area ? { a: area, row: 0, id } : undefined;
   };
   const adjacentRow = (nav: Nav, direction: number): Nav | undefined => {
-    const index = areas.indexOf(nav.area);
-    if (direction > 0 && nav.row + 1 < counts[nav.area]) return { ...nav, row: nav.row + 1 };
+    const index = areas.indexOf(nav.a);
+    if (direction > 0 && nav.row + 1 < counts[nav.a]) return { ...nav, row: nav.row + 1 };
     if (direction < 0 && nav.row > 0) return { ...nav, row: nav.row - 1 };
     const range = direction > 0 ? areas.slice(index + 1) : areas.slice(0, index).reverse();
-    for (const area of range) if (counts[area] > 0) return { ...nav, area, row: direction > 0 ? 0 : counts[area] - 1 };
+    for (const area of range) if (counts[area] > 0) return { ...nav, a: area, row: direction > 0 ? 0 : counts[area] - 1 };
   };
   const moveHeader = (next: HeaderPath<T> | undefined, index?: number) => {
     if (next) focusHeader(root, headers, next, revealColumn, revealRow, index);
@@ -294,13 +294,13 @@ export function basicGuard<T>(
       const order = headerTabOrder(headers);
       if (side === 'top') {
         if (order[0]) focusHeader(root, headers, order[0], revealColumn, revealRow, 0);
-        else if (topRows) focusCell(root, { area: 'top', row: 0, id: [...headers.paths.keys()][0]! }, revealColumn, revealRow);
-        else if (rowCount) focusCell(root, { area: 'body', row: 0, id: [...headers.paths.keys()][0]! }, revealColumn, revealRow);
+        else if (topRows) focusCell(root, { a: 'top', row: 0, id: [...headers.paths.keys()][0]! }, revealColumn, revealRow);
+        else if (rowCount) focusCell(root, { a: 'body', row: 0, id: [...headers.paths.keys()][0]! }, revealColumn, revealRow);
         return;
       }
-      if (bottomRows) focusCell(root, { area: 'bottom', row: bottomRows - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
-      else if (rowCount) focusCell(root, { area: 'body', row: rowCount - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
-      else if (topRows) focusCell(root, { area: 'top', row: topRows - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
+      if (bottomRows) focusCell(root, { a: 'bottom', row: bottomRows - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
+      else if (rowCount) focusCell(root, { a: 'body', row: rowCount - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
+      else if (topRows) focusCell(root, { a: 'top', row: topRows - 1, id: [...headers.paths.keys()].at(-1)! }, revealColumn, revealRow);
       else if (order.length) focusHeader(root, headers, order[order.length - 1]!, revealColumn, revealRow, order.length - 1);
     },
   };
