@@ -4836,3 +4836,33 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 138. Round-130 nested hidden edges and group-source direction
+
+- Promoted targets now use source/display-order direction for group sources as
+  well as leaf sources. A wide outer leaf therefore produces the same after or
+  before placement for a multi-leaf dragged group, without the adjacent no-op
+  or non-adjacent opposite-side jump caused by the target-group midpoint.
+- Deep edge climbing compares each parent's outer leaf with the original hit
+  leaf, allowing repeated climbs through nested groups. The compat ordering seam
+  also finds every original ancestor whose first or last non-hidden leaf is the
+  displayed edge leaf and whose complete subtree has a uniform target pin and
+  no source overlap. Contiguous hidden leaves beyond that edge extend the drop
+  anchor even when visible fragments of the original group were already split.
+  Interior hidden siblings, flat hidden neighbors, mixed-pin boundaries and
+  moves within the source group remain outside this expansion.
+- The new `column-menu-round130.spec.ts` adds **4 scenarios × 2 hosts = 8**
+  cases for same-depth two-level groups, three-level deep groups, split-group
+  leading/trailing hidden edges and bidirectional group-source wide leaves.
+  Seven adjacent Vitest files passed **112/112**, and the new browser file passed
+  **8/8**. Unmodified round130 N1–N4, G1–G3 and SP1/FM1 probes report `MATCH`;
+  round129 E1–E4/H1A/H1B/H2 and round128 U/C/S/GC/HM controls also remain
+  `MATCH`. GD1's interior-leaf group splitting stays the recorded structural
+  drag-model boundary, and the live swap-threshold residual is unchanged.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1628 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **813/813**; vendor provenance **2/2**;
+  core/compat gzip **44995/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

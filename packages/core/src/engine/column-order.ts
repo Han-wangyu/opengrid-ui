@@ -97,7 +97,7 @@ export function createColumnOrder<T extends Column<T>>(definitions: readonly T[]
     let target = nodes.get(leaf);
     const direction = rank.get(leaf)! - rank.get(id)!;
     while (target?.parent && target.depth > source.depth
-      && (source.children || direction && edge(target.parent, direction > 0) === target.id)) target = target.parent;
+      && (source.children || direction && edge(target.parent, direction > 0) === leaf)) target = target.parent;
     if (!target || target === source) return undefined;
     return target.lane === source.lane || cross(source, target) ? target.id : undefined;
   }

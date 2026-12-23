@@ -203,7 +203,7 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
         const start = boxes.get(scope.first);
         const end = boxes.get(scope.last);
         if (start && end) {
-          const before = target === hit.id || first !== active.id
+          const before = target === hit.id
             ? hit.offset * 2 < start.start + end.start + end.width
             : lead!.index >= hit.index;
           const side = before ? 'before' : 'after';

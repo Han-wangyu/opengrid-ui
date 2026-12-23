@@ -17,14 +17,22 @@ function findColumn<T>(columns: readonly GridColumn<T>[], id: string): GridColum
   }
 }
 
-function findParent<T>(
-  columns: readonly GridColumn<T>[], id: string, parent?: GridColumn<T>,
-): GridColumn<T> | undefined {
-  for (const column of columns) {
-    if (column.id === id) return parent;
-    const found = column.columns && findParent(column.columns, id, column);
-    if (found) return found;
-  }
+function findAncestors<T>(
+  columns: readonly GridColumn<T>[], id: string,
+): GridColumn<T>[] {
+  const path: GridColumn<T>[] = [];
+  const visit = (nodes: readonly GridColumn<T>[]): boolean => {
+    for (const column of nodes) {
+      if (column.id === id) return true;
+      if (!column.columns) continue;
+      path.push(column);
+      if (visit(column.columns)) return true;
+      path.pop();
+    }
+    return false;
+  };
+  visit(columns);
+  return path;
 }
 
 function leafIds<T>(column: GridColumn<T>): string[] {
@@ -116,7 +124,7 @@ export function applyCompatMenu<T>(
           store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
         }
         const completeTarget = sourceLeafIds(columns, placement.target);
-        const parent = findParent(projected, placement.target);
+        const parent = findAncestors(projected, placement.target).pop();
         const edge = parent?.columns;
         const edgeGroup = edge && (placement.side === 'before' ? edge[0] : edge[edge.length - 1])?.id === placement.target
           ? parent : undefined;
@@ -126,7 +134,31 @@ export function applyCompatMenu<T>(
           && (!edgeGroup || groupTarget.every(id => !source.includes(id)))
           && groupTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin)
           && groupTarget.filter(id => !hidden.has(id)).length === displayedGroup.length;
-        let drop = dropTarget(store.getOrder(), source, samePinnedTarget ? groupTarget : displayedTarget, placement.side);
+        const order = store.getOrder();
+        const edgeLeaf = placement.side === 'before'
+          ? displayedTarget[0] : displayedTarget[displayedTarget.length - 1];
+        const edgeHidden = new Set<string>();
+        if (edgeLeaf !== undefined) {
+          for (const ancestor of findAncestors(columns, edgeLeaf)) {
+            const leaves = leafIds(ancestor);
+            const visible = leaves.filter(id => !hidden.has(id))
+              .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+            const boundary = placement.side === 'before' ? visible[0] : visible[visible.length - 1];
+            if (boundary !== edgeLeaf || source.some(id => leaves.includes(id))
+              || !leaves.every(id => (store.getPinnedOf(id) ?? null) === targetPin)) continue;
+            for (const id of leaves) if (hidden.has(id)) edgeHidden.add(id);
+          }
+        }
+        const expanded = [...(samePinnedTarget ? groupTarget : displayedTarget)];
+        let at = edgeLeaf === undefined ? -1 : order.indexOf(edgeLeaf);
+        const step = placement.side === 'before' ? -1 : 1;
+        while (at >= 0) {
+          const id = order[at + step];
+          if (id === undefined || !edgeHidden.has(id)) break;
+          expanded.push(id);
+          at += step;
+        }
+        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side);
         if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
           const first = displayedTarget[0]!;
           if (targetPin === null && sourcePins.has('right')) {
