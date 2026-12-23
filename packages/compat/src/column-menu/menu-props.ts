@@ -60,12 +60,35 @@ function targetLeafIds<T>(
   return leafIds(findColumn(projected, id) ?? findColumn(columns, id) ?? { id, header: id });
 }
 
+function expandHiddenEdge<T>(
+  columns: readonly GridColumn<T>[], order: readonly string[], hidden: ReadonlySet<string>,
+  source: readonly string[], leaf: string, side: 'before' | 'after',
+): string[] {
+  const edges = new Set<string>();
+  for (const ancestor of findAncestors(columns, leaf)) {
+    const leaves = leafIds(ancestor);
+    const visible = leaves.filter(id => !hidden.has(id))
+      .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const boundary = side === 'before' ? visible[0] : visible[visible.length - 1];
+    if (boundary !== leaf || source.some(id => leaves.includes(id))) continue;
+    for (const id of leaves) if (hidden.has(id)) edges.add(id);
+  }
+  const ids = [leaf];
+  let at = order.indexOf(leaf);
+  const step = side === 'before' ? -1 : 1;
+  while (edges.has(order[at + step] ?? '')) {
+    at += step;
+    ids.push(order[at]!);
+  }
+  return ids;
+}
+
 interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
 
 function dropTarget(
   order: readonly string[], source: readonly string[], target: readonly string[],
-  side: 'before' | 'after', hitLeaf?: string, hiddenEdges?: ReadonlySet<string>,
-  adjacentLeaf?: string,
+  side: 'before' | 'after', hidden: ReadonlySet<string>,
+  anchorIds?: readonly string[], adjacentIds?: readonly string[],
 ): DropTarget {
   const moving = new Set(source);
   const indexes = target.map(id => order.indexOf(id)).filter(index => index >= 0);
@@ -85,19 +108,14 @@ function dropTarget(
     }
     return { ids: target, side };
   }
-  const sourceIndexes = source.map(id => order.indexOf(id)).filter(index => index >= 0);
+  const sourceIndexes = source.filter(id => !hidden.has(id))
+    .map(id => order.indexOf(id)).filter(index => index >= 0);
   const first = Math.min(...indexes);
   const last = Math.max(...indexes);
   if (sourceIndexes.some(index => index < first)
     && sourceIndexes.some(index => index > last)) {
-    const anchor = hitLeaf ?? order[first]!;
-    if (adjacentLeaf) return { ids: [adjacentLeaf], side };
-    const ids = [anchor];
-    if (side === 'before') {
-      let at = order.indexOf(anchor);
-      while (hiddenEdges?.has(order[++at] ?? '')) ids.push(order[at]!);
-    }
-    return { ids, side: side === 'before' ? 'after' : 'before' };
+    if (adjacentIds) return { ids: adjacentIds, side };
+    return { ids: anchorIds ?? [order[first]!], side: side === 'before' ? 'after' : 'before' };
   }
   return { ids: target, side };
 }
@@ -137,26 +155,10 @@ export function applyCompatMenu<T>(
         const order = store.getOrder();
         const edgeLeaf = placement.side === 'before'
           ? displayedTarget[0] : displayedTarget[displayedTarget.length - 1];
-        const edgeHidden = new Set<string>();
-        if (edgeLeaf !== undefined) {
-          for (const ancestor of findAncestors(columns, edgeLeaf)) {
-            const leaves = leafIds(ancestor);
-            const visible = leaves.filter(id => !hidden.has(id))
-              .sort((a, b) => order.indexOf(a) - order.indexOf(b));
-            const boundary = placement.side === 'before' ? visible[0] : visible[visible.length - 1];
-            if (boundary !== edgeLeaf || source.some(id => leaves.includes(id))) continue;
-            for (const id of leaves) if (hidden.has(id)) edgeHidden.add(id);
-          }
-        }
-        const expanded = [...displayedTarget];
-        let at = edgeLeaf === undefined ? -1 : order.indexOf(edgeLeaf);
-        const step = placement.side === 'before' ? -1 : 1;
-        while (at >= 0) {
-          const id = order[at + step];
-          if (id === undefined || !edgeHidden.has(id)) break;
-          expanded.push(id);
-          at += step;
-        }
+        const edgeIds = edgeLeaf === undefined ? [] : expandHiddenEdge(
+          columns, order, hidden, source, edgeLeaf, placement.side,
+        );
+        const expanded = [...new Set([...displayedTarget, ...edgeIds])];
         let hitLeaf = displayedTarget[0];
         if (placement.at !== undefined) {
           let start = 0;
@@ -166,21 +168,16 @@ export function applyCompatMenu<T>(
             start += width;
           }
         }
-        const rightHidden = new Set<string>();
-        if (placement.side === 'before' && hitLeaf !== undefined) {
-          for (const ancestor of findAncestors(columns, hitLeaf)) {
-            const leaves = leafIds(ancestor);
-            const visible = leaves.filter(id => !hidden.has(id))
-              .sort((a, b) => order.indexOf(a) - order.indexOf(b));
-            if (visible[visible.length - 1] !== hitLeaf || source.some(id => leaves.includes(id))) continue;
-            for (const id of leaves) if (hidden.has(id)) rightHidden.add(id);
-          }
-        }
         const hitIndex = hitLeaf === undefined ? -1 : displayedTarget.indexOf(hitLeaf);
         const adjacentLeaf = placement.side === 'before'
           ? displayedTarget[hitIndex + 1] : displayedTarget[hitIndex - 1];
-        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side,
-          hitLeaf, rightHidden, adjacentLeaf);
+        const adjacentIds = adjacentLeaf === undefined ? undefined : expandHiddenEdge(
+          columns, order, hidden, source, adjacentLeaf, placement.side,
+        );
+        const anchorIds = hitLeaf === undefined ? undefined : placement.side === 'before'
+          ? expandHiddenEdge(columns, order, hidden, source, hitLeaf, 'after') : [hitLeaf];
+        let drop = dropTarget(order, source, expanded, placement.side,
+          hidden, anchorIds, adjacentIds);
         const convertedWidth = mismatched.filter(id => !hidden.has(id))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         if (drop.side === 'after' && displayedTarget.length > 1 && uniformTarget

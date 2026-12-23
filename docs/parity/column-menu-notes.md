@@ -5099,3 +5099,41 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 146. Round-138 visible-source straddles and shared hidden-edge expansion
+
+- Straddle detection now considers only source leaves currently visible in
+  the affected grid lane. Hidden source leaves still belong to the complete
+  source set passed to `applyUiOrder()` and move with their group, but they no
+  longer create a false source index on the opposite side of the target. This
+  restores first/later-target drops and mixed-pin conversion without losing
+  hidden source columns.
+- Outer target edges, backward hit anchors and direction-adjacent anchors now
+  share `expandHiddenEdge()`. For an eligible non-source-overlapping ancestor
+  whose current visible boundary is the selected leaf, it collects hidden
+  descendants and walks only contiguous ids in full store order. Consequently
+  a backward next-leaf or forward previous-leaf anchor carries its own
+  subgroup's hidden edge in the drop direction; unrelated flat hidden columns
+  and displaced leaves elsewhere in the order remain excluded.
+- The new `column-menu-round138.spec.ts` adds **12 scenarios × 2 hosts = 24**
+  cases for hidden forward/backward sources, right-pinned and center-to-left
+  conversion, first and later targets, nested subgroup edges in both
+  directions, multiple hidden leaves and an unrelated hidden control. State,
+  displayed order, moved columns/final index and post-unhide state/displayed
+  order are asserted. The new file passed **24/24**, prior
+  round125/127/128/129/130/131/134/135/136/137 controls passed **136/136**,
+  eight focused Vitest files passed **116/116**, and the main extended
+  straddle matrix matched **13/13**.
+- Unmodified AGY probe1 matched **8/8** after the fix. Probe2's six actionable
+  H2A/H3C–H3G scenarios matched; H1A_ctrl/H1D retain the recorded GD1
+  interior-leaf target splitting boundary rather than the old hidden-source
+  no-op. Probe3 MD1/RC6/FM9 matched; ID9 differs only by OpenGrid's additional
+  empty `headerIds.dupes` serializer field, with matching ids, state,
+  displayed columns, definitions and events.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.18 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **939/939**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
