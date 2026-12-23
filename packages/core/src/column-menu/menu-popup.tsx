@@ -245,27 +245,21 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
 
   useEffect(() => {
     ensurePopupStyles();
-    // A pointerdown that dismisses the menu must not also fire a header menu
-    // button's open gesture on the way back up: the reference grid closes with
-    // no reopen even when another column's button is the press target. Other
-    // background controls keep their full gesture, so only menu-button
-    // pointerups are swallowed, and only for this one gesture.
-    const pointerCleanups = new Set<() => void>();
+    // A pointerdown that dismisses the menu must not also fire the opening
+    // header button's open gesture on the way back up: it toggles closed,
+    // while another column's button keeps its normal close-and-open action.
+    // Background controls keep their full gesture; only this one press is
+    // swallowed, and its pointerup listener survives popup unmount.
     const blockMenuButtonPointerUp = (): void => {
-      const cleanup = (): void => {
+      const finish = (up: PointerEvent): void => {
         document.removeEventListener('pointerup', finish, true);
         document.removeEventListener('pointercancel', finish, true);
-        pointerCleanups.delete(cleanup);
-      };
-      const finish = (up: PointerEvent): void => {
-        cleanup();
         const el = up.target as Element | null;
-        if (el?.closest?.('.og-header-menu-button')) {
+        if (el?.closest?.('.og-header-menu-button') && request.anchor.contains(el)) {
           up.stopPropagation();
           up.preventDefault();
         }
       };
-      pointerCleanups.add(cleanup);
       document.addEventListener('pointerup', finish, true);
       document.addEventListener('pointercancel', finish, true);
     };
@@ -285,11 +279,9 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      for (const cleanup of pointerCleanups) cleanup();
-      pointerCleanups.clear();
       nodes.current.clear();
     };
-  }, [onOutsideClose, getCloseSurfaces, parent]);
+  }, [onOutsideClose, getCloseSurfaces, parent, request.anchor]);
 
   const placement = useMemo(() => anchorPlacement(request.anchor.getBoundingClientRect()), [request.anchor]);
   useFixedViewportPosition(layerRef, placement.left, placement.top);

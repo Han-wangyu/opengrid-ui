@@ -4154,3 +4154,48 @@ Chooser details:
   renderer/header-value/detail/tree/row-group surfaces, interactive chooser
   drag/resize and core spreadsheet remain unverified rather than inferred
   from source.
+
+## 120. Round-112 close-reentrancy ownership and own-button pointerup
+
+- `dismissPopup()` now captures the outgoing open sequence and clears
+  `openKind`, chooser subscription and menu guards before flushing close. A
+  replacement opened synchronously by focus restoration owns its own state;
+  the outer close cannot clear it or remove its guards. `closingKind` lets
+  the replacement's first `visible:true` emit the old surface's pending
+  `visible:false` first, while the sequence check suppresses a duplicate
+  outer false event. Menu-to-chooser handoff still recognizes the closing
+  menu during this interval.
+- The menu header-button pointerup/pointercancel suppressor is now one-shot
+  and removes itself when the gesture ends, so synchronous popup unmount no
+  longer cancels it. It only suppresses a pointerup inside the closing
+  request's own anchor. Same-column presses therefore remain toggle-closed
+  after click or API open, while another column's button performs the usual
+  close-old/open-new sequence.
+- `column-menu-round112.spec.ts` adds two both-host regressions for
+  focus-reopened menu/chooser replacement, ordered visible events, second
+  Escape and API dismissal, replacement-menu wheel locking, chooser live
+  visibility sync, and own/other-column button gestures from both open
+  routes. Unmodified AGY probe5 P5 matches completely. Probe4 D1/D2 match in
+  menus, guards, dismissal and event order; their aggregate mismatch is the
+  recorded REF license console text, and D3 remains the §13 exceptional-path
+  mount-time re-entry delta.
+- Focused runs passed **2/2** new tests, **29/29** menu/keyboard conformance
+  selections and **68 files / 573 tests** in core menu/react and compat
+  column-menu unit suites. `menu-feature.ts` remains exactly **350 lines**,
+  `menu-popup.tsx` is **308 lines**, and the new spec is **181 lines**.
+  Core/compat gzip remains **45000/9704 B**; no line or size budget changed.
+- Full `verify:m7`: **PASS** (exit 0). Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18** statements/branches/functions/
+  lines; product browser **139/139**; differential/wire Chromium **676/676**
+  plus vendor provenance **2/2**; core/compat gzip **45000/9704 B**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- The unexpanded A4 open→hide→open chooser chain and A1 replacement-menu
+  action-focus difference were not established as new user-visible defects.
+  H3, round104 chooser ordering/close-button Tab order and M6 batch-editor
+  Enter-close focus remain recorded residuals. Unsupported custom
+  renderer/header-value/detail/tree/row-group surfaces, interactive chooser
+  drag/resize and core spreadsheet remain unverified rather than inferred
+  from source.

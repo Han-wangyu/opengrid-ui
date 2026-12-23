@@ -72,7 +72,7 @@ export class OgColumnMenuFeature {
   private stopChooserSync: (() => void) | null = null;
 
   private popupMountDepth = 0;
-  private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null; private menuAction = false;
+  private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null; private menuAction = false; private closingKind: PopupKind | null = null;
   constructor(private readonly params: OgMenuFeatureParams) {
     this.headerSeam = {
       buttonState: id => {
@@ -147,17 +147,16 @@ export class OgColumnMenuFeature {
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
   dismissPopup = (): void => {
     if (!this.openKind) return;
-    const kind = this.openKind;
-    flushSync(() => this.popup.close());
+    const kind = this.openKind; const sequence = this.popup.getOpenSequence();
     this.openKind = null;
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.teardownMenuGuards();
-    this.emitVisible(false, kind);
+    this.closingKind = kind; flushSync(() => this.popup.close());
+    this.closingKind = null; if (this.popup.getOpenSequence() === sequence) this.emitVisible(false, kind);
   };
 
-  // Live grid/popup-parent surfaces supplement the opening parent and body
-  // handled by the popup layer. Clicks outside all of them, notably below
-  // body, remain open, matching the 37.0.0 popup service.
+  // Live grid/popup-parent surfaces supplement the opening parent and body.
+  // Clicks outside all of them, notably below body, stay open like v37.
   getCloseSurfaces(): HTMLElement[] {
     const surfaces: HTMLElement[] = [];
     if (this.rootEl) surfaces.push(this.rootEl);
@@ -168,7 +167,7 @@ export class OgColumnMenuFeature {
   showChooser(apiParams?: unknown, launcherId?: string): void {
     const { store, seeder, readDefs } = this.params;
     // Chooser visible:true precedes the replaced menu's visible:false.
-    const hadMenuOpen = this.openKind === 'menu';
+    const hadMenuOpen = this.openKind === 'menu' || this.closingKind === 'menu';
     const activeRequest = this.popup.getRequest();
     const body = typeof document === 'undefined' ? null : document.body;
     // Repeated choosers must not capture their own search input as restore target.
@@ -324,6 +323,7 @@ export class OgColumnMenuFeature {
   }
 
   private emitVisible(visible: boolean, key: PopupKind, column: OgColumnRef | null = null): void {
+    if (visible && this.closingKind) { const closing = this.closingKind; this.closingKind = null; this.emitVisible(false, closing); }
     const active = this.announced.get(key);
     if (visible) this.announced.set(key, column);
     else if (this.announced.delete(key)) column = active ?? null;
