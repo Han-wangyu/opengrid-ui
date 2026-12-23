@@ -17,6 +17,16 @@ function findColumn<T>(columns: readonly GridColumn<T>[], id: string): GridColum
   }
 }
 
+function findParent<T>(
+  columns: readonly GridColumn<T>[], id: string, parent?: GridColumn<T>,
+): GridColumn<T> | undefined {
+  for (const column of columns) {
+    if (column.id === id) return parent;
+    const found = column.columns && findParent(column.columns, id, column);
+    if (found) return found;
+  }
+}
+
 function leafIds<T>(column: GridColumn<T>): string[] {
   return column.columns?.length ? column.columns.flatMap(leafIds) : [column.id];
 }
@@ -106,10 +116,17 @@ export function applyCompatMenu<T>(
           store.setColumnsPinned(mismatched, targetPin, 'uiColumnDragged');
         }
         const completeTarget = sourceLeafIds(columns, placement.target);
+        const parent = findParent(projected, placement.target);
+        const edge = parent?.columns;
+        const edgeGroup = edge && (placement.side === 'before' ? edge[0] : edge[edge.length - 1])?.id === placement.target
+          ? parent : undefined;
+        const groupTarget = edgeGroup ? sourceLeafIds(columns, edgeGroup.id) : completeTarget;
+        const displayedGroup = edgeGroup ? leafIds(edgeGroup) : displayedTarget;
         const samePinnedTarget = targetPin !== undefined
-          && completeTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin)
-          && completeTarget.filter(id => !hidden.has(id)).length === displayedTarget.length;
-        let drop = dropTarget(store.getOrder(), source, samePinnedTarget ? completeTarget : displayedTarget, placement.side);
+          && (!edgeGroup || groupTarget.every(id => !source.includes(id)))
+          && groupTarget.every(id => (store.getPinnedOf(id) ?? null) === targetPin)
+          && groupTarget.filter(id => !hidden.has(id)).length === displayedGroup.length;
+        let drop = dropTarget(store.getOrder(), source, samePinnedTarget ? groupTarget : displayedTarget, placement.side);
         if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
           const first = displayedTarget[0]!;
           if (targetPin === null && sourcePins.has('right')) {

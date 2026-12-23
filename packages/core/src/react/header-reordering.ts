@@ -185,8 +185,9 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
 
     if (active.y >= headerRect.top && active.y < Math.min(headerRect.bottom, scrollerRect.bottom) && x >= 0 && x < width) {
       const first = model.bounds(active.id)?.first;
+      const lead = boxes.get(first!);
       const centerRight = width - layout.right;
-      if (allowScroll && first !== undefined && boxes.get(first)?.pin === null && x >= layout.left && x < centerRight) {
+      if (allowScroll && lead?.pin === null && x >= layout.left && x < centerRight) {
         const edge = Math.min(36, (centerRight - layout.left) / 3);
         const nearLeft = Math.max(0, layout.left + edge - x);
         const nearRight = Math.max(0, x - centerRight + edge);
@@ -197,13 +198,18 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
 
       const hit = columnAt(layout, scroller.scrollLeft, width, x);
       const target = hit && model.sibling(active.id, hit.id);
-      const scope = target && model.bounds(target);
-      const start = scope && boxes.get(scope.first);
-      const end = scope && boxes.get(scope.last);
-      if (hit && start && end && target) {
-        const side = hit.offset < (start.start + end.start + end.width) / 2 ? 'before' : 'after';
-        const candidate: ColumnPlacement = { target, side };
-        if (model.canPlace(active.id, candidate)) placement = candidate;
+      if (hit && target) {
+        const scope = model.bounds(target)!;
+        const start = boxes.get(scope.first);
+        const end = boxes.get(scope.last);
+        if (start && end) {
+          const before = target === hit.id || first !== active.id
+            ? hit.offset * 2 < start.start + end.start + end.width
+            : lead!.index >= hit.index;
+          const side = before ? 'before' : 'after';
+          const candidate: ColumnPlacement = { target, side };
+          if (model.canPlace(active.id, candidate)) placement = candidate;
+        }
       }
     }
     if (active.placement?.target !== placement?.target || active.placement?.side !== placement?.side) {

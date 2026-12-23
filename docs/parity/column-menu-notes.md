@@ -4810,3 +4810,29 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 137. Round-129 wide edge direction and intact hidden target groups
+
+- A leaf source that promotes a hovered outer-edge leaf to a deeper group now
+  chooses before/after from the source and hovered leaf display order. The
+  promoted group's midpoint is still used for group sources and unpromoted
+  targets, so a wide first or last leaf no longer causes a silent no-op or a
+  jump to the opposite side of the group.
+- Same-depth leaf drops onto the first or last projected child of a group can
+  expand the ordering anchor to the complete original group. Expansion requires
+  no source/target overlap, a uniform target pin and equality between the
+  group's non-hidden leaves and its projected fragment. Hidden leading or
+  trailing leaves therefore stay contiguous with an intact group, while an
+  already-split fragment or a source inside that group keeps the prior behavior.
+- The new `column-menu-round129.spec.ts` adds **3 scenarios × 2 hosts = 6**
+  cases for wide trailing/leading edges and bidirectional hidden-group integrity
+  followed by unhide. Seven adjacent Vitest files passed **112/112**, and
+  round126–129 browser regressions passed **44/44**. Unmodified probes E1–E4,
+  H1A/H1B/H2 and the round128 U/C/S/GC/HM controls all report `MATCH`.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1628 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **805/805**; vendor provenance **2/2**;
+  core/compat gzip **45000/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
