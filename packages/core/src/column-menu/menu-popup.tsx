@@ -48,7 +48,8 @@ function childPlacement(parentRect: DOMRect): Placement {
 function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActivate, register, onRootNode, focusOnMount = true }: MenuLayerProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
-  const [active, setActive] = useState(focusOnMount ? Math.max(0, focusable.findIndex(item => !item.disabled)) : -1);
+  const first = focusable.findIndex(item => !item.disabled);
+  const [active, setActive] = useState(focusOnMount ? (depth && first < 0 ? -1 : Math.max(0, first)) : -1);
   const [openSub, setOpenSub] = useState<number | null>(null);
   const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
@@ -56,10 +57,10 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
 
   const focusAt = useCallback((index: number) => {
-    if (!focusable.length) return;
+    if (first < 0) return;
     setActive((index + focusable.length) % focusable.length);
     setOpenSub(open => open === items.indexOf(focusable[active]!) ? null : open);
-  }, [focusable.length, active, items]);
+  }, [first, active, items]);
 
   // Real DOM focus must follow the roving index, otherwise keyboard users see
   // the highlight move while activeElement stays on the first option.
@@ -75,7 +76,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     setOpenWithKeyboard(keyboard);
     if (keyboard && openSub === index) {
       ref.current?.querySelector<HTMLElement>(
-        ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"])',
+        ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])',
       )?.focus();
     } else setOpenSub(index);
   }, [openSub]);

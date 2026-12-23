@@ -88,7 +88,7 @@ export class OgColumnMenuFeature {
       onOpen: (id, anchor, restoreTarget) => {
         const request = this.popup.getRequest(); const wasOpen = this.openKind === 'menu';
         if (wasOpen) this.dismissPopup();
-        if (wasOpen && request?.kind === 'menu' && request.columnId === id) return;
+        if (wasOpen && request?.kind === 'menu' && request.columnId === id && request.eventSource !== null) return;
         this.openMenu(id, anchor, restoreTarget);
       },
       autoSize: id => { if (this.params.store.getSeed(id)?.autoSize) this.params.store.autoSize([id], this.params.readOptions().skipHeaderOnAutoSize); },

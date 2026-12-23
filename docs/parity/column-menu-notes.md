@@ -4368,3 +4368,39 @@ Chooser details:
   batch-editor focus remain recorded residuals. Unsupported renderer/
   header-value/detail/tree/row-group surfaces, chooser drag/resize and core
   spreadsheet remain unverified.
+
+## 125. Round-117 disabled-submenu entry and context-button click
+
+- Hover-opened submenu keyboard entry now queries only enabled menuitems,
+  so ArrowRight, Enter and Space skip a disabled first child. When a nested
+  submenu has no enabled child, its initial roving index stays `-1` and focus
+  remains on the parent; the root menu retains its index-0 disabled fallback.
+  Arrow navigation is a no-op when the whole current layer is disabled, while
+  mixed layers continue to visit disabled items as REF does.
+- The header-button same-column early return now applies only when the old
+  request has a non-null `eventSource`. A contextmenu-origin menu therefore
+  dismisses and reopens on a programmatic button `click()`, with a fresh
+  `menuButton` post-process source; an already button-origin menu still
+  toggles closed.
+- The unmodified AGY probe2 F1/F4 and probe1 P5 now match. F2/F3/F5/F6 and
+  P1/P2/P4/P6/P7/P8's reported state/event conclusions were not changed by
+  this patch. `column-menu-round117.spec.ts` adds seven dual-host tests for
+  the three keyboard entry keys, keyboard/hover entry into an all-disabled
+  child, all-disabled root arrows and origin-specific programmatic click.
+- The new spec passed **7/7**; focused adjacent conformance passed **49/49**,
+  and menu/react Vitest passed **43 files / 385 tests**. `menu-feature.ts`
+  remains exactly **350 lines**, `menu-popup.tsx` is **331**, the new spec is
+  **223**, and core/compat gzip remains **44997/9704 B**.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **692/692**; vendor provenance **2/2**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed.
+- Probe4 C1b additionally records REF `postProcessPopup` entries for
+  `subMenu` opens while OpenGrid currently emits only the root column-menu
+  callback. That public-callback observation was not part of the two
+  reported fixes and needs a separate minimal confirmation. Alt+ArrowDown
+  while open, context-event ordering, direct-API/chooser surface counts and
+  the previously recorded focus/order residuals remain unchanged.
