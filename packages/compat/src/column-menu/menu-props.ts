@@ -85,12 +85,13 @@ function expandHiddenEdge<T>(
   return ids;
 }
 
-interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
+interface DropTarget { ids: readonly string[]; side: 'before' | 'after'; straddle?: boolean }
 
 function dropTarget(
   order: readonly string[], displayed: readonly string[], source: readonly string[],
   target: readonly string[], side: 'before' | 'after', hidden: ReadonlySet<string>,
-  anchorIds?: readonly string[], adjacentIds?: readonly string[],
+  anchorIds: readonly string[] | undefined, adjacentIds: readonly string[] | undefined,
+  pairRaw: boolean,
 ): DropTarget {
   const moving = new Set(source);
   const indexes = target.map(id => order.indexOf(id)).filter(index => index >= 0);
@@ -122,14 +123,18 @@ function dropTarget(
     const index = order.indexOf(id);
     const displayedIndex = displayed.indexOf(id);
     if (index < 0 || displayedIndex < 0) continue;
-    if (index < first && displayedIndex < displayedFirst) before = true;
-    if (index > last && displayedIndex > displayedLast) after = true;
+    if (displayedIndex < displayedFirst && (!pairRaw || index < first)) before = true;
+    if (displayedIndex > displayedLast && (!pairRaw || index > last)) after = true;
   }
   if (before && after) {
-    if (adjacentIds) return { ids: adjacentIds, side };
-    return { ids: anchorIds ?? [target[0]!], side: side === 'before' ? 'after' : 'before' };
+    if (adjacentIds) return { ids: adjacentIds, side, straddle: true };
+    return {
+      ids: anchorIds ?? [target[0]!],
+      side: side === 'before' ? 'after' : 'before',
+      straddle: true,
+    };
   }
-  return { ids: target, side };
+  return { ids: target, side, straddle: false };
 }
 
 // Single seam for normalizeOptions: applies hide/prune/pin/width/order state
@@ -175,11 +180,16 @@ export function applyCompatMenu<T>(
         );
         const expanded = [...new Set([...displayedTarget, ...edgeIds])];
         let hitLeaf = displayedTarget[0];
+        let hitStart = 0;
         if (placement.at !== undefined) {
           let start = 0;
           for (const id of displayedTarget) {
             const width = store.getRef(id)?.getWidth() ?? 0;
-            if (placement.at < start + width) { hitLeaf = id; break; }
+            if (placement.at < start + width) {
+              hitLeaf = id;
+              hitStart = start;
+              break;
+            }
             start += width;
           }
         }
@@ -203,17 +213,21 @@ export function applyCompatMenu<T>(
           && sourceIndexes.some(index => index < Math.min(...targetIndexes))
           && sourceIndexes.some(index => index > Math.max(...targetIndexes));
         const laterHit = hitIndex >= 0 && hitIndex < displayedTarget.length - 1;
+        const farLastHit = placement.at !== undefined && placement.side === 'after'
+          && !laterHit && placement.at >= hitStart + convertedWidth;
         let drop = dropTarget(order, displayed, source, expanded, placement.side,
-          hidden, anchorIds, adjacentIds);
+          hidden, anchorIds, adjacentIds,
+          placement.at === undefined || farLastHit || source.length !== allSource.length);
         let hitAnchored = false;
         if (mixed && placement.at !== undefined && drop.ids === expanded
           && (placement.side === 'before' || !withinFirst || sourcePins.has('left')
             || laterHit || rawStraddle)) {
           drop = { ids: expandHiddenEdge(columns, order, hidden, source, hitLeaf!, placement.side,
-            placement.side === 'before'), side: placement.side };
+            placement.side === 'before' && !laterHit && rawStraddle), side: placement.side };
           hitAnchored = true;
         }
-        if (!hitAnchored && drop.side === 'after' && mixed && withinFirst) {
+        if (!hitAnchored && drop.side === 'after' && mixed && withinFirst
+          && !(drop.straddle && placement.side === 'before' && !laterHit)) {
           const first = displayedTarget[0]!;
           const leftRewrite = targetPin === 'left' && sourcePins.has(null);
           if (leftRewrite || (targetPin === null && (sourcePins.has('right')

@@ -5178,3 +5178,44 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 148. Round-140 displayed straddles and scoped unrelated hidden absorption
+
+- Straddle detection now uses displayed lane order by default rather than
+  requiring raw and displayed side agreement for every pointer placement.
+  This restores genuine displayed-only sources whose raw store positions do
+  not straddle the target, while hidden source leaves still do not contribute
+  side indexes and still move with their complete source group.
+- Raw pairing remains in force for placements without pointer `at`, for sources
+  filtered by pinned/drag eligibility, and for an after-last-leaf hit at or
+  beyond `hitStart + convertedWidth`. The last condition preserves the r132
+  intact-target control at the observed equality boundary: `at=300`,
+  `hitStart=240`, `convertedWidth=60`. Below that boundary, S2C retains its
+  compensated `c:after` anchor (`at=250`, `hitStart=200`,
+  `convertedWidth=100`). These are offset calculations, not layout-id cases.
+- A displayed straddle followed by the reverse-side anchor rewrite is not
+  overwritten by the mixed-pin first-leaf compensation on a backward non-last
+  hit. Direct-hit hidden expansion absorbs a contiguous unrelated flat
+  predecessor only for the backward first/last boundary with a raw straddle;
+  ordinary interior and non-raw hits leave unrelated hidden columns in place.
+- The new `column-menu-round140.spec.ts` adds **11 scenarios × 2 hosts = 22**
+  cases for displayed-only forward/backward straddles, left and right targets,
+  no-op compensated anchors, unrelated hidden predecessors, post-unhide order
+  and the converted-width equality boundary. Raw state, displayed order and
+  moved ids/final index are asserted. Historical round127/132/135/137/138/139
+  browser specs passed **106/106**, and eight focused Vitest files passed
+  **116/116**.
+- Unmodified AGY round140 probe2/3/4 matched **11/11**, **5/5** and **3/3**.
+  Probe1 retained eight matches; its remaining four differences are the
+  previously recorded S4B live mid-drag coordinate shift and S5A/S5B/S5C Core
+  pure cross-pane pointer-drag boundary. Round139 probe1/probe2 matched
+  **10/10** each and the main lane follow-up matched **11/11**. RC7 probe3's
+  menu-open difference remains the documented selector miss, confirmed by
+  round139 probe4's role-based check.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **985/985**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
