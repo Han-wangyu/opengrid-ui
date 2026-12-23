@@ -201,12 +201,15 @@ export function applyCompatMenu<T>(
         );
         const anchorIds = hitLeaf === undefined ? undefined : placement.side === 'before'
           ? expandHiddenEdge(columns, order, hidden, source, hitLeaf, 'after') : [hitLeaf];
-        const convertedWidth = mismatched.filter(id => !hidden.has(id))
+        const targetIndexes = displayedTarget.map(id => order.indexOf(id)).filter(index => index >= 0);
+        const targetFirst = targetIndexes.length ? Math.min(...targetIndexes) : -1;
+        const displayedFirst = Math.min(...displayedTarget.map(id => displayed.indexOf(id)));
+        const convertedWidth = mismatched.filter(id => !hidden.has(id)
+          && (targetPin !== null || displayed.indexOf(id) > displayedFirst || order.indexOf(id) >= targetFirst))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         const mixed = displayedTarget.length > 1 && uniformTarget && mismatched.length > 0;
         const withinFirst = !mixed || placement.at === undefined
           || placement.at < (store.getRef(displayedTarget[0]!)?.getWidth() ?? 0) + convertedWidth;
-        const targetIndexes = displayedTarget.map(id => order.indexOf(id)).filter(index => index >= 0);
         const sourceIndexes = source.filter(id => !hidden.has(id))
           .map(id => order.indexOf(id)).filter(index => index >= 0);
         const rawStraddle = targetIndexes.length > 0

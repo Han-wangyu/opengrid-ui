@@ -5253,3 +5253,36 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 150. Round-142 converted width excludes already-leading left-pinned leaves
+
+- Mixed-pin `convertedWidth` no longer counts an unpinned source leaf whose
+  displayed and raw positions are both before a center target. Such a left
+  pinned leaf was already left of the target before conversion and contributes
+  no rightward shift. Counting its width inflated both `withinFirst` and
+  `farLastHit`, producing `b:after`/`toIndex:1` where REF retains `c:after` or
+  the complete target after the corrected offset.
+- The filter applies only to center targets. Left/right pinned targets retain
+  all visible mismatched widths, and a center source leaf at or beyond the raw
+  target start remains counted even when it was already after the target in raw
+  order. The latter preserves round137's two-right-source-leaf later-hit rewrite;
+  an earlier stricter right-to-left-only filter failed that historical case and
+  was corrected before the final gate.
+- The new `column-menu-round142.spec.ts` adds **7 scenarios × 2 hosts = 14**
+  cases: below/at the right-source far-last boundary, wide right-source
+  below/above the first-leaf boundary, nested subgroup hidden edges and unhide
+  order, a two-leaf center target, and the left-pinned `SW8` control. Raw state,
+  displayed order and moved ids/final index are asserted. Round137+142 browser
+  controls passed **30/30**, and eight focused Vitest files passed **116/116**.
+- Unmodified AGY round142 probe2 and probe4 matched **9/9** and **5/5**.
+  Probe3 matched all shift controls and FM13; its RC10/ID13 differences are the
+  documented probe selectors and both clean probe4 variants matched. Probe1
+  matched eight scenarios; HM3 remains the recorded pure cross-pane boundary
+  and HM4 its token parser artifact. No AGY probe was edited.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1015/1015**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.
