@@ -68,10 +68,11 @@ export function OgPopupLayer({
     else controller.close();
   }, [controller, onClose]);
 
-  // A pointer press elsewhere must leave focus to the browser's default
-  // pointer action instead of pulling it back to the old header cell.
-  const handleOutsideClose = useCallback((reopenId?: string): void => {
-    outsideClose.current = true;
+  // Outside presses usually leave focus to the browser; an own-button toggle
+  // opts into the same header restoration as an in-popup gesture close.
+  const handleOutsideClose = useCallback((reopenId?: string, restore?: boolean): void => {
+    if (restore) gestureClose.current = true;
+    else outsideClose.current = true;
     if (onClose) onClose(reopenId);
     else controller.close();
   }, [controller, onClose]);

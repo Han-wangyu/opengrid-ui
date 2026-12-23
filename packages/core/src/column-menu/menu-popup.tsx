@@ -240,7 +240,7 @@ export interface OgMenuPopupProps {
   request: OgMenuRequest;
   parent: HTMLElement;
   close(): void;
-  onOutsideClose(reopenId?: string): void;
+  onOutsideClose(reopenId?: string, restore?: boolean): void;
   getCloseSurfaces?: (() => readonly HTMLElement[]) | undefined;
 }
 
@@ -306,10 +306,10 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
           const button = target instanceof Element ? target.closest('.og-header-menu-button') : null;
-          const reopenId = event.button === 0 && request.eventSource === null
-            && button && request.anchor.contains(button) ? request.columnId : undefined;
+          const ownButton = event.button === 0 && button !== null && request.anchor.contains(button);
+          const reopenId = ownButton && request.eventSource === null ? request.columnId : undefined;
           blockMenuButtonClick(event.pointerId);
-          onOutsideClose(reopenId);
+          onOutsideClose(reopenId, ownButton && request.eventSource !== null);
           return;
         }
       }

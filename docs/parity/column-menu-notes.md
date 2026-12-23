@@ -4595,3 +4595,34 @@ Chooser details:
   parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
   0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
   smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
+
+## 131. Round-123 same-button toggle-close focus ownership
+
+- A primary outside pointerdown on the menu's own header button now distinguishes
+  the opening origin. Button and API opens have a non-null `eventSource`, so
+  their toggle-close marks a gesture close and restores the request's header
+  target after unmount. A contextmenu open has `eventSource:null` and retains
+  the existing close-and-reopen click behavior; header labels, body cells and
+  other outside presses still leave focus to the browser's default action.
+- `column-menu-round123.spec.ts` adds **4** dual-host cases covering button and
+  API opens, asserting `columnheader:b` after close and the subsequent
+  ArrowRight-to-c or Alt+ArrowDown menu path. The unmodified probe5 T1–T4 all
+  match after the fix; probe2 P1–P6 and probe4 E2/E4/E5 also match, while E3
+  differs only in the recorded REF stacked surfaces.
+- Focused menu round121–123 plus keyboard round105–106 run passed **36/36**.
+  `menu-popup.tsx` remains **347** lines, `popup-layer.tsx` is **104**, the new
+  spec is **45**, and size-limit remains **44995/9704 B** without raising any
+  budget.
+- The first full-gate run hit only the previously observed round120
+  reference-only hover/ArrowDown timing assertion (`Item1` versus `SubB`) after
+  the child had already closed. The unchanged case passed **20/20** repetitions
+  with nine workers, and the complete gate was rerun rather than modifying the
+  test.
+- Full `verify:m7`: **PASS** (exit 0) on rerun — Vitest **174 files / 1611
+  tests**; coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser
+  **139/139**; differential/wire Chromium **741/741**; vendor provenance
+  **2/2**; core/compat gzip **44995/9704 B**; DAG **437 modules / 1653
+  dependencies**; parity **1034 total / 101 active / 933 mapped-pending**,
+  0 dirty ledgers / 0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver
+  checks, compat-dist smoke, release docs, ESLint, TypeScript and dead-code
+  checks also passed.
