@@ -14,6 +14,7 @@ interface Column<T> {
 export interface ColumnPlacement {
   target: string;
   side: Side;
+  at?: number;
 }
 
 interface Node {

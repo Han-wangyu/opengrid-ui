@@ -201,21 +201,20 @@ export function useHeaderReordering(config: HeaderReordering | undefined, visibl
       if (hit && target) {
         const scope = model.bounds(target)!;
         const start = boxes.get(scope.first);
-        const end = boxes.get(scope.last);
-        if (start && end) {
+        if (start) {
+          const at = hit.offset - start.start;
           const before = target === hit.id
-            ? hit.offset * 2 < start.start + end.start + end.width
+            ? at * 2 < start.width
             : lead!.index >= hit.index;
           const side = before ? 'before' : 'after';
-          const candidate: ColumnPlacement = { target, side };
+          const candidate: ColumnPlacement = { target, side, at };
           if (model.canPlace(active.id, candidate)) placement = candidate;
         }
       }
     }
-    if (active.placement?.target !== placement?.target || active.placement?.side !== placement?.side) {
-      active.placement = placement;
-      setDrag({ id: active.id, placement });
-    }
+    const changed = active.placement?.target !== placement?.target || active.placement?.side !== placement?.side;
+    active.placement = placement;
+    if (changed) setDrag({ id: active.id, placement });
     if (scrolling) queue(active);
   }
 

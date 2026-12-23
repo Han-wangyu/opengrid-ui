@@ -4895,3 +4895,32 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 140. Round-132 pointer-aware mixed-pin after drops
+
+- Pointer placements now carry the final hit offset within the promoted target.
+  The offset is refreshed on every pointer update even when target and side do
+  not change; drag-preview state still updates only when target or side changes,
+  and keyboard placements retain their original two-field shape. The same offset
+  drives the unpromoted leaf midpoint comparison.
+- Compat's first-leaf pin-shift rewrite applies only while the pointer, adjusted
+  by visible mismatched source-leaf widths, remains within the first target leaf.
+  Equal-width two-leaf live-shift cases keep their previous anchor, while drops
+  beyond a three-leaf target or a wide two-leaf target preserve the complete
+  target group. Direct ordering callers without pointer offset retain the old
+  fallback.
+- The new `column-menu-round132.spec.ts` adds **3 scenarios × 2 hosts = 6**
+  cases for three-leaf center and left targets and a wide two-leaf center target,
+  asserting state, displayed order, original definitions and final moved index.
+  The new browser file passed **6/6**, round131 passed **6/6**, and the two
+  round127 mixed center-right controls passed. `column-order` and `menu-props`
+  Vitest files passed **35/35**. Unmodified WT1 caseA/B/C and FM3 report `MATCH`;
+  PM1 c1/c4/c5/c8 remain `MATCH`, while c2/c3/c6/c7 and SF1 A/C remain the
+  recorded live mid-drag coordinate-shift residual.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1628 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **825/825**; vendor provenance **2/2**;
+  core/compat gzip **44993/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

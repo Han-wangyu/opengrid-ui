@@ -148,7 +148,11 @@ export function applyCompatMenu<T>(
           at += step;
         }
         let drop = dropTarget(order, source, [...new Set(expanded)], placement.side);
-        if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget) {
+        const convertedWidth = mismatched.filter(id => !hidden.has(id))
+          .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+        if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget
+          && (placement.at === undefined
+            || placement.at < (store.getRef(displayedTarget[0]!)?.getWidth() ?? 0) + convertedWidth)) {
           const first = displayedTarget[0]!;
           if (targetPin === null && sourcePins.has('right')) {
             drop = { ids: [first], side: sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before' };
