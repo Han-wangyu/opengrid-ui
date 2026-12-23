@@ -152,7 +152,10 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       className="og-column-menu"
       style={childPosition ? { ...childPosition, position: 'fixed' } : undefined}
       onKeyDown={onKeyDown}
-      onPointerLeave={() => { clearTimeout(hoverTimer.current); setOpenSub(null); }}
+      onPointerLeave={() => {
+        clearTimeout(hoverTimer.current);
+        if (!ref.current?.querySelector('.og-column-menu')?.contains(document.activeElement)) setOpenSub(null);
+      }}
     >
       <MenuList depth={depth}>
       {items.map((item) => {

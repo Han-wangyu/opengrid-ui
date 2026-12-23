@@ -161,7 +161,7 @@ export class OgColumnMenuFeature {
   showChooser(apiParams?: unknown, launcherId?: string): void {
     const { store, seeder, readDefs } = this.params;
     // Chooser visible:true precedes the replaced menu's visible:false.
-    const hadMenuOpen = this.openKind === 'menu' || this.closingKind === 'menu';
+    const hadMenuOpen = this.openKind === 'menu' || this.closingKind === 'menu' || this.announced.has('menu');
     const activeRequest = this.popup.getRequest();
     const body = typeof document === 'undefined' ? null : document.body;
     // Repeated choosers must not capture their own search input as restore target.
@@ -307,14 +307,14 @@ export class OgColumnMenuFeature {
         this.popupMountDepth -= 1;
       }
     };
-    if (this.openKind === 'chooser') this.emitVisible(false, 'chooser');
+    if (this.openKind === 'chooser') { this.emitVisible(false, 'chooser'); if (this.announced.has('menu')) this.emitVisible(false, 'menu'); }
     this.stopChooserSync?.(); this.stopChooserSync = null; if (this.menuAction && this.openKind === 'menu') this.emitVisible(false, 'menu');
     this.openKind = 'menu';
     this.setupMenuGuards(request.restoreTarget);
     this.commitPopup(request);
   }
 
-  private commitPopup(request: OgPopupRequest): void {
+  private commitPopup(request: OgPopupRequest): void { this.chooserClosePending = false;
     // Calling flushSync from inside another popup's layout-effect mount is a
     // React lifecycle violation. The nested controller update is picked up by
     // the current commit; only top-level API opens need a synchronous flush.

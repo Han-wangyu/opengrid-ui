@@ -4517,3 +4517,37 @@ Chooser details:
   parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
   0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
   smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
+
+## 129. Round-121 focused-child leave and deferred request replacement
+
+- Pointer leave clears the hover timer on every layer, but closes that layer's
+  child only when keyboard focus is outside a descendant menu layer. Leaving
+  focused `A1` therefore preserves the child and its key handler; Escape first
+  returns focus to `SubA`, then closes the root and restores the column header.
+  Leaving a parent whose focus remains in the ancestor still dismisses its
+  stale child, preserving round120 sibling behavior.
+- Every new popup request clears `chooserClosePending` during commit. A
+  show/hide/show chain no longer lets the first deferred close kill the second
+  chooser, and show/hide followed by `showColumnMenu('a')` cannot leak the flag
+  into a later unrelated chooser. The round120 same-request deferred close and
+  the §53 initial chooser-mount hide suppression are unchanged.
+- Menu handoff now also recognizes a menu still present in the announced map.
+  A second chooser replacing an unmounted deferred chooser inherits the pending
+  handoff. Replacing that deferred chooser with a menu emits the prior menu's
+  false announcement before the new menu opens, so `b:true` is not orphaned.
+  REF's simultaneous multi-menu surfaces, duplicate transient chooser events
+  and replacement event ordering remain outside this single-popup implementation.
+- `column-menu-round121.spec.ts` adds **10** dual-host cases for focused-child
+  leave/Escape, root and submenu show/hide/show, cross-request replacement and
+  double deferred chooser close. Focused verification passed **10/10** new
+  tests, **46/46** round44/102/112/114–120 adjacent tests and **62 files /
+  454 tests** in column-menu Vitest. Changed-file ESLint passed;
+  `menu-feature.ts` is **350** lines, `menu-popup.tsx` **347**, the new spec
+  **177**, and size-limit reports **44997/9704 B**.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **724/724**; vendor provenance **2/2**;
+  core/compat gzip **44997/9704 B**; DAG **437 modules / 1652 dependencies**;
+  parity **1034 total / 101 active / 933 mapped-pending**, 0 dirty ledgers /
+  0 errors. React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, compat-dist
+  smoke, release docs, ESLint, TypeScript and dead-code checks also passed.
