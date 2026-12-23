@@ -97,11 +97,11 @@ export function createPostProcess(
     // value is undefined: rowNode/tooltipLocation/tooltipPosition are part of
     // the shared popup params shape but never apply to column surfaces.
     callback({
-      type: input.kind === 'menu' ? 'columnMenu' : 'columnChooser',
+      type: input.kind === 'menu' ? 'columnMenu' : input.kind === 'subMenu' ? 'subMenu' : 'columnChooser',
       ePopup: input.element,
       eventSource: input.eventSource,
-      mouseEvent: input.kind === 'menu' ? (input.mouseEvent ?? null) : undefined,
-      rowNode: undefined,
+      mouseEvent: input.kind === 'menu' ? (input.mouseEvent ?? null) : input.mouseEvent,
+      rowNode: input.kind === 'subMenu' ? null : undefined,
       tooltipLocation: undefined,
       tooltipPosition: undefined,
       column: input.column ? wrapColumnRef(input.column) : null,

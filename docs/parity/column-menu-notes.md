@@ -4404,3 +4404,43 @@ Chooser details:
   reported fixes and needs a separate minimal confirmation. Alt+ArrowDown
   while open, context-event ordering, direct-API/chooser surface counts and
   the previously recorded focus/order residuals remain unchanged.
+
+## 126. Round-118 submenu post-process envelope and pointer timing
+
+- Every submenu open now reaches the existing public post-process outlet with
+  `type: 'subMenu'`, the owning column and live options context. Its ten-key
+  envelope uses the connected outer popup element, the launching parent
+  menuitem and `rowNode: null`; hover and keyboard opens omit a mouse event,
+  while pointer click forwards the native `click`. Keyboard re-entry into a
+  hover-opened child fires again, and nested/all-disabled/empty children use
+  their own parent item as source. Submenu opens still emit no column-menu
+  visible event.
+- Nested popup DOM now has a presentation outer element containing the actual
+  `role="menu"` list, matching the callback's `ePopup` contract. The root
+  keeps direct option children under its own `role="menu"` node. Pointer entry
+  waits 300ms before opening, while click and keyboard entry open immediately;
+  this prevents a fast click from being misreported as a hover open and keeps
+  the native click event. Timer cleanup prevents stale hover opens after layer
+  removal or activation of another parent.
+- `column-menu-round118.spec.ts` adds six dual-host cases covering built-in
+  hover/ArrowRight/Escape/Enter re-entry and DOM mutation, fast pointer click,
+  three-level nesting, all-disabled children and empty children. The compat
+  dialect test also checks live context, null rowNode and click forwarding.
+- Focused verification passed **6/6** new tests, **21/21** round114–118
+  adjacent conformance tests and **68 files / 573 tests** in menu/react/compat
+  Vitest. Unmodified AGY probe1 PP1/PP2/PP3 and probe4 PP5 now match, as do
+  probe4 X2b/S1/S2 and probe3 X1/X3/X4. `menu-feature.ts` and
+  `menu-popup.tsx` remain exactly **350 lines**, the new spec is **233**, and
+  core/compat gzip remains **44997/9704 B**.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **174 files / 1611 tests**;
+  coverage **99.18 / 97.16 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **698/698**; vendor provenance **2/2**; DAG
+  **437 modules / 1652 dependencies**; parity **1034 total / 101 active /
+  933 mapped-pending**, 0 dirty ledgers / 0 errors. React17/18/19 pack/matrix,
+  TS4.9/5.9 resolver checks, compat-dist smoke, release docs, ESLint,
+  TypeScript and dead-code checks also passed. An initial full run caught
+  two round102 direct-child selector regressions from a temporary root
+  wrapper; the final nested-only wrapper passes those tests.
+- The one-item all-disabled root's immediate initial ArrowRight (X2), direct
+  API stacking in X5 and X6's header-focus/context-event observations remain
+  recorded boundaries; they were not expanded into this callback fix.

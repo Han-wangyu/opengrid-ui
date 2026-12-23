@@ -30,6 +30,7 @@ export interface OgMenuRequest {
   // Fires from a layout effect after the menu DOM is connected, carrying the
   // root menu element, so post-process callbacks can mutate the live popup.
   onPopupMount?(element: HTMLElement): void;
+  onSubMenuMount?(element: HTMLElement, source: HTMLElement, mouseEvent?: MouseEvent): void;
 }
 
 export interface OgChooserRequest {

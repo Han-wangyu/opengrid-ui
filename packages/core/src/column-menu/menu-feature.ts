@@ -36,7 +36,7 @@ export interface OgPopupOptions {
 }
 
 export interface OgPostProcessInput {
-  kind: PopupKind;
+  kind: PopupKind | 'subMenu';
   column: OgColumnRef | null;
   // The connected root popup element (role=menu / role=dialog), supplied after
   // mount so host callbacks can mutate the live DOM.
@@ -276,9 +276,9 @@ export class OgColumnMenuFeature {
     });
     if (!request) { if (replacedColumn !== undefined && this.openKind === 'menu') this.dismissPopup(); return; }
     const activate = request.onActivate; request.onActivate = item => { this.menuAction = true; try { activate(item); } finally { this.menuAction = false; } };
-    const mouseEvent = toNativeMouseEvent(event);
-    const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
+    const mouseEvent = toNativeMouseEvent(event); const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
     request.eventSource = popupEventSource;
+    request.onSubMenuMount = (element, source, nativeEvent) => this.params.postProcess?.({ kind: 'subMenu', column, element, eventSource: source, ...(nativeEvent ? { mouseEvent: nativeEvent } : {}) });
     // Fires after the menu DOM is connected: the contextmenu path carries the
     // native pointer event and no event source; button/API opens carry the
     // header menu button instead, matching the host envelope.

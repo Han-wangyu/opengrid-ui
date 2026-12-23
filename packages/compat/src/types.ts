@@ -103,10 +103,11 @@ export interface CompatColumnChooserParams {
 
 // Mirrors the 37.0.0 PostProcessPopupParams key set for column surfaces.
 // rowNode/tooltipLocation/tooltipPosition are always present as keys but
-// undefined for columnMenu/columnChooser; the chooser also leaves mouseEvent
-// undefined, while a menu opened without a pointer gesture passes null.
+// undefined for columnMenu/columnChooser and null for subMenu; chooser and
+// keyboard/hover submenu opens leave mouseEvent undefined, while a root menu
+// opened without a pointer gesture passes null.
 export interface CompatPostProcessPopupParams {
-  type: 'columnMenu' | 'columnChooser' | 'contextMenu';
+  type: 'columnMenu' | 'columnChooser' | 'subMenu' | 'contextMenu';
   ePopup: HTMLElement;
   eventSource: HTMLElement | null;
   mouseEvent?: MouseEvent | null | undefined;

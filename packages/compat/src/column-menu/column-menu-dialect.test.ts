@@ -160,12 +160,17 @@ describe('createPostProcess', () => {
 
   it('mirrors the 37.0.0 envelope: exact ten keys, ePopup and event sources', () => {
     const postProcessPopup = vi.fn();
-    const process = createPostProcess(optionsWith({ postProcessPopup }), api);
+    const options = optionsWith({ postProcessPopup })();
+    const process = createPostProcess(() => options, api);
     const pointer = { type: 'contextmenu' } as unknown as MouseEvent;
+    const click = { type: 'click' } as unknown as MouseEvent;
 
     process({ kind: 'menu', column: column as never, element, eventSource: source });
     process({ kind: 'menu', column: null, element, eventSource: null, mouseEvent: pointer });
     process({ kind: 'chooser', column: null, element, eventSource: bodySource });
+    options.context = { ctx: 2 };
+    process({ kind: 'subMenu', column: column as never, element, eventSource: source });
+    process({ kind: 'subMenu', column: column as never, element, eventSource: source, mouseEvent: click });
 
     const first = postProcessPopup.mock.calls[0]![0];
     expect(Object.keys(first).sort()).toEqual([
@@ -191,13 +196,21 @@ describe('createPostProcess', () => {
     expect(third.eventSource).toBe(bodySource);
     expect(third.ePopup).toBe(element);
 
+    const fourth = postProcessPopup.mock.calls[3]![0];
+    expect(fourth).toMatchObject({
+      type: 'subMenu', ePopup: element, eventSource: source, context: { ctx: 2 }, rowNode: null,
+    });
+    expect(fourth.mouseEvent).toBeUndefined();
+    expect(postProcessPopup.mock.calls[4]![0].mouseEvent).toBe(click);
+    expect(postProcessPopup.mock.calls[4]![0].rowNode).toBeNull();
+
     // Tooltip-only keys are part of the shared shape even on column surfaces.
     for (const call of postProcessPopup.mock.calls) {
       const params = call[0]!;
       expect(Object.keys(params)).toEqual(expect.arrayContaining([
         'rowNode', 'tooltipLocation', 'tooltipPosition',
       ]));
-      expect(params.rowNode).toBeUndefined();
+      expect(params.rowNode).toBe(params.type === 'subMenu' ? null : undefined);
     }
   });
 });

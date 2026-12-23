@@ -19,6 +19,9 @@ interface MenuLayerProps {
   focusOnMount?: boolean;
   // Depth-0 only: hands over the connected root menu element once mounted.
   onRootNode?(node: HTMLElement | null): void;
+  onSubMenuMount?: ((element: HTMLElement, source: HTMLElement, mouseEvent?: MouseEvent) => void) | undefined;
+  subMenuSource?: HTMLElement | undefined;
+  subMenuEvent?: MouseEvent | undefined;
 }
 interface Placement {
   top: number;
@@ -45,7 +48,8 @@ function childPlacement(parentRect: DOMRect): Placement {
   return { top: Math.min(parentRect.top, window.innerHeight - 200), left };
 }
 
-function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActivate, register, onRootNode, focusOnMount = true }: MenuLayerProps) {
+function MenuList({ depth, children }: { depth: number; children: React.ReactNode }) { return depth ? <div className="og-menu-list" role="menu">{children}</div> : <>{children}</>; }
+function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActivate, register, onRootNode, focusOnMount = true, onSubMenuMount, subMenuSource, subMenuEvent }: MenuLayerProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
   const first = focusable.findIndex(item => !item.disabled);
@@ -53,8 +57,12 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const [openSub, setOpenSub] = useState<number | null>(null);
   const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
+  const openEvent = useRef<MouseEvent | undefined>(undefined);
+  const subMenuNotified = useRef(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const childPosition = parentRect ? childPlacement(parentRect) : null;
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
 
   const focusAt = useCallback((index: number) => {
     if (first < 0) return;
@@ -62,8 +70,6 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     setOpenSub(open => open === items.indexOf(focusable[active]!) ? null : open);
   }, [first, active, items]);
 
-  // Real DOM focus must follow the roving index, otherwise keyboard users see
-  // the highlight move while activeElement stays on the first option.
   useLayoutEffect(() => {
     if (active < 0) return;
     if (!focusable.length && depth > 0) return;
@@ -72,19 +78,24 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     (node ?? ref.current)?.focus();
   }, [focusable, active, depth]);
 
-  const openSubmenu = useCallback((index: number, keyboard: boolean) => {
-    setOpenWithKeyboard(keyboard);
-    if (keyboard && openSub === index) {
-      ref.current?.querySelector<HTMLElement>(
-        ':scope > [role="menu"] > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])',
-      )?.focus();
-    } else setOpenSub(index);
-  }, [openSub]);
+  useLayoutEffect(() => { if (depth && !subMenuNotified.current) { subMenuNotified.current = true; onSubMenuMount?.(ref.current!, subMenuSource!, subMenuEvent); } });
 
-  const activate = useCallback((item: OgResolvedMenuItem, pointer = false) => {
+  const openSubmenu = useCallback((index: number, keyboard: boolean, event?: MouseEvent) => {
+    clearTimeout(hoverTimer.current); setOpenWithKeyboard(keyboard);
+    openEvent.current = event;
+    if (keyboard && openSub === index) {
+      const child = ref.current?.querySelector<HTMLElement>(':scope > .og-column-menu > .og-menu-list');
+      child?.querySelector<HTMLElement>(
+        ':scope > :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])',
+      )?.focus();
+      const source = optionRefs.current.get(items[index]!.key); if (child && source) onSubMenuMount?.(child.parentElement!, source);
+    } else setOpenSub(index);
+  }, [openSub, items, onSubMenuMount]);
+
+  const activate = useCallback((item: OgResolvedMenuItem, pointer = false, event?: MouseEvent) => {
     if (item.disabled) return;
     if (item.custom?.action === undefined && item.subMenu !== undefined) {
-      openSubmenu(items.indexOf(item), !pointer);
+      openSubmenu(items.indexOf(item), !pointer, event);
       return;
     }
     onActivate(item);
@@ -128,7 +139,6 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       event.stopPropagation();
     }
   }, [active, focusable, focusAt, activate, items, openSubmenu, depth, onCloseSelf, onCloseAll]);
-
   const subItem = openSub !== null ? items[openSub] : undefined;
   const closeSubmenu = useCallback(() => {
     const parentItem = openSub !== null ? items[openSub] : undefined;
@@ -144,13 +154,14 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
         register(node, previous);
         if (depth === 0) onRootNode?.(node);
       }}
-      role="menu"
+      role={depth ? 'presentation' : 'menu'}
       aria-label="Column Menu"
       tabIndex={-1}
       className="og-column-menu"
       style={childPosition ? { ...childPosition, position: 'fixed' } : undefined}
       onKeyDown={onKeyDown}
     >
+      <MenuList depth={depth}>
       {items.map((item) => {
         if (item.role === 'separator') {
           return <div key={item.key} className="og-menu-separator" aria-hidden="true" />;
@@ -186,6 +197,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             title={item.tooltip}
             onFocus={() => setActive(activeIndex)}
             onPointerEnter={(event) => {
+              clearTimeout(hoverTimer.current);
               if (!item.disabled) event.currentTarget.focus();
               setOpenWithKeyboard(false);
               if (item.disabled) {
@@ -194,9 +206,11 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
                 return;
               }
               setActive(activeIndex);
-              setOpenSub(item.subMenu !== undefined ? items.indexOf(item) : null);
+              openEvent.current = undefined;
+              if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => setOpenSub(items.indexOf(item)), 300);
+              else setOpenSub(null);
             }}
-            onClick={() => activate(item, true)}
+            onClick={event => activate(item, true, event.nativeEvent)}
           >
             <span className="og-menu-option-text">{item.text}</span>
             {item.shortcut && <span className="og-menu-option-shortcut">{item.shortcut}</span>}
@@ -204,6 +218,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
           </div>
         );
       })}
+      </MenuList>
       {subItem?.subMenu !== undefined && optionRefs.current.get(subItem.key) && (
         <MenuLayer
           key={subItem.key}
@@ -215,6 +230,9 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
           onActivate={onActivate}
           register={register}
           focusOnMount={openWithKeyboard}
+          onSubMenuMount={onSubMenuMount}
+          subMenuSource={optionRefs.current.get(subItem.key)}
+          subMenuEvent={openEvent.current}
         />
       )}
     </div>
@@ -322,6 +340,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
         onCloseSelf={close}
         onCloseAll={close}
         onActivate={item => request.onActivate(item)}
+        onSubMenuMount={request.onSubMenuMount}
         register={register}
         onRootNode={node => { rootNodeRef.current = node; }}
       />
