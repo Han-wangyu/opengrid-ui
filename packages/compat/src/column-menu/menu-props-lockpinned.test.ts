@@ -57,7 +57,7 @@ describe('mixed-pin lockPinned UI drags', () => {
     const store = h.feature.getStore();
     expect(store.getPinnedOf('m1')).toBe('left');
     expect(store.getPinnedOf('m3')).toBeUndefined();
-    expect(store.getOrder()).toEqual(['m1', 'c', 'd', 'e', 'm2', 'm3']);
+    expect(store.getOrder()).toEqual(['m1', 'c', 'd', 'm2', 'm3', 'e']);
     const pins = h.emit.mock.calls.filter(call => call[0] === 'columnPinned');
     expect(pins).toHaveLength(1);
     expect(pins[0]?.[1]).toMatchObject({ source: 'uiColumnDragged', columns: [expect.objectContaining({ colId: 'm3' })] });

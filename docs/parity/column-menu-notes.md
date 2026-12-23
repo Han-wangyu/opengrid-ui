@@ -5219,3 +5219,37 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 149. Round-141 filtered lockPinned sources retain displayed straddle semantics
+
+- Source eligibility filtering for a cross-lane `lockPinned: true` sibling no
+  longer forces raw-paired straddle detection. The remaining movable/pinnable
+  leaves use the same displayed-order rule as other sources; programmatic
+  placement without `at` and after-last hits at or beyond
+  `hitStart + convertedWidth` still retain raw pairing. Thus an unrelated
+  locked sibling can stay pinned and outside the moved set without disabling
+  compensation for the eligible source leaves.
+- The three-pane lockPinned unit at `at=400` has 160px default widths and lies
+  below its `320+160` far-last boundary. Its old whole-target `e:after` order
+  encoded the behavior disproved by the new official A8 sequence; the test now
+  expects the REF-confirmed compensated `d:after` order while retaining the
+  assertions that `m1` stays left-pinned, `m3` unpins and both unlocked
+  siblings move. No assertion was removed or weakened.
+- The new `column-menu-round141.spec.ts` adds **8 scenarios × 2 hosts = 16**
+  cases across center, left and right targets, forward/backward drags, no-op
+  compensation, three-leaf targets, subgroup hidden-edge unhide order and the
+  three-pane below-far-last geometry. Raw state, displayed order and moved
+  ids/final index are asserted. Round133+140 browser controls passed **36/36**,
+  and eight focused Vitest files passed **116/116**.
+- Unmodified AGY round141 probe2 and probe4 matched all **8/8** and **3/3**
+  reported scenarios. Probe1's A1–A4 and threshold controls matched; only the
+  already recorded B2b live mid-drag coordinate-shift residual remained.
+  Probe3's A5/A6/F1/RC9/ID12 all matched before its unchanged trailing menu
+  locator timed out; FM12 in probe4 matched. No AGY probe was edited.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1001/1001**; vendor provenance **2/2**;
+  core/compat gzip **44979/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

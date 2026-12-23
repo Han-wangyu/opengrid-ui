@@ -217,7 +217,7 @@ export function applyCompatMenu<T>(
           && !laterHit && placement.at >= hitStart + convertedWidth;
         let drop = dropTarget(order, displayed, source, expanded, placement.side,
           hidden, anchorIds, adjacentIds,
-          placement.at === undefined || farLastHit || source.length !== allSource.length);
+          placement.at === undefined || farLastHit);
         let hitAnchored = false;
         if (mixed && placement.at !== undefined && drop.ids === expanded
           && (placement.side === 'before' || !withinFirst || sourcePins.has('left')
