@@ -4991,3 +4991,37 @@ Chooser details:
   React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
   compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
   dead-code checks also passed.
+
+## 143. Round-135 straddle direction, hit leaf and hidden target edges
+
+- A split source with original leaves on both sides of the target no longer
+  always drops after the first target leaf. Compat reverses the original drag
+  side: forward `after` becomes `before`, backward `before` becomes `after`.
+  The anchor is the leaf actually hit by the pointer, resolved from `at`
+  against effective displayed widths; keyboard and legacy calls fall back to
+  the first leaf. This preserves intact two- and three-leaf target groups and
+  also fixes the one-leaf flat-target direction.
+- For the backward compensating `after` placement only, contiguous hidden
+  leaves from the target's original-definition edge set are absorbed after
+  the hit leaf in full store order. Forward `before` does not absorb hidden
+  leaves before the anchor, and an unrelated hidden flat column is not moved.
+- The new `column-menu-round135.spec.ts` adds **10 scenarios × 2 hosts = 20**
+  cases for flat and grouped targets, forward/backward straddles, wide middle
+  and last leaves, multi-leaf sources, hidden before-first and after-interior
+  edges, and an unrelated hidden-leaf control. State, displayed order, moved
+  columns/final index and post-unhide order are asserted. The new file passed
+  **20/20**, round125/127/131/132/133/134 controls passed **74/74**, and eight
+  focused Vitest files passed **116/116**.
+- Unmodified AGY probe1 cases MPB1 A–D, SD1 A–C, NS2 A/B and DR1 A matched
+  **10/10**; probe2 SD2 matched **6/6** and NF2 s0–s5, s6a/s6b and s7a/s7b
+  matched. The main extended straddle matrix matched **13/13**, including
+  hidden source, unequal widths and hidden leaves around interior/last target
+  positions. NF1 s3 is not a new product difference: its 1000px target is
+  obscured by the right-pinned pane, while the existing 1400px replay matches.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **877/877**; vendor provenance **2/2**;
+  core/compat gzip **44978/9688 B**, without raising either budget.
+  React17/18/19 pack/matrix, TS4.9/5.9 resolver checks, source-map/build,
+  compat-dist smoke, release docs, ESLint, TypeScript, DAG, parity-ledger and
+  dead-code checks also passed.

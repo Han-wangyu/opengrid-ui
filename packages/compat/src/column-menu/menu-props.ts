@@ -64,7 +64,7 @@ interface DropTarget { ids: readonly string[]; side: 'before' | 'after' }
 
 function dropTarget(
   order: readonly string[], source: readonly string[], target: readonly string[],
-  side: 'before' | 'after',
+  side: 'before' | 'after', hitLeaf?: string, hiddenEdges?: ReadonlySet<string>,
 ): DropTarget {
   const moving = new Set(source);
   const indexes = target.map(id => order.indexOf(id)).filter(index => index >= 0);
@@ -89,7 +89,13 @@ function dropTarget(
   const last = Math.max(...indexes);
   if (sourceIndexes.some(index => index < first)
     && sourceIndexes.some(index => index > last)) {
-    return { ids: [order[first]!], side: 'after' };
+    const anchor = hitLeaf ?? order[first]!;
+    const ids = [anchor];
+    if (side === 'before') {
+      let at = order.indexOf(anchor);
+      while (hiddenEdges?.has(order[++at] ?? '')) ids.push(order[at]!);
+    }
+    return { ids, side: side === 'before' ? 'after' : 'before' };
   }
   return { ids: target, side };
 }
@@ -149,7 +155,16 @@ export function applyCompatMenu<T>(
           expanded.push(id);
           at += step;
         }
-        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side);
+        let hitLeaf = displayedTarget[0];
+        if (placement.at !== undefined) {
+          let start = 0;
+          for (const id of displayedTarget) {
+            const width = store.getRef(id)?.getWidth() ?? 0;
+            if (placement.at < start + width) { hitLeaf = id; break; }
+            start += width;
+          }
+        }
+        let drop = dropTarget(order, source, [...new Set(expanded)], placement.side, hitLeaf, edgeHidden);
         const convertedWidth = mismatched.filter(id => !hidden.has(id))
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         if (placement.side === 'after' && displayedTarget.length > 1 && uniformTarget
