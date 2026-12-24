@@ -69,7 +69,7 @@ export class OgColumnMenuFeature {
 
   private openKind: PopupKind | null = null;
 
-  private stopChooserSync: (() => void) | null = null;
+  private stopChooserSync: (() => void) | null = null; private deferredMenu: number | null = null;
 
   private popupMountDepth = 0; private chooserMountActive = false; private chooserClosePending = false;
   private announced = new Map<PopupKind, OgColumnRef | null>(); private menuCleanup: (() => void) | null = null; private menuAction = false; private closingKind: PopupKind | null = null;
@@ -121,24 +121,24 @@ export class OgColumnMenuFeature {
     const grid = this.rootEl?.querySelector<HTMLElement>('.og-grid');
     return grid ?? this.rootEl ?? document.body;  };
 
-  showMenu(key: unknown): void {
+  showMenu(key: unknown, attempt = 0): void { this.cancelDeferredMenu();
     const id = this.params.seeder.resolveKey(key);
-    if (id === undefined || !this.params.store.has(id)) return;
-    // Hidden columns have no header cell and cannot be opened by API.
-    if (this.params.store.getHidden().has(id)) return;
+    if (id === undefined || !this.params.store.has(id) || this.params.store.getHidden().has(id)) return;
     // Group placeholders with the same attribute are not the focusable leaf header.
     const header = this.rootEl?.querySelector(`${headerSelector(id)}[role="columnheader"]`) as HTMLElement | null;
-    if (!header) return;
+    if (!header) { if (this.rootEl && attempt < 3) this.deferredMenu = requestAnimationFrame(() => { this.deferredMenu = null; this.showMenu(id, attempt + 1); }); return; }
     // Programmatic menu opens report the header button without a DOM event.
     const menuButton = header.querySelector<HTMLElement>('.og-header-menu-button'); this.openMenu(id, header, header, undefined, menuButton);
   }
+
+  private cancelDeferredMenu(): void { if (this.deferredMenu !== null) cancelAnimationFrame(this.deferredMenu); this.deferredMenu = null; }
 
   hideMenu(): void { if (this.openKind === 'menu') this.dismissPopup(); }
 
   hideChooser(): void { if (this.openKind === 'chooser' && !this.chooserMountActive) { if (this.popupMountDepth > 0) this.chooserClosePending = true; else this.dismissPopup(); } }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
-  dismissPopup = (reopenId?: string): void => {
+  dismissPopup = (reopenId?: string): void => { this.cancelDeferredMenu();
     if (!this.openKind) return;
     const kind = this.openKind; const sequence = this.popup.getOpenSequence();
     this.openKind = null; this.chooserClosePending = false;
@@ -158,7 +158,7 @@ export class OgColumnMenuFeature {
     return surfaces;
   }
 
-  showChooser(apiParams?: unknown, launcherId?: string): void {
+  showChooser(apiParams?: unknown, launcherId?: string): void { this.cancelDeferredMenu();
     const { store, seeder, readDefs } = this.params;
     // Chooser visible:true precedes the replaced menu's visible:false.
     const hadMenuOpen = this.openKind === 'menu' || this.closingKind === 'menu' || this.announced.has('menu');
@@ -173,7 +173,7 @@ export class OgColumnMenuFeature {
       : undefined;
     const launcherSeed = launcherId !== undefined ? store.getSeed(launcherId) : undefined;
     const chooserParams = resolveChooserParams(apiParams, launcherSeed?.chooserParams);
-    const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder, field => store.resolveField(field));
+    const model = resolveChooserModel(readDefs(), chooserParams.columnLayout, seeder, field => store.resolveField(field), chooserParams.suppressSyncLayoutWithGrid === true ? undefined : store.getOrder());
     const chooser = createChooserTreeState(model, chooserParams.contractColumnSelection === true,
       Array.isArray(chooserParams.columnLayout), store.getHidden());
     const column = launcherId !== undefined ? store.getRef(launcherId) : null;
@@ -231,7 +231,7 @@ export class OgColumnMenuFeature {
     this.stopChooserSync?.(); this.stopChooserSync = null;
     this.stopChooserSync = store.subscribe(() => {
       if (this.openKind !== 'chooser') return;
-      const model = resolveChooserModel(readDefs(), Array.isArray(chooserParams.columnLayout) ? undefined : chooserParams.columnLayout, seeder);
+      const model = resolveChooserModel(readDefs(), Array.isArray(chooserParams.columnLayout) ? undefined : chooserParams.columnLayout, seeder, undefined, chooserParams.suppressSyncLayoutWithGrid === true ? undefined : store.getOrder());
       const treeChanged = chooser.sync(model.tree, model.hasDefinitionGroups, store.getHidden(), model.liveTree);
       this.popup.updateChooser({
         selectAllTree: chooser.selectAllTree(store),
@@ -264,7 +264,7 @@ export class OgColumnMenuFeature {
     event?: unknown,
     eventSource?: HTMLElement | null,
     replacedColumn?: OgColumnRef | null,
-  ): void {
+  ): void { this.cancelDeferredMenu();
     const { store, menuDialect, readOptions } = this.params;
     const column = store.getRef(id);
     if (!column) return;

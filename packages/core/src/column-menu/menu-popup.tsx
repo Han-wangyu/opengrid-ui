@@ -44,7 +44,7 @@ function childPlacement(parentRect: DOMRect): Placement {
   const width = 180;
   const openRight = parentRect.right + width < window.innerWidth - 8;
   const left = openRight ? parentRect.right - 2 : Math.max(8, parentRect.left - width + 2);
-  return { top: Math.min(parentRect.top, window.innerHeight - 200), left };
+  return { top: parentRect.top, left };
 }
 
 function MenuList({ depth, children }: { depth: number; children: React.ReactNode }) { return depth ? <div className="og-menu-list" role="menu">{children}</div> : <>{children}</>; }
@@ -61,7 +61,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const keyboardNavigation = useRef(false);
   const childPosition = parentRect ? childPlacement(parentRect) : null;
-  useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
+  useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null, 0, true);
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const focusAt = useCallback((index: number) => {
     clearTimeout(hoverTimer.current);
@@ -327,9 +327,8 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
   useFixedViewportPosition(layerRef, placement.left, placement.top);
 
   const register = useCallback((node: HTMLElement | null, previous?: HTMLElement | null): void => {
-    if (node) nodes.current.add(node);
-    else if (previous) nodes.current.delete(previous);
-  }, []);
+    if (node) { nodes.current.add(node); node.style.maxHeight = `${getComputedStyle(parent).position === 'static' ? window.innerHeight : parent.clientHeight}px`; } else if (previous) nodes.current.delete(previous);
+  }, [parent]);
 
   return createPortal(
     <div className="og-popup-layer" ref={layerRef} style={placement}>
@@ -341,7 +340,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
         onActivate={item => request.onActivate(item)}
         onSubMenuMount={request.onSubMenuMount}
         register={register}
-        onRootNode={node => { rootNodeRef.current = node; if (node) node.style.maxHeight = `${getComputedStyle(parent).position === 'static' ? window.innerHeight : parent.clientHeight}px`; }}
+        onRootNode={node => { rootNodeRef.current = node; }}
       />
     </div>,
     parent,

@@ -11,6 +11,7 @@ export interface OgChooserParams {
   suppressColumnSelectAll?: boolean;
   suppressColumnExpandAll?: boolean;
   contractColumnSelection?: boolean;
+  suppressSyncLayoutWithGrid?: boolean;
   columnLayout?: unknown;
 }
 

@@ -23,11 +23,14 @@ export function resolveChooserModel(
   layout: unknown,
   seeder: OgColumnSeeder,
   resolveField?: (field: string) => string | undefined,
+  order?: readonly string[],
 ): OgChooserModel {
   const fullTree = seeder.toChooserTree(defs);
   const hasDefinitionGroups = seeder.hasDefinitionGroups?.(defs)
     ?? allGroupIds(fullTree).length > 0;
-  if (!Array.isArray(layout)) return { tree: fullTree, liveTree: fullTree, hasDefinitionGroups };
+  if (!Array.isArray(layout)) {
+    return { tree: order ? orderChooserTree(fullTree, order) : fullTree, liveTree: fullTree, hasDefinitionGroups };
+  }
   const layoutTree = seeder.toChooserLayoutTree?.(layout, defs, resolveField) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();
   const collect = (nodes: readonly OgChooserNode[]): void => {
@@ -50,6 +53,17 @@ export function resolveChooserModel(
     return out;
   };
   return { tree: project(layoutTree), liveTree: fullTree, hasDefinitionGroups };
+}
+
+function orderChooserTree(tree: readonly OgChooserNode[], order: readonly string[]): OgChooserNode[] {
+  const ranks = new Map(order.map((id, index) => [id, index]));
+  const rank = (node: OgChooserNode): number => node.children
+    ? Math.min(...node.children.map(rank))
+    : ranks.get(node.id) ?? order.length;
+  const sort = (nodes: readonly OgChooserNode[]): OgChooserNode[] => nodes
+    .map(node => node.children === undefined ? node : { ...node, children: sort(node.children) })
+    .sort((a, b) => rank(a) - rank(b));
+  return sort(tree);
 }
 
 function refreshFrozenLeafLabels(

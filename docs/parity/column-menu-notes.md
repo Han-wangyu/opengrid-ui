@@ -6052,3 +6052,66 @@ synthetic-focus active-item separation, action-callback `this`, Home/End as
 an OG extension, mapped-pending size-to-fit/flex behavior and unsupported
 enterprise surfaces. HTML icons stay safely escaped and tooltip DOM remains
 an intentional implementation difference.
+
+## 169. Round-161 nested reachability, chooser grid order and deferred menu open
+
+- Every nested `MenuLayer` now receives the actual popup-host height cap, not
+  only the depth-zero root. The shared ref registration uses the positioned
+  parent's `clientHeight`, or `window.innerHeight` for a static parent, while
+  retaining the existing vertical scrolling and border-box sizing. Body-host
+  diagnostics exposed a second overflow: a 700px child opened below its parent
+  still extended past the viewport. Child-only viewport fitting now runs after
+  actual layout and clamps the transformed top to the remaining viewport
+  height. The obsolete fixed `innerHeight - 200` estimate is gone. Unmodified
+  AGY probe5 is functionally aligned for default-host depth 1, body-host
+  depth 1, depth 2 and the short control: the last item is reachable and its
+  action fires. Absolute coordinates and row metrics still differ, so the
+  aggregate geometry JSON is not claimed as an exact match.
+- For definition-based chooser trees, initial rendering and live store
+  subscriptions now follow grid order by default. Each node is ranked by the
+  minimum leaf order in its subtree; recursion reorders leaves within groups
+  and whole groups while preserving group membership and definition-order
+  ties. Unknown leaves sort after known columns. `suppressSyncLayoutWithGrid:
+  true` freezes this ordering from either API params or launcher
+  `columnChooserParams`, and explicit array `columnLayout` keeps its existing
+  projection/freeze behavior. Calling the resolver without an order preserves
+  the original full-tree reference for existing consumers and tests.
+- Same-turn `showColumnMenu` after `setColumnsVisible`, `applyColumnState` or
+  reactive column addition no longer requires the header DOM to be committed
+  synchronously. On a mounted root, a visible known column whose header is
+  absent gets an rAF retry, initially plus at most three subsequent frames;
+  every attempt rechecks the id, store presence, hidden state and root. An
+  unattached root remains a synchronous no-op. Another show/open/chooser or
+  explicit dismiss cancels stale work. `hideMenu()` does not cancel a pending
+  open when no menu is open, matching REF's final open state for same-tick
+  `showColumnMenu('c'); hidePopupMenu()`. Switching to another menu or chooser
+  still differs where REF stacks/reenters popups; that remains `PC3`/`PC6`.
+- Added `chooser-order-round161.test.ts` (**3 tests**) and
+  `column-menu-round161-nested-chooser-sync.spec.ts` (**196 lines**, **10
+  dual-host cases**). The browser cases cover all host/depth variants, flat
+  move/reset, grouped leaf/group reordering, API and colDef suppression, and
+  five same-turn open/hide sequences. Focused browser passed **10/10**; all
+  core/compat column-menu Vitest passed **71 files / 502 tests**, and historical
+  pointer/state/keyboard/provider/popup controls passed **53/53**. Setup starts
+  each variant from `about:blank` to avoid OG hash-route state leakage.
+- ESLint, TypeScript/build, page generation and `git diff --check` passed.
+  Gzip is **44998/9688 B**, within **45000/10000 B**; these size-limit numbers
+  cover main entries only. `menu-feature.ts` remains **350 lines**,
+  `menu-popup.tsx` **348**, and `chooser-tree-state.ts` **303**, with no
+  `max-lines` increase.
+- Final complete 3-worker M7 gate passed: `ok:true`; Vitest **182 files /
+  1647 tests**, product browser **139/139**, vendor provenance **2/2**, and
+  differential conformance **1395 passed / 0 failed / 0 flaky / 0 skipped** in
+  **12.9 minutes**. Release docs, ESLint, TypeScript/build, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity all passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other recorded boundaries remain unchanged, including popup stacking,
+  load-dependent chooser initial focus, live-drag and multi-fragment previews,
+  interior-leaf group splitting, pure cross-pane pointer limits, detached
+  visibility-instance mutation, non-number `sortIndex`, no-arg
+  `applyColumnState()` TypeError differences, synthetic-focus active-item
+  separation, action-callback `this`, Home/End as an OG extension,
+  mapped-pending size-to-fit/flex behavior and unsupported enterprise
+  surfaces. HTML icons stay safely escaped and tooltip DOM remains an
+  intentional implementation difference.

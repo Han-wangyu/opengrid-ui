@@ -14,6 +14,7 @@ export function useFixedViewportPosition(
   top: number,
   enabled = true,
   revision = 0,
+  fitHeight = false,
 ): void {
   useLayoutEffect(() => {
     ensurePopupStyles();
@@ -22,7 +23,8 @@ export function useFixedViewportPosition(
     const rect = node.getBoundingClientRect();
     const currentLeft = Number.parseFloat(node.style.left) || 0;
     const currentTop = Number.parseFloat(node.style.top) || 0;
+    const nextTop = fitHeight ? Math.max(0, Math.min(top, window.innerHeight - rect.height)) : top;
     node.style.left = `${left - (rect.left - currentLeft)}px`;
-    node.style.top = `${top - (rect.top - currentTop)}px`;
-  }, [ref, left, top, enabled, revision]);
+    node.style.top = `${nextTop - (rect.top - currentTop)}px`;
+  }, [ref, left, top, enabled, revision, fitHeight]);
 }
