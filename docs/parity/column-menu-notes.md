@@ -5573,3 +5573,42 @@ Chooser details:
   **45000/10000 B**. TypeScript/build, release docs, ESLint, size, DAG,
   dead-code, isolated npm pack and React17/18/19 + TS4.9/5.9 matrix,
   compat-dist smoke and parity-ledger checks all passed.
+
+## 158. Round-150 uniform backward reach arbitration
+
+- The backward shifted-anchor reach walkback no longer requires `mixed` or a
+  selected pin combination. Every backward placement with a recorded
+  `shiftedPos` uses the existing fragment-width, leading-width and `+9/+10`
+  geometry comparison. This covers pure unpinned targets, center targets with
+  left/null sources, left targets with right-only sources, right-pinned
+  targets and one-leaf grouped or flat targets without weakening the separate
+  legacy first-leaf rewrite or any hit-anchor/straddle/partial-pin guard.
+- For `rewriteIndex >= 0`, the replacement is unconditionally
+  `displayedTarget[rewriteIndex]:after`, because slot `rewriteIndex + 1` is
+  after that leaf in every lane. Hidden-edge expansion receives the same side.
+  `rewriteIndex < 0` still drops the first target leaf as `before` without
+  absorbing a leading hidden predecessor. `leftRewrite` remains only in the
+  legacy non-shifted-anchor block. `menu-props.ts` is **325 lines**.
+- Before editing, four unmodified AGY probes reproduced **19/44 MATCH and
+  25 DIFF**. After rebuilding, all **44/44 MATCH**, including 209/210 and
+  109/110 boundaries, pure left/right/unpinned lanes, nested hidden/unhide,
+  successive no-reset drags, `ID21`, `RC18` and `FM21`.
+- Added `column-menu-round150.spec.ts` (**302 lines**) with **17 scenarios ×
+  2 hosts = 34 cases**, asserting full state, displayed order, moved ids and
+  `toIndex`, hidden membership and successive gestures: **34/34 passed**.
+  Round145–149 controls passed **154/154**. Compat column-menu Vitest passed
+  **26 files / 202 tests**, all core column-menu Vitest **37 files / 268
+  tests**, and the AGY-focused selection **8 files / 116 tests**.
+- Full build, ESLint, compat type-check, parity and `git diff --check` passed.
+  Parity remained **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors **[]**. Final core/compat gzip was
+  **44979/9688 B**, within **45000/10000 B**.
+- The first complete M7 run passed every static, unit, size, package, product
+  browser, smoke and ledger check, but its default 9-worker wire run had
+  **84 browser timeout failures among 1253** tests across unrelated modules;
+  **1169 passed**. The unchanged 84 failures all passed when rerun with
+  **3 workers**. A complete unchanged differential rerun with 3 workers then
+  passed **1253 / 1253, 0 failed, 0 flaky, 0 skipped** in 11.9 minutes. This
+  was recorded as local Chromium parallel-resource instability, not a
+  behavioral assertion regression; no test timeout, retry or expectation was
+  changed.

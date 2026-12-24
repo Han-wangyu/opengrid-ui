@@ -274,9 +274,7 @@ export function applyCompatMenu<T>(
           hitAnchored = true;
         }
         const leftRewrite = targetPin === 'left' && sourcePins.has(null);
-        const reachRewrite = placement.side === 'before' && shiftedAnchor && shiftedPos !== undefined
-          && mixed && (leftRewrite || (targetPin === null && sourcePins.has('right')));
-        if (!hitAnchored && reachRewrite) {
+        if (!hitAnchored && placement.side === 'before' && shiftedPos !== undefined) {
           const dragged = targetLeafIds(columns, projected, sourceId)
             .filter(id => !hidden.has(id) && source.includes(id));
           const lastDragged = Math.max(...dragged.map(id => displayed.indexOf(id)));
@@ -293,13 +291,13 @@ export function applyCompatMenu<T>(
             consumed += store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0;
             rewriteIndex--;
           }
-          if (shiftedPos !== undefined && rewriteIndex + 1 < shiftedPos) {
+          if (rewriteIndex + 1 < shiftedPos) {
             if (rewriteIndex < 0) {
               drop = { ids: [displayedTarget[0]!], side: 'before', straddle: true };
             } else {
-              const side = leftRewrite || sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before';
               const first = displayedTarget[rewriteIndex]!;
-              drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, side), side, straddle: true };
+              drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, 'after'),
+                side: 'after', straddle: true };
             }
           }
         }
