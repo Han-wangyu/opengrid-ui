@@ -6,6 +6,7 @@ import type { OgLeafSeed } from './column-seed';
 interface OgWidthChanges {
   ids: string[];
   changed: Array<[string, number]>;
+  mutated: boolean;
 }
 
 interface OgWidthChangeParams {
@@ -24,7 +25,8 @@ export function resolveWidthChanges(
   const targets = new Map<string, number>();
   const ids: string[] = [];
   let rejected = false;
-  if (!Array.isArray(entries)) return { ids, changed: [] };
+  let mutated = false;
+  if (!Array.isArray(entries)) return { ids, changed: [], mutated };
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object') continue;
     const record = entry as Record<string, unknown>;
@@ -46,11 +48,12 @@ export function resolveWidthChanges(
       if (!params.onlyChanged) rejected = true;
       continue;
     }
+    if ((targets.get(id) ?? params.currentWidth(id)) !== width) mutated = true;
     targets.set(id, width);
   }
-  if (rejected) return { ids, changed: [] };
+  if (rejected) return { ids, changed: [], mutated: false };
   const changed = [...targets].filter(([id, width]) => params.currentWidth(id) !== width);
-  return { ids: params.onlyChanged ? changed.map(([id]) => id) : ids, changed };
+  return { ids: params.onlyChanged ? changed.map(([id]) => id) : ids, changed, mutated };
 }
 
 export function normalizeAutoSizeWidths(

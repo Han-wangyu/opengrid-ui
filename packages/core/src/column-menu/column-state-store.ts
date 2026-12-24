@@ -219,8 +219,8 @@ export class OgColumnStateStore implements OgStateApplier {
     this.commitMoved([id], plan.toIndex, 'columnMenu');
   }
 
-  setColumnWidths(entries: unknown, source = 'api', onlyChanged = false, finished = true): void {
-    const { ids, changed } = resolveWidthChanges(entries, {
+  setColumnWidths(entries: unknown, source = 'api', onlyChanged = false, finished = true, flexColumns: readonly string[] | null = source === 'api' && !onlyChanged ? [] : null): void {
+    const { ids, changed, mutated } = resolveWidthChanges(entries, {
       onlyChanged,
       resolveKey: value => this.params.seeder.resolveKey(value),
       getSeed: id => this.seedById.get(id),
@@ -228,11 +228,11 @@ export class OgColumnStateStore implements OgStateApplier {
     });
     if (onlyChanged && !changed.length) return;
     for (const [id, width] of changed) this.widths.set(id, width);
-    if (ids.length) {
+    if (ids.length && (finished || mutated)) {
       const columns = ids.map(id => this.getRef(id));
       this.params.sink.emit('resized', {
         finished, source, column: ids.length === 1 ? columns[0] : null, columns,
-        flexColumns: source === 'api' && !onlyChanged ? [] : null,
+        flexColumns,
       });
     }
     if (changed.length) this.bump();
@@ -243,7 +243,7 @@ export class OgColumnStateStore implements OgStateApplier {
   autoSize(ids: readonly string[], skipHeader: boolean, source = 'autosizeColumns'): void {
     const measured = this.params.measure?.(ids.filter(id => !this.hidden.has(id) && this.seedById.get(id)?.autoSize), skipHeader);
     if (!measured) return;
-    this.setColumnWidths(normalizeAutoSizeWidths(measured, id => this.seedById.get(id)), source);
+    this.setColumnWidths(normalizeAutoSizeWidths(measured, id => this.seedById.get(id)), source, false, true, null);
   }
 
   // Menu-token sorting replaces the whole model; header-click and apply keep multi-column models.

@@ -5756,3 +5756,37 @@ Chooser details:
   sequence. Previously recorded live-preview, cross-pane pointer, detached
   visibility-instance, group-splitting and popup residuals remain excluded
   unless a fresh settled consequence is demonstrated.
+
+## 163. Round-155 width event arguments and intermediate mutations
+
+- `setColumnWidths(entries, finished?, source?)` now forwards the public
+  `finished` flag and string source to the core store. A `finished:false`
+  batch emits only when at least one accepted entry differs from the current
+  or preceding duplicate target; unchanged and atomically rejected batches
+  stay silent. Finished calls retain their existing events for unchanged and
+  rejected batches, including all requested valid ids in multi-column
+  payloads. Duplicate round-trips such as `120 -> 160 -> 120` therefore count
+  as intermediate mutations without changing the final width map.
+- Direct public calls continue to report `flexColumns: []`, including custom
+  sources such as `uiColumnResized`, `autosizeColumns` and the empty string.
+  The compat API marks those calls explicitly; real pointer resize and
+  autosize paths retain `flexColumns: null`. The store remains at **350
+  lines**, and the compat state API is **197**.
+- Before editing, the five unmodified AGY probes reproduced **20/26 MATCH**,
+  with `API1`, `DEEP1`, `S1` and `M5_1` confirming the same width defect.
+  After the fix they total **24/26 MATCH**: probe1 **5/6**, probe2 **6/6**,
+  probe3 **5/5**, probe4 **4/5** and probe5 **4/4**. The only remaining
+  differences are the mapped-pending `lockPosition/marryChildren` observation
+  and the carried `GD1` group-splitting residual.
+- Added `column-menu-round155-width-api.spec.ts` (**114 lines**) with two
+  scenarios × two hosts covering source/finished forwarding, false-batch
+  suppression, duplicate intermediate writes, partial invalid batches and
+  final widths: **4/4 passed**. Nine historical width/resize/API specs passed
+  **30/30**. Core/compat column-menu Vitest passed **63 files / 470 tests**.
+  ESLint, TypeScript, builds and `git diff --check` passed; gzip remained
+  **44979/9688 B** within budget.
+- Full 3-worker M7 gate **passed**: Vitest coverage **175 files / 1632
+  tests**, product browser **139/139**, vendor provenance **2/2**, and wire
+  conformance **1339 passed / 0 failed / 0 flaky / 0 skipped** in **12.5
+  minutes**. Build, ESLint, TypeScript, coverage, size, DAG, dead-code,
+  isolated npm pack, compat-dist smoke and parity ledger all passed.

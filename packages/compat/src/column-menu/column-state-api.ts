@@ -141,7 +141,13 @@ export function createColumnStateMethods(
       const values = Array.isArray(keys) ? keys.filter(key => key !== '') : keys;
       store()?.setColumnsPinned(normalizeKeys(values), pinned);
     },
-    setColumnWidths: (entries: unknown) => store()?.setColumnWidths(normalizeWidthEntries(entries)),
+    setColumnWidths: (entries: unknown, finished?: unknown, source?: unknown) => {
+      const normalized = normalizeWidthEntries(entries);
+      if (finished === undefined && source === undefined) return store()?.setColumnWidths(normalized);
+      const resolvedSource = typeof source === 'string' ? source : 'api';
+      return store()?.setColumnWidths(normalized, resolvedSource, false, finished !== false,
+        resolvedSource === 'api' ? undefined : []);
+    },
     applyColumnState: (params: unknown): boolean =>
       store()?.applyColumnState(toApplyRequest(params)) ?? false,
     resetColumnState: () => store()?.resetColumnState(),
