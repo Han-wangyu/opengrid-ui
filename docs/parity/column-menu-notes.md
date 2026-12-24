@@ -6694,3 +6694,45 @@ an intentional implementation difference.
 - No product code, tests, fixtures, limits or parity ledger entries changed.
   No full M7 gate was rerun for this documentation-only round; the latest
   complete gate remains the round170 PASS recorded in §178.
+
+## 181. Round-173 remounted-header identity and expansion override fixes
+
+- AGY round173 returned `CHANGES-NEEDED` against `f53ec8c`, with three
+  reproducible defects. The main session first reproduced `D1/D2/D6`,
+  `V1a/V2/V3a/V3b` with the unchanged probes, then fixed all three and reran
+  the same scripts. `V1a/V1b/V2/V3a/V3b` and `D1/D2/D3/D5/D6/D7/D8` matched;
+  `D4` retained only the known contextmenu event-log distinction.
+- After hide/show replaced the open column's header, the old detached anchor
+  no longer proved ownership of its live menu button. OpenGrid dismissed the
+  popup without suppressing the subsequent click and reopened the menu. The
+  fix recognizes the button inside the live replacement header found by
+  escaped column identity within the close surfaces, preserving ordinary
+  outside-button behavior.
+- The same detached restore target made Escape or Sort close onto `BODY`.
+  Popup-layer focus restoration now uses the original connected target when
+  possible and otherwise focuses the live replacement column header. This is
+  distinct from the carried hidden-column and chooser-handoff focus boundaries.
+- A no-op group toggle during locked-only search records transient checked
+  state. Expanding or collapsing that group now clears `groupOverrides` and
+  pushes the cleared map with the next expansion set, matching REF's
+  recomputed checkbox and subsequent toggle direction without changing the
+  visibility planner.
+- Added **3** anchor-identity and **1** expansion-override unit cases plus a
+  **12-case dual-host** browser spec for API/button own-button toggles,
+  Escape/Sort focus restoration, and expand/collapse after no-op search
+  toggles. The new browser spec passed **12/12**; column-menu Vitest passed
+  **86 files / 551 tests**, complete Vitest **200 files / 1718 tests**, and
+  historical round161–170 browser controls **134/134**.
+- Sequential adjacent probes retained only classified differences: C3's REF
+  virtual-row omission in `before`, L1's stale REF scroll-close listener, and
+  host text/icon/decorative header content in keyboard cases. Their menus,
+  focus roles/state, visibility, pin/sort/actions and events matched.
+- Complete 3-worker M7 gate: **PASS**, `ok:true`; coverage statements
+  **99.2%**, branches **97.23%**, functions **98.85%**, lines **99.2%**;
+  product browser **139/139**, vendor provenance **2/2**, differential
+  conformance **1531 passed / 0 failed / 0 flaky / 0 skipped** in about
+  **14.3 minutes**; wire conformance, release docs, ESLint, build/types, size,
+  DAG, dead-code, isolated pack, compat smoke and parity passed.
+  Main-entry gzip remains **44998 / 9688 B**. Parity remains **1034 total /
+  101 active / 933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**,
+  errors `[]`. Product/test fix commit: `0e26e49bbf046069b2866d2dd62c0fea214f6424`.
