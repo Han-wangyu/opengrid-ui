@@ -6659,3 +6659,38 @@ an intentional implementation difference.
   **198 files / 1714 tests**, differential **1519/1519**, coverage
   **99.2/97.23/98.85/99.2%**, parity **1034/101/933**, coverage **0.0977**,
   dirty ledgers **0**, errors `[]`.
+
+## 180. Round-172 independent PASS and controlled-checkbox rendering boundary
+
+- AGY round172 returned `PASS` against `bc585ab`; no confirmed product defect
+  or source/test fix was indicated. Its focused Vitest run passed **5 files /
+  32 tests**. Main-session sequential reruns of all five unchanged r172
+  probes reproduced the matched controls and classified differences.
+- Chooser matches covered duplicate colIds in layout and definitions,
+  all-locked Select All from visible and hidden starting states, collapsed
+  nested descendants, leaf moves during active search, rapid pre-debounce
+  search changes with visibility updates, and nested locked-only group
+  toggles. Unkeyed same-header groups retained collapse state across a leaf
+  order swap, and locked-to-unlocked layout behavior matched.
+- All six anchor cases matched for same-tick scroll away/back, multi-mutation
+  batches, pinned-lane changes, pin plus sort, hide/pin/reshow ownership and
+  duplicate-colId definition replacement. Immediate search Escape, empty or
+  separator-only submenus, actions moving or removing the open column,
+  disabled parents with enabled submenus and zero-match keyboard handling
+  also matched in their observable behavior.
+- `D3` adds a bounded rendering distinction rather than a visibility defect:
+  after a `columnLayout` leaf changes from unlocked to locked with no real
+  visibility change, clicking its checkbox produces `hidden: []`, Select All
+  checked and no visibility event on both sides. REF's uncontrolled checkbox
+  nevertheless flips to visually unchecked after the no-op call, while OG's
+  controlled checkbox remains checked from actual visibility. Do not refile
+  the bare visual flip without a distinct state or action consequence.
+- `H1a/H1b` reproduce detached old-column layout mutation. `K2a/K4` and
+  `R1`–`R4` reproduce carried offscreen reveal ordering and programmatic
+  single-versus-stacked popup replacement, including the chooser/dialog
+  remaining alongside REF's replacement menu. `K1a/K3a/K3b/K3c` differ only in
+  host text or decorations while menus, focus, order, sorting, actions and
+  events match.
+- No product code, tests, fixtures, limits or parity ledger entries changed.
+  No full M7 gate was rerun for this documentation-only round; the latest
+  complete gate remains the round170 PASS recorded in §178.
