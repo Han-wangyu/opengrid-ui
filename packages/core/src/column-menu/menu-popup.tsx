@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
+import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
 import { useFixedViewportPosition } from './viewport-position';
 
@@ -277,8 +278,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       const finish = (event: Event): void => {
         const eventPointerId = (event as PointerEvent).pointerId;
         if (event.type !== 'click' && eventPointerId !== pointerId) return;
-        const el = event.target as Element | null;
-        const ownButton = Boolean(el?.closest?.('.og-header-menu-button') && request.anchor.contains(el));
+        const ownButton = isOwnHeaderButton(request.anchor, getCloseSurfaces?.() ?? [], request.columnId, event.target);
         if (event.type === 'pointerup') {
           document.removeEventListener('pointerup', finish, true);
           document.removeEventListener('pointercancel', finish, true);
@@ -308,7 +308,9 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
       for (const surface of [parent, document.body, ...(getCloseSurfaces?.() ?? [])]) {
         if (surface.contains(target)) {
           const button = target instanceof Element ? target.closest('.og-header-menu-button') : null;
-          const ownButton = event.button === 0 && button !== null && request.anchor.contains(button);
+          const ownButton = event.button === 0 && button !== null && isOwnHeaderButton(
+            request.anchor, getCloseSurfaces?.() ?? [], request.columnId, target,
+          );
           const reopenId = ownButton && request.eventSource === null ? request.columnId : undefined;
           blockMenuButtonClick(event.pointerId);
           onOutsideClose(reopenId, ownButton && request.eventSource !== null);

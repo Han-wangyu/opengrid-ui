@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import { OgColumnChooser } from './chooser';
 import type { OgPopupController } from './popup-controller';
 import { OgMenuPopup } from './menu-popup';
+import { findLiveColumnHeader } from './popup-anchor-identity';
 
 export interface OgPopupLayerProps {
   controller: OgPopupController;
@@ -47,7 +48,12 @@ export function OgPopupLayer({
     const focusFellToBody = document.activeElement === null || document.activeElement === document.body;
     const restoreChooser = previousKind.current === 'chooser' && !outsideClose.current && focusFellToBody;
     const restore = previousKind.current === 'chooser' ? restoreChooser : gestureClose.current;
-    const target = restore ? restoreTarget.current : null;
+    const originalTarget = restore ? restoreTarget.current : null;
+    const columnId = originalTarget?.getAttribute('data-og-col-id');
+    const liveTarget = originalTarget && !originalTarget.isConnected
+      ? findLiveColumnHeader(getCloseSurfaces?.() ?? [], columnId)
+      : undefined;
+    const target = (liveTarget ?? originalTarget) as typeof originalTarget;
     gestureClose.current = false;
     outsideClose.current = false;
     previousKind.current = null;

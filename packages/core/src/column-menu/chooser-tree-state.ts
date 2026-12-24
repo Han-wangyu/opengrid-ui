@@ -267,6 +267,11 @@ export class ChooserTreeState {
     return resolve(this.tree);
   }
 
+  setExpanded(expanded: Set<string>): void {
+    this.expanded = expanded;
+    this.groupOverrides = new Map();
+  }
+
   toggleAll(store: OgColumnStateStore, search: string): void {
     this.groupOverrides = new Map();
     const display = this.displayHidden(store.getHidden());
