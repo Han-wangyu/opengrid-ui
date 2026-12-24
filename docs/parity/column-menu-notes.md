@@ -5928,3 +5928,61 @@ Chooser details:
   size, DAG, dead-code, isolated npm pack, compat-dist smoke and parity all
   passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
   coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+
+## 167. Round-159 nullish items, raw menu flags and source property keys
+
+- Nullish and other non-object custom entries no longer make provider
+  decoration or core resolution throw. `null`, `undefined` and `false` survive
+  as blank root/submenu `menuitem` rows; following entries still render. The
+  compat guard runs before reading `action`, and nested action wrapping is
+  unchanged for real item objects.
+- Custom `disabled` and `suppressCloseOnSelect` now use JavaScript truthiness:
+  `1`/`'yes'` disable activation or keep the popup open, while `0`, `''`,
+  `false` and `null` do not. A non-nullish `checked` value selects the
+  configured checkbox/radio role (default `menuitemcheckbox`), including `0`,
+  `false`, `''` and arbitrary strings; `null`/`undefined` leave a plain
+  `menuitem`. ARIA preserves the raw value (`1` -> `"1"`, `0` -> `"0"`,
+  `'yes'` -> `"yes"`), while only the visual tick uses truthiness. This avoids
+  incorrectly rewriting REF's raw `aria-checked` to `"true"`.
+- `moveColumnByIndex` validates `Number(from)` as an in-range integer but
+  reads the original source property key. Canonical `'0'`/`'2'` strings and
+  `1n` therefore work; `'00'`, `'01'`, `' 1 '`, `'+1'`, `'1.0'`, `'1e0'`,
+  `'0x1'`, booleans, `null`, `undefined`, fractions and symbols remain no-ops
+  because those keys are absent from the order array. A valid empty-string
+  column id is still movable: only an undefined resolved id is rejected.
+- Custom `icon` strings render as text in a dedicated icon slot, and
+  `tooltip` no longer becomes a native `title`. A CSS pseudo-element provides
+  the observed approximately two-second delayed hover/focus tooltip. REF
+  inserts an HTML icon string as markup; OG deliberately escapes it as text
+  to avoid injecting provider-controlled HTML. Thus plain text/emoji icons
+  align, while HTML-icon DOM remains an intentional safety boundary rather
+  than claimed full parity.
+- Before editing, unmodified AGY probes reproduced all three filed findings.
+  Afterward probe1 `L5` and probe6 `V1/V2/V3` report **MATCH**; the separate
+  from-index matrix matches every listed value on both hosts, and the raw
+  checked-value matrix matches roles/ARIA/markup semantics. Four deterministic
+  24-step state/API fuzz seeds also matched returned state and complete move
+  event observations. Probe6's later pointer section can time out when rerun
+  independently; its three finding verdicts and the corrected r159/r158
+  pointer sequences were already settled separately.
+- Added three focused Vitest files (**6 tests**) and
+  `column-menu-round159-custom-move.spec.ts`: **10/10** dual-host cases passed,
+  including nullish nesting, raw flags/ARIA, source-key and empty-id moves,
+  text icons and tooltip timing. All core/compat column-menu Vitest passed
+  **67 files / 494 tests**; historical round56/117/124/157/158 controls passed
+  **40/40**. ESLint, strict changed-file typechecking, builds, page generation
+  and `git diff --check` passed. Gzip is **44992/9688 B**; `menu-popup.tsx`
+  remains **350 lines**, `column-menu.ts` **276**, `column-move.ts` **52**,
+  and `column-menu-dialect.ts` **112**.
+- Final 3-worker M7 gate passed after the empty-id guard correction:
+  `ok:true`; Vitest coverage **178 files / 1639 tests**, vendor provenance
+  **2/2**, and differential conformance **1377 passed / 0 failed / 0 flaky /
+  0 skipped** in **12.8 minutes**. Release docs, ESLint, TypeScript/build,
+  size, DAG, dead-code, isolated npm pack, compat-dist smoke and parity all
+  passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+- Previously recorded boundaries remain unchanged, including action-callback
+  `this`, no-arg `applyColumnState()` throwing only in REF, synthetic-focus
+  active-item separation, Home/End as an OG extension, popup stacking,
+  live-drag/group-splitting/pure-cross-pane limits and mapped-pending
+  size-to-fit/flex behavior.

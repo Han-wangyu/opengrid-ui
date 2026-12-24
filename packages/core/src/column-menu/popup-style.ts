@@ -4,12 +4,15 @@
 export const POPUP_STYLE_CSS = `
 .og-popup-layer{position:fixed;z-index:1000;top:0;left:0}
 .og-column-menu{position:absolute;min-width:180px;max-width:320px;background:var(--og-menu-background-color,#fff);border:1px solid var(--og-menu-border-color,#d0d5dd);border-radius:6px;box-shadow:0 4px 16px rgba(16,24,40,.12);padding:4px 0;outline:none}
-.og-menu-option{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--og-menu-option-color,#344054);user-select:none}
+.og-menu-option{display:flex;position:relative;align-items:center;gap:8px;height:32px;padding:0 12px;cursor:pointer;white-space:nowrap;font-size:13px;color:var(--og-menu-option-color,#344054);user-select:none}
+.og-menu-option[data-tooltip]::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 4px);left:8px;z-index:1100;padding:5px 8px;border-radius:4px;background:var(--og-menu-option-color,#344054);color:var(--og-menu-background-color,#fff);font-size:12px;line-height:18px;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s,visibility 0s linear .12s}
+.og-menu-option[data-tooltip]:hover::after,.og-menu-option[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transition:opacity .12s linear 2s,visibility 0s linear 2s}
 .og-menu-option-focus{background:var(--og-menu-option-hover-background-color,#f2f4f7)}
 .og-menu-option-disabled{color:var(--og-menu-option-disabled-color,#98a2b3);cursor:default}
 .og-menu-option-checked::before{content:"✓";width:12px;color:var(--og-menu-accent-color,#1570ef)}
 .og-menu-option[aria-checked="mixed"]::before{content:"–";width:12px;color:var(--og-menu-accent-color,#1570ef)}
 .og-menu-option-text{flex:1}
+.og-menu-option-icon{width:16px;flex:none;text-align:center}
 .og-menu-option-shortcut{color:var(--og-menu-option-disabled-color,#98a2b3);font-size:12px}
 .og-menu-option-subicon{color:var(--og-menu-option-disabled-color,#98a2b3)}
 .og-menu-separator{height:1px;margin:4px 8px;background:var(--og-menu-separator-color,#eaecf0)}

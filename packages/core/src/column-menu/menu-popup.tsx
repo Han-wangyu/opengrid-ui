@@ -186,13 +186,13 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               'og-menu-option',
               isActive && 'og-menu-option-focus',
               item.disabled && 'og-menu-option-disabled',
-              item.checked === true && 'og-menu-option-checked',
+              Boolean(item.checked) && 'og-menu-option-checked',
               ...(item.cssClasses ?? []),
             ].filter(Boolean).join(' ')}
             aria-disabled={item.disabled || undefined}
-            aria-checked={checked}
+            aria-checked={checked as boolean | 'mixed'}
             aria-label={item.ariaLabel}
-            title={item.tooltip}
+            data-tooltip={item.tooltip}
             onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; setActive(activeIndex); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
@@ -211,6 +211,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             onPointerLeave={() => clearTimeout(hoverTimer.current)}
             onClick={event => activate(item, true, event.nativeEvent)}
           >
+            {item.custom?.icon && <span className="og-menu-option-icon" aria-hidden="true">{item.custom.icon}</span>}
             <span className="og-menu-option-text">{item.text}</span>
             {item.shortcut && <span className="og-menu-option-shortcut">{item.shortcut}</span>}
             {Boolean(item.subMenu?.length) && <span className="og-menu-option-subicon" aria-hidden="true">▶</span>}

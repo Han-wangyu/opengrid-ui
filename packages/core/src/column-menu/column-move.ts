@@ -30,9 +30,11 @@ export function planIndexMove(
   from: unknown,
   to: unknown,
 ): (OgOrderMove & { id: string }) | null {
-  if (typeof from !== 'number' || !Number.isInteger(from)
-    || from < 0 || from >= order.length) return null;
-  const id = order[from]!;
+  if (typeof from === 'symbol') return null;
+  const numeric = Number(from);
+  if (!Number.isInteger(numeric) || numeric < 0 || numeric >= order.length) return null;
+  const id = order[from as number];
+  if (id === undefined) return null;
   const plan = planColumnsMove(order, [id], to);
   return plan ? { ...plan, id } : null;
 }

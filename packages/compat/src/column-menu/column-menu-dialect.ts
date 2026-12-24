@@ -13,7 +13,7 @@ function withActionParams(
   getParams: () => Record<string, unknown>,
 ): OgMenuItemInput[] {
   return items.map((item) => {
-    if (typeof item === 'string') return item;
+    if (item == null || typeof item !== 'object') return item;
     const action = item.action as unknown as ((params: unknown) => void) | undefined;
     const subMenu = item.subMenu ? withActionParams(item.subMenu, getParams) : undefined;
     if (!action && !subMenu) return item;

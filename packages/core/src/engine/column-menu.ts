@@ -27,7 +27,7 @@ export interface OgMenuItemDef {
   ariaLabel?: string;
   disabled?: boolean;
   shortcut?: string;
-  checked?: boolean;
+  checked?: unknown;
   menuItemRole?: OgMenuItemRole;
   cssClasses?: string[];
   tooltip?: string;
@@ -64,7 +64,7 @@ export interface OgResolvedMenuItem {
   role: OgMenuItemRole | 'separator';
   text: string;
   disabled: boolean;
-  checked?: boolean;
+  checked?: unknown;
   ariaLabel?: string;
   tooltip?: string;
   shortcut?: string;
@@ -181,28 +181,29 @@ function resolveInput(
       ? resolveToken(item as OgColumnMenuToken, state, labels, key)
       : undefined;
   }
-  const role: OgMenuItemRole = typeof item.checked === 'boolean'
-    ? item.menuItemRole ?? 'menuitemcheckbox'
+  const def = item ?? {} as OgMenuItemDef;
+  const role: OgMenuItemRole = def.checked !== null && def.checked !== undefined
+    ? def.menuItemRole ?? 'menuitemcheckbox'
     : 'menuitem';
   const resolved: OgResolvedMenuItem = {
     key,
     kind: 'custom',
     role,
-    text: item.name,
-    disabled: item.disabled === true,
-    ...(item.checked !== undefined ? { checked: item.checked === true } : {}),
-    ...(item.ariaLabel !== undefined ? { ariaLabel: item.ariaLabel } : {}),
-    ...(item.tooltip !== undefined ? { tooltip: item.tooltip } : {}),
-    ...(item.shortcut !== undefined ? { shortcut: item.shortcut } : {}),
-    ...(item.cssClasses !== undefined ? { cssClasses: item.cssClasses } : {}),
-    ...(item.suppressCloseOnSelect !== undefined
-      ? { suppressCloseOnSelect: item.suppressCloseOnSelect === true }
+    text: def.name ?? '',
+    disabled: Boolean(def.disabled),
+    ...(def.checked !== undefined ? { checked: def.checked ?? false } : {}),
+    ...(def.ariaLabel !== undefined ? { ariaLabel: def.ariaLabel } : {}),
+    ...(def.tooltip !== undefined ? { tooltip: def.tooltip } : {}),
+    ...(def.shortcut !== undefined ? { shortcut: def.shortcut } : {}),
+    ...(def.cssClasses !== undefined ? { cssClasses: def.cssClasses } : {}),
+    ...(def.suppressCloseOnSelect !== undefined
+      ? { suppressCloseOnSelect: Boolean(def.suppressCloseOnSelect) }
       : {}),
-    custom: item,
+    custom: def,
   };
-  if (item.subMenu) {
+  if (def.subMenu) {
     resolved.subMenu = normalizeSeparators(
-      item.subMenu
+      def.subMenu
         .map((child, index) => resolveInput(child, state, labels, `${key}/${index}`))
         .filter((child): child is OgResolvedMenuItem => child !== undefined),
     );
