@@ -5644,3 +5644,46 @@ Chooser details:
   total / 101 active / 933 mapped-pending**, coverage **0.0977**, dirty ledgers
   **0**, errors **[]**. Final gzip remained **44979/9688 B** within
   **45000/10000 B**.
+
+## 160. Round-152 same-group anchors and removed-column snapshots
+
+- Same-group fragment-onto-fragment targets now enter the existing straddle
+  slot resolver when the first adjacent non-source column is found. For
+  forward drags, `targetOffset` uses the whole non-source span when the first
+  target leaf itself is absent; the shift also subtracts the displayed target
+  width for same-group sources. Backward same-group reach rewrites clamp at
+  `rewriteIndex = 0`, preserving the measured `b:after` stop instead of clearing
+  to `b:before`. Non-source spans, strict width comparisons, hidden-edge
+  expansion and the other hit/pin/partial-pin guards are unchanged.
+- Removed leaf ids retain their last known seed/definition, hidden flag, pin
+  and effective width in the core facade reader. This keeps previously handed
+  out refs and the column captured by an open-menu close event stable after a
+  reactive `columnDefs` removal. The active state maps and definition-derived
+  `getColumn()` membership still exclude removed ids; re-adding an id drops
+  its old snapshot. Compat display-name resolution falls back to the removed
+  ref's exposed `ColDef`, preserving explicit `headerName` without reviving
+  the id in `getColumn()` or `getColumns()`.
+- Before editing, the six unmodified AGY probes reproduced **31/47 MATCH and
+  16 DIFF**. After rebuilding, all **47/47 MATCH**: probe1 **14/14**, probe2
+  **9/9**, probe3 **4/4**, probe4 **6/6**, probe5 **11/11** and probe6 **3/3**.
+  This includes `SG1–SG5`, all `SG_B/SG_F/SG_3F/SG_LP` controls, `SG_B5/B6`,
+  `A3`, `R1`, `R2` and `C1`.
+- Added `column-menu-round152.spec.ts` (**237 lines**) with **8 drag scenarios
+  × 2 hosts** and **2 removed-reference scenarios × 2 hosts**, totaling **20
+  cases**. Final new-spec result **20/20**; round150–151 controls **68/68**,
+  giving **88/88** across the three files. The first run's two menu-event
+  failures were a driver-specific extra null-column notification in the AGY
+  setup, absent on both hosts in the Playwright driver; only that duplicate
+  notification assumption was removed.
+- Selected column-menu unit tests passed **64 files / 487 tests**: compat
+  **26/202**, core column-menu **37/268**, and core engine column-menu
+  **1/17**. Changed ESLint, core/compat TypeScript, build and `git diff
+  --check` passed. `menu-props.ts` is **348 lines**, the core store **350**,
+  and final gzip remained **44979/9688 B** within **45000/10000 B**.
+- Parity remained **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors **[]**. The complete 3-worker M7 gate
+  exited **0** with `ok: true`: **1632 Vitest tests**, **139 product browser
+  tests**, vendor provenance **2/2**, and wire differential **1307 passed /
+  0 failed / 0 flaky / 0 skipped** in 12.3 minutes. Build, ESLint, TypeScript,
+  coverage, size, DAG, dead-code, isolated npm pack, compat-dist smoke and
+  parity ledger all passed.

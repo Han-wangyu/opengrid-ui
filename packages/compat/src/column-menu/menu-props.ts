@@ -101,7 +101,7 @@ function dropTarget(
     const increment = side === 'before' ? 1 : -1;
     for (let index = boundary + increment; index >= 0 && index < order.length; index += increment) {
       const id = order[index];
-      if (id !== undefined && !moving.has(id)) return { ids: [id], side };
+      if (id !== undefined && !moving.has(id)) return { ids: [id], side, straddle: true };
     }
     for (let index = boundary - increment; index >= 0 && index < order.length; index -= increment) {
       const id = order[index];
@@ -234,6 +234,7 @@ export function applyCompatMenu<T>(
         let shiftedAnchor = false;
         let shiftedPos: number | undefined;
         const sourceSet = new Set(source);
+        const sameGroup = displayedTarget.every(id => sourceSet.has(id));
         const dragged = targetLeafIds(columns, projected, sourceId)
           .filter(id => !hidden.has(id) && sourceSet.has(id));
         const lane = displayed.filter(id => !sourceSet.has(id)
@@ -249,12 +250,16 @@ export function applyCompatMenu<T>(
           const beforeTarget = lane.filter(id => displayed.indexOf(id) <= displayedLast);
           if (beforeTarget.length) span = beforeTarget;
           const firstTarget = displayedTarget[0]!;
-          targetOffset = span.slice(0, span.indexOf(firstTarget))
+          const offsetEnd = span.indexOf(firstTarget);
+          targetOffset = (offsetEnd < 0 ? span : span.slice(0, offsetEnd))
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         }
         if (drop.straddle && placement.at !== undefined) {
           const backward = placement.side === 'before';
-          const shiftedAt = targetOffset + placement.at + (backward ? leadingWidth : -trailingWidth);
+          const targetWidth = displayedTarget.reduce((sum, id) =>
+            sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+          const shiftedAt = targetOffset + placement.at
+            + (backward ? leadingWidth : -trailingWidth - (sameGroup ? targetWidth : 0));
           const totalWidth = span
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
           let leaf = span[0]!;
@@ -308,6 +313,7 @@ export function applyCompatMenu<T>(
             consumed += store.getRef(span[rewriteIndex]!)?.getWidth() ?? 0;
             rewriteIndex--;
           }
+          if (sameGroup) rewriteIndex = Math.max(0, rewriteIndex);
           if (rewriteIndex + 1 < shiftedPos) {
             if (rewriteIndex < 0) {
               drop = { ids: [displayedTarget[0]!], side: 'before', straddle: true };

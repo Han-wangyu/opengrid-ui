@@ -31,7 +31,7 @@ export class OgColumnStateStore implements OgStateApplier {
   private order: string[] = []; private orderDirty = false;
   private hidden = new Set<string>();
   private widths = new Map<string, number>();
-  private pinnedMap = new Map<string, 'left' | 'right'>();
+  private pinnedMap = new Map<string, 'left' | 'right'>(); private removed = new Map<string, { seed: OgLeafSeed; hidden: boolean; pin: 'left' | 'right' | undefined; width: number }>();
   private sortState: SortColumn[] = [];
   private inactiveSortIndexes = new Map<string, number | null>(); private sortCyclePositions = new Map<string, number>();
   private baseline: OgBaseline | null = null; private chooserTreeKey = ''; private fieldLookup = new OgColumnFieldLookup(() => this.order, id => this.seedById.get(id));
@@ -67,9 +67,10 @@ export class OgColumnStateStore implements OgStateApplier {
       .sort((a, b) => prefRank.get(a)! - prefRank.get(b)!);
     let cursor = 0;
     this.order = nextOrder.map(id => (prefRank.has(id) ? movable[cursor++]! : id));
+    for (const [id, seed] of previousSeeds) if (!nextIds.has(id)) this.removed.set(id, { seed, hidden: this.hidden.has(id), pin: this.pinnedMap.get(id), width: effectiveWidth(seed, this.widths.get(id)) });
+    for (const id of nextIds) this.removed.delete(id);
     for (const id of [...this.hidden]) if (!nextIds.has(id)) this.hidden.delete(id);
-    for (const id of [...this.widths.keys()]) if (!nextIds.has(id)) this.widths.delete(id);
-    for (const id of [...this.pinnedMap.keys()]) if (!nextIds.has(id)) this.pinnedMap.delete(id);
+    for (const id of [...this.widths.keys()]) if (!nextIds.has(id)) this.widths.delete(id); for (const id of [...this.pinnedMap.keys()]) if (!nextIds.has(id)) this.pinnedMap.delete(id);
     for (const id of [...this.inactiveSortIndexes.keys()]) if (!nextIds.has(id)) this.inactiveSortIndexes.delete(id);
     const resized = reconcileDefinitionWidths(next, previousSeeds, this.widths, previous);
     for (const seed of next) {
@@ -117,14 +118,14 @@ export class OgColumnStateStore implements OgStateApplier {
   getPinnedOf(id: string): 'left' | 'right' | undefined { return this.pinnedMap.get(id); }
   getSorting(): readonly SortColumn[] { return this.sortState; }
   private facadeReader: OgFacadeReader = {
-    getSeed: id => this.seedById.get(id),
-    isHidden: id => this.hidden.has(id),
-    getPin: id => this.pinnedMap.get(id),
-    getWidth: id => effectiveWidth(this.seedById.get(id), this.widths.get(id)),
+    getSeed: id => this.seedById.get(id) ?? this.removed.get(id)?.seed,
+    isHidden: id => this.hidden.has(id) || this.removed.get(id)?.hidden === true,
+    getPin: id => this.pinnedMap.get(id) ?? this.removed.get(id)?.pin,
+    getWidth: id => this.seedById.has(id) ? effectiveWidth(this.seedById.get(id), this.widths.get(id)) : this.removed.get(id)?.width ?? 160,
     visibleIndex: id => this.visibleOrder().indexOf(id),
   };
 
-  getRef(id: string): OgColumnRef | null { return createColumnRef(id, this.facadeReader); }
+  getRef(id: string): OgColumnRef | null { return this.seedById.has(id) ? createColumnRef(id, this.facadeReader) : null; }
 
   private emitSort(source: string, ids: string[]): void {
     const affected = [...new Set(ids)];

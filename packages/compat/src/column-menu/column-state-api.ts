@@ -1,6 +1,7 @@
 import { isRecord, type OgColumnStateStore } from '@opengrid-ui/core/column-menu';
 import type { ColumnIdSession } from '../options/column-id';
 import { revealAlign } from '../api/reveal-align';
+import { resolveHeaderName } from '../options/header-name';
 import { wrapColumnRef, wrapColumnRefs } from './column-ref-v37';
 import {
   resolveCompatColKey,
@@ -163,8 +164,11 @@ export function createColumnStateMethods(
       for (const id of controller.getLeafIds()) leafDefs.set(id, controller.getSeed(id)?.def);
       return projectColumnDefs(defs, controller.getOrder(), states, groupIds, leafDefs, columnIds, false);
     },
-    getDisplayNameForColumn: (key: unknown) =>
-      key === '' || key === null || key === undefined ? '' : seedOf(key)?.label ?? resolveCompatColKey(key),
+    getDisplayNameForColumn: (key: unknown) => {
+      if (key === '' || key === null || key === undefined) return '';
+      const removedDef = isRecord(key) && typeof key.getColDef === 'function' ? key.getColDef() : null;
+      return seedOf(key)?.label ?? (isRecord(removedDef) ? resolveHeaderName(removedDef) : resolveCompatColKey(key));
+    },
     ensureColumnVisible: (key: unknown, position?: unknown) =>
       revealContext?.reveal(null, resolveKey(key), undefined, revealAlign(position)),
     isPinning: () => store()?.hasPinning() ?? false,
