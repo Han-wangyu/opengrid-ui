@@ -15,7 +15,9 @@ function withActionParams(
   return items.map((item) => {
     if (item == null || typeof item !== 'object') return item;
     const action = item.action as unknown as ((params: unknown) => void) | undefined;
-    const subMenu = item.subMenu ? withActionParams(item.subMenu, getParams) : undefined;
+    const subMenu = Array.isArray(item.subMenu) && item.subMenu
+      ? withActionParams(item.subMenu, getParams)
+      : undefined;
     if (!action && !subMenu) return item;
     return {
       ...item,

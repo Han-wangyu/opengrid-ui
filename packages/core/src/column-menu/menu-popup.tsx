@@ -41,10 +41,9 @@ function anchorPlacement(rect: DOMRect): Placement {
 }
 
 function childPlacement(parentRect: DOMRect): Placement {
-  const width = 220;
-  const left = parentRect.right + 2 < window.innerWidth - width
-    ? parentRect.right + 2
-    : Math.max(8, parentRect.left - width - 2);
+  const width = 180;
+  const openRight = parentRect.right + width < window.innerWidth - 8;
+  const left = openRight ? parentRect.right - 2 : Math.max(8, parentRect.left - width + 2);
   return { top: Math.min(parentRect.top, window.innerHeight - 200), left };
 }
 
@@ -342,7 +341,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
         onActivate={item => request.onActivate(item)}
         onSubMenuMount={request.onSubMenuMount}
         register={register}
-        onRootNode={node => { rootNodeRef.current = node; }}
+        onRootNode={node => { rootNodeRef.current = node; if (node) node.style.maxHeight = `${getComputedStyle(parent).position === 'static' ? window.innerHeight : parent.clientHeight}px`; }}
       />
     </div>,
     parent,

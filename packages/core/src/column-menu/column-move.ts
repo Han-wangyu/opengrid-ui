@@ -9,7 +9,7 @@ export function planColumnsMove(
   toIndex: unknown,
 ): OgOrderMove | null {
   if (!ids.length) return null;
-  const numeric = Number(toIndex);
+  const numeric = +(toIndex as number);
   if (numeric === Number.POSITIVE_INFINITY) return null;
   const remaining = order.filter(id => !ids.includes(id));
   if (numeric < 0 || Number.isNaN(numeric) || numeric === Number.NEGATIVE_INFINITY) {

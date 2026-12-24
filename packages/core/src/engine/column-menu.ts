@@ -202,8 +202,9 @@ function resolveInput(
     custom: def,
   };
   if (def.subMenu) {
+    const children = Array.isArray(def.subMenu) ? def.subMenu : [];
     resolved.subMenu = normalizeSeparators(
-      def.subMenu
+      children
         .map((child, index) => resolveInput(child, state, labels, `${key}/${index}`))
         .filter((child): child is OgResolvedMenuItem => child !== undefined),
     );

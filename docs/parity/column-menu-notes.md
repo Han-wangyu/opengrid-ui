@@ -5986,3 +5986,69 @@ Chooser details:
   active-item separation, Home/End as an OG extension, popup stacking,
   live-drag/group-splitting/pure-cross-pane limits and mapped-pending
   size-to-fit/flex behavior.
+
+## 168. Round-160 popup overlap, host-height scrolling and move-target coercion
+
+- Pointer-opened submenus now overlap their parent by 2px in both opening
+directions. Right opening uses `parentRect.right - 2`; left flipping uses the
+observed 180px minimum width and `parentRect.left - 180 + 2`. Unmodified AGY
+probe5 `F1` matches `gap:-2`, no pointer-drop point, successful Pin Left
+activation, `pinned:"left"` and menu removal on both hosts. Absolute popup
+coordinates still differ, so the aggregate probe JSON remains `DIFF`.
+- Root menu height follows the actual popup host rather than a hard-coded 200px
+viewport estimate. REF measured 200px in the standard fixture because
+`#popup-parent` has a 200px client height; changing that host to 320px changed
+the menu to 320px even beyond the viewport, while `popupParent:document.body`
+allowed a natural 410px menu. OG sets the depth-zero root `maxHeight` to the
+positioned parent client height (or window height for a static parent), with
+border-box sizing and vertical scrolling. Nested submenus are not constrained
+by this root-only value. Probe5 `F3` matches 200px height, scroller presence,
+last-item visibility and the final click action; absolute positions differ.
+- Truthy non-array `subMenu` values no longer crash compat wrapping or core
+resolution. Only arrays are recursively wrapped; core normalizes other truthy
+values to an empty child list while retaining the defined submenu and thus
+`aria-haspopup="menu"`. Empty and separator-only arrays are unchanged. Probe5
+`F4` is **MATCH** for string/number values and its existing controls.
+- BigInt move targets now throw native `TypeError` in both `moveColumns` and
+`moveColumnByIndex`, without changing order or emitting moved events. Unary
+plus is used only for target conversion, retaining string/number coercion and
+raw event `toIndex`. Source conversion remains distinct: `Number(from)`
+validates the source but the original value is used as the array property
+key, so source `1n` remains accepted. Unmodified probe2 is **5/5 MATCH**,
+including complete `S1` output.
+- The grouped-chooser focus finding was not stable and no product change was
+retained. Earlier temporary treeitem fallback was fully reverted. Repeated
+fresh-load, timing, structure and prefocus probes mostly observed REF on
+`BODY`; the final matrix had 15/16 REF BODY runs and one grouped2 treeitem run,
+while all 16 OG runs were BODY. During the first full gate, a flat chooser also
+transiently focused a treeitem under load. Space/Escape behavior followed the
+actual focus. The newly added universal BODY test was therefore removed, not
+weakened; existing deterministic chooser Tab/focus tests remain green. This
+load/timing-dependent initial-focus transition is an unresolved residual, not
+a settled grouped-only contract.
+- Added three Vitest files (**5 tests**) and
+  `column-menu-round160-popup-runtime.spec.ts` (**194 lines**) with **8
+dual-host cases**: both submenu directions, tall-menu scroll/click, non-array
+subMenu and both BigInt APIs. Focused browser **8/8** passed; all core/compat
+column-menu Vitest passed **70 files / 499 tests**, and historical
+round27/30/157/158/159 controls passed **41/41**. ESLint, TypeScript/builds,
+page generation and `git diff --check` passed. Gzip is **44998/9688 B**;
+`menu-popup.tsx` is **349 lines**, `column-menu.ts` **277**, `column-move.ts`
+**52**, and `column-menu-dialect.ts` **114**.
+- The first complete M7 gate failed only its new unstable chooser assertion
+(**1386 passed / 1 failed**). The cleaned final tree then passed the complete
+3-worker gate: `ok:true`; Vitest **181 files / 1644 tests**, product browser
+**139/139**, vendor provenance **2/2**, and differential conformance **1385
+passed / 0 failed / 0 flaky / 0 skipped** in **12.8 minutes**. Release docs,
+ESLint, TypeScript/build, size, DAG, dead-code, isolated npm pack,
+compat-dist smoke and parity all passed. Parity remains **1034 total / 101
+active / 933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**,
+errors `[]`.
+- Other recorded boundaries remain unchanged: popup stacking/removal,
+live-drag and multi-fragment previews, interior-leaf group splitting,
+pure cross-pane pointer limits, detached visibility-instance mutation,
+non-number `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+synthetic-focus active-item separation, action-callback `this`, Home/End as
+an OG extension, mapped-pending size-to-fit/flex behavior and unsupported
+enterprise surfaces. HTML icons stay safely escaped and tooltip DOM remains
+an intentional implementation difference.
