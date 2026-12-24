@@ -132,8 +132,8 @@ export function createColumnStateMethods(
       store()?.autoSize(ids, skipHeader === true, 'autosizeColumns');
     },
     autoSizeAllColumns: (skipHeader: unknown) => {
-      const controller = store();
-      controller?.autoSize(controller.visibleOrder(), skipHeader === true, 'autosizeColumns');
+      const ids = getDisplayedColumns().map(column => column.getColId());
+      store()?.autoSize(ids, skipHeader === true, 'autosizeColumns');
     },
     setColumnsVisible: (keys: unknown, visible: unknown) =>
       store()?.setColumnsVisible(normalizeKeys(keys), visible === true),

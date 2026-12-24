@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neighborSwap, zoneEdges, zoneVisibleOrder, type OgZoneOrderReader } from './pin-zone-order';
+import { displayedOrder, neighborSwap, zoneEdges, zoneVisibleOrder, type OgZoneOrderReader } from './pin-zone-order';
 
 function reader(order: string[], pins: Record<string, 'left' | 'right' | undefined>): OgZoneOrderReader {
   return {
@@ -14,6 +14,7 @@ const mixed = reader(['l1', 'c1', 'l2', 'c2', 'r1'], {
 
 describe('pin-zone ordering', () => {
   it('scopes visible order and edge flags to the column pin zone', () => {
+    expect(displayedOrder(mixed)).toEqual(['l1', 'l2', 'c1', 'c2', 'r1']);
     expect(zoneVisibleOrder(mixed, 'l1')).toEqual(['l1', 'l2']);
     expect(zoneVisibleOrder(mixed, 'c1')).toEqual(['c1', 'c2']);
     expect(zoneVisibleOrder(mixed, 'r1')).toEqual(['r1']);

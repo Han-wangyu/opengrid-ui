@@ -5790,3 +5790,42 @@ Chooser details:
   conformance **1339 passed / 0 failed / 0 flaky / 0 skipped** in **12.5
   minutes**. Build, ESLint, TypeScript, coverage, size, DAG, dead-code,
   isolated npm pack, compat-dist smoke and parity ledger all passed.
+
+## 164. Round-156 explicit-state coercion and displayed autosize order
+
+- `applyColumnState` now treats every explicit non-undefined `pinned` value
+  outside `true`/`left`/`right` as `null`, matching `setColumnsPinned`.
+  Explicit invalid `sort` values survive compat translation as an own
+  `sort: undefined` field, so they shadow `defaultState.sort` without becoming
+  sort updates. Omitted `pinned` and `sort` keys still inherit defaults;
+  explicit `pinned: undefined` also inherits because its normalized value is
+  absent, while invalid strings/numbers/booleans unpin. This corrects both
+  direct entries and `defaultState` coercion, including exact coalesced
+  `columnPinned` and `sortChanged` event lists.
+- Autosize All now receives visible columns in displayed pin-lane order
+  `left -> center -> right` for both the menu token and public
+  `autoSizeAllColumns()`. The core ordering helper is shared with column
+  projection; full `store.order`, zone move calculations and hidden-column
+  filtering are unchanged. In the verified `a(right), b(center), c(left),
+  d(hidden)` layout, both paths emit `columnResized.columns: ['c','b','a']`,
+  including after a full-order move of `b`.
+- Before editing, all four unmodified AGY probes reproduced `SR4`, `AW1`, `V1`
+  and `V2`. After the fix probe1 is **5/5**, probe2 **4/4**, probe4 **7/7**;
+  probe3 remains **3/6** with only carried `PC3`/`PC6` popup-stacking timing
+  and the `PC4` selector artifact independently disproved by `V3`. Thus all
+  confirmed round156 scenarios match, with **19/22** raw probe totals and no
+  new active residual.
+- Added `column-menu-round156-state-order.spec.ts` (**169 lines**), two
+  scenarios × two hosts covering direct/default pin coercion, invalid sort
+  shadowing, exact events/state, and menu/API autosize order: **4/4 passed**.
+  Historical round20/21/153/155 browser controls passed **40/40**. Core/compat
+  column-menu Vitest passed **63 files / 470 tests**. ESLint, TypeScript,
+  builds and `git diff --check` passed; gzip remained **44979/9688 B** within
+  budget. Store and menu-props remain **350 lines** each.
+- Full 3-worker M7 gate **passed**: Vitest coverage **175 files / 1632
+  tests**, product browser **139/139**, vendor provenance **2/2**, and wire
+  conformance **1343 passed / 0 failed / 0 flaky / 0 skipped** in **12.6
+  minutes**. Release docs, ESLint, TypeScript/build, coverage, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity ledger all
+  passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, dirty ledgers **0**, errors `[]`.

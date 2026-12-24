@@ -36,11 +36,12 @@ function readStateFields(entry: Record<string, unknown>): Omit<OgStateRequestEnt
   else if (entry.width !== undefined) out.width = Number(entry.width);
   if (entry.hide !== undefined) out.hidden = entry.hide === true;
   const pin = entry.pinned;
-  if (pin === true) out.pin = 'left';
-  else if (pin === false || pin === null) out.pin = null;
-  else if (pin === 'left' || pin === 'right') out.pin = pin;
-  if (entry.sort === 'asc' || entry.sort === 'desc' || entry.sort === null) {
-    out.sort = entry.sort;
+  if (pin !== undefined) {
+    out.pin = pin === true ? 'left' : pin === 'left' || pin === 'right' ? pin : null;
+  }
+  if (entry.sort !== undefined) {
+    out.sort = entry.sort === 'asc' || entry.sort === 'desc' || entry.sort === null
+      ? entry.sort : undefined;
   }
   if (typeof entry.sortIndex === 'number' || entry.sortIndex === null) {
     out.sortIndex = entry.sortIndex;

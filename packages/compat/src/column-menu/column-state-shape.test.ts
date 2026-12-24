@@ -105,11 +105,13 @@ describe('toApplyRequest', () => {
     expect(request.defaultState).toEqual({ pin: null });
   });
 
-  it('ignores out-of-range enum values rather than coercing them', () => {
+  it('normalizes invalid pin values and preserves invalid sort as an own undefined field', () => {
     const request = toApplyRequest({
       state: [{ colId: 'a', pinned: 'top', sort: 'sideways' }],
+      defaultState: { pinned: '', sort: false },
     });
-    expect(request.entries).toEqual([{ id: 'a' }]);
+    expect(request.entries).toStrictEqual([{ id: 'a', pin: null, sort: undefined }]);
+    expect(request.defaultState).toStrictEqual({ pin: null, sort: undefined });
   });
 
   it('ignores the unsupported bag-level columnOrder field', () => {

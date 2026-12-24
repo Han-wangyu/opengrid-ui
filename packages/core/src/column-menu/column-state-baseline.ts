@@ -12,7 +12,7 @@ export interface OgStateEntry {
   pin?: 'left' | 'right' | null;
   // Explicit null clears a sort through applyColumnState; an absent key
   // leaves the current sort untouched.
-  sort?: 'asc' | 'desc' | null;
+  sort?: 'asc' | 'desc' | null | undefined;
   sortIndex?: number | null;
 }
 

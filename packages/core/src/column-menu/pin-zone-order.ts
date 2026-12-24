@@ -7,6 +7,12 @@ export interface OgZoneOrderReader {
   getPinnedOf(id: string): 'left' | 'right' | undefined;
 }
 
+export function displayedOrder(reader: OgZoneOrderReader): string[] {
+  const visible = reader.visibleOrder();
+  return (['left', undefined, 'right'] as const)
+    .flatMap(pin => visible.filter(id => reader.getPinnedOf(id) === pin));
+}
+
 export function zoneVisibleOrder(reader: OgZoneOrderReader, id: string): string[] {
   const zone = reader.getPinnedOf(id) ?? null;
   return reader.visibleOrder()

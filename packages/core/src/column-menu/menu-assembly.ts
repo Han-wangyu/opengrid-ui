@@ -9,6 +9,7 @@ import type { OgColumnRef } from './column-facade';
 import type { OgLeafSeed } from './column-seed';
 import type { OgColumnStateStore } from './column-state-store';
 import type { OgMenuRequest } from './popup-controller';
+import { displayedOrder } from './pin-zone-order';
 
 export type BuiltMenuRequest = OgMenuRequest;
 
@@ -63,7 +64,7 @@ function tokenAction(
       store.autoSize([id], skipHeaderOnAutoSize);
       break;
     case 'autoSizeAll':
-      store.autoSize(store.visibleOrder(), skipHeaderOnAutoSize);
+      store.autoSize(displayedOrder(store), skipHeaderOnAutoSize);
       break;
     case 'moveLeft':
       store.moveNeighbor(id, -1);

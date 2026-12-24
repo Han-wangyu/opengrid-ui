@@ -1,4 +1,5 @@
 import type { GridColumn } from '../react/types';
+import { displayedOrder } from './pin-zone-order';
 
 // Minimal state surface the projection needs, so presenters can feed either
 // the live store or a test stub.
@@ -20,10 +21,7 @@ export function projectStateToColumns<T>(
   columns: readonly GridColumn<T>[],
   state: OgProjectedState,
 ): GridColumn<T>[] {
-  const visible = state.visibleOrder();
-  const rank = new Map((['left', undefined, 'right'] as const)
-    .flatMap(pin => visible.filter(id => state.getPinnedOf(id) === pin))
-    .map((id, index) => [id, index]));
+  const rank = new Map(displayedOrder(state).map((id, index) => [id, index]));
   const rankOf = (id: string): number => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
   const byFirst = (a: Fragment<T>, b: Fragment<T>): number => rankOf(a.ids[0]!) - rankOf(b.ids[0]!);
   const usedIds = new Set<string>();

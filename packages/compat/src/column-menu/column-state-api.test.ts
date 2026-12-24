@@ -107,11 +107,12 @@ describe('column state writes', () => {
     expect(store.autoSize).toHaveBeenNthCalledWith(3, ['', 'a'], false, 'autosizeColumns');
   });
 
-  it('autosizes all visible columns through the stored visible order', () => {
+  it('autosizes all visible columns in displayed pin-zone order', () => {
     const { methods, store } = setup();
     methods.autoSizeAllColumns?.(true);
-    expect(store.visibleOrder).toHaveBeenCalledTimes(1);
-    expect(store.autoSize).toHaveBeenCalledWith(['a', 'b'], true, 'autosizeColumns');
+    expect(store.autoSize).toHaveBeenCalledWith(
+      ['left', 'a', 'b', 'right'], true, 'autosizeColumns',
+    );
   });
 
   it('forwards visibility, pinning and width writes with coercion', () => {
