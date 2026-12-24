@@ -5612,3 +5612,35 @@ Chooser details:
   was recorded as local Chromium parallel-resource instability, not a
   behavioral assertion regression; no test timeout, retry or expectation was
   changed.
+
+## 159. Round-151 non-source spans for shifted drag anchors
+
+- Straddle `shiftedAt` resolution and backward reach walkback now use the
+  visible non-source span in the target pin lane rather than only the hit
+  group/fragment. Backward span starts at `displayedFirst` and ends before the
+  first visible dragged leaf; forward span includes preceding lane columns,
+  with their widths added as `targetOffset` to the hit-relative `placement.at`.
+  This covers intervening flat leaves, adjacent groups, later fragments of a
+  split target and columns before the source. Forward expansion to `expanded`
+  still requires the actual last target leaf; backward all-clear still emits
+  `displayedTarget[0]:before` and does not cross a preceding `p`.
+- The existing reach thresholds, strict comparisons, hidden-edge expansion,
+  hit-anchor/bypass logic, legacy first-leaf rewrite and partial-pin guards
+  remain unchanged. `menu-props.ts` is **342 lines**. The 220/222 and 380/382
+  boundaries are measured geometry evidence, not universal constants.
+- Before editing, four unmodified AGY probes reproduced **20/40 MATCH and
+  20 DIFF**. After rebuilding, all **40/40 MATCH**, including `H5`, `O1–O9`,
+  `S2b/S3/S4a–S4d/S5`, `SP1/SP2`, left/right/mixed pins and hidden/unhide.
+- Added `column-menu-round151.spec.ts` (**268 lines**) with **17 scenarios ×
+  2 hosts = 34 cases**, asserting complete state, displayed order, moved ids,
+  `toIndex`, hidden membership and successive gestures: **34/34 passed**.
+  Round145–150 controls passed **188/188**. Compat column-menu Vitest passed
+  **26 files / 202 tests**, all core column-menu Vitest **37 files / 268 tests**.
+- Full M7 gate exited **0** with `ok: true`: **1632 Vitest tests**, **139
+  product browser tests**, vendor provenance **2/2**, and wire differential
+  **1287 passed / 0 failed / 0 flaky / 0 skipped** in 12.1 minutes. Build,
+  ESLint, TypeScript, coverage, size, DAG, dead-code, isolated npm pack,
+  compat-dist smoke and parity ledger all passed. Parity remained **1034
+  total / 101 active / 933 mapped-pending**, coverage **0.0977**, dirty ledgers
+  **0**, errors **[]**. Final gzip remained **44979/9688 B** within
+  **45000/10000 B**.

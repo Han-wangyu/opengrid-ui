@@ -233,31 +233,50 @@ export function applyCompatMenu<T>(
           placement.at === undefined || farLastHit);
         let shiftedAnchor = false;
         let shiftedPos: number | undefined;
+        const sourceSet = new Set(source);
+        const dragged = targetLeafIds(columns, projected, sourceId)
+          .filter(id => !hidden.has(id) && sourceSet.has(id));
+        const lane = displayed.filter(id => !sourceSet.has(id)
+          && (store.getPinnedOf(id) ?? null) === targetPin);
+        let span = displayedTarget;
+        let targetOffset = 0;
+        if (placement.side === 'before') {
+          const firstDragged = Math.min(...dragged.map(id => displayed.indexOf(id)));
+          const between = lane.filter(id => displayed.indexOf(id) >= displayedFirst
+            && displayed.indexOf(id) < firstDragged);
+          if (between.length) span = between;
+        } else {
+          const beforeTarget = lane.filter(id => displayed.indexOf(id) <= displayedLast);
+          if (beforeTarget.length) span = beforeTarget;
+          const firstTarget = displayedTarget[0]!;
+          targetOffset = span.slice(0, span.indexOf(firstTarget))
+            .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+        }
         if (drop.straddle && placement.at !== undefined) {
           const backward = placement.side === 'before';
-          const shiftedAt = placement.at + (backward ? leadingWidth : -trailingWidth);
-          const totalWidth = displayedTarget
+          const shiftedAt = targetOffset + placement.at + (backward ? leadingWidth : -trailingWidth);
+          const totalWidth = span
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
-          let leaf = displayedTarget[0]!;
+          let leaf = span[0]!;
           let side = placement.side;
           if (shiftedAt < 0) {
             side = 'before';
           } else if (shiftedAt >= totalWidth) {
-            leaf = displayedTarget[displayedTarget.length - 1]!;
+            leaf = span[span.length - 1]!;
             side = 'after';
           } else {
             let start = 0;
-            for (const id of displayedTarget) {
+            for (const id of span) {
               const width = store.getRef(id)?.getWidth() ?? 0;
               leaf = id;
               if (shiftedAt < start + width) break;
               start += width;
             }
           }
-          const leafIndex = displayedTarget.indexOf(leaf);
+          const leafIndex = span.indexOf(leaf);
           shiftedPos = side === 'after' ? leafIndex + 1 : leafIndex;
           const ids = shiftedAt < 0 ? [leaf]
-            : side === 'after' && leafIndex === displayedTarget.length - 1 && !backward
+            : side === 'after' && leaf === displayedTarget[displayedTarget.length - 1] && !backward
               ? expanded
               : expandHiddenEdge(columns, order, hidden, source, leaf, side);
           drop = { ids, side, straddle: true };
@@ -275,8 +294,6 @@ export function applyCompatMenu<T>(
         }
         const leftRewrite = targetPin === 'left' && sourcePins.has(null);
         if (!hitAnchored && placement.side === 'before' && shiftedPos !== undefined) {
-          const dragged = targetLeafIds(columns, projected, sourceId)
-            .filter(id => !hidden.has(id) && source.includes(id));
           const lastDragged = Math.max(...dragged.map(id => displayed.indexOf(id)));
           let reach = dragged.reduce((sum, id) =>
             sum + (store.getRef(id)?.getWidth() ?? 0), 0) / 2;
@@ -284,18 +301,18 @@ export function applyCompatMenu<T>(
             && displayed.indexOf(id) > lastDragged)
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
           let consumed = 0;
-          let rewriteIndex = displayedTarget.length - 1;
+          let rewriteIndex = span.length - 1;
           while (rewriteIndex >= 0 && reach > consumed
-            + (store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0)
+            + (store.getRef(span[rewriteIndex]!)?.getWidth() ?? 0)
             + (rewriteIndex === 0 ? 9 : 10)) {
-            consumed += store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0;
+            consumed += store.getRef(span[rewriteIndex]!)?.getWidth() ?? 0;
             rewriteIndex--;
           }
           if (rewriteIndex + 1 < shiftedPos) {
             if (rewriteIndex < 0) {
               drop = { ids: [displayedTarget[0]!], side: 'before', straddle: true };
             } else {
-              const first = displayedTarget[rewriteIndex]!;
+              const first = span[rewriteIndex]!;
               drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, 'after'),
                 side: 'after', straddle: true };
             }
