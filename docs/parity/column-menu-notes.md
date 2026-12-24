@@ -6855,3 +6855,42 @@ an intentional implementation difference.
   commit: `f99960e4f8beeb3ef4d9d97d3dccbb1f1c065c5a`; docs commit is recorded
   in the round176 outcome report. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 185. Round-177 separator-hover dismissal and the REF 80ms delay
+
+- AGY round177 returned `CHANGES-NEEDED` against `d52bb276`, reporting that a
+  separator has no pointer-enter dismissal path, so a parent-focused submenu
+  remained mounted and clickable. Unchanged V1–V4 reproduced stale `Pin Left`,
+  `ChildA` and `L2ItemA` actions in default, hover-open, click-open and
+  three-level menus; V5/V6 child-focus controls matched. S1/S2 also showed a
+  timing difference at 50ms after the first synchronous final-state fix.
+- Separator pointer enter now cancels pending item-open work and uses the same
+  ownership predicate as disabled-item hover. An open child is scheduled to
+  close after **80ms** only when focus is not inside that child; the callback
+  rechecks focus and then uses `closeSubmenu()` to restore the parent item.
+  Entering another item clears the timer through the existing hover-timer
+  path. Child-focused hover and enabled-item behavior remain unchanged.
+  `menu-popup.tsx` is exactly **350 lines**.
+- Added **3 unit cases** and a **10-case dual-host** browser spec for default,
+  hover-open, click-open, child-focused and three-level separator behavior.
+  The default-menu case also checks that both sides retain two menus at 30ms
+  and collapse by 180ms. Before the fix the spec had **4 failed / 6 passed**;
+  after the timing adjustment round176+177 controls passed **18/18** in 13.8s.
+  Complete Vitest passed **204 files / 1728 tests**.
+- Unchanged AGY probes after rebuilding: S1–S7, V1/V2/V3/V5/V6, N1–N9,
+  CC1–CC6 and all listed P1/P2/P3a/P3b/P6–P9b cases matched. V4's stale click
+  produced no action on either side but left one REF root menu versus zero OG
+  menus. `elementFromPoint` and capture-path tracing showed that REF's old L2
+  coordinates hit the retained L0 menu list while OG's hit a grid cell; this
+  is popup placement/geometry and the ordinary outside-pointerdown boundary,
+  not a distinct action-dispatch defect. Outside-close logic was unchanged.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**.
+- Full M7 passed with `ok: true`: coverage **99.2/97.23/98.85/99.2%**,
+  product browser **139/139**, vendor provenance **2/2**, and differential
+  **1571/1571** with zero failures, flakes or skips in 14.4m; wire duration
+  **864092ms**. Product/test fix commit:
+  `b683f79293ad302ded4b2c1fa28c4d699556eaab`; docs commit is recorded in the
+  round177 outcome report. No historical assertion, fixture, timeout or limit
+  was relaxed.
