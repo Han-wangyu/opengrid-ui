@@ -6293,3 +6293,60 @@ an intentional implementation difference.
   `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 173. Round-165 anchor rebinding and unmarked merged families
+
+- The anchor guard now tracks the current header element rather than retaining
+  the element captured at menu open. After a pin/order-induced unmount it
+  requeries the same OpenGrid column id and rebinds when a replacement header
+  mounts. It also tracks the last observed horizontal scroll position and
+  connectivity state, so a later unrelated scroll cannot retroactively turn
+  an earlier non-scroll detach into a scroll-away dismissal. Real scroll-away
+  of a connected anchor still closes the menu, including after a remount.
+- Unkeyed continuing families no longer require identical subtree height when
+  both old and new outputs carry the same source family. This preserves the
+  collapsed state of a direct-leaf trailing fragment in a mixed-depth nested
+  group and broadcasts it to the deeper fragment. When a definition update
+  renames and merges the family, the new group has no split marker; an
+  exact-leaf-union fallback links only that complete merged output to the old
+  family. Disjoint unkeyed peers and unrelated replacements remain excluded.
+- Added **5 focused reconciliation tests** in
+  `chooser-families-round165.test.ts` and expanded the anchor guard suite to
+  **4 tests**, including replacement rebinding and delayed scrolling. All
+  core/compat column-menu Vitest passed **77 files / 516 tests**. The new
+  `column-menu-round165-anchor-rename.spec.ts` has **12 dual-host cases**:
+  remount then scroll, detached then scroll, real scroll-away, mixed-depth
+  split/merge and rename-and-merge. It passed **12/12**; combined
+  round161–165 browser controls passed **62/62**.
+- Unmodified AGY probe5 scenarios I1a–I1d all match. Probe2 B2/B4/B5 match;
+  B1's before/split1/trailing-toggle/merge steps match in both keyed and
+  unkeyed variants. Its aggregate afterSplit2 still contains an additional
+  terminal `Outer` output on OG. That structural over-fragmentation was
+  present before this round's expansion change and is not claimed as fixed;
+  B3 remains the recorded detached-layout-column mutation residual. F1's
+  remaining aggregate difference is horizontal overscan at
+  `scrollLeft = 400`, while the isolated anchor scenarios match.
+- ESLint, TypeScript/build, page generation, dead-code and `git diff --check`
+  passed. Main-entry gzip remains **44998/9688 B** within **45000/10000 B**;
+  these measurements exclude independent menu chunks.
+  `chooser-expansion.ts` is **208 lines**, `menu-anchor-guard.ts` **34**, and
+  no lint ceiling changed.
+- The first complete M7 attempt passed all static/build/pack checks but its
+  wire step had **30 30-second browser timeouts** across unrelated historical
+  specs on both hosts, with no behavior assertion failures. All 30 passed in
+  a 3-worker `--last-failed` rerun. A second complete 3-worker M7 gate passed
+  `ok:true`: Vitest **191 files / 1683 tests**, product browser **139/139**,
+  vendor provenance **2/2**, and differential conformance **1447 passed /
+  0 failed / 0 flaky / 0 skipped** in **13.4 minutes**. Coverage remained
+  **99.2/97.23/98.85/99.2%**; release docs, ESLint, TypeScript/build, size,
+  DAG, dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, suppressed-chooser initial focus, horizontal overscan,
+  live-drag and multi-fragment previews, `GD1` interior-leaf grouping, pure
+  cross-pane pointer limits, detached visibility-instance mutation, non-number
+  `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.

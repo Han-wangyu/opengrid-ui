@@ -31,7 +31,7 @@ describe('guardMenuAnchor', () => {
     const remove = vi.fn();
     const scroll = { addEventListener: add, removeEventListener: remove, scrollLeft: 0 };
     const root = { querySelector: () => scroll };
-    const anchor = { isConnected: true };
+    const anchor = { isConnected: true, getAttribute: () => null };
     const detach = vi.fn();
     const cleanup = guardMenuAnchor(
       root as unknown as HTMLElement,
@@ -62,10 +62,10 @@ describe('guardMenuAnchor', () => {
     expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the menu open when pinning or moving the anchor unmounts it without scrolling', () => {
+  it('does not treat later scrolling as the original non-scroll unmount', () => {
     const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 0 };
     const root = { querySelector: () => scroll };
-    const anchor = { isConnected: true };
+    const anchor = { isConnected: true, getAttribute: () => null };
     const detach = vi.fn();
     const cleanup = guardMenuAnchor(
       root as unknown as HTMLElement,
@@ -76,13 +76,39 @@ describe('guardMenuAnchor', () => {
 
     anchor.isConnected = false;
     mutate();
+    scroll.scrollLeft = 200;
+    mutate();
     expect(detach).not.toHaveBeenCalled();
     expect(disconnect).not.toHaveBeenCalled();
+    cleanup();
+  });
 
+  it('rebinds a remounted header and still dismisses when it really scrolls away', () => {
+    const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 0 };
+    const replacement = { isConnected: true, getAttribute: (name: string) => name === 'data-og-col-id' ? 'c2' : null };
+    const root = {
+      querySelector: () => scroll,
+      querySelectorAll: () => [replacement],
+    };
+    const anchor = { isConnected: true, getAttribute: () => 'c2' };
+    const detach = vi.fn();
+    const cleanup = guardMenuAnchor(
+      root as unknown as HTMLElement,
+      anchor as unknown as HTMLElement,
+      false,
+      detach,
+    );
+
+    anchor.isConnected = false;
+    mutate();
+    scroll.scrollLeft = 200;
+    mutate();
+    expect(detach).not.toHaveBeenCalled();
+
+    replacement.isConnected = false;
     scroll.scrollLeft = 1600;
     mutate();
     expect(detach).toHaveBeenCalledOnce();
-    expect(disconnect).toHaveBeenCalledOnce();
     cleanup();
   });
 
@@ -93,7 +119,7 @@ describe('guardMenuAnchor', () => {
     const detach = vi.fn();
     const cleanup = guardMenuAnchor(
       root as unknown as HTMLElement,
-      { isConnected: true } as HTMLElement,
+      { isConnected: true, getAttribute: () => null } as unknown as HTMLElement,
       false,
       detach,
     );

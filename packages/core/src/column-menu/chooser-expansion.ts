@@ -130,9 +130,14 @@ export function reconcileExpandedGroups(
 
   const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
     [...left].every(id => right.has(id));
-  const sameFragmentDefinition = (old: GroupInfo, group: GroupInfo): boolean =>
-    old.definitionId === group.definitionId
-    && (old.definitionId !== undefined || (old.label === group.label && old.height === group.height));
+  const sameFragmentDefinition = (old: GroupInfo, group: GroupInfo): boolean => {
+    const sameUnkeyedFamily = old.family === undefined
+      ? group.family === old.id
+      : old.family === group.family;
+    return old.definitionId === group.definitionId
+      && (old.definitionId !== undefined || sameUnkeyedFamily
+        || (old.label === group.label && old.height === group.height));
+  };
   const properSubset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
     left.size < right.size && subset(left, right);
   const overlaps = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
@@ -146,7 +151,12 @@ export function reconcileExpandedGroups(
     const oldLeaves = new Set<string>();
     for (const candidate of family) for (const id of candidate.leafIds) oldLeaves.add(id);
     const fragments = newGroups.filter(group => !assigned.has(group.id)
-      && sameFragmentDefinition(old, group) && sameFragmentSource(old, group)
+      && (sameFragmentDefinition(old, group)
+        || (old.family !== undefined && group.family === undefined
+          && old.definitionId === group.definitionId
+          && oldLeaves.size === group.leafIds.size
+          && subset(oldLeaves, group.leafIds)))
+      && sameFragmentSource(old, group)
       && (group.family === old.family || overlaps(group.leafIds, oldLeaves)));
     if (fragments.length === 0) continue;
     const trailing = family.at(-1)!;
