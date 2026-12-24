@@ -5532,3 +5532,44 @@ Chooser details:
   **45000/10000 B**. TypeScript/build, release docs, ESLint, size, DAG,
   dead-code, isolated npm pack and React17/18/19 + TS4.9/5.9 matrix,
   compat-dist smoke and parity-ledger checks all passed.
+
+## 157. Round-149 insertion-slot arbitration and first-leaf clearing
+
+- The backward shifted-anchor path now records its insertion slot as
+  `leafIndex` for `before` and `leafIndex + 1` for `after`. The reach
+  walkback no longer requires a first hit, absence of left-pinned sources or
+  an `after` compensated drop. It covers the evidenced center-target
+  right-pinned/mixed-source and left-target/unpinned paths, then replaces
+  the shifted anchor only when `rewriteIndex + 1 < shiftedPos`.
+- The walk can decrement below zero. An all-clear result drops
+  `displayedTarget[0]:before` without absorbing a leading hidden predecessor;
+  otherwise the selected leaf retains the established pin-dependent side and
+  hidden-edge expansion. The first target leaf uses `+9` under the strict `>`
+  comparison, versus `+10` for later leaves, matching the measured
+  `reach=209/210` boundary. These are geometry-specific empirical offsets, not
+  universal constants. The legacy first-leaf rewrite no longer overwrites a
+  backward shifted anchor after the reach comparison.
+- The new `column-menu-round149.spec.ts` adds **15 scenarios × 2 hosts = 30**
+  cases for all-clear/first-leaf behavior, the 209/210 boundary, interior and
+  last-leaf hits, left+right and left-only sources, smaller shifted insertion
+  slots, reactive resize and nested hidden/unhide membership. The driver
+  accepts an explicit hit leaf and sorts repeated `G1` fragments by viewport
+  x. Final new-spec result **30/30**; round145–148 controls **124/124**;
+  compat column-menu Vitest **26 files / 202 tests** and core
+  order/anchor/state Vitest **3 files / 38 tests**. `menu-props.ts` is
+  **327 lines** and the new spec **292 lines**.
+- Unmodified AGY before reproduction gave 7 diffs in probe1, 11 in probe2
+  and 3 in probe4; probe3 confirmed `d169/reach209` at `b:after` and
+  `d170/reach210` at `b:before`. After the patch, probe1 finished **12/12**,
+  probe2 **15/15** and probe4 **6/6 MATCH**, including RC17/ID20/FM20.
+  Probe3's REF sweep agrees with the corrected all-clear threshold.
+- The first full M7 attempt passed all static, unit, size, package and
+  product-browser checks but had one REF-only round120 focus timing failure;
+  that unchanged file passed **10/10** on isolated retry. The complete M7
+  rerun passed: Vitest **175 files / 1632 tests**, coverage
+  **99.18 / 97.19 / 98.85 / 99.18**, product browser **139/139**,
+  differential/wire Chromium **1219 passed / 0 failed / 0 flaky / 0 skipped**,
+  vendor provenance **2/2**. Final core/compat gzip **44979/9688 B**, within
+  **45000/10000 B**. TypeScript/build, release docs, ESLint, size, DAG,
+  dead-code, isolated npm pack and React17/18/19 + TS4.9/5.9 matrix,
+  compat-dist smoke and parity-ledger checks all passed.

@@ -232,6 +232,7 @@ export function applyCompatMenu<T>(
           hidden, anchorIds, adjacentIds,
           placement.at === undefined || farLastHit);
         let shiftedAnchor = false;
+        let shiftedPos: number | undefined;
         if (drop.straddle && placement.at !== undefined) {
           const backward = placement.side === 'before';
           const shiftedAt = placement.at + (backward ? leadingWidth : -trailingWidth);
@@ -254,6 +255,7 @@ export function applyCompatMenu<T>(
             }
           }
           const leafIndex = displayedTarget.indexOf(leaf);
+          shiftedPos = side === 'after' ? leafIndex + 1 : leafIndex;
           const ids = shiftedAt < 0 ? [leaf]
             : side === 'after' && leafIndex === displayedTarget.length - 1 && !backward
               ? expanded
@@ -271,10 +273,10 @@ export function applyCompatMenu<T>(
             placement.side === 'before' && !laterHit && rawStraddle), side: placement.side };
           hitAnchored = true;
         }
-        let rewriteIndex = displayedTarget.length - 2;
-        let keepLast = false;
-        if (placement.side === 'before' && shiftedAnchor
-          && sourcePins.has('right') && !sourcePins.has('left') && hitIndex === 0) {
+        const leftRewrite = targetPin === 'left' && sourcePins.has(null);
+        const reachRewrite = placement.side === 'before' && shiftedAnchor && shiftedPos !== undefined
+          && mixed && (leftRewrite || (targetPin === null && sourcePins.has('right')));
+        if (!hitAnchored && reachRewrite) {
           const dragged = targetLeafIds(columns, projected, sourceId)
             .filter(id => !hidden.has(id) && source.includes(id));
           const lastDragged = Math.max(...dragged.map(id => displayed.indexOf(id)));
@@ -284,21 +286,26 @@ export function applyCompatMenu<T>(
             && displayed.indexOf(id) > lastDragged)
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
           let consumed = 0;
-          rewriteIndex = displayedTarget.length - 1;
-          while (rewriteIndex > 0 && reach > consumed
-            + (store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0) + 10) {
+          let rewriteIndex = displayedTarget.length - 1;
+          while (rewriteIndex >= 0 && reach > consumed
+            + (store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0)
+            + (rewriteIndex === 0 ? 9 : 10)) {
             consumed += store.getRef(displayedTarget[rewriteIndex]!)?.getWidth() ?? 0;
             rewriteIndex--;
           }
-          keepLast = rewriteIndex === displayedTarget.length - 1;
+          if (shiftedPos !== undefined && rewriteIndex + 1 < shiftedPos) {
+            if (rewriteIndex < 0) {
+              drop = { ids: [displayedTarget[0]!], side: 'before', straddle: true };
+            } else {
+              const side = leftRewrite || sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before';
+              const first = displayedTarget[rewriteIndex]!;
+              drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, side), side, straddle: true };
+            }
+          }
         }
         if (!hitAnchored && drop.side === 'after' && mixed && withinFirst
-          && !(placement.side === 'before' && ((drop.straddle && !laterHit)
-            || (shiftedAnchor && (!sourcePins.has('right') || sourcePins.has('left')
-              || hitIndex > 0 || keepLast))))) {
-          const first = placement.side === 'before' && shiftedAnchor
-            ? displayedTarget[rewriteIndex]! : displayedTarget[0]!;
-          const leftRewrite = targetPin === 'left' && sourcePins.has(null);
+          && !(placement.side === 'before' && (shiftedAnchor || (drop.straddle && !laterHit)))) {
+          const first = displayedTarget[0]!;
           if (leftRewrite || (targetPin === null && (sourcePins.has('right')
             || (placement.at !== undefined && sourcePins.has('left'))))) {
             const side = leftRewrite || sourcePins.has('left') || sourcePins.has(null) ? 'after' : 'before';
