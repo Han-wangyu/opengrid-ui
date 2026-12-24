@@ -6179,3 +6179,56 @@ an intentional implementation difference.
   `applyColumnState()` TypeError differences, synthetic-focus/action-`this`
   separation, selector counts, mapped-pending size-to-fit/flex behavior and
   unsupported enterprise surfaces.
+
+## 171. Round-163 deferred replacement opens and fragment expansion state
+
+- An offscreen `showColumnMenu(target)` first reveals the target and then waits
+  for its virtualized header. Scrolling the old anchor out of the header window
+  disconnects that anchor; the guard still closes the stale menu, but its
+  dismissal now preserves an already queued deferred target open. Explicit
+  `hideMenu()`, another open/chooser request and ordinary dismissal still cancel
+  stale work. Unmodified AGY probe4 confirms `c0 -> c14`, `c14 -> c0` and
+  button-open `c0 -> c14` now open the target in view and run its action on OG.
+  The probe's aggregate F1 comparison still includes the carried in-view
+  `c0 -> c1` stacking difference (`PC3`/`PC6`), not this lifecycle defect.
+- Grid-ordered chooser output marks every fragment of a definition that
+  actually split into multiple groups with an internal `splitFragment` flag.
+  Expansion reconciliation uses that marker only for strict leaf-subset
+  operations. A 1-to-N split broadcasts the old group's expanded or collapsed
+  state to every fragment, including unkeyed groups, contracted chooser mode and
+  nested ancestors. An N-to-1 merge assigns the merged group the last matching
+  old fragment's state, so the trailing fragment wins after the user collapses
+  only one fragment. Explicit replacement definitions that merely share a
+  label retain the historical exact-peer, height and occurrence matching; their
+  old regression assertions were not changed.
+- Added **11 focused Vitest tests**: 7 in
+  `chooser-fragments-round163.test.ts`, 2 in
+  `menu-feature-deferred-round163.test.ts` and 2 in
+  `chooser-fragment-marker-round163.test.ts`. All core/compat column-menu
+  Vitest passed **74 files / 499 tests**. The new
+  `column-menu-round163-deferred-fragments.spec.ts` is **158 lines / 14
+  dual-host cases** covering both reveal directions and button entry, keyed and
+  unkeyed split/merge, contract mode, first/trailing collapse precedence and
+  nested groups. It passed **14/14**; combined round161+162+163 browser controls
+  passed **34/34**, and historical round45/47 explicit-same-label controls also
+  passed.
+- ESLint, TypeScript/build, page generation, dead-code and `git diff --check`
+  passed. Main-entry gzip remains **44998/9688 B** within **45000/10000 B**;
+  these measurements exclude independent menu chunks. `menu-feature.ts` stays
+  **350 lines**, `chooser-expansion.ts` is **185**, compat `column-seeder.ts`
+  **290**, and no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest **188 files / 1666
+  tests**, product browser **139/139**, vendor provenance **2/2**, and
+  differential conformance **1419 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.2 minutes**. Release docs, ESLint, coverage, TypeScript/build, size,
+  DAG, dead-code, isolated npm pack, compat-dist smoke and parity all passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, load/timing-dependent chooser initial focus, live-drag
+  and multi-fragment previews, `GD1` interior-leaf grouping, pure cross-pane
+  pointer limits, detached visibility-instance mutation, non-number
+  `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.

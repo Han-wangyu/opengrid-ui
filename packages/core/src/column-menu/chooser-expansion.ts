@@ -9,6 +9,7 @@ interface GroupInfo {
   leafIds: ReadonlySet<string>;
   height: number;
   occurrence: number;
+  fragment: boolean;
 }
 
 function groupHeight(node: OgChooserNode): number {
@@ -37,6 +38,7 @@ function collectGroups(nodes: readonly OgChooserNode[]): GroupInfo[] {
         label: node.label,
         height: groupHeight(node),
         occurrence,
+        fragment: node.splitFragment === true,
         ...(definitionId === undefined ? {} : { definitionId }),
         leaves: JSON.stringify(leafIds),
         leafIds: new Set(leafIds),
@@ -124,13 +126,34 @@ export function reconcileExpandedGroups(
     matchUniqueBy(group => `${group.height}:${group.label}`, semantic);
   };
 
+  const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
+    [...left].every(id => right.has(id));
+  const sameFragmentDefinition = (old: GroupInfo, group: GroupInfo): boolean =>
+    old.definitionId === group.definitionId
+    && (old.definitionId !== undefined || (old.label === group.label && old.height === group.height));
+  const properSubset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
+    left.size < right.size && subset(left, right);
+  for (const old of oldGroups) {
+    const fragments = newGroups.filter(group => !assigned.has(group.id) && group.fragment
+      && sameFragmentDefinition(old, group) && properSubset(group.leafIds, old.leafIds));
+    if (fragments.length < 2) continue;
+    for (const group of fragments) assigned.set(group.id, old.id);
+    consumed.add(old.id);
+  }
+  for (const group of newGroups) {
+    if (assigned.has(group.id)) continue;
+    const fragments = oldGroups.filter(old => !consumed.has(old.id) && old.fragment
+      && sameFragmentDefinition(old, group) && properSubset(old.leafIds, group.leafIds));
+    if (fragments.length < 2) continue;
+    assigned.set(group.id, fragments.at(-1)!.id);
+    for (const old of fragments) consumed.add(old.id);
+  }
+
   matchBy(group => group.definitionId!, uniqueDefinition);
   matchUniqueLabels();
   matchBy(group => `${group.height}:${group.leaves}`, semantic);
   matchBy(group => group.leaves, semantic);
   matchUniqueLabels();
-  const subset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
-    [...left].every(id => right.has(id));
   // The retained fragment of a split is the later sibling; leading fragments
   // behave like newly inserted groups.
   for (const group of [...newGroups].reverse()) {

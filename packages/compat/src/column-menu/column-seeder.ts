@@ -42,6 +42,7 @@ export function orderChooserTree(
   const previous: OgChooserNode[] = [];
   const outputs: OrderedNode[] = [];
   const occurrences = new Map<OgChooserNode, number>();
+  const created = new Map<OgChooserNode, OrderedNode[]>();
   const generated = new Set<string>();
   const seen = new Set<string>();
   let previousDepth = 0;
@@ -65,6 +66,7 @@ export function orderChooserTree(
           generated.add(groupId);
         }
         group = { ...definition, id: groupId, children: [] };
+        created.set(definition, [...(created.get(definition) ?? []), group]);
         siblings.push(group);
         reuse = false;
       }
@@ -74,6 +76,9 @@ export function orderChooserTree(
     });
     siblings.push(path.leaf as OrderedNode);
     previousDepth = path.groups.length;
+  }
+  for (const groups of created.values()) {
+    if (groups.length > 1) for (const group of groups) group.splitFragment = true;
   }
   return out;
 }

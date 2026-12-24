@@ -138,7 +138,7 @@ export class OgColumnMenuFeature {
   hideChooser(): void { if (this.openKind === 'chooser' && !this.chooserMountActive) { if (this.popupMountDepth > 0) this.chooserClosePending = true; else this.dismissPopup(); } }
 
   // UI gestures close through here so openKind, scroll lock and events stay consistent.
-  dismissPopup = (reopenId?: string): void => { this.cancelDeferredMenu();
+  dismissPopup = (reopenId?: string, keepDeferred = false): void => { if (!keepDeferred) this.cancelDeferredMenu();
     if (!this.openKind) return;
     const kind = this.openKind; const sequence = this.popup.getOpenSequence();
     this.openKind = null; this.chooserClosePending = false;
@@ -338,7 +338,7 @@ export class OgColumnMenuFeature {
         this.params.readOptions().scrollLockWhenOpen, () => {
           const request = this.popup.getRequest(); const store = this.params.store;
           if (request?.kind === 'menu' && store.has(request.columnId)
-            && !store.getHidden().has(request.columnId)) this.dismissPopup();
+            && !store.getHidden().has(request.columnId)) this.dismissPopup(undefined, true);
         });
     }
   }
