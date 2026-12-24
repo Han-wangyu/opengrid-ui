@@ -1,5 +1,6 @@
 import {
   allGroupIds,
+  buildOgChooserRows,
   collectLeafIds,
   planGroupVisibility,
   toggleAllVisibility,
@@ -145,6 +146,8 @@ export class ChooserTreeState {
     liveTree: readonly OgChooserNode[] = next,
   ): boolean {
     this.hasDefinitionGroups = hasDefinitionGroups;
+    const visibilityChanged = hidden.size !== this.lastHidden.size
+      || [...hidden].some(id => !this.lastHidden.has(id));
     const changed = this.freezeLayoutLeaves
       ? this.refreshGroupLocks(liveTree, hidden)
       : new Set<string>();
@@ -161,6 +164,9 @@ export class ChooserTreeState {
       ? refreshFrozenLeafLabels(this.tree, liveTree, changed)
       : next;
     const key = JSON.stringify(resolved);
+    if (!this.freezeLayoutLeaves && (visibilityChanged || key !== this.key)) {
+      this.groupOverrides = new Map();
+    }
     if (key === this.key) return false;
     const previousTree = this.tree;
     this.expanded = reconcileExpandedGroups(
@@ -262,6 +268,7 @@ export class ChooserTreeState {
   }
 
   toggleAll(store: OgColumnStateStore, search: string): void {
+    this.groupOverrides = new Map();
     const display = this.displayHidden(store.getHidden());
     const next = toggleAllVisibility(this.selectAllTree(store), display, search);
     this.applyHidden(store, next, display);
@@ -278,8 +285,11 @@ export class ChooserTreeState {
     const noopSearch = search !== '' && next.size === display.size
       && [...next].every(id => display.has(id));
     if (this.freezeLayoutLeaves || noopSearch) {
+      const checked = buildOgChooserRows(this.tree, {
+        hidden: display, expanded: this.expanded, search,
+      }, this.groupLocks, this.groupOverrides).find(row => row.group && row.id === groupId)?.checked ?? false;
       this.groupOverrides = new Map(this.groupOverrides);
-      this.groupOverrides.set(groupId, { search, checked: noopSearch ? !direction : reveal });
+      this.groupOverrides.set(groupId, { search, checked: noopSearch ? !checked : reveal });
     }
     this.applyHidden(store, next, display);
   }

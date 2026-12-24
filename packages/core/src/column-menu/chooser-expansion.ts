@@ -158,13 +158,14 @@ export function reconcileExpandedGroups(
   for (const [definitionId] of oldCounts) {
     const oldFamilies = keyedFamilies(oldGroups, definitionId);
     const newFamilies = keyedFamilies(newGroups, definitionId);
-    if (oldFamilies.length <= newFamilies.length) continue;
-    newFamilies.forEach((family, index) => {
+    if (oldFamilies.length < 2 && newFamilies.length < 2) continue;
+    const count = Math.min(oldFamilies.length, newFamilies.length);
+    for (let index = 0; index < count; index += 1) {
       const oldFamily = oldFamilies[index]!;
       const trailing = oldFamily.at(-1)!;
-      for (const group of family) assigned.set(group.id, trailing.id);
+      for (const group of newFamilies[index]!) assigned.set(group.id, trailing.id);
       for (const old of oldFamily) consumed.add(old.id);
-    });
+    }
   }
   for (const old of oldGroups) {
     if (!old.fragment || consumed.has(old.id)) continue;

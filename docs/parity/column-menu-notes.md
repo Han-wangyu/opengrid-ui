@@ -6587,3 +6587,46 @@ an intentional implementation difference.
   non-number `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 178. Round-170 keyed reorder, override invalidation and live layout locks
+
+- Temporary searched-group checkbox state survived ordinary visibility and
+  definition changes. After a locked leaf was unlocked and hidden, the stale
+  direction could suppress the next real reveal and its `columnVisible` event;
+  hiding an unrelated sibling likewise left the old checked state rendered.
+  Ordinary chooser sync now clears temporary overrides when the hidden set or
+  resolved tree changes. Layout choosers retain targeted lock-refresh cleanup.
+  Select All also clears overrides and pushes the result to the popup even
+  when its actual visibility write is a no-op.
+- Keyed-family positional succession previously required the old family count
+  to exceed the new count. Equal-count G1/G2 swaps and G0 prepending ahead of
+  split G1 bound expansion to the wrong position. Positional matching now runs
+  whenever either side has multiple families, for the shared prefix of old and
+  new family positions. Single-family semantic matching is unchanged.
+- In `columnLayout`, changing a searched leaf to `lockVisible: true` may leave
+  the frozen rendered lock snapshot checked while the live visibility planner
+  has no actionable target. A no-op search toggle now derives the next manual
+  direction from the actual rendered group checkbox rather than an undefined
+  prior direction, matching the first-click false and second-click true
+  sequence without changing real visibility.
+- Added **2 family-succession** and **5 override-lifecycle** unit cases plus
+  **14 dual-host browser cases**. All new browser cases passed; complete
+  Vitest passed **198 files / 1714 tests**, and combined round161–169 controls
+  passed **120/120**. Unmodified AGY r170 probe1/probe4 matched **13/13**
+  scenarios after the final rebuild.
+- ESLint, TypeScript/build, page generation and `git diff --check` passed.
+  Main-entry gzip remains **44998/9688 B** within **45000/10000 B**.
+  `chooser-expansion.ts` is **241 lines**, `chooser-tree-state.ts` **316**,
+  and `menu-feature.ts` remains **350**; no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139**, vendor provenance
+  **2/2**, and differential conformance **1519 passed / 0 failed / 0 flaky /
+  0 skipped** in **14.0 minutes**. Release docs, ESLint, TypeScript/build,
+  size, DAG, dead-code, isolated npm pack, compat-dist smoke, wire and parity
+  passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+- The carried residual boundaries from §177 remain unchanged, including
+  remounted-header listener ownership, resize geometry, popup reentrancy,
+  focus restoration, virtual-row mount differences, scroll overscan/clamp,
+  live-drag previews, detached visibility-instance mutation and unsupported
+  enterprise or mapped-pending sizing surfaces.

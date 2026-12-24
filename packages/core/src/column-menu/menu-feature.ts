@@ -197,7 +197,7 @@ export class OgColumnMenuFeature {
           this.popup.updateChooser({ groupOverrides: chooser.groupOverrides });
         }
       },
-      onToggleAll: search => chooser.toggleAll(store, search),
+      onToggleAll: search => { chooser.toggleAll(store, search); this.popup.updateChooser({ groupOverrides: chooser.groupOverrides }); },
       onSearchChange: () => this.popup.updateChooser(chooser.refreshSearch(store)),
       onExpansionChange: next => {
         chooser.expanded = next;
