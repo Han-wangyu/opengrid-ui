@@ -210,8 +210,12 @@ export function applyCompatMenu<T>(
         const leadingWidth = source.filter(id => !hidden.has(id)
           && displayed.indexOf(id) < displayedFirst)
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
-        const trailingWidth = source.filter(id => !hidden.has(id)
+        const trailing = source.filter(id => !hidden.has(id)
           && displayed.indexOf(id) > displayedLast)
+          .sort((a, b) => displayed.indexOf(a) - displayed.indexOf(b));
+        const trailingWidth = trailing
+          .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+        const trailingTail = trailing.slice(1)
           .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
         const mixed = displayedTarget.length > 1 && uniformTarget && mismatched.length > 0;
         const withinFirst = !mixed || placement.at === undefined
@@ -272,8 +276,9 @@ export function applyCompatMenu<T>(
         if (!hitAnchored && drop.side === 'after' && mixed && withinFirst
           && !(placement.side === 'before' && ((drop.straddle && !laterHit)
             || (shiftedAnchor && (!sourcePins.has('right') || sourcePins.has('left')
-              || hitIndex > 0 || trailingWidth <= 150))))) {
-          const first = displayedTarget[0]!;
+              || hitIndex > 0 || trailingWidth + trailingTail <= 220))))) {
+          const first = placement.side === 'before' && shiftedAnchor
+            ? displayedTarget[displayedTarget.length - 2]! : displayedTarget[0]!;
           const leftRewrite = targetPin === 'left' && sourcePins.has(null);
           if (leftRewrite || (targetPin === null && (sourcePins.has('right')
             || (placement.at !== undefined && sourcePins.has('left'))))) {

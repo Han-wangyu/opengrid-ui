@@ -5443,3 +5443,44 @@ Chooser details:
   TypeScript, ESLint, size, DAG, dead-code, isolated npm pack and
   React17/18/19 + TS4.9/5.9 matrix, compat-dist smoke and parity-ledger checks
   all passed.
+
+## 155. Round-147 trailing-tail compensation and penultimate rewrite anchors
+
+- The backward shifted-anchor legacy overwrite now uses visible trailing
+  source leaves sorted by displayed order. Its narrow guard compares
+  `trailingWidth + trailingTail <= 220`, where `trailingTail` is the width of
+  every trailing leaf after the first. This covers additional unpinned and
+  right-pinned siblings without equating them to compat `convertedWidth`.
+  Diagnostic measurements in `TW1b` gave `u100/d60` as trailing width 160 but
+  converted width 60, so AGY's suggested direct substitution was not copied
+  as a general geometric formula. The guard only decides whether the old
+  overwrite runs; compensated offset resolution still selects the final leaf.
+- When that overwrite runs for a backward `shiftedAnchor`, its target is the
+  penultimate displayed target leaf rather than always the first. Two-leaf
+  targets are unchanged because both indices are zero; three-/four-leaf
+  targets now use `c:after`/`f:after` instead of splitting at `b:after`.
+- The new `column-menu-round147.spec.ts` adds **17 scenarios × 2 hosts = 34**
+  cases for 2/3/4-leaf targets, extra trailing leaves, nested hidden/unhide,
+  successive drags, reactive resize, newly visible trailing columns, the
+  `d70 -> d71` boundary and an interior-leading control. The first run had
+  four driver errors after the source collapsed to fragment occurrence 0 and
+  because the resize sequence lacked the original second pre-drag reset; only
+  the new driver/precondition was fixed, with all REF/OG expectations kept.
+  Final new-spec result **34/34**; round145+146 controls **52/52**; compat
+  column-menu Vitest **26 files / 202 tests**. `menu-props.ts` is **301 lines**
+  and the new spec **306 lines**.
+- Unmodified AGY replay: `RPin1a–i` **0/12 diffs**, all `TW1a–g`, `TW2a–e`
+  and `TW3a–c` match, `S1/S2/S3/S4/S5_grip/RC15/ID18/FM18` match, and round146
+  probe1/probe2 each finished **0/14**. Former
+  `R1b` and `R2c` now match; `BM2b` and the round146 wide/two-pin controls
+  remain matched. `MF1a/MF1c/MF1d/MF2a` stay isolated as specific
+  three-fragment first-step observations, and probe4 `S5` is the known grip
+  selector artifact. A main-only 18-point first-leaf/right-pin width sweep
+  matched on both hosts at first widths 60/100/140, with the same `d70/d71`
+  boundary; these remain diagnostic geometries, not a universal threshold.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1151 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**; core/compat gzip **44979/9688 B**, unchanged from
+  round146. TypeScript, release docs, ESLint, size, DAG, dead-code, isolated
+  package/matrix, compat-dist smoke and parity-ledger checks all passed.
