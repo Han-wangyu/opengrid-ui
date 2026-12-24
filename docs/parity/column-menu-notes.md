@@ -6470,3 +6470,62 @@ an intentional implementation difference.
   `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 176. Round-168 visible-order anchors and competing family claims
+
+- Round167's full-order index still counted hidden columns. Moving a hidden
+  column before the open column changed that index without a header mutation;
+  the next genuine scroll was then misclassified as an open-column move and
+  the menu stayed open. Removing a preceding hidden column had the same
+  effect. The guard now compares the open column's position in `visibleOrder()`,
+  while visible moves and `applyOrder` retain round167 behavior.
+- Pinned scrolling also advanced the center-scroll baseline even though the
+  pinned anchor remained mounted. Unpinning into an already-scrolled center
+  therefore looked like an unchanged scroll and skipped dismissal. The guard
+  now records `scrollLeft` only while the current anchor is unpinned. Left and
+  right pinning close after that transition, and unpinning at unchanged
+  scroll position still keeps an actionable menu open.
+- Continuing-family ownership now protects a candidate claimed by another
+  unconsumed peer regardless of that peer's current label. The exclusion also
+  applies through the same-definition path, preventing duplicate unkeyed
+  labels and duplicate `groupId` peers from inheriting the source family's
+  collapsed state. Nested descendants contained by the old family leaf union
+  remain eligible for flattening. In the two-family leaf-swap sequence, both
+  new groups are no longer assigned to the first trailing fragment; positional
+  ownership preserves `G1_New=true` and `G2_New=false`.
+- Added **4 reconciliation cases** in
+  `chooser-families-round168.test.ts` (duplicate peer variants run as two
+  parameterized cases) and **2 pinned-unpin anchor controls**. All core/compat
+  column-menu Vitest passed **80 files / 531 tests**. The new
+  `column-menu-round168-visible-peer.spec.ts` passed **18/18 dual-host cases**;
+  combined round161–167 controls passed **90/90**.
+- Unmodified AGY r168 probe4 after rebuild matches F1a–F1c, F1e, F1f and
+  F2a–F2c. F1d remains the known remounted-header listener/rebind residual;
+  F2e did not establish a REF search interaction; K7 differs only in the
+  carried submenu glyph. Probe2 C1–C4 match the post-update expansion and leaf
+  visibility. C4's remaining raw `before` JSON difference is REF vertical
+  virtualization omitting a mounted fragment row, not a different collapse
+  state. C5 remains the detached `columnLayout` label residual and C6 is a
+  probe selector failure.
+- ESLint, TypeScript/build, page generation and `git diff --check` passed.
+  Main-entry gzip remains **44998/9688 B** within **45000/10000 B**, excluding
+  independent menu chunks. `chooser-expansion.ts` is **218 lines**,
+  `menu-anchor-guard.ts` **39**, `menu-feature.ts` and
+  `column-state-store.ts` remain **350**, and no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest
+  **194 files / 1698 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, vendor provenance **2/2**, and differential
+  conformance **1493 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.7 minutes**. Release docs, ESLint, TypeScript/build, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, suppressed-chooser initial focus, horizontal overscan,
+  maximum-scroll clamp, live-drag and multi-fragment previews, `GD1`
+  interior-leaf grouping, pure cross-pane pointer limits, detached
+  visibility-instance mutation, non-number `sortIndex`, no-arg
+  `applyColumnState()` TypeError differences, synthetic-focus/action-`this`
+  separation, selector counts, mapped-pending size-to-fit/flex behavior and
+  unsupported enterprise surfaces.

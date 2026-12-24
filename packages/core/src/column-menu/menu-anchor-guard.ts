@@ -18,7 +18,7 @@ export function guardMenuAnchor(
     const moved = columnIndex !== lastColumnIndex;
     lastColumnIndex = columnIndex;
     const scrolled = scroll.scrollLeft !== lastScrollLeft;
-    lastScrollLeft = scroll.scrollLeft;
+    if (currentAnchor.getAttribute('data-og-pinned') === null) lastScrollLeft = scroll.scrollLeft;
     if (!currentAnchor.isConnected && columnId) {
       currentAnchor = [...root.querySelectorAll<HTMLElement>('[data-og-col-id]')]
         .find(header => header.getAttribute('data-og-col-id') === columnId) ?? currentAnchor;

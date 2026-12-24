@@ -156,15 +156,16 @@ export function reconcileExpandedGroups(
     }
     const familyIds = new Set(family.map(candidate => candidate.id));
     const claimedByOther = (group: GroupInfo): boolean => oldGroups.some(other => !consumed.has(other.id)
-      && !familyIds.has(other.id) && other.definitionId === group.definitionId && other.label === group.label
-      && overlaps(other.leafIds, group.leafIds));
+      && !familyIds.has(other.id) && !subset(other.leafIds, oldLeaves) && overlaps(other.leafIds, group.leafIds)
+      && ((other.definitionId === group.definitionId && other.label === group.label)
+        || other.height === group.height));
     const fragments = newGroups.filter(group => !assigned.has(group.id)
       && (sameFragmentDefinition(old, group)
         || (old.family !== undefined && group.family === undefined
           && old.definitionId === group.definitionId
           && (group.height === familyHeight
-            || (subset(oldLeaves, group.leafIds) && family.some(candidate => candidate.height === group.height)))
-          && !claimedByOther(group)))
+            || (subset(oldLeaves, group.leafIds) && family.some(candidate => candidate.height === group.height)))))
+      && (group.family !== undefined || !claimedByOther(group))
       && sameFragmentSource(old, group)
       && (group.family === old.family || overlaps(group.leafIds, oldLeaves)));
     if (fragments.length === 0) continue;
