@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInSubmenu } from './submenu-focus';
+import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -137,6 +137,9 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     setOpenSub(null);
     if (parentItem) optionRefs.current.get(parentItem.key)?.focus();
   }, [items, openSub]);
+  const dismissParentOwnedSubmenu = (): void => {
+    if (shouldCloseSubmenuOnParentHover(openSub, isFocusInSubmenu(ref.current, document.activeElement))) hoverTimer.current = setTimeout(() => { if (!isFocusInSubmenu(ref.current, document.activeElement)) closeSubmenu(); }, 80);
+  };
 
   return (
     <div
@@ -160,7 +163,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       <MenuList depth={depth}>
       {items.map((item) => {
         if (item.role === 'separator') {
-          return <div key={item.key} className="og-menu-separator" aria-hidden="true" />;
+          return <div key={item.key} className="og-menu-separator" aria-hidden="true" onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
         }
         const activeIndex = focusable.findIndex(focused => focused.key === item.key);
         const isActive = activeIndex === active;
@@ -197,8 +200,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               if (!item.disabled) event.currentTarget.focus();
               setOpenWithKeyboard(false);
               if (item.disabled) {
-                if (openSub === null) setOpenSub(null);
-                else if (!isFocusInSubmenu(ref.current, document.activeElement)) closeSubmenu();
+                dismissParentOwnedSubmenu();
                 return;
               }
               setActive(activeIndex);
