@@ -6412,3 +6412,61 @@ an intentional implementation difference.
   `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 175. Round-167 open-column order attribution and family ownership
+
+- Round166's global move counter was too broad in both directions. An
+  unrelated offscreen move could advance it without a header mutation, making
+  the next real scroll-away look move-related and leaving the menu open.
+  `applyColumnState({applyOrder:true})` bypassed `commitMoved`, so a small
+  settled scroll followed by an order move was instead treated as scroll-away
+  and closed the menu before its action could run. The guard now tracks only
+  the open column's own full-order index. Any API, UI, reset or definition
+  order operation that changes that index suppresses retroactive scroll
+  attribution; unrelated moves do not. The separate move-version state was
+  removed, and replacement-header rebinding/earlier-detach behavior remains.
+- The unmarked continuing-family fallback now excludes a candidate that
+  overlaps another unconsumed old group with the same definition id and label.
+  This prevents a split source family from collapsing an unsplit peer that
+  receives a transferred leaf, with or without renaming the source. A new
+  flattened group can also inherit the old trailing collapse when it covers
+  the old family leaf union and its height matches one old family fragment;
+  maximum family height alone had excluded nested-family flattening.
+- Added **3 reconciliation cases** in
+  `chooser-families-round167.test.ts` (the peer case runs with and without
+  rename) and one unrelated-offscreen-move anchor regression. All core/compat
+  column-menu Vitest passed **79 files / 525 tests**. The new
+  `column-menu-round167-move-peer.spec.ts` has **14 dual-host cases** covering
+  unrelated moves followed by real scroll, settled and same-tick
+  scroll/applyOrder moves, peer transfer with and without rename, and nested
+  flattening. It passed **14/14**; combined round161–166 controls passed
+  **76/76**.
+- The first browser run's six chooser failures were driver-only: Node helper
+  functions were referenced inside `page.evaluate`. Defs are now passed
+  explicitly and same-tick scroll/order setup shares one evaluation; no
+  behavioral expectation changed. Unmodified AGY probe4 after the rebuild
+  matches F1b/F1c/F1d and F2a–F2d. F1a has the same close and visibility event
+  on both sides, with only the carried maximum-scroll clamp difference
+  (`1602` REF versus `1618` OG). F1e remains the known remounted-header
+  listener/rebind residual, not a new defect.
+- ESLint, TypeScript/build, page generation and `git diff --check` passed.
+  Main-entry gzip remains **44998/9688 B** within **45000/10000 B**, excluding
+  independent menu chunks. `chooser-expansion.ts` is **217 lines**,
+  `menu-anchor-guard.ts` **39**, and `column-state-store.ts` remains **350**;
+  no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest
+  **193 files / 1692 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, vendor provenance **2/2**, and differential
+  conformance **1475 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.6 minutes**. Release docs, ESLint, TypeScript/build, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, suppressed-chooser initial focus, horizontal overscan,
+  live-drag and multi-fragment previews, `GD1` interior-leaf grouping, pure
+  cross-pane pointer limits, detached visibility-instance mutation, non-number
+  `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.

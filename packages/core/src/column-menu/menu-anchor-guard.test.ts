@@ -5,13 +5,13 @@ const observe = vi.fn();
 const disconnect = vi.fn();
 let mutate = (): void => {};
 let observing = false;
-let version = 0;
+let columnIndex = 0;
 
 beforeEach(() => {
   observe.mockClear();
   disconnect.mockReset();
   observing = true;
-  version = 0;
+  columnIndex = 0;
   disconnect.mockImplementation(() => { observing = false; });
   mutate = () => {};
   vi.stubGlobal('MutationObserver', class {
@@ -40,7 +40,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       true,
       detach,
-      () => version,
+      () => columnIndex,
     );
 
     expect(add).toHaveBeenCalledWith('wheel', expect.any(Function), { passive: false });
@@ -75,7 +75,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       false,
       detach,
-      () => version,
+      () => columnIndex,
     );
 
     anchor.isConnected = false;
@@ -97,14 +97,35 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       false,
       detach,
-      () => version,
+      () => columnIndex,
     );
 
     scroll.scrollLeft = 30;
-    version += 1;
+    columnIndex = 14;
     anchor.isConnected = false;
     mutate();
     expect(detach).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it('does not let an unrelated offscreen move suppress a later scroll close', () => {
+    const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 0 };
+    const root = { querySelector: () => scroll, querySelectorAll: () => [] };
+    const anchor = { isConnected: true, getAttribute: () => 'c0' };
+    const detach = vi.fn();
+    const cleanup = guardMenuAnchor(
+      root as unknown as HTMLElement,
+      anchor as unknown as HTMLElement,
+      false,
+      detach,
+      () => columnIndex,
+    );
+
+    mutate();
+    scroll.scrollLeft = 1600;
+    anchor.isConnected = false;
+    mutate();
+    expect(detach).toHaveBeenCalledOnce();
     cleanup();
   });
 
@@ -122,7 +143,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       false,
       detach,
-      () => version,
+      () => columnIndex,
     );
 
     anchor.isConnected = false;
@@ -148,7 +169,7 @@ describe('guardMenuAnchor', () => {
       { isConnected: true, getAttribute: () => null } as unknown as HTMLElement,
       false,
       detach,
-      () => version,
+      () => columnIndex,
     );
 
     expect(add).not.toHaveBeenCalled();

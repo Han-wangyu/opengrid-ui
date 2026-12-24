@@ -36,13 +36,13 @@ export class OgColumnStateStore implements OgStateApplier {
   private sortState: SortColumn[] = [];
   private inactiveSortIndexes = new Map<string, number | null>(); private sortCyclePositions = new Map<string, number>();
   private baseline: OgBaseline | null = null; private chooserTreeKey = ''; private fieldLookup = new OgColumnFieldLookup(() => this.order, id => this.seedById.get(id));
-  private versionValue = 0; private moveVersionValue = 0; private ready = false;
+  private versionValue = 0; private ready = false;
   private readonly listeners = new Set<() => void>();
   constructor(private readonly params: OgStateStoreParams) { this.sync(this.params.readDefs()); }
 
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
 
-  getVersion = (): number => this.versionValue; getMoveVersion = (): number => this.moveVersionValue;
+  getVersion = (): number => this.versionValue;
 
   sync(defs: unknown, adoptDefinitionOrder = false): void {
     const next = this.params.seeder.collectLeaves(defs);
@@ -188,7 +188,7 @@ export class OgColumnStateStore implements OgStateApplier {
   }
 
   private commitMoved(ids: string[], toIndex: unknown, source: string, includeUndefined = false): void {
-    this.moveVersionValue += 1; const columns = ids.map(id => this.getRef(id));
+    const columns = ids.map(id => this.getRef(id));
     this.params.sink.emit('moved', {
       ...(toIndex === undefined && !includeUndefined ? {} : { toIndex }), finished: true, source, column: ids.length === 1 ? columns[0] : null, columns,
     });

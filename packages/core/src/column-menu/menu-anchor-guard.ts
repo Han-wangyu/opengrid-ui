@@ -3,20 +3,20 @@ export function guardMenuAnchor(
   anchor: HTMLElement,
   lockWheel: boolean,
   onDetach: () => void,
-  getMoveVersion: () => number,
+  getColumnIndex: () => number,
 ): () => void {
   const scroll = root.querySelector<HTMLElement>('.og-scroll') ?? root;
   const columnId = anchor.getAttribute('data-og-col-id');
   let currentAnchor = anchor;
   let connected = anchor.isConnected;
   let lastScrollLeft = scroll.scrollLeft;
-  let lastMoveVersion = getMoveVersion();
+  let lastColumnIndex = getColumnIndex();
   const block = (event: WheelEvent): void => event.preventDefault();
   if (lockWheel) scroll.addEventListener('wheel', block, { passive: false });
   const observer = new MutationObserver(() => {
-    const moveVersion = getMoveVersion();
-    const moved = moveVersion !== lastMoveVersion;
-    lastMoveVersion = moveVersion;
+    const columnIndex = getColumnIndex();
+    const moved = columnIndex !== lastColumnIndex;
+    lastColumnIndex = columnIndex;
     const scrolled = scroll.scrollLeft !== lastScrollLeft;
     lastScrollLeft = scroll.scrollLeft;
     if (!currentAnchor.isConnected && columnId) {
