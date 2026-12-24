@@ -6630,3 +6630,32 @@ an intentional implementation difference.
   focus restoration, virtual-row mount differences, scroll overscan/clamp,
   live-drag previews, detached visibility-instance mutation and unsupported
   enterprise or mapped-pending sizing surfaces.
+
+## 179. Round-171 independent PASS and shifted-index REF scroll ownership
+
+- AGY round171 returned `PASS` against `c063ca2`; no source or test fix was
+  indicated. Compound chooser batches matched for unrelated family moves,
+  layout visibility/lock/rename updates, search changes, repeated Select All,
+  expand/collapse all, collapsed locked groups, three-family rotation, nested
+  duplicate groups and suppressed layout synchronization.
+- Anchor and keyboard controls also matched for preceding-column hide or
+  prepend with same-tick scroll, wide group headers, same-colId definition
+  replacement, later pinned-column changes, all-disabled menu items,
+  reentrant chooser close from `onColumnVisible`, search keyboard sequences,
+  suppressed-close visibility actions and combined action/submenu items.
+- A bounded REF-specific scroll-dismissal boundary was recorded: after a
+  preceding column shifts the open column's center-pane index through pin,
+  visibility or move, REF can retain its popup on a later separate-tick
+  scroll-away even when the header and button DOM nodes remain identical and
+  unmount on scroll. OpenGrid closes on that real scroll-away. This is not an
+  OpenGrid defect and joins the carried stale/detached REF listener residual.
+- Main-session reruns of all seven unchanged r171 scripts reproduced the
+  reported matched controls and classified differences. The C5 virtual-row
+  click timeout was superseded by E3, and E5's REF pointer interception was
+  superseded by keyboard case M4. Wrong-menu API variants in the first
+  keyboard probes were replaced by clean `getColumnMenuItems` controls.
+- No product code, tests, fixtures, limits or parity ledger entries changed
+  in this round. The verified baseline remains the round170 M7 PASS:
+  **198 files / 1714 tests**, differential **1519/1519**, coverage
+  **99.2/97.23/98.85/99.2%**, parity **1034/101/933**, coverage **0.0977**,
+  dirty ledgers **0**, errors `[]`.
