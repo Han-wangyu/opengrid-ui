@@ -5484,3 +5484,51 @@ Chooser details:
   vendor provenance **2/2**; core/compat gzip **44979/9688 B**, unchanged from
   round146. TypeScript, release docs, ESLint, size, DAG, dead-code, isolated
   package/matrix, compat-dist smoke and parity-ledger checks all passed.
+
+## 156. Round-148 fragment-aware reach and target-leaf walkback
+
+- The previous `trailingWidth + trailingTail` guard treated every trailing
+  source leaf as one flat tail and jumped directly to a hard-coded
+  penultimate target index. Fresh AGY probes showed that this ignored the
+  target last leaf's width, could not walk across two or three target leaves,
+  and used leaves outside the actual dragged fragment when computing reach.
+  The old expression is removed only from the backward `shiftedAnchor`
+  mixed-pin rewrite; forward `trailingWidth` compensation and all straddle,
+  direct-hit, pin-lane and partial-pinned branches remain intact.
+- In the narrow right-pinned/no-left/first-hit branch, `dragged` now comes
+  from the displayed fragment named by `sourceId`, while `allSource` still
+  supplies the complete original group for movement. `reach` is half the
+  visible dragged-fragment width plus eligible visible source leaves after
+  that fragment's last displayed index. Starting at the target's last leaf,
+  the walk moves left while `reach > consumed + currentLeafWidth + 10`.
+  If no move off the last leaf occurs, the prior last-leaf `after` anchor is
+  retained. The strict comparison and `+10` are empirical for the measured
+  B1/B2/B3 boundaries, not a universal drag constant.
+- The new `column-menu-round148.spec.ts` adds **19 scenarios × 2 hosts = 38**
+  cases for wide/narrow target last leaves, 2/3/4-leaf walkback, a second
+  displayed source fragment, reactive resize, nested hidden/unhide
+  membership, a second drag after reset and the exact `d90/d91`, `d50/d51`,
+  `d170/d171` threshold pairs. A first-run factory error named three-leaf
+  targets `b,c,f` instead of the probed `b,c,e`; only that mapping and a
+  duplicate second-reset listener were corrected. No REF/OG expectation was
+  relaxed or changed. Final new-spec result **38/38**; round145–147 browser
+  controls **86/86**; compat column-menu Vitest **26 files / 202 tests** and
+  core column-order/anchor/state Vitest **3 files / 38 tests**.
+- Unmodified AGY before reproduction gave 4 diffs in probe1, 9 in probe3
+  and 3 in probe4. After the narrow patch, those probes finished **10/10**,
+  **10/10** and **7/7 MATCH** respectively. RC16a/RC16b, FM19, ID19_clean and
+  chooser controls matched. `ID19 s1` remains an isolated live mid-drag
+  multi-fragment observation, not a newly established committed-order
+  defect. `menu-props.ts` is **320 lines** and the new spec **303 lines**.
+- Selected older probes found no new delta: r147 probe1 **0/12** and probe5
+  **0/5**; r145/r146 controls and the remaining r147 output match their
+  round147 logs apart from the already recorded `BM2a`, `ID17`/`ID17_clean`,
+  `MF1a/MF1c/MF1d` and probe4 `S5` observations. Round148 probe2 retains
+  only the isolated `ID19 s1` live-step diff, while probe5 is **0/2 diffs**.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1189 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**. Final core/compat gzip **44979/9688 B**, within
+  **45000/10000 B**. TypeScript/build, release docs, ESLint, size, DAG,
+  dead-code, isolated npm pack and React17/18/19 + TS4.9/5.9 matrix,
+  compat-dist smoke and parity-ledger checks all passed.
