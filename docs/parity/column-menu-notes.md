@@ -5687,3 +5687,47 @@ Chooser details:
   0 failed / 0 flaky / 0 skipped** in 12.3 minutes. Build, ESLint, TypeScript,
   coverage, size, DAG, dead-code, isolated npm pack, compat-dist smoke and
   parity ledger all passed.
+
+## 161. Round-153 per-lifetime refs and full preceding-lane reach
+
+- Core facade readers are now owned by column lifetime rather than only by
+  `colId`. An active reader still delegates seed, visibility, pin and width to
+  the current state maps; removing that id freezes its own seed/hidden/pin/
+  width and returns detached visible index `-1`, then removes only the active
+  lifetime entry. Reinsertion allocates a fresh reader, so old refs and
+  menu/chooser close-event columns neither reconnect nor inherit a later
+  lifecycle's snapshot. `getRef()` remains null for absent active ids, and the
+  active map does not retain an unbounded removed-id history.
+- Compat display-name resolution checks a column-shaped key's own
+  `getColDef()` before the active seed/id fallback. Same-group drags no longer
+  take the cross-group `bypassStraddle` overwrite. Their backward reach uses
+  the complete non-source target-pin lane before the first dragged leaf, while
+  shifted-slot geometry keeps the original span; the rewrite comparison adds
+  the two spans' length difference and the all-clear anchor uses the full
+  walk span. Other lanes and strict width thresholds are unchanged.
+- Before editing, six unmodified AGY probes reproduced **19/46 MATCH and 27
+  DIFF**, comprising 22 confirmed defects, three carried pure cross-pane
+  pointer residuals, one `setColumnsVisible([oldRef])` instance-mutation nuance
+  and one selector artifact. After rebuilding, every confirmed scenario
+  matched: probe1 **5/6**, probe2 **3/4**, probe3 **10/13**, probe4 **5/6**,
+  probe5 **12/12** and probe6 **5/5**. All round152 control probes matched,
+  including `SG_B3/B5/B6`, reactive identity and chooser handoff.
+- Added `round153-driver.ts` (**86 lines**),
+  `column-menu-round153-drag.spec.ts` (**94**) and
+  `column-menu-round153-reactive.spec.ts` (**168**). The **10 drag scenarios ×
+  2 hosts** and **4 reactive scenarios × 2 hosts** total **28 cases**, all
+  passing. They cover forward far-last-hit no-op regressions, full-lane
+  backward clears, 218/220/222 px controls, repeated remove/add cycles,
+  old/new display names and menu/chooser close payloads. Round150–152 controls
+  passed **88/88**.
+- Selected column-menu unit tests passed **64 files / 489 tests**. Changed
+  ESLint, core/compat TypeScript, builds and `git diff --check` passed.
+  `menu-props.ts` and the core store are **350 lines**, the compat state API
+  **191**, and gzip remained **44979/9688 B** within **45000/10000 B**.
+  Parity remained **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors **[]**.
+- Full 3-worker M7 gate **passed**: Vitest coverage **175 files / 1632
+  tests**, product browser **139/139**, vendor provenance **2/2**, and wire
+  conformance **1335 passed / 0 failed / 0 flaky / 0 skipped** in **12.5
+  minutes**. Build, ESLint, TypeScript, coverage, size, DAG, dead-code,
+  isolated npm pack, compat-dist smoke and parity ledger all passed.

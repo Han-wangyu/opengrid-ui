@@ -166,8 +166,11 @@ export function createColumnStateMethods(
     },
     getDisplayNameForColumn: (key: unknown) => {
       if (key === '' || key === null || key === undefined) return '';
-      const removedDef = isRecord(key) && typeof key.getColDef === 'function' ? key.getColDef() : null;
-      return seedOf(key)?.label ?? (isRecord(removedDef) ? resolveHeaderName(removedDef) : resolveCompatColKey(key));
+      if (isRecord(key) && typeof key.getColDef === 'function') {
+        const def = key.getColDef();
+        if (isRecord(def)) return resolveHeaderName(def);
+      }
+      return seedOf(key)?.label ?? resolveCompatColKey(key);
     },
     ensureColumnVisible: (key: unknown, position?: unknown) =>
       revealContext?.reveal(null, resolveKey(key), undefined, revealAlign(position)),

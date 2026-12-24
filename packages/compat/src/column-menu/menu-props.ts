@@ -256,12 +256,10 @@ export function applyCompatMenu<T>(
         }
         if (drop.straddle && placement.at !== undefined) {
           const backward = placement.side === 'before';
-          const targetWidth = displayedTarget.reduce((sum, id) =>
-            sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+          const targetWidth = displayedTarget.reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
           const shiftedAt = targetOffset + placement.at
             + (backward ? leadingWidth : -trailingWidth - (sameGroup ? targetWidth : 0));
-          const totalWidth = span
-            .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+          const totalWidth = span.reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
           let leaf = span[0]!;
           let side = placement.side;
           if (shiftedAt < 0) {
@@ -287,7 +285,7 @@ export function applyCompatMenu<T>(
           drop = { ids, side, straddle: true };
           shiftedAnchor = true;
         }
-        if (bypassStraddle) drop = { ids: expanded, side: placement.side, straddle: false };
+        if (bypassStraddle && !sameGroup) drop = { ids: expanded, side: placement.side, straddle: false };
         let hitAnchored = false;
         if (!bypassStraddle && !(shiftedAnchor && drop.ids === expanded)
           && mixed && placement.at !== undefined && drop.ids === expanded
@@ -305,20 +303,24 @@ export function applyCompatMenu<T>(
           reach += source.filter(id => !hidden.has(id)
             && displayed.indexOf(id) > lastDragged)
             .reduce((sum, id) => sum + (store.getRef(id)?.getWidth() ?? 0), 0);
+          let reachSpan = span;
+          if (sameGroup) {
+            const firstDragged = Math.min(...dragged.map(id => displayed.indexOf(id)));
+            reachSpan = lane.filter(id => displayed.indexOf(id) < firstDragged);
+          }
+          const reachOffset = reachSpan.length - span.length;
           let consumed = 0;
-          let rewriteIndex = span.length - 1;
+          let rewriteIndex = reachSpan.length - 1;
           while (rewriteIndex >= 0 && reach > consumed
-            + (store.getRef(span[rewriteIndex]!)?.getWidth() ?? 0)
+            + (store.getRef(reachSpan[rewriteIndex]!)?.getWidth() ?? 0)
             + (rewriteIndex === 0 ? 9 : 10)) {
-            consumed += store.getRef(span[rewriteIndex]!)?.getWidth() ?? 0;
+            consumed += store.getRef(reachSpan[rewriteIndex]!)?.getWidth() ?? 0;
             rewriteIndex--;
           }
-          if (sameGroup) rewriteIndex = Math.max(0, rewriteIndex);
-          if (rewriteIndex + 1 < shiftedPos) {
-            if (rewriteIndex < 0) {
-              drop = { ids: [displayedTarget[0]!], side: 'before', straddle: true };
-            } else {
-              const first = span[rewriteIndex]!;
+          if (rewriteIndex + 1 < shiftedPos + reachOffset) {
+            if (rewriteIndex < 0) drop = { ids: [sameGroup ? reachSpan[0]! : displayedTarget[0]!], side: 'before', straddle: true };
+            else {
+              const first = reachSpan[rewriteIndex]!;
               drop = { ids: expandHiddenEdge(columns, order, hidden, source, first, 'after'),
                 side: 'after', straddle: true };
             }
