@@ -6818,3 +6818,40 @@ an intentional implementation difference.
   commit: `8b0efd906712a250f4b29a6ac2d5357e76100eac`; docs commit is recorded
   in the round175 outcome report. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 184. Round-176 disabled-parent hover ownership inside an open submenu
+
+- AGY round176 returned `CHANGES-NEEDED` against `2e8d7a84`, reporting that
+  hovering a disabled parent item while focus was inside its open submenu tore
+  down the child and redirected the next keyboard activation to the parent
+  menu. Unchanged `probe5` reproduced REF retaining two menus and `ChildA`
+  focus while OG returned to `Parent`; the following ArrowDown/Enter activated
+  REF `ChildB` versus OG `BottomAct`. V2–V4 and later V5/V6 controls isolated
+  the distinction to child-owned focus rather than disabled hover alone.
+- Disabled-item pointer enter now has three distinct states. With no open child
+  it only clears transient state; with parent-owned focus it uses the existing
+  `closeSubmenu` path and restores parent focus; with child-owned focus it
+  leaves the child open and untouched. The same containment predicate is used
+  by root pointer leave and disabled hover, and lives in `submenu-focus.ts`.
+  Enabled-item hover behavior is unchanged. `menu-popup.tsx` is **348 lines**.
+- Added **3 unit cases** and an **8-case dual-host** browser spec covering
+  ArrowRight, Enter and hover entry into the child, disabled hover, then
+  ArrowDown/Enter activation of `ChildB`; the control keeps focus on `Parent`,
+  closes the child and activates `BottomAct`. Before the final fix the new
+  spec had exactly **3 failed / 5 passed**, and afterward **8/8** passed in
+  13.5s. Round6 plus the new spec passed **12/12**. Complete Vitest passed
+  **203 files / 1725 tests**.
+- After rebuilding, unchanged AGY `probe5` V1–V4 and `probe5b` V5–V6 all
+  matched; `probe4c` D1c–D7c all matched, including previously failing D2c.
+  Other chooser, replacement/anchor and keyboard checks in round176 matched
+  apart from the already-carried contextmenu log, selector and stacking
+  boundaries.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Main-entry gzip remains **44998/9688 B**.
+- Full M7 passed with `ok: true`: coverage **99.2/97.23/98.85/99.2%**,
+  product browser **139/139**, vendor provenance **2/2**, and differential
+  **1561/1561** with zero failures, flakes or skips in 14.3m. Product/test fix
+  commit: `f99960e4f8beeb3ef4d9d97d3dccbb1f1c065c5a`; docs commit is recorded
+  in the round176 outcome report. No historical assertion, fixture, timeout or
+  limit was relaxed.
