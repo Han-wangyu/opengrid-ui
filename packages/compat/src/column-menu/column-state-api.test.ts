@@ -162,7 +162,7 @@ describe('column state reads', () => {
     const displayed = columnsOf(methods.getAllDisplayedColumns?.());
     expect(displayed.map(column => column.colId)).toEqual(['left', 'a', 'b', 'right']);
     expect(columnsOf(methods.getAllDisplayedVirtualColumns?.()).map(column => column.colId))
-      .toEqual(['left', 'a', 'b', 'right']);
+      .toEqual(['a', 'b', 'left', 'right']);
     expect(store.getPinnedRefs).toHaveBeenCalledTimes(6);
   });
 

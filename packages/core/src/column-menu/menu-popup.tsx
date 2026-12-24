@@ -111,7 +111,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     } else if (event.key === 'End') {
       event.preventDefault();
       focusAt(focusable.length - 1);
-    } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined) {
+    } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined && !current.disabled) {
       event.preventDefault();
       openSubmenu(items.indexOf(current), true);
     } else if (event.key === 'ArrowLeft' && depth > 0) {

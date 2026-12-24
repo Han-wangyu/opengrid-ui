@@ -34,7 +34,7 @@ function readStateFields(entry: Record<string, unknown>): Omit<OgStateRequestEnt
   const out: Omit<OgStateRequestEntry, 'id'> = {};
   if (entry.width === null) out.width = null;
   else if (entry.width !== undefined) out.width = Number(entry.width);
-  if (entry.hide !== undefined) out.hidden = entry.hide === true;
+  if (entry.hide !== undefined) out.hidden = Boolean(entry.hide);
   const pin = entry.pinned;
   if (pin !== undefined) {
     out.pin = pin === true ? 'left' : pin === 'left' || pin === 'right' ? pin : null;

@@ -159,7 +159,9 @@ export function createColumnStateMethods(
     getColumns: getDefinitionColumns,
     getAllGridColumns: getAllColumns,
     getAllDisplayedColumns: getDisplayedColumns,
-    getAllDisplayedVirtualColumns: getDisplayedColumns,
+    getAllDisplayedVirtualColumns: () => [
+      ...visibleRefs(null), ...visibleRefs('left'), ...visibleRefs('right'),
+    ],
     getColumnDef: (key: unknown) => seedOf(key)?.def ?? null,
     getColumnDefs: () => {
       const controller = store();

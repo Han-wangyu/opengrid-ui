@@ -55,7 +55,7 @@ describe('toApplyRequest', () => {
     });
     expect(request.entries).toEqual([
       { id: 'a', width: 90, hidden: false, pin: 'right', sort: 'desc', sortIndex: 1 },
-      { id: 'b', hidden: false, pin: null },
+      { id: 'b', hidden: true, pin: null },
     ]);
     expect(request.hasInvalidId).toBe(true);
   });

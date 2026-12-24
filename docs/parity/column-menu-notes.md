@@ -5829,3 +5829,51 @@ Chooser details:
   dead-code, isolated npm pack, compat-dist smoke and parity ledger all
   passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
   coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+
+## 165. Round-157 state truthiness, provider selection and resize payloads
+
+- `applyColumnState` now coerces every defined `hide` value with JavaScript
+  truthiness for both direct entries and `defaultState`; `undefined` remains
+  absent so it can inherit the default. Thus `1`, `'false'`, `'yes'` and `[]`
+  hide, while `0`, `''`, `null`, `NaN` and `false` show. Exact coalesced
+  `columnVisible` payloads match in the new dual-host matrix.
+- Disabled custom parents no longer open through ArrowRight or execute a
+  child through Enter; pointer and activation guards remain unchanged.
+  Provider selection now distinguishes an undefined source from a selected
+  provider returning a non-array value. The first defined source among
+  column `columnMenuItems`, grid `getColumnMenuItems`, column
+  `mainMenuItems` and grid `getMainMenuItems` is the only one invoked; its
+  non-array result becomes `[]` and suppresses the menu, while an undefined
+  source still falls through.
+- `getAllDisplayedVirtualColumns()` now uses visible `center -> left ->
+  right` order independently of displayed `left -> center -> right` order.
+  Public displayed-column order, per-lane getters and Autosize All are
+  unchanged. Real pointer resize now passes `flexColumns:[]` for every
+  intermediate and final `uiColumnResized` event; non-interaction bridge
+  updates and core definition/autosize paths retain `null`.
+- Before editing, the unmodified AGY probes reproduced all five confirmed
+  findings. Afterward probe3 is **5/5 MATCH**; probe1's `S1` and probe2's
+  `SV2` are fixed, with their control cases still matching. `SV1/S3` retain
+  only raw non-number `sortIndex` passthrough (`'0'`, `'invalid'`, `false`),
+  and `S4` retains the intentional string-displayName extension. `MC1` no
+  longer opens the disabled child, but a separate focus-selection edge
+  remains: after programmatic focus on the disabled parent, REF ArrowRight
+  opens an adjacent enabled `ActionAndSub`, whereas OG leaves it closed.
+  This needs a sibling/keyboard matrix rather than a disabled-child fix.
+- Added `column-menu-round157-state-virtual.spec.ts` (**129 lines**) and
+  `column-menu-round157-menu-pointer.spec.ts` (**209 lines**), totaling
+  **10/10 passed** across both hosts. Focused column-menu Vitest passed
+  **6 files / 70 tests**; historical resize/width/state/keyboard controls
+  passed **92/92**. ESLint, TypeScript/builds, page generation and
+  `git diff --check` passed. `column-state-api.ts` is **199 lines**, while
+  the core store and compat `menu-props.ts` remain **350** each. Gzip is
+  **44979/9688 B** within **45000/10000 B**.
+- The first full gate run had **1350 passed / 3 browser timeouts**, including
+  one REF setup timeout; those three groups then passed **22/22 serially**.
+  A complete 3-worker M7 rerun **passed**: Vitest coverage **175 files /
+  1633 tests**, product browser **139/139**, vendor provenance **2/2**, and
+  wire conformance **1353 passed / 0 failed / 0 flaky / 0 skipped** in
+  **12.7 minutes**. Release docs, ESLint, TypeScript/build, coverage, size,
+  DAG, dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.

@@ -92,6 +92,7 @@ export function useCompatMenuBridge(
           interaction ? 'uiColumnResized' : 'ui',
           false,
           interaction?.finished ?? true,
+          interaction ? [] : null,
         );
       },
     }

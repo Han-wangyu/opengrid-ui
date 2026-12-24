@@ -29,11 +29,11 @@ function customItems(
   value: unknown,
   params: unknown,
   getParams: () => Record<string, unknown>,
-): OgMenuItemInput[] | undefined {
+): OgMenuItemInput[] {
   const list = typeof value === 'function' ? value(params) : value;
   return Array.isArray(list)
     ? withActionParams(list as OgMenuItemInput[], getParams)
-    : undefined;
+    : [];
 }
 
 // Precedence observed on the host grid: per-column columnMenuItems, then the
@@ -66,10 +66,11 @@ export function createMenuDialect(
       });
       const resolve = (value: unknown, callbackParams: unknown = hostParams) =>
         customItems(value, callbackParams, actionParams);
-      return resolve(def.columnMenuItems, defParams)
-        ?? resolve(live.getColumnMenuItems)
-        ?? resolve(def.mainMenuItems, defParams)
-        ?? resolve(live.getMainMenuItems);
+      if (def.columnMenuItems !== undefined) return resolve(def.columnMenuItems, defParams);
+      if (live.getColumnMenuItems !== undefined) return resolve(live.getColumnMenuItems);
+      if (def.mainMenuItems !== undefined) return resolve(def.mainMenuItems, defParams);
+      if (live.getMainMenuItems !== undefined) return resolve(live.getMainMenuItems);
+      return undefined;
     },
   };
 }

@@ -73,14 +73,31 @@ describe('createMenuDialect.resolveRawItems', () => {
     expect(dialect2.resolveRawItems({ def: {} } as never, params)).toEqual(['sortAscending']);
   });
 
-  it('ignores non-array callback results and continues down the chain', () => {
+  it('treats a selected provider returning no array as an empty custom menu', () => {
+    const gridColumn = vi.fn(() => undefined);
+    const gridMain = vi.fn(() => [{ name: 'fallback' }]);
     const dialect = createMenuDialect(optionsWith({
-      getColumnMenuItems: () => undefined,
-      getMainMenuItems: (() => 'not-a-list') as never,
+      getColumnMenuItems: gridColumn,
+      getMainMenuItems: gridMain,
     }), api);
-    expect(dialect.resolveRawItems({ def: { mainMenuItems: ['pinLeft'] } } as never, params))
-      .toEqual(['pinLeft']);
-    expect(dialect.resolveRawItems({ def: {} } as never, params)).toBeUndefined();
+    expect(dialect.resolveRawItems({ def: {} } as never, params)).toEqual([]);
+    expect(gridColumn).toHaveBeenCalledOnce();
+    expect(gridMain).not.toHaveBeenCalled();
+
+    const defMain = vi.fn(() => 'not-a-list');
+    const defDialect = createMenuDialect(optionsWith({ getMainMenuItems: gridMain }), api);
+    expect(defDialect.resolveRawItems({ def: { mainMenuItems: defMain } } as never, params)).toEqual([]);
+    expect(defMain).toHaveBeenCalledOnce();
+    expect(gridMain).not.toHaveBeenCalled();
+  });
+
+  it('falls through when the provider source itself is undefined', () => {
+    const getMainMenuItems = vi.fn(() => ['sortAscending']);
+    const dialect = createMenuDialect(optionsWith({ getMainMenuItems }), api);
+    expect(dialect.resolveRawItems({
+      def: { columnMenuItems: undefined, mainMenuItems: undefined },
+    } as never, params)).toEqual(['sortAscending']);
+    expect(getMainMenuItems).toHaveBeenCalledOnce();
   });
 
   it('shapes host params with the wrapped column, colDef, defaultItems and context', () => {
