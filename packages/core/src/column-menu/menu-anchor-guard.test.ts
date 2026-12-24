@@ -188,6 +188,33 @@ describe('guardMenuAnchor', () => {
     cleanup();
   });
 
+  it.each([0, 1600])('uses a zero scroll baseline for an initially pinned anchor (final %i)', scrollLeft => {
+    const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 1600 };
+    const root = { querySelector: () => scroll, querySelectorAll: () => [] };
+    let pinned: string | null = 'left';
+    const anchor = {
+      isConnected: true,
+      getAttribute: (name: string) => name === 'data-og-pinned' ? pinned : 'c0',
+    };
+    const detach = vi.fn();
+    const cleanup = guardMenuAnchor(
+      root as unknown as HTMLElement,
+      anchor as unknown as HTMLElement,
+      false,
+      detach,
+      () => columnIndex,
+    );
+
+    mutate();
+    expect(detach).not.toHaveBeenCalled();
+    scroll.scrollLeft = scrollLeft;
+    pinned = null;
+    anchor.isConnected = false;
+    mutate();
+    expect(detach).toHaveBeenCalledTimes(scrollLeft === 1600 ? 1 : 0);
+    cleanup();
+  });
+
   it('falls back to the root and observes without adding a wheel lock', () => {
     const add = vi.fn();
     const remove = vi.fn();

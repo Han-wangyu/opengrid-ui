@@ -144,6 +144,28 @@ export function reconcileExpandedGroups(
     [...left].some(id => right.has(id));
   const sameFragmentSource = (old: GroupInfo, group: GroupInfo): boolean =>
     old.family === undefined || group.family === undefined || old.family === group.family;
+  const keyedFamilies = (groups: readonly GroupInfo[], definitionId: string): GroupInfo[][] => {
+    const families = new Map<string, GroupInfo[]>();
+    for (const group of groups) {
+      if (group.definitionId !== definitionId) continue;
+      const key = group.family ?? (group.fragment ? group.label : group.id);
+      const members = families.get(key) ?? [];
+      members.push(group);
+      families.set(key, members);
+    }
+    return [...families.values()];
+  };
+  for (const [definitionId] of oldCounts) {
+    const oldFamilies = keyedFamilies(oldGroups, definitionId);
+    const newFamilies = keyedFamilies(newGroups, definitionId);
+    if (oldFamilies.length <= newFamilies.length) continue;
+    newFamilies.forEach((family, index) => {
+      const oldFamily = oldFamilies[index]!;
+      const trailing = oldFamily.at(-1)!;
+      for (const group of family) assigned.set(group.id, trailing.id);
+      for (const old of oldFamily) consumed.add(old.id);
+    });
+  }
   for (const old of oldGroups) {
     if (!old.fragment || consumed.has(old.id)) continue;
     const family = oldGroups.filter(candidate => candidate.fragment && !consumed.has(candidate.id)

@@ -6529,3 +6529,61 @@ an intentional implementation difference.
   `applyColumnState()` TypeError differences, synthetic-focus/action-`this`
   separation, selector counts, mapped-pending size-to-fit/flex behavior and
   unsupported enterprise surfaces.
+
+## 177. Round-169 initial pinned baseline, keyed succession and locked search
+
+- A menu opened on an already-pinned column initialized its scroll baseline
+  from the current center `scrollLeft`. If the center had already been
+  scrolled before opening, later unpinning produced no delta and the detached
+  menu stayed actionable. The initial baseline is now zero for a pinned
+  anchor and the current center position otherwise; pinned updates, visible
+  movement and requery rules are unchanged.
+- Duplicate `groupId` families still used per-fragment occurrence numbering,
+  and a later continuing family could claim its own state before an earlier
+  removed family's position was resolved. Reconciliation now groups old and
+  new nodes by definition and fragment family. Only when the old family count
+  exceeds the new count, each remaining family inherits the corresponding old
+  family's trailing expansion state in position order. Equal family counts
+  do not displace continuing peers, preserving round168 F2c and round163
+  leading/trailing merge behavior.
+- For a search matching only `lockVisible: true` leaves, the group checkbox
+  has no actionable visibility targets and starts visually unchecked. The
+  visibility planner retains its original contract: `ChooserTreeState` detects
+  a non-empty search with an unchanged hidden set and flips the manual
+  override direction. Both ordinary and layout choosers therefore toggle the
+  rendered checkbox without changing actual visibility. Actionable unlocked
+  searches still hide or reveal leaves and store no ordinary override.
+- Added **4 family-succession cases**, **3 locked-search cases** and an
+  initially pinned zero/nonzero-scroll anchor parameterization. The new
+  `column-menu-round169-initial-lock.spec.ts` contains **12 dual-host cases**.
+  Final focused controls passed **8 files / 47 tests**, the complete Vitest
+  suite passed **196 files / 1707 tests**, and combined round161–169 browser
+  regressions passed **120/120**.
+- Unmodified AGY r169 probe4 after the final rebuild matches F1a/F1b, F1c/F1d
+  and F2a–F2f. Probe6 S1/S2/S3 all match, covering leading-fragment
+  succession, ordinary locked-only search and the stale pinned-menu action.
+  F1e remains the known remounted-header listener/rebind residual; older
+  probe2 C4/C5/C6 raw virtualization, detached-layout and unsettled-search
+  observations were not treated as new product defects.
+- ESLint, TypeScript/build, page generation and `git diff --check` passed.
+  Main-entry gzip remains **44998/9688 B** within **45000/10000 B**. The final
+  search fix leaves `column-chooser.ts` unchanged from round168 and keeps the
+  no-op override logic in `chooser-tree-state.ts`. `chooser-expansion.ts` is
+  **240 lines**, `chooser-tree-state.ts` **306**, and no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest
+  **196 files / 1707 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, vendor provenance **2/2**, and differential
+  conformance **1505 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.9 minutes**. Release docs, ESLint, TypeScript/build, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other carried boundaries are unchanged: remounted-header listener
+  ownership, resize-dependent popup `maxHeight` recomputation, popup
+  stacking/reentrancy (`PC3`/`PC6`), same-tick show then move reveal timing,
+  suppressed-chooser initial focus, horizontal overscan, maximum scroll
+  clamp, live-drag and multi-fragment previews, `GD1` interior-leaf grouping,
+  pure cross-pane pointer limits, detached visibility-instance mutation,
+  non-number `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.

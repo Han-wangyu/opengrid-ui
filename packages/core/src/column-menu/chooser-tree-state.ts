@@ -270,14 +270,16 @@ export class ChooserTreeState {
   toggleGroup(store: OgColumnStateStore, groupId: string, search: string): void {
     const display = this.displayHidden(store.getHidden());
     const manual = this.groupOverrides.get(groupId);
+    const direction = manual?.search === search ? manual.checked : undefined;
     const { next, reveal } = planGroupVisibility(
       this.tree, display, groupId, search,
-      this.groupLocks.get(groupId), this.selectAllTree(store),
-      manual?.search === search ? manual.checked : undefined,
+      this.groupLocks.get(groupId), this.selectAllTree(store), direction,
     );
-    if (this.freezeLayoutLeaves) {
+    const noopSearch = search !== '' && next.size === display.size
+      && [...next].every(id => display.has(id));
+    if (this.freezeLayoutLeaves || noopSearch) {
       this.groupOverrides = new Map(this.groupOverrides);
-      this.groupOverrides.set(groupId, { search, checked: reveal });
+      this.groupOverrides.set(groupId, { search, checked: noopSearch ? !direction : reveal });
     }
     this.applyHidden(store, next, display);
   }

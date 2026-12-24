@@ -9,7 +9,7 @@ export function guardMenuAnchor(
   const columnId = anchor.getAttribute('data-og-col-id');
   let currentAnchor = anchor;
   let connected = anchor.isConnected;
-  let lastScrollLeft = scroll.scrollLeft;
+  let lastScrollLeft = anchor.getAttribute('data-og-pinned') === null ? scroll.scrollLeft : 0;
   let lastColumnIndex = getColumnIndex();
   const block = (event: WheelEvent): void => event.preventDefault();
   if (lockWheel) scroll.addEventListener('wheel', block, { passive: false });
