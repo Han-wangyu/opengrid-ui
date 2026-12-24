@@ -4,6 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
+import { isFocusInSubmenu } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -24,10 +25,7 @@ interface MenuLayerProps {
   subMenuSource?: HTMLElement | undefined;
   subMenuEvent?: MouseEvent | undefined;
 }
-interface Placement {
-  top: number;
-  left: number;
-}
+type Placement = { top: number; left: number };
 
 function anchorPlacement(rect: DOMRect): Placement {
   const estimatedWidth = 240;
@@ -156,7 +154,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       onKeyDown={onKeyDown}
       onPointerLeave={() => {
         clearTimeout(hoverTimer.current);
-        if (!ref.current?.querySelector('.og-column-menu')?.contains(document.activeElement)) setOpenSub(null);
+        if (!isFocusInSubmenu(ref.current, document.activeElement)) setOpenSub(null);
       }}
     >
       <MenuList depth={depth}>
@@ -199,8 +197,8 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               if (!item.disabled) event.currentTarget.focus();
               setOpenWithKeyboard(false);
               if (item.disabled) {
-                if (openSub !== null) closeSubmenu();
-                else setOpenSub(null);
+                if (openSub === null) setOpenSub(null);
+                else if (!isFocusInSubmenu(ref.current, document.activeElement)) closeSubmenu();
                 return;
               }
               setActive(activeIndex);
