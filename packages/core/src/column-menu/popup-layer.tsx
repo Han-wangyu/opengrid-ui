@@ -50,7 +50,7 @@ export function OgPopupLayer({
     const restore = previousKind.current === 'chooser' ? restoreChooser : gestureClose.current;
     const originalTarget = restore ? restoreTarget.current : null;
     const columnId = originalTarget?.getAttribute('data-og-col-id');
-    const liveTarget = originalTarget && !originalTarget.isConnected
+    const liveTarget = previousKind.current === 'menu' && originalTarget && !originalTarget.isConnected
       ? findLiveColumnHeader(getCloseSurfaces?.() ?? [], columnId)
       : undefined;
     const target = (liveTarget ?? originalTarget) as typeof originalTarget;

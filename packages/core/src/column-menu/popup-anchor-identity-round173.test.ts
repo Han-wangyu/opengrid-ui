@@ -56,6 +56,20 @@ describe('round173 popup anchor identity', () => {
     expect(isOwnHeaderButton(anchor, [detached], 'c2', target)).toBe(true);
     expect(findLiveColumnHeader([detached], 'c2')).toBeUndefined();
     expect(querySelector).not.toHaveBeenCalled();
-    expect(findLiveColumnHeader([detached], '')).toBeUndefined();
+    expect(findLiveColumnHeader([detached], null)).toBeUndefined();
+    expect(findLiveColumnHeader([detached], undefined)).toBeUndefined();
+  });
+
+  it('resolves the valid empty-string column id', () => {
+    const replacement = headerNode();
+    const querySelector = vi.fn(() => replacement);
+    const root = {
+      isConnected: true,
+      matches: () => false,
+      querySelector,
+    } as unknown as HTMLElement;
+
+    expect(findLiveColumnHeader([root], '')).toBe(replacement);
+    expect(querySelector).toHaveBeenCalledWith('[data-og-col-id=""][role="columnheader"]');
   });
 });

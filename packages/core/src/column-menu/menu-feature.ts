@@ -146,7 +146,7 @@ export class OgColumnMenuFeature {
     this.teardownMenuGuards();
     this.closingKind = kind; flushSync(() => this.popup.close());
     this.closingKind = null; if (this.popup.getOpenSequence() === sequence) this.emitVisible(false, kind);
-    if (reopenId) this.showMenu(reopenId);
+    if (reopenId !== undefined) this.showMenu(reopenId);
   };
 
   // Live grid/popup-parent surfaces supplement the opening parent and body.

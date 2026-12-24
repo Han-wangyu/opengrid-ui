@@ -4,7 +4,7 @@ export function findLiveColumnHeader(
   surfaces: readonly HTMLElement[],
   columnId: string | null | undefined,
 ): HTMLElement | undefined {
-  if (!columnId) return undefined;
+  if (columnId == null) return undefined;
   const selector = `${headerSelector(columnId)}[role="columnheader"]`;
   for (const surface of surfaces) {
     if (!surface.isConnected) continue;
