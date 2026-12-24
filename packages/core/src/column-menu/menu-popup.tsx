@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover } from './submenu-focus';
+import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -132,11 +132,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     }
   }, [active, focusable, focusAt, activate, items, openSubmenu, depth, onCloseSelf, onCloseAll]);
   const subItem = openSub !== null ? items[openSub] : undefined;
-  const closeSubmenu = useCallback(() => {
-    const parentItem = openSub !== null ? items[openSub] : undefined;
-    setOpenSub(null);
-    if (parentItem) optionRefs.current.get(parentItem.key)?.focus();
-  }, [items, openSub]);
+  const closeSubmenu = useCallback(() => { const parentItem = openSub !== null ? items[openSub] : undefined; setOpenSub(null); if (parentItem && shouldRestoreParentFocus(ref.current, document.activeElement)) optionRefs.current.get(parentItem.key)?.focus(); }, [items, openSub]);
   const dismissParentOwnedSubmenu = (): void => {
     if (shouldCloseSubmenuOnParentHover(openSub, isFocusInSubmenu(ref.current, document.activeElement))) hoverTimer.current = setTimeout(() => { if (!isFocusInSubmenu(ref.current, document.activeElement)) closeSubmenu(); }, 80);
   };
@@ -155,10 +151,8 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       className="og-column-menu"
       style={childPosition ? { ...childPosition, position: 'fixed' } : undefined}
       onKeyDown={onKeyDown}
-      onPointerLeave={() => {
-        clearTimeout(hoverTimer.current);
-        if (!isFocusInSubmenu(ref.current, document.activeElement)) setOpenSub(null);
-      }}
+      onPointerOver={(event) => { if ((event.target as Element).closest('.og-column-menu') !== ref.current) clearTimeout(hoverTimer.current); }}
+      onPointerLeave={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }}
     >
       <MenuList depth={depth}>
       {items.map((item) => {
@@ -197,15 +191,20 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; setActive(activeIndex); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
-              if (!item.disabled) event.currentTarget.focus();
               setOpenWithKeyboard(false);
+              const itemIndex = items.indexOf(item);
+              if (shouldDeferSiblingHover(openSub, itemIndex, item.disabled)) {
+                hoverTimer.current = setTimeout(() => { closeSubmenu(); setActive(activeIndex); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
+                return;
+              }
+              if (!item.disabled) event.currentTarget.focus();
               if (item.disabled) {
                 dismissParentOwnedSubmenu();
                 return;
               }
               setActive(activeIndex);
               openEvent.current = undefined;
-              if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(items.indexOf(item), false), 300);
+              if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 300);
               else setOpenSub(null);
             }}
             onPointerLeave={() => clearTimeout(hoverTimer.current)}

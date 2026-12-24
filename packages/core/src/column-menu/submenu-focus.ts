@@ -6,10 +6,22 @@ interface FocusRoot {
   querySelector(selectors: string): FocusContainer | null;
 }
 
+interface FocusLayer extends FocusContainer {
+  parentElement: { closest(selectors: string): FocusContainer | null } | null;
+}
+
 export function isFocusInSubmenu(root: FocusRoot | null, active: Element | null): boolean {
   return root?.querySelector('.og-column-menu')?.contains(active) ?? false;
 }
 
 export function shouldCloseSubmenuOnParentHover(openSub: number | null, focusInSubmenu: boolean): boolean {
   return openSub !== null && !focusInSubmenu;
+}
+
+export function shouldDeferSiblingHover(openSub: number | null, hovered: number, disabled: boolean): boolean {
+  return !disabled && openSub !== null && openSub !== hovered;
+}
+
+export function shouldRestoreParentFocus(root: FocusLayer | null, active: Node | null): boolean {
+  return root?.contains(active) === true || root?.parentElement?.closest('.og-column-menu')?.contains(active) !== true;
 }
