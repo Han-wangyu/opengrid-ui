@@ -6894,3 +6894,50 @@ an intentional implementation difference.
   `b683f79293ad302ded4b2c1fa28c4d699556eaab`; docs commit is recorded in the
   round177 outcome report. No historical assertion, fixture, timeout or limit
   was relaxed.
+
+## 186. Round-178 submenu hover grace transitions and ancestor-focus restoration
+
+- AGY round178 returned `CHANGES-NEEDED` against `3e4726c2`, reporting that
+  crossing an enabled sibling or brief outside gap destroyed an open child
+  immediately, hovering ParentB left ParentA's stale child clickable for the
+  full open delay, and a separator dismissal survived entry onto a disabled
+  child. Unchanged V1–V6, D1/D2/D4/D5/D7 and H2/H3/H5/H5b/H9 reproduced the
+  failures. REF uses an **80ms** grace dismissal and cancels it when the pointer
+  enters the existing child layer, including a disabled child that cannot take
+  DOM focus. ParentA closes at about 80ms while ParentB retains the original
+  roughly 300ms total hover-open latency.
+- Enabled transitions to a different item now defer focus/active transfer and
+  child teardown for 80ms. A different submenu parent then schedules its open
+  for another 220ms. Root pointer leave uses the same parent-owned delayed
+  dismissal, and nested-layer `pointerover` cancels that timer. Re-entering the
+  current parent and disabled-item ownership behavior remain distinct.
+- The first complete M7 exposed an adjacent focus regression in the existing
+  round119 three-level reopen test: L1 was focused on pointer return, then the
+  departing L2 timer restored focus to L2 and the active element became BODY.
+  `closeSubmenu` now restores parent focus only when focus is inside the closing
+  layer or outside another ancestor menu; it does not steal focus from an
+  already-focused ancestor item. The historical round119 test was not modified.
+- Added **4 unit cases** and a **16-case dual-host** browser spec covering
+  default Pin diagonal movement, custom ChildB paths with parent/child focus,
+  outside-gap return, disabled-child entry, ParentA-to-ParentB timing and stale
+  clicks, plus the settled sibling activation control. Round119 plus
+  rounds176–178 passed **40/40**, and all column-menu Playwright specifications
+  passed **1268/1268** in 12.9m. Complete Vitest passed
+  **205 files / 1732 tests**.
+- Unchanged AGY probes after rebuilding: V1–V8 and D1–D7 all matched; C1–C4 and
+  T1–T2 matched; probe1 matched apart from the deliberately retained H6 REF
+  keyboard quirk, where ArrowRight can be followed by the old separator timer
+  tearing down the new child. Round177 V4 remains a geometry/outside-click
+  difference with no stale action.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**.
+- The first M7 run passed all stages through product browser and parity but its
+  wire phase had **1586 passed / 1 failed** at round119. After the focus guard,
+  final M7 passed with `ok: true`: coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, vendor provenance **2/2**, and differential
+  **1587/1587** with zero failures, flakes or skips in 14.6m; wire duration
+  **879055ms**. Product/test fix commit:
+  `a4fb5c46aa21eec0939b457c97ada8537a59fe23`, pushed with matching local and
+  remote hashes. Docs commit is recorded in the round178 outcome report. No
+  historical assertion, fixture, timeout or limit was relaxed.
