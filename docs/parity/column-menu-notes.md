@@ -6778,3 +6778,43 @@ an intentional implementation difference.
   flakes or skips in 14.5m. Product/test fix commit:
   `6229aec987c026070b46b94a45bb91a93ed44796`. No historical assertion, fixture,
   timeout or limit was relaxed.
+
+## 183. Round-175 subtree-scoped searched-group override invalidation
+
+- AGY round175 returned `CHANGES-NEEDED` against `11946de`, reporting that an
+  unrelated leaf visibility change wiped every ordinary-chooser temporary
+  group override. Unchanged `D1/D2/V2` reproduced G1 flipping from the transient
+  checked state to unchecked after G2 changed, which inverted the next G1
+  toggle. `V1` showed that hiding G2 also cleared Outer and Inner, while an
+  Outer-only direct-child change incorrectly cleared Inner as well.
+- Ordinary chooser sync now computes the symmetric hidden-set difference. A
+  resolved-tree/key change still clears all overrides. For visibility-only
+  updates, each group deletes its override only when at least one descendant
+  leaf id intersects the changed set; nested ancestors are therefore cleared
+  without clearing unaffected children. The existing `columnLayout`
+  `refreshGroupLocks` path, Select All, expansion and explicit toggle behavior
+  remain unchanged.
+- Added **2 unit cases** and an **8-case dual-host** browser spec. The browser
+  matrix covers unrelated leaf click, G2 group click, API hide/show/hide, the
+  next G1 toggle and hidden state, plus nested Outer/Inner invalidation through
+  G2 `d`, Outer direct child `c`, and Inner child `b`. The two unit cases failed
+  before the fix; all **8/8** new browser cases passed afterward. Core plus
+  compat column-menu Vitest passed **88 files / 555 tests**, and complete Vitest
+  **202 files / 1722 tests**.
+- After rebuilding, unchanged AGY `C1`–`C6`, `D1`, `D2`, `V1`, `V2`, `R5/R6/R8`,
+  `K1/K3/K4/K5/K6`, `D5` and `V4` matched. `R4a/R4b` retained only REF's
+  contextmenu event log and `V3` the escaped `col-id` attribute. `R7/D3` remain
+  the stacked-popup `PC3`/`PC6` boundary, and `K2/D4` the REF click-open-submenu
+  focus-loss quirk. The old `probe2` stops at its known R5 role-selector error;
+  the separate unchanged `probe2b` completed R5 successfully.
+- Historical round161–174 controls plus round52/53/60/61 empty-id and identity
+  controls passed **177/177** in 1.5m.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Main-entry gzip remains **44998/9688 B**, and `chooser-tree-state.ts` is
+- Full M7 passed with `ok: true`: coverage **99.2/97.23/98.85/99.2%**,
+  product browser **139/139**, vendor provenance **2/2**, and differential
+  **1553/1553** with zero failures, flakes or skips in 14.3m. Product/test fix
+  commit: `8b0efd906712a250f4b29a6ac2d5357e76100eac`; docs commit is recorded
+  in the round175 outcome report. No historical assertion, fixture, timeout or
+  limit was relaxed.
