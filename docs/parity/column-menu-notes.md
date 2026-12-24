@@ -5398,3 +5398,48 @@ Chooser details:
   TypeScript, ESLint, size, DAG, dead-code, isolated npm pack and
   React17/18/19 + TS4.9/5.9 matrix, compat-dist smoke and parity-ledger checks
   all passed.
+
+## 154. Round-146 pointer partial-pinned commits and shifted-anchor preservation
+
+- Forward pointer drags now commit their resolved UI order even when the
+  target is a partially pinned left/right fragment. The round126 suppression
+  remains for programmatic/keyboard placements without pointer `at`; its
+  unchanged unit control still pins the mixed source and avoids a redundant
+  order move. This separates genuine pointer drops from the historical
+  synthetic-placement no-op without weakening that assertion.
+- The backward shifted-anchor exception preserves the old right-pinned
+  first-hit rewrite only when visible trailing source width exceeds 150px.
+  At or below that narrow empirical boundary the resolved shifted anchor is
+  not overwritten. A global removal had broken the matching `BM2b`, `R2a` and
+  `R2f` controls; narrowing the condition restored them without editing any
+  historical test. Width sweeps also showed leading-width and pointer-ratio
+  dependence, so 150px is not a universal drag threshold and those geometries
+  require fresh evidence before generalization.
+- The new `column-menu-round146.spec.ts` adds **14 scenarios × 2 hosts = 28**
+  cases for left/right partial-pinned targets, negative offsets, near-last and
+  displayed-only straddles, nested hidden order/unhide, successive drags,
+  two-/three-/four-leaf low-trailing right-pin anchors, and wide-trailing and
+  two-right-pin controls. Focused verification passed: new spec **28/28**,
+  round126+145 **36/36**, round127/132/135/137–144 **208/208**, and all
+  compat column-menu Vitest files **26 files / 202 tests**. Changed-file
+  ESLint and `git diff --check` passed; `menu-props.ts` is **296 lines** and
+  the new spec **268 lines**.
+- Unmodified AGY probes replay with all nine reported partial-pinned cases
+  and the reported 40/60px actionable right-pin cases matching. `R1b` and
+  `R2c` remain in the recorded 80/100px three-leaf live mid-drag
+  coordinate-shift class. `ID17` s1 remains an unconfirmed fragment observation
+  after unsorted probe geometry; `ID17_sorted` s2–s4 and the other reactive,
+  lock, API and one-leaf controls match. No group-splitting or pure
+  cross-pane architectural boundary was reclassified as fixed.
+- After the gate, seven additional main-only width boundary probes matched
+  on both hosts: ratio 0.1 with three trailing-width combinations and
+  `m100`/`m140` leading widths at ratio 0.5, plus their `m180` controls.
+  These were diagnostic observations, not new general threshold rules or
+  additional tracked scenarios.
+- Full `verify:m7`: **PASS** (exit 0) — Vitest **175 files / 1632 tests**;
+  coverage **99.18 / 97.19 / 98.85 / 99.18**; product browser **139/139**;
+  differential/wire Chromium **1117 passed / 0 failed / 0 flaky / 0 skipped**;
+  vendor provenance **2/2**; core/compat gzip **44979/9688 B**. Release docs,
+  TypeScript, ESLint, size, DAG, dead-code, isolated npm pack and
+  React17/18/19 + TS4.9/5.9 matrix, compat-dist smoke and parity-ledger checks
+  all passed.

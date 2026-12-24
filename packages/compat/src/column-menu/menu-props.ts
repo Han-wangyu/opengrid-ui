@@ -272,7 +272,7 @@ export function applyCompatMenu<T>(
         if (!hitAnchored && drop.side === 'after' && mixed && withinFirst
           && !(placement.side === 'before' && ((drop.straddle && !laterHit)
             || (shiftedAnchor && (!sourcePins.has('right') || sourcePins.has('left')
-              || hitIndex > 0))))) {
+              || hitIndex > 0 || trailingWidth <= 150))))) {
           const first = displayedTarget[0]!;
           const leftRewrite = targetPin === 'left' && sourcePins.has(null);
           if (leftRewrite || (targetPin === null && (sourcePins.has('right')
@@ -285,7 +285,9 @@ export function applyCompatMenu<T>(
           && (targetPin === 'left' || targetPin === 'right')
           && mismatched.length > 0
           && completeTarget.some(id => (store.getPinnedOf(id) ?? null) !== targetPin);
-        if (!partialPinned) store.applyUiOrder(source, drop.ids, drop.side);
+        if (!partialPinned || placement.at !== undefined) {
+          store.applyUiOrder(source, drop.ids, drop.side);
+        }
       },
     },
     headerMenu: feature.headerSeam,
