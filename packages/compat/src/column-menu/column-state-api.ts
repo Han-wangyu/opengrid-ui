@@ -112,7 +112,8 @@ export function createColumnStateMethods(
   ];
   return {
     showColumnMenu: (key: unknown) => {
-      const resolved = resolveKey(key);
+      const resolved = resolveKey(key); const controller = store();
+      if (resolved !== undefined && controller?.has(resolved) && !controller.getHidden?.().has(resolved)) revealContext?.reveal(null, resolved);
       context.menu?.showMenu(typeof key === 'string' ? resolved : key);
     },
     hidePopupMenu: () => context.menu?.hideMenu(),

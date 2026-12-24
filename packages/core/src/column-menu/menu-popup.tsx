@@ -324,7 +324,7 @@ export function OgMenuPopup({ request, parent, close, onOutsideClose, getCloseSu
   }, [onOutsideClose, getCloseSurfaces, parent, request.anchor]);
 
   const placement = useMemo(() => anchorPlacement(request.anchor.getBoundingClientRect()), [request.anchor]);
-  useFixedViewportPosition(layerRef, placement.left, placement.top);
+  useFixedViewportPosition(layerRef, placement.left, placement.top, true, 0, true);
 
   const register = useCallback((node: HTMLElement | null, previous?: HTMLElement | null): void => {
     if (node) { nodes.current.add(node); node.style.maxHeight = `${getComputedStyle(parent).position === 'static' ? window.innerHeight : parent.clientHeight}px`; } else if (previous) nodes.current.delete(previous);

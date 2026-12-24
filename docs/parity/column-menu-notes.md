@@ -6115,3 +6115,67 @@ an intentional implementation difference.
   mapped-pending size-to-fit/flex behavior and unsupported enterprise
   surfaces. HTML icons stay safely escaped and tooltip DOM remains an
   intentional implementation difference.
+
+## 170. Round-162 root-menu viewport fit, offscreen reveal and split fragments
+
+- Body-host root menus now use viewport-height fitting after layout. Unlike
+  child layers, the root positioning element itself has zero height while its
+  menu is absolutely positioned, so the clamp falls back to the first child's
+  measured height when the layer rect height is zero. Unmodified AGY probe4
+  confirms reachable and clickable 30- and 22-item root menus: OG settles at
+  `top:0`, `bottom:700`, and the final actions fire. The five-item control and
+  default-host 30-item control remain functional. Absolute default-host
+  coordinates and row metrics still differ and are not parity claims.
+- `showColumnMenu` now reveals a known visible column before delegating to the
+  existing bounded header retry. Hidden and unknown columns do not scroll,
+  field-key resolution and non-string column-object forwarding are preserved,
+  and the reveal uses the current horizontal virtualization path. The
+  unmodified probe now matches right-edge `c14`, left-edge `c0` after scrolling
+  right, and the in-view `c1` control, including events, action and close.
+- Default definition-based chooser order no longer keeps a whole group merged
+  when grid leaves from another definition group intervene. The compat seeder
+  exposes an optional order projection consumed by core. It walks current grid
+  order and then unranked leaves in definition DFS order, carrying each leaf's
+  ancestor chain. A trailing group is reused only when the complete ancestor
+  prefix is unchanged from the preceding leaf; otherwise a new fragment is
+  created at the appropriate level. Thus `[a,d,b,c]` renders
+  `G1(a),G2(d),G1(b),G2(c)`, and nested `[c,a,b,d]` keeps one `Outer` while
+  rendering `Inner2(c),Inner1(a,b),Inner2(d)`.
+- The first occurrence of each group keeps its original tree id. Later
+  fragments receive collision-checked `#n` ids, while label, definition
+  `groupId`, children and lock data are copied from the source node. Group
+  toggles and search therefore operate only on the selected fragment, and
+  expansion reconciliation retains a definition identity across fragments.
+  Explicit array `columnLayout`, frozen/suppressed synchronization, and other
+  seeders retain their prior behavior; core falls back to its old min-rank
+  sorter when the dialect hook is absent.
+- Added **8 focused Vitest tests** across `chooser-split-round162.test.ts`
+  (4), `column-menu-reveal-round162.test.ts` (3) and
+  `chooser-order-hook-round162.test.ts` (1), plus
+  `column-menu-round162-viewport-split.spec.ts` (**205 lines**, **10 dual-end
+  cases**). Coverage includes 30/22/5 root-menu actions, both offscreen reveal
+  directions and an in-view control, live/fresh two-level fragments and
+  fragment-local hide, suppression control, and three-level nesting. The new
+  spec passed **10/10**, combined round161+162 browser controls passed
+  **20/20**, and all core/compat column-menu Vitest passed **71 files / 488
+  tests**.
+- ESLint, TypeScript/build, page generation, dead-code and `git diff --check`
+  passed. Gzip remains **44998/9688 B**, within **45000/10000 B**; these are
+  main-entry measurements only. `column-seeder.ts` is **285 lines**,
+  `column-state-api.ts` **200**, `chooser-tree-state.ts` **304**,
+  `menu-popup.tsx` **348**, and no `max-lines` limit changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest **185 files / 1655
+  tests**, product browser **139/139**, vendor provenance **2/2**, and
+  differential conformance **1405 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.1 minutes**. Release docs, ESLint, coverage, TypeScript/build, size,
+  DAG, dead-code, isolated npm pack, compat-dist smoke and parity all passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), load/timing-dependent
+  chooser initial focus, live-drag and multi-fragment previews, `GD1`
+  interior-leaf header grouping, pure cross-pane pointer limits, detached
+  visibility-instance mutation, non-number `sortIndex`, no-arg
+  `applyColumnState()` TypeError differences, synthetic-focus/action-`this`
+  separation, selector counts, mapped-pending size-to-fit/flex behavior and
+  unsupported enterprise surfaces.

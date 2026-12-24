@@ -29,7 +29,8 @@ export function resolveChooserModel(
   const hasDefinitionGroups = seeder.hasDefinitionGroups?.(defs)
     ?? allGroupIds(fullTree).length > 0;
   if (!Array.isArray(layout)) {
-    return { tree: order ? orderChooserTree(fullTree, order) : fullTree, liveTree: fullTree, hasDefinitionGroups };
+    const ordered = order && (seeder.orderChooserTree?.(fullTree, order) ?? orderChooserTree(fullTree, order));
+    return { tree: ordered ?? fullTree, liveTree: fullTree, hasDefinitionGroups };
   }
   const layoutTree = seeder.toChooserLayoutTree?.(layout, defs, resolveField) ?? seeder.toChooserTree(layout);
   const activeLeaves = new Map<string, OgChooserNode>();

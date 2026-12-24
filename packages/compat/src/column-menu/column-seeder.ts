@@ -20,6 +20,64 @@ function hasDefinitionGroups(defs: unknown): boolean {
     (Array.isArray(def.children) || hasDefinitionGroups(def.children)));
 }
 
+type OrderedNode = OgChooserNode & { children?: OrderedNode[] };
+
+export function orderChooserTree(
+  tree: readonly OgChooserNode[], order: readonly string[],
+): OgChooserNode[] {
+  const paths = new Map<string, { groups: OgChooserNode[]; leaf: OgChooserNode }>();
+  const originalIds = new Set<string>();
+  const walk = (nodes: readonly OgChooserNode[], groups: OgChooserNode[]): void => {
+    for (const node of nodes) {
+      originalIds.add(node.id);
+      if (node.children) walk(node.children, [...groups, node]);
+      else paths.set(node.id, { groups, leaf: node });
+    }
+  };
+  walk(tree, []);
+  const queued = new Set(order);
+  const keys = [...order];
+  for (const id of paths.keys()) if (!queued.has(id)) keys.push(id);
+  const out: OrderedNode[] = [];
+  const previous: OgChooserNode[] = [];
+  const outputs: OrderedNode[] = [];
+  const occurrences = new Map<OgChooserNode, number>();
+  const generated = new Set<string>();
+  const seen = new Set<string>();
+  let previousDepth = 0;
+  for (const id of keys) {
+    const path = paths.get(id);
+    if (!path || seen.has(id)) continue;
+    seen.add(id);
+    let siblings = out;
+    let reuse = true;
+    path.groups.forEach((definition, depth) => {
+      let group = reuse && depth < previousDepth && previous[depth] === definition
+        ? outputs[depth] : undefined;
+      if (!group) {
+        const occurrence = occurrences.get(definition) ?? 0;
+        occurrences.set(definition, occurrence + 1);
+        let groupId = definition.id;
+        if (occurrence) {
+          let suffix = occurrence;
+          do { groupId = `${definition.id}#${suffix}`; suffix += 1; }
+          while (originalIds.has(groupId) || generated.has(groupId));
+          generated.add(groupId);
+        }
+        group = { ...definition, id: groupId, children: [] };
+        siblings.push(group);
+        reuse = false;
+      }
+      previous[depth] = definition;
+      outputs[depth] = group;
+      siblings = group.children!;
+    });
+    siblings.push(path.leaf as OrderedNode);
+    previousDepth = path.groups.length;
+  }
+  return out;
+}
+
 function pinOf(value: CompatColDef['pinned']): 'left' | 'right' | undefined {
   if (value === true) return 'left';
   if (value === 'left' || value === 'right') return value;
@@ -182,6 +240,7 @@ export function createCompatColumnSeeder(
   return {
     collectLeaves,
     toChooserTree,
+    orderChooserTree,
     toChooserLayoutTree(defs, columnDefs, resolveField) {
       let fieldIds: Map<string, string> | undefined;
       let knownIds: Set<string> | undefined;

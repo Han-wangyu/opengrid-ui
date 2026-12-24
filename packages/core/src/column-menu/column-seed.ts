@@ -45,6 +45,7 @@ export interface OgLeafSeed {
 export interface OgColumnSeeder {
   collectLeaves(defs: unknown): OgLeafSeed[];
   toChooserTree(defs: unknown): OgChooserNode[];
+  orderChooserTree?(tree: readonly OgChooserNode[], order: readonly string[]): OgChooserNode[];
   // Layout arrays preserve explicit empty groups; regular definition trees
   // omit groups with no leaf descendants.
   toChooserLayoutTree?(

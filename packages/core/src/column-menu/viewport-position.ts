@@ -23,7 +23,7 @@ export function useFixedViewportPosition(
     const rect = node.getBoundingClientRect();
     const currentLeft = Number.parseFloat(node.style.left) || 0;
     const currentTop = Number.parseFloat(node.style.top) || 0;
-    const nextTop = fitHeight ? Math.max(0, Math.min(top, window.innerHeight - rect.height)) : top;
+    const nextTop = fitHeight ? Math.max(0, Math.min(top, window.innerHeight - (rect.height || node.firstElementChild?.getBoundingClientRect().height || 0))) : top;
     node.style.left = `${left - (rect.left - currentLeft)}px`;
     node.style.top = `${nextTop - (rect.top - currentTop)}px`;
   }, [ref, left, top, enabled, revision, fitHeight]);
