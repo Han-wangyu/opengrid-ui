@@ -5731,3 +5731,28 @@ Chooser details:
   conformance **1335 passed / 0 failed / 0 flaky / 0 skipped** in **12.5
   minutes**. Build, ESLint, TypeScript, coverage, size, DAG, dead-code,
   isolated npm pack, compat-dist smoke and parity ledger all passed.
+
+## 162. Round-154 clean reactive, pinned-drag and M7 surface audit
+
+- Independent AGY medium review returned **PASS** with no confirmed defects.
+  Its five unmodified probes were rerun sequentially by the main session on
+  the existing builds and live conformance server: **39/39 MATCH, 0 DIFF**
+  (**12 + 6 + 10 + 6 + 5**). Focused store/API/menu-props Vitest reported
+  **3 files / 51 tests passed**. No product source or tracked test changed.
+- Coverage added opposite-half same-group forward/backward drops across two
+  and three fragments, unequal widths and leading-column variants; hidden
+  preceding lanes and complete definition trees after successive same-group,
+  cross-group and programmatic moves; left/right pinned lanes and full
+  clear/re-add identity isolation. Settled order, moved events and
+  `getColumnDefs()` matched.
+- Reactive checks covered sort events after removals, event payload refs for
+  resize/pin/visibility/move/sort across remove/reinsert cycles, in-place
+  `defaultColDef` updates, nested-group ids after repeated removal/reversal,
+  apply/reset state after detachment, and duplicate-field removal/reinsert.
+- Additional M7 surfaces matched for mixed width batches and min/max clamps,
+  in-place width removal, duplicate `applyColumnState` ids, suppressed menu
+  buttons versus hidden columns, repeated chooser-open requests, keyboard
+  sort/menu/Escape focus restoration, and the full Reset Columns event
+  sequence. Previously recorded live-preview, cross-pane pointer, detached
+  visibility-instance, group-splitting and popup residuals remain excluded
+  unless a fresh settled consequence is demonstrated.
