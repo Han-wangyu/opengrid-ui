@@ -6736,3 +6736,45 @@ an intentional implementation difference.
   Main-entry gzip remains **44998 / 9688 B**. Parity remains **1034 total /
   101 active / 933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**,
   errors `[]`. Product/test fix commit: `0e26e49bbf046069b2866d2dd62c0fea214f6424`.
+
+## 182. Round-174 empty-id presence checks and chooser restore boundary
+
+- AGY round174 returned `CHANGES-NEEDED` against `6bc619d`, reporting three
+  edge regressions around the new remounted-header identity logic. Main-session
+  reruns of the unchanged probes reproduced `D1/D2a/D2b/D3`, `V1/V2`, `A2/A7`
+  and the interacting `V3` behavior before any source edit.
+- The valid public id `''` was incorrectly rejected by the new live-header
+  lookup and by the older anchor-guard rebinding condition. Both now distinguish
+  only `null`/`undefined` from a present string id. This restores own-button
+  click suppression, Escape/Sort focus and scroll-guard rebinding for empty-id
+  columns without changing API id allocation or coercion.
+- `dismissPopup` also used `if (reopenId)`, so a context-menu-open empty-id
+  column closed without reopening when its own header button was clicked. It
+  now tests `reopenId !== undefined`; `undefined` still means no replacement
+  menu. After the identity fix, this is also required for the same interaction
+  after hide/show.
+- The round173 live replacement focus fallback is menu-only. REF restores a
+  connected chooser launcher normally, but after hide/show detaches that target
+  it leaves focus on `BODY`; it does not apply the column menu's replacement
+  header behavior to chooser close. Connected chooser restoration is unchanged.
+- Corrected the round173 unit assumption that `''` meant a missing id, and added
+  one empty-id anchor-guard test plus a **14-case dual-host** browser spec.
+  Cases cover API/button own-button close, Escape/Sort focus and sort state,
+  context-menu close/reopen events, and chooser handoff/direct close after
+  remount. New browser cases passed **14/14**; core plus compat column-menu
+  Vitest passed **87 files / 553 tests**, and complete Vitest **201 files /
+  1720 tests**.
+- All five unchanged AGY probe groups were rerun after rebuilding. E1–E6,
+  A1–A5/A7/A8, D1/D2a/D2b/D4a/D4b/D5/D6/D7 and V1/V2/V4 matched; A6/D3/V3 had
+  the same behavior except REF's `columnHeaderContextMenu` log. Keyboard
+  title-level differences remained host decorations, the documented OG
+  Home/End extension and REF's pre-debounce timing. Historical round161–173
+  controls plus round52/53/60/61 empty-id cases passed **163/163**.
+- Full lint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+- Full M7 passed with `ok: true`: coverage **99.2/97.23/98.85/99.2%**,
+  main-entry gzip **44998/9688 B**, product browser **139/139**, vendor
+  provenance **2/2**, and differential **1545/1545** with zero failures,
+  flakes or skips in 14.5m. Product/test fix commit:
+  `6229aec987c026070b46b94a45bb91a93ed44796`. No historical assertion, fixture,
+  timeout or limit was relaxed.
