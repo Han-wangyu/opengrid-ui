@@ -146,8 +146,11 @@ export class ChooserTreeState {
     liveTree: readonly OgChooserNode[] = next,
   ): boolean {
     this.hasDefinitionGroups = hasDefinitionGroups;
-    const visibilityChanged = hidden.size !== this.lastHidden.size
-      || [...hidden].some(id => !this.lastHidden.has(id));
+    const changedVisibility = new Set<string>();
+    for (const id of new Set([...this.lastHidden, ...hidden])) {
+      if (this.lastHidden.has(id) !== hidden.has(id)) changedVisibility.add(id);
+    }
+    const visibilityChanged = changedVisibility.size > 0;
     const changed = this.freezeLayoutLeaves
       ? this.refreshGroupLocks(liveTree, hidden)
       : new Set<string>();
@@ -164,8 +167,10 @@ export class ChooserTreeState {
       ? refreshFrozenLeafLabels(this.tree, liveTree, changed)
       : next;
     const key = JSON.stringify(resolved);
-    if (!this.freezeLayoutLeaves && (visibilityChanged || key !== this.key)) {
+    if (!this.freezeLayoutLeaves && key !== this.key) {
       this.groupOverrides = new Map();
+    } else if (!this.freezeLayoutLeaves && visibilityChanged) {
+      this.pruneVisibilityOverrides(changedVisibility);
     }
     if (key === this.key) return false;
     const previousTree = this.tree;
@@ -202,6 +207,19 @@ export class ChooserTreeState {
     this.groupLocks = groupLocks;
     this.groupOverrides = new Map();
     return { tree: this.tree, groupLocks, groupOverrides: this.groupOverrides };
+  }
+
+  private pruneVisibilityOverrides(changed: ReadonlySet<string>): void {
+    const overrides = new Map(this.groupOverrides);
+    const walk = (nodes: readonly OgChooserNode[]): void => {
+      for (const node of nodes) {
+        if (node.children === undefined) continue;
+        if (collectLeafIds([node]).some(id => changed.has(id))) overrides.delete(node.id);
+        walk(node.children);
+      }
+    };
+    walk(this.tree);
+    this.groupOverrides = overrides;
   }
 
   private refreshGroupLocks(
