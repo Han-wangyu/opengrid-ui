@@ -7,6 +7,7 @@ export interface OgChooserNode {
   label: string;
   groupId?: string;
   splitFragment?: true;
+  fragmentFamily?: string;
   lockVisible?: true;
   children?: readonly OgChooserNode[];
 }

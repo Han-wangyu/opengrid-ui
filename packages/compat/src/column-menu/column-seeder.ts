@@ -77,8 +77,13 @@ export function orderChooserTree(
     siblings.push(path.leaf as OrderedNode);
     previousDepth = path.groups.length;
   }
-  for (const groups of created.values()) {
-    if (groups.length > 1) for (const group of groups) group.splitFragment = true;
+  for (const [definition, groups] of created) {
+    if (groups.length > 1) {
+      for (const group of groups) {
+        group.splitFragment = true;
+        group.fragmentFamily = definition.id;
+      }
+    }
   }
   return out;
 }

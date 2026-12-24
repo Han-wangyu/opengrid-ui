@@ -26,10 +26,10 @@ afterEach(() => {
 });
 
 describe('guardMenuAnchor', () => {
-  it('locks the scroll target and dismisses only after the anchor disconnects', () => {
+  it('dismisses after the anchor disconnects following horizontal scroll', () => {
     const add = vi.fn();
     const remove = vi.fn();
-    const scroll = { addEventListener: add, removeEventListener: remove };
+    const scroll = { addEventListener: add, removeEventListener: remove, scrollLeft: 0 };
     const root = { querySelector: () => scroll };
     const anchor = { isConnected: true };
     const detach = vi.fn();
@@ -50,6 +50,7 @@ describe('guardMenuAnchor', () => {
     mutate();
     expect(detach).not.toHaveBeenCalled();
     anchor.isConnected = false;
+    scroll.scrollLeft = 1200;
     mutate();
     expect(detach).toHaveBeenCalledOnce();
     expect(disconnect).toHaveBeenCalledOnce();
@@ -59,6 +60,30 @@ describe('guardMenuAnchor', () => {
     cleanup();
     expect(remove).toHaveBeenCalledWith('wheel', block);
     expect(disconnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the menu open when pinning or moving the anchor unmounts it without scrolling', () => {
+    const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 0 };
+    const root = { querySelector: () => scroll };
+    const anchor = { isConnected: true };
+    const detach = vi.fn();
+    const cleanup = guardMenuAnchor(
+      root as unknown as HTMLElement,
+      anchor as unknown as HTMLElement,
+      false,
+      detach,
+    );
+
+    anchor.isConnected = false;
+    mutate();
+    expect(detach).not.toHaveBeenCalled();
+    expect(disconnect).not.toHaveBeenCalled();
+
+    scroll.scrollLeft = 1600;
+    mutate();
+    expect(detach).toHaveBeenCalledOnce();
+    expect(disconnect).toHaveBeenCalledOnce();
+    cleanup();
   });
 
   it('falls back to the root and observes without adding a wheel lock', () => {

@@ -5,10 +5,11 @@ export function guardMenuAnchor(
   onDetach: () => void,
 ): () => void {
   const scroll = root.querySelector<HTMLElement>('.og-scroll') ?? root;
+  const initialScrollLeft = scroll.scrollLeft;
   const block = (event: WheelEvent): void => event.preventDefault();
   if (lockWheel) scroll.addEventListener('wheel', block, { passive: false });
   const observer = new MutationObserver(() => {
-    if (!anchor.isConnected) {
+    if (!anchor.isConnected && scroll.scrollLeft !== initialScrollLeft) {
       observer.disconnect();
       onDetach();
     }

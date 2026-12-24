@@ -10,6 +10,7 @@ interface GroupInfo {
   height: number;
   occurrence: number;
   fragment: boolean;
+  family: string | undefined;
 }
 
 function groupHeight(node: OgChooserNode): number {
@@ -39,6 +40,7 @@ function collectGroups(nodes: readonly OgChooserNode[]): GroupInfo[] {
         height: groupHeight(node),
         occurrence,
         fragment: node.splitFragment === true,
+        family: node.fragmentFamily,
         ...(definitionId === undefined ? {} : { definitionId }),
         leaves: JSON.stringify(leafIds),
         leafIds: new Set(leafIds),
@@ -133,20 +135,31 @@ export function reconcileExpandedGroups(
     && (old.definitionId !== undefined || (old.label === group.label && old.height === group.height));
   const properSubset = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
     left.size < right.size && subset(left, right);
+  const overlaps = (left: ReadonlySet<string>, right: ReadonlySet<string>): boolean =>
+    [...left].some(id => right.has(id));
+  const sameFragmentSource = (old: GroupInfo, group: GroupInfo): boolean =>
+    old.family === undefined || group.family === undefined || old.family === group.family;
   for (const old of oldGroups) {
+    if (!old.fragment || consumed.has(old.id)) continue;
+    const family = oldGroups.filter(candidate => candidate.fragment && !consumed.has(candidate.id)
+      && sameFragmentDefinition(old, candidate) && sameFragmentSource(old, candidate));
+    const oldLeaves = new Set<string>();
+    for (const candidate of family) for (const id of candidate.leafIds) oldLeaves.add(id);
+    const fragments = newGroups.filter(group => !assigned.has(group.id)
+      && sameFragmentDefinition(old, group) && sameFragmentSource(old, group)
+      && (group.family === old.family || overlaps(group.leafIds, oldLeaves)));
+    if (fragments.length === 0) continue;
+    const trailing = family.at(-1)!;
+    for (const group of fragments) assigned.set(group.id, trailing.id);
+    for (const candidate of family) consumed.add(candidate.id);
+  }
+  for (const old of oldGroups) {
+    if (consumed.has(old.id)) continue;
     const fragments = newGroups.filter(group => !assigned.has(group.id) && group.fragment
       && sameFragmentDefinition(old, group) && properSubset(group.leafIds, old.leafIds));
     if (fragments.length < 2) continue;
     for (const group of fragments) assigned.set(group.id, old.id);
     consumed.add(old.id);
-  }
-  for (const group of newGroups) {
-    if (assigned.has(group.id)) continue;
-    const fragments = oldGroups.filter(old => !consumed.has(old.id) && old.fragment
-      && sameFragmentDefinition(old, group) && properSubset(old.leafIds, group.leafIds));
-    if (fragments.length < 2) continue;
-    assigned.set(group.id, fragments.at(-1)!.id);
-    for (const old of fragments) consumed.add(old.id);
   }
 
   matchBy(group => group.definitionId!, uniqueDefinition);

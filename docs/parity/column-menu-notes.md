@@ -6232,3 +6232,64 @@ an intentional implementation difference.
   `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 172. Round-164 continuing fragment families and non-scroll anchor unmounts
+
+- Expansion reconciliation now treats an existing split definition as a
+  continuing family, not only at the instant of a strict 1-to-N or N-to-1
+  subset transition. Every unconsumed old fragment in the matching family
+  contributes to the trailing state, and every corresponding new fragment
+  inherits that state after another split, partial merge, leaf transfer,
+  unrelated move, or removal through updated definitions. This matches the
+  reference's trailing-fragment rule even when occurrence indices change or
+  the final output is no longer marked as split.
+- Grid-ordered outputs carry an internal source-definition `fragmentFamily`
+  alongside the round163 split marker. It distinguishes disjoint unkeyed
+  same-label peers. For keyed groups the definition id remains sufficient;
+  for unkeyed groups the family is the source tree node id, so splitting one
+  `M(a,b)` peer does not consume `M(c,d)`. Families also require overlapping
+  leaves when linking old and new outputs, preventing unrelated replacement
+  groups from being swept into a continuing family. Explicit same-label
+  definition replacement and historical matching remain unchanged outside
+  marked fragment sequences.
+- `guardMenuAnchor` records the horizontal scroll position at attach time.
+  A disconnected header dismisses the stale menu only after that position
+  changes, preserving the existing scroll-away behavior. Pinning/unpinning
+  or moving the open column can unmount its virtualized header without any
+  horizontal scroll; both hosts now keep the offscreen menu open, emit no
+  false `columnMenuVisibleChanged(false)`, and run the target action on
+  click. Small and large real scroll controls still match.
+- Added **11 focused Vitest tests**: 8 in
+  `chooser-families-round164.test.ts`, 2 in
+  `chooser-fragment-family-round164.test.ts`, and one additional
+  non-scroll-unmount case in `menu-anchor-guard.test.ts`. All core/compat
+  column-menu Vitest passed **76 files / 510 tests**. The new
+  `column-menu-round164-families-anchor.spec.ts` is **161 lines / 16
+  dual-host cases** covering keyed and unkeyed 2-to-3 splits, partial merges,
+  leaf transfer, unrelated moves, leading/trailing definition removal and
+  both pin/order anchor lifecycles. It passed **16/16**; combined
+  round161–164 browser controls passed **50/50**. Unmodified AGY probes 1,
+  4 and 5 finished with every scenario `MATCH`; probe2's P3 and P5 matched,
+  while its aggregate P1/P2/P4 differences remain the recorded stacking,
+  event-order and reentrancy boundaries.
+- ESLint, TypeScript/build, page generation, dead-code and `git diff --check`
+  passed. Main-entry gzip remains **44998/9688 B** within **45000/10000 B**;
+  these measurements exclude independent menu chunks.
+  `chooser-expansion.ts` is **198 lines**, compat `column-seeder.ts` **295**,
+  `menu-anchor-guard.ts` **22**, and no lint ceiling changed.
+- Complete 3-worker M7 gate passed: `ok:true`; Vitest **190 files / 1677
+  tests**, product browser **139/139**, vendor provenance **2/2**, and
+  differential conformance **1435 passed / 0 failed / 0 flaky / 0 skipped**
+  in **13.4 minutes**. Statements/branches/functions/lines coverage remained
+  **99.2/97.23/98.85/99.2%**. Release docs, ESLint, TypeScript/build, size,
+  DAG, dead-code, isolated npm pack, compat-dist smoke and parity all passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, suppressed-chooser initial focus, live-drag and
+  multi-fragment previews, `GD1` interior-leaf grouping, pure cross-pane
+  pointer limits, detached visibility-instance mutation, non-number
+  `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.
