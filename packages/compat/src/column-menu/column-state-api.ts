@@ -119,7 +119,7 @@ export function createColumnStateMethods(
     showColumnChooser: (params: unknown) => context.menu?.showChooser(params),
     hideColumnChooser: () => context.menu?.hideChooser(),
     moveColumns: (keys: unknown, toIndex: unknown) =>
-      store()?.moveColumns(normalizeKeys(keys), typeof toIndex === 'number' ? toIndex : -1),
+      store()?.moveColumns(normalizeKeys(keys), toIndex),
     moveColumnByIndex: (from: unknown, to: unknown) =>
       store()?.moveColumnByIndex(from, to),
     autoSizeColumns: (keys: unknown, skipHeader: unknown) => {

@@ -80,13 +80,16 @@ interface CompatMenuItemActionParams {
   context: unknown;
 }
 
-export interface CompatMenuItemsParams extends CompatMenuItemActionParams {
+export interface CompatMenuItemsParams {
+  column: unknown;
+  columnGroup: null;
+  api: unknown;
+  context: unknown;
   defaultItems: string[];
-  source: 'columnMenu' | 'columnsToolPanel' | 'columnChooser';
 }
 
-export interface CompatColumnMenuItemsParams extends Omit<CompatMenuItemsParams, 'colDef'> {
-  columnGroup: null;
+export interface CompatColumnMenuItemsParams extends CompatMenuItemsParams {
+  source: 'columnMenu';
 }
 
 export type CompatMenuItemList = Array<string | CompatMenuItemDef>;
@@ -174,7 +177,7 @@ export interface CompatColDef {
   unSortIcon?: boolean;
   resizable?: boolean;
   columnMenuItems?: CompatMenuItemList | ((params: CompatColumnMenuItemsParams) => CompatMenuItemList | undefined);
-  mainMenuItems?: CompatMenuItemList | ((params: CompatColumnMenuItemsParams) => CompatMenuItemList | undefined);
+  mainMenuItems?: CompatMenuItemList | ((params: CompatMenuItemsParams) => CompatMenuItemList | undefined);
   columnChooserParams?: CompatColumnChooserParams;
   [key: string]: unknown;
 }
@@ -221,7 +224,7 @@ export interface CompatGridOptions<T = CompatRow> {
   autoSizePadding?: number;
   skipHeaderOnAutoSize?: boolean;
   sortingOrder?: Array<'asc' | 'desc' | null>;
-  getColumnMenuItems?: (params: CompatMenuItemsParams) => Array<string | CompatMenuItemDef> | undefined;
+  getColumnMenuItems?: (params: CompatColumnMenuItemsParams) => Array<string | CompatMenuItemDef> | undefined;
   getMainMenuItems?: (params: CompatMenuItemsParams) => Array<string | CompatMenuItemDef> | undefined;
   postProcessPopup?: (params: CompatPostProcessPopupParams) => void;
   onColumnMenuVisibleChanged?: (event: Record<string, unknown>) => void;

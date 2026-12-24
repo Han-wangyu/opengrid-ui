@@ -187,27 +187,27 @@ export class OgColumnStateStore implements OgStateApplier {
     if (notify) this.bump(); return true;
   }
 
-  private commitMoved(ids: string[], toIndex: number | undefined, source: string): void {
+  private commitMoved(ids: string[], toIndex: unknown, source: string, includeUndefined = false): void {
     const columns = ids.map(id => this.getRef(id));
     this.params.sink.emit('moved', {
-      ...(toIndex === undefined ? {} : { toIndex }), finished: true, source, column: ids.length === 1 ? columns[0] : null, columns,
+      ...(toIndex === undefined && !includeUndefined ? {} : { toIndex }), finished: true, source, column: ids.length === 1 ? columns[0] : null, columns,
     });
     this.bump();
   }
 
-  moveColumns(keys: unknown, toIndex: number): void {
+  moveColumns(keys: unknown, toIndex: unknown): void {
     const ids = [...new Set(resolveKeys(this.params.seeder, keys).filter(id => this.seedById.has(id)))];
     const plan = planColumnsMove(this.order, ids, toIndex);
     if (!plan) return;
     this.order = plan.order; this.orderDirty = true;
-    this.commitMoved(ids, plan.toIndex, 'api');
+    this.commitMoved(ids, plan.toIndex, 'api', true);
   }
 
   moveColumnByIndex(from: unknown, to: unknown): void {
     const plan = planIndexMove(this.order, from, to);
     if (!plan) return;
     this.order = plan.order; this.orderDirty = true;
-    this.commitMoved([plan.id], plan.toIndex, 'api');
+    this.commitMoved([plan.id], plan.toIndex, 'api', true);
   }
   zoneEdges(id: string): { isFirst: boolean; isLast: boolean } { return zoneEdgesOf(this, id); }
 

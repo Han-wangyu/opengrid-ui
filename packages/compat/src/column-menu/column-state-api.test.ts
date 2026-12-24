@@ -87,14 +87,14 @@ describe('menu and chooser api surface', () => {
 });
 
 describe('column state writes', () => {
-  it('coerces moveColumns targets and forwards index moves', () => {
+  it('preserves raw move targets while normalizing keys and index moves', () => {
     const { methods, store } = setup();
     methods.moveColumns?.(['a', 'b'], 2);
     methods.moveColumns?.(['a'], 'bad');
-    methods.moveColumnByIndex?.(0, 3);
+    methods.moveColumnByIndex?.(0, undefined);
     expect(store.moveColumns).toHaveBeenNthCalledWith(1, ['a', 'b'], 2);
-    expect(store.moveColumns).toHaveBeenNthCalledWith(2, ['a'], -1);
-    expect(store.moveColumnByIndex).toHaveBeenCalledWith(0, 3);
+    expect(store.moveColumns).toHaveBeenNthCalledWith(2, ['a'], 'bad');
+    expect(store.moveColumnByIndex).toHaveBeenCalledWith(0, undefined);
   });
 
   it('resolves autosize keys with a strict boolean skipHeader flag', () => {

@@ -1,20 +1,22 @@
 interface OgOrderMove {
   order: string[];
-  toIndex: number;
+  toIndex: unknown;
 }
 
 export function planColumnsMove(
   order: readonly string[],
   ids: readonly string[],
-  toIndex: number,
+  toIndex: unknown,
 ): OgOrderMove | null {
-  if (!ids.length || typeof toIndex !== 'number' || toIndex === Number.POSITIVE_INFINITY) return null;
+  if (!ids.length) return null;
+  const numeric = Number(toIndex);
+  if (numeric === Number.POSITIVE_INFINITY) return null;
   const remaining = order.filter(id => !ids.includes(id));
-  if (toIndex < 0 || Number.isNaN(toIndex) || toIndex === Number.NEGATIVE_INFINITY) {
-    for (const id of [...ids].reverse()) remaining.splice(toIndex, 0, id);
+  if (numeric < 0 || Number.isNaN(numeric) || numeric === Number.NEGATIVE_INFINITY) {
+    for (const id of [...ids].reverse()) remaining.splice(toIndex as number, 0, id);
     return { order: remaining, toIndex };
   }
-  const requested = Math.trunc(toIndex);
+  const requested = Math.trunc(numeric);
   if (requested > remaining.length) return null;
   const index = Math.max(0, Math.min(requested, remaining.length));
   return {
@@ -29,7 +31,7 @@ export function planIndexMove(
   to: unknown,
 ): (OgOrderMove & { id: string }) | null {
   if (typeof from !== 'number' || !Number.isInteger(from)
-    || from < 0 || from >= order.length || typeof to !== 'number') return null;
+    || from < 0 || from >= order.length) return null;
   const id = order[from]!;
   const plan = planColumnsMove(order, [id], to);
   return plan ? { ...plan, id } : null;

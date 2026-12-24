@@ -60,6 +60,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const openEvent = useRef<MouseEvent | undefined>(undefined);
   const subMenuNotified = useRef(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const keyboardNavigation = useRef(false);
   const childPosition = parentRect ? childPlacement(parentRect) : null;
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null);
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
@@ -99,6 +100,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     // Enter also activates the parent layer and closes the submenu.
     if (depth > 0) event.stopPropagation();
     const current = focusable[active];
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') keyboardNavigation.current = true;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       focusAt(active + 1);
@@ -111,7 +113,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     } else if (event.key === 'End') {
       event.preventDefault();
       focusAt(focusable.length - 1);
-    } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined && !current.disabled) {
+    } else if (event.key === 'ArrowRight' && current?.subMenu !== undefined && (!current.disabled || keyboardNavigation.current)) {
       event.preventDefault();
       openSubmenu(items.indexOf(current), true);
     } else if (event.key === 'ArrowLeft' && depth > 0) {
@@ -191,7 +193,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-checked={checked}
             aria-label={item.ariaLabel}
             title={item.tooltip}
-            onFocus={() => setActive(activeIndex)}
+            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; setActive(activeIndex); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
               if (!item.disabled) event.currentTarget.focus();

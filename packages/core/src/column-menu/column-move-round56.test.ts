@@ -15,10 +15,12 @@ describe('round56 moveColumnByIndex index semantics', () => {
     });
   });
 
-  it('still rejects invalid source indexes and non-numeric targets', () => {
+  it('rejects invalid source indexes and infinite targets but coerces string targets', () => {
     expect(planIndexMove(['a', 'b'], -1, 0)).toBeNull();
     expect(planIndexMove(['a', 'b'], 2, 0)).toBeNull();
-    expect(planIndexMove(['a', 'b'], 0, '1')).toBeNull();
+    expect(planIndexMove(['a', 'b'], 0, '1')).toEqual({
+      order: ['b', 'a'], toIndex: '1', id: 'a',
+    });
     expect(planIndexMove(['a', 'b'], 0, Number.POSITIVE_INFINITY)).toBeNull();
   });
 });

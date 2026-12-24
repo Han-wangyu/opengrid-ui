@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OgMenuCallbackParams, OgColumnRef } from '@opengrid-ui/core/column-menu';
-import type { CompatColDef, CompatColumnMenuItemsParams, CompatGridApi, CompatGridOptions, CompatMenuItemsParams } from '../types';
+import type { CompatColDef, CompatColumnMenuItemsParams, CompatGridApi, CompatGridOptions } from '../types';
 import {
   createMenuDialect,
   createPostProcess,
@@ -100,18 +100,22 @@ describe('createMenuDialect.resolveRawItems', () => {
     expect(getMainMenuItems).toHaveBeenCalledOnce();
   });
 
-  it('shapes host params with the wrapped column, colDef, defaultItems and context', () => {
-    const getColumnMenuItems = vi.fn((_params: CompatMenuItemsParams): string[] => ['pinLeft']);
+  it('shapes grid column provider params without colDef and with columnGroup null', () => {
+    const getColumnMenuItems = vi.fn((_params: CompatColumnMenuItemsParams): string[] => ['pinLeft']);
     const dialect = createMenuDialect(optionsWith({ getColumnMenuItems }), api);
     dialect.resolveRawItems({ def: { field: 'a' } } as never, params);
     const hostParams = getColumnMenuItems.mock.calls[0]![0];
+    expect(Object.keys(hostParams).sort()).toEqual([
+      'api', 'column', 'columnGroup', 'context', 'defaultItems', 'source',
+    ]);
     expect(hostParams).toMatchObject({
-      colDef: { field: 'a' },
+      columnGroup: null,
       defaultItems: ['pinLeft'],
       source: 'columnMenu',
       api,
       context: { ctx: 1 },
     });
+    expect(hostParams).not.toHaveProperty('colDef');
     expect((hostParams.column as CompatColumn).getColId()).toBe('a');
   });
 });
@@ -209,7 +213,9 @@ describe('createPostProcess', () => {
     const third = postProcessPopup.mock.calls[2]![0];
     expect(third.type).toBe('columnChooser');
     expect(third.mouseEvent).toBeUndefined();
+    expect(third.column).toBeUndefined();
     expect(Object.keys(third)).toContain('mouseEvent');
+    expect(Object.keys(third)).toContain('column');
     expect(third.eventSource).toBe(bodySource);
     expect(third.ePopup).toBe(element);
 

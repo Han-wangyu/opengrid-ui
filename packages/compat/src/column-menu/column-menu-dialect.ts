@@ -47,29 +47,28 @@ export function createMenuDialect(
     resolveRawItems(seed, params: OgMenuCallbackParams): OgMenuItemInput[] | undefined {
       const def = seed.def as CompatColDef;
       const live = options();
-      const hostParams = {
-        column: wrapColumnRef(params.column),
-        colDef: def,
-        defaultItems: params.defaultItems,
-        source: 'columnMenu' as const,
+      const mainParams = {
         api,
+        column: wrapColumnRef(params.column),
+        columnGroup: null,
         context: live.context,
+        defaultItems: params.defaultItems,
       };
-      const { colDef: _colDef, ...defParams } = { ...hostParams, columnGroup: null };
+      const columnParams = { ...mainParams, source: 'columnMenu' as const };
       const actionParams = (): Record<string, unknown> => ({
         api,
-        column: hostParams.column,
+        column: mainParams.column,
         columnGroup: null,
         context: options().context,
         node: null,
         value: undefined,
       });
-      const resolve = (value: unknown, callbackParams: unknown = hostParams) =>
+      const resolve = (value: unknown, callbackParams: unknown) =>
         customItems(value, callbackParams, actionParams);
-      if (def.columnMenuItems !== undefined) return resolve(def.columnMenuItems, defParams);
-      if (live.getColumnMenuItems !== undefined) return resolve(live.getColumnMenuItems);
-      if (def.mainMenuItems !== undefined) return resolve(def.mainMenuItems, defParams);
-      if (live.getMainMenuItems !== undefined) return resolve(live.getMainMenuItems);
+      if (def.columnMenuItems !== undefined) return resolve(def.columnMenuItems, columnParams);
+      if (live.getColumnMenuItems !== undefined) return resolve(live.getColumnMenuItems, columnParams);
+      if (def.mainMenuItems !== undefined) return resolve(def.mainMenuItems, mainParams);
+      if (live.getMainMenuItems !== undefined) return resolve(live.getMainMenuItems, mainParams);
       return undefined;
     },
   };
@@ -105,7 +104,7 @@ export function createPostProcess(
       rowNode: input.kind === 'subMenu' ? null : undefined,
       tooltipLocation: undefined,
       tooltipPosition: undefined,
-      column: input.column ? wrapColumnRef(input.column) : null,
+      column: input.column ? wrapColumnRef(input.column) : input.kind === 'chooser' ? undefined : null,
       api,
       context: options().context,
     });

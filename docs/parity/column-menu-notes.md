@@ -5877,3 +5877,54 @@ Chooser details:
   DAG, dead-code, isolated npm pack, compat-dist smoke and parity passed.
   Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
   **0.0977**, dirty ledgers **0**, errors `[]`.
+
+## 166. Round-158 provider envelopes, raw move targets and keyboard-disabled submenus
+
+- All four custom-menu providers now receive the same base envelope:
+  `api`, wrapped `column`, `columnGroup:null`, dynamic `context` and
+  `defaultItems`. `columnMenuItems` and `getColumnMenuItems` additionally
+  receive `source:'columnMenu'`; neither `mainMenuItems` nor
+  `getMainMenuItems` receives `source`, and none of the four receives
+  `colDef`. Root/nested action params remain unchanged with `node:null` and
+  `value:undefined`. The public callback types now describe these distinct
+  column-menu and main-menu shapes while retaining action `colDef`.
+- Direct `showColumnChooser()` keeps an own `postProcessPopup.column` key
+  whose value is `undefined`, matching its other not-applicable popup fields.
+  Menu, submenu and menu-to-chooser handoff behavior is unchanged: launching
+  columns are wrapped refs and non-chooser absent columns remain `null`.
+- API move targets are no longer coerced to `-1` in compat. The planners use
+  `Number(target)` for placement and bounds, preserve the original value in
+  `columnMoved.toIndex`, and retain native splice coercion for negative/NaN
+  insertion. Thus `undefined`, `null`, `false` and `'abc'` move to index 0;
+  `'1'` and `true` use index 1; `'-1'` follows native negative insertion;
+  `'99'` and `Infinity` are silent no-ops. `moveColumnByIndex` still validates
+  its numeric integer source. Successful API moves include own `toIndex` even
+  for `undefined`; reset/apply moves still omit the key.
+- Real ArrowDown/ArrowUp navigation to a disabled submenu parent now permits
+  ArrowRight to open it, as REF does, while Enter remains inactive.
+  Programmatic `.focus()` and pointer entry retain the round157 disabled
+  guard; this does not reproduce REF's synthetic-focus split between DOM
+  focus and its internal active item. Home/End remain intentional OG ARIA
+  extensions over observed REF no-ops.
+- Before editing, the unmodified AGY probes reproduced all three filed
+  findings and `F3`. Afterward probe2 is **5/5 MATCH**, probe4 `P1/P2/P3`
+  **MATCH**, probe5 `V1/V2` **MATCH**, and probe1 `F3` **MATCH**. `P4/V3`
+  still omit the initial OG drag threshold in that driver; probe6's correct
+  grip and threshold sequence was already **MATCH**, so no product change was
+  based on those aggregate pointer artifacts. Own-key diagnostics separately
+  confirmed API `toIndex:undefined` and reset omission on both hosts.
+- Added `column-menu-round158-provider-move.spec.ts` (**185 lines**) and
+  `column-menu-round158-chooser-keyboard.spec.ts` (**101 lines**): **14/14
+  passed** across both hosts. All core/compat column-menu Vitest passed
+  **63 files / 471 tests**; historical round56/117/124/157 browser controls
+  passed **22/22**, including the programmatic-focus disabled guard. ESLint,
+  TypeScript/builds, page generation and `git diff --check` passed. Gzip is
+  **44979/9688 B** within budget; the core store remains **350 lines** and
+  `column-state-api.ts` **199**.
+- Complete 3-worker M7 gate **passed on the first run**: Vitest coverage
+  **175 files / 1633 tests**, product browser **139/139**, vendor provenance
+  **2/2**, and differential conformance **1367 passed / 0 failed / 0 flaky /
+  0 skipped** in **12.9 minutes**. Release docs, ESLint, TypeScript/build,
+  size, DAG, dead-code, isolated npm pack, compat-dist smoke and parity all
+  passed. Parity remains **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, dirty ledgers **0**, errors `[]`.
