@@ -149,13 +149,17 @@ export function reconcileExpandedGroups(
     const family = oldGroups.filter(candidate => candidate.fragment && !consumed.has(candidate.id)
       && sameFragmentDefinition(old, candidate) && sameFragmentSource(old, candidate));
     const oldLeaves = new Set<string>();
-    for (const candidate of family) for (const id of candidate.leafIds) oldLeaves.add(id);
+    let familyHeight = 0;
+    for (const candidate of family) {
+      familyHeight = Math.max(familyHeight, candidate.height);
+      for (const id of candidate.leafIds) oldLeaves.add(id);
+    }
     const fragments = newGroups.filter(group => !assigned.has(group.id)
       && (sameFragmentDefinition(old, group)
         || (old.family !== undefined && group.family === undefined
           && old.definitionId === group.definitionId
-          && oldLeaves.size === group.leafIds.size
-          && subset(oldLeaves, group.leafIds)))
+          && group.height === familyHeight
+          && overlaps(group.leafIds, oldLeaves)))
       && sameFragmentSource(old, group)
       && (group.family === old.family || overlaps(group.leafIds, oldLeaves)));
     if (fragments.length === 0) continue;

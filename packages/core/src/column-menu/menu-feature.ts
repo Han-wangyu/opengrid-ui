@@ -339,7 +339,7 @@ export class OgColumnMenuFeature {
           const request = this.popup.getRequest(); const store = this.params.store;
           if (request?.kind === 'menu' && store.has(request.columnId)
             && !store.getHidden().has(request.columnId)) this.dismissPopup(undefined, true);
-        });
+        }, () => this.params.store.getMoveVersion());
     }
   }
 

@@ -5,11 +5,13 @@ const observe = vi.fn();
 const disconnect = vi.fn();
 let mutate = (): void => {};
 let observing = false;
+let version = 0;
 
 beforeEach(() => {
   observe.mockClear();
   disconnect.mockReset();
   observing = true;
+  version = 0;
   disconnect.mockImplementation(() => { observing = false; });
   mutate = () => {};
   vi.stubGlobal('MutationObserver', class {
@@ -38,6 +40,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       true,
       detach,
+      () => version,
     );
 
     expect(add).toHaveBeenCalledWith('wheel', expect.any(Function), { passive: false });
@@ -72,6 +75,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       false,
       detach,
+      () => version,
     );
 
     anchor.isConnected = false;
@@ -80,6 +84,27 @@ describe('guardMenuAnchor', () => {
     mutate();
     expect(detach).not.toHaveBeenCalled();
     expect(disconnect).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it('does not attribute an earlier small scroll to a column move', () => {
+    const scroll = { addEventListener: vi.fn(), removeEventListener: vi.fn(), scrollLeft: 0 };
+    const root = { querySelector: () => scroll };
+    const anchor = { isConnected: true, getAttribute: () => null };
+    const detach = vi.fn();
+    const cleanup = guardMenuAnchor(
+      root as unknown as HTMLElement,
+      anchor as unknown as HTMLElement,
+      false,
+      detach,
+      () => version,
+    );
+
+    scroll.scrollLeft = 30;
+    version += 1;
+    anchor.isConnected = false;
+    mutate();
+    expect(detach).not.toHaveBeenCalled();
     cleanup();
   });
 
@@ -97,6 +122,7 @@ describe('guardMenuAnchor', () => {
       anchor as unknown as HTMLElement,
       false,
       detach,
+      () => version,
     );
 
     anchor.isConnected = false;
@@ -122,6 +148,7 @@ describe('guardMenuAnchor', () => {
       { isConnected: true, getAttribute: () => null } as unknown as HTMLElement,
       false,
       detach,
+      () => version,
     );
 
     expect(add).not.toHaveBeenCalled();

@@ -6350,3 +6350,65 @@ an intentional implementation difference.
   `sortIndex`, no-arg `applyColumnState()` TypeError differences,
   synthetic-focus/action-`this` separation, selector counts, mapped-pending
   size-to-fit/flex behavior and unsupported enterprise surfaces.
+
+## 174. Round-166 move-version attribution and leaf-changing renames
+
+- The anchor guard now receives a column-order move version. A mutation that
+  changes `scrollLeft` is treated as scroll-away only when no column move was
+  committed since the previous observer delivery. This clears the stale
+  scroll baseline after a settled 30px scroll and prevents a same-tick
+  `scrollLeft = 30; moveColumns(...)` batch from being misclassified as
+  scrolling. The version increments only in the move commit path, not on
+  unrelated definition, pin or visibility updates, so a later genuine
+  `scrollLeft = 1600` still closes after those updates. Round165 replacement
+  header rebinding and the earlier-detach rule remain unchanged.
+- The unmarked merged-family fallback no longer requires the old family leaf
+  union and new leaf set to be exactly equal. It accepts a new group at the
+  old family's maximum subtree height with at least one overlapping leaf,
+  while retaining definition/source-family constraints and consumed-group
+  bookkeeping. Renaming a split unkeyed group while deleting `c` or adding
+  `e` now preserves the trailing collapsed state; disjoint same-label peers
+  and nested children remain independently matched.
+- Added **4 reconciliation tests** in
+  `chooser-families-round166.test.ts` and one anchor regression for a prior
+  small scroll followed by move. All core/compat column-menu Vitest passed
+  **78 files / 521 tests**. The new
+  `column-menu-round166-move-leaves.spec.ts` has **14 dual-host cases**:
+  settled and same-tick small-scroll/move sequences, real scroll-away, a
+  settled defs update followed by real scroll, rename with leaf removal or
+  addition, and a disjoint peer control. It passed **14/14**; combined
+  round161–165 browser controls passed **62/62**.
+- Unmodified AGY probe4 F1a/F1b/F1c and F2a/F2b/F2c/F2d all match after the
+  fix. Probe2 A1/A2/A3/A5/A7 also match in menu state, visibility events and
+  action behavior after normalizing only the known `Pin Column▶` glyph
+  difference. A6/F1d remain the intentional round165 behavior difference:
+  after move-offscreen/back and header remount, REF keeps the menu because
+  its listener remains tied to the destroyed header, while OpenGrid rebinds
+  and closes on genuine later scroll-away. Minor focus restoration after a
+  hidden-column action and chooser handoff remains a bounded residual.
+- Correction to §173's B1 observation: round166 N1/N1b established that the
+  apparent extra terminal `Outer` after split2 was REF chooser vertical
+  viewport virtualization, not OpenGrid structural over-fragmentation. Both
+  hosts expose the same five top-level groups and leaf memberships when
+  collapsed; no product structure change was warranted for that aggregate.
+- ESLint, TypeScript/build and `git diff --check` passed. Main-entry gzip
+  remains **44998/9688 B** within **45000/10000 B**, excluding independent
+  menu chunks. `chooser-expansion.ts` is **212 lines**,
+  `menu-anchor-guard.ts` **39**, `column-state-store.ts` remains **350**,
+  and no lint ceiling changed.
+- Complete 3-worker M7 gate passed on the first attempt: `ok:true`; Vitest
+  **192 files / 1688 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, vendor provenance **2/2**, and differential
+  conformance **1461 passed / 0 failed / 0 flaky / 0 skipped** in
+  **13.5 minutes**. Release docs, ESLint, TypeScript/build, size, DAG,
+  dead-code, isolated npm pack, compat-dist smoke and parity passed.
+  Parity remains **1034 total / 101 active / 933 mapped-pending**, coverage
+  **0.0977**, dirty ledgers **0**, errors `[]`.
+- Other carried boundaries are unchanged: resize-dependent popup `maxHeight`
+  recomputation, popup stacking/reentrancy (`PC3`/`PC6`), same-tick show then
+  move reveal timing, suppressed-chooser initial focus, horizontal overscan,
+  live-drag and multi-fragment previews, `GD1` interior-leaf grouping, pure
+  cross-pane pointer limits, detached visibility-instance mutation, non-number
+  `sortIndex`, no-arg `applyColumnState()` TypeError differences,
+  synthetic-focus/action-`this` separation, selector counts, mapped-pending
+  size-to-fit/flex behavior and unsupported enterprise surfaces.
