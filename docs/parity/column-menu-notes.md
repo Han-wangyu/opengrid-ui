@@ -7995,3 +7995,32 @@ an intentional implementation difference.
   `ca1ef6513b25140a5dfce427c67847427ae58e47`. Round204 docs and review baseline:
   `ae4a8683d0971b832f474c5f7d56589eee3b2002`. The detailed outcome, pre/post
   coordinate maps and verification logs remain under ignored `artifacts/`.
+
+## 214. Round-206 independent review PASS with 38 exact matches
+
+- AGY round206 returned `PASS` with no confirmed product defect. The main
+  session reran all six unchanged probes and focused Vitest, obtaining
+  **38/38 exact JSON matches** across the five valid scripts and
+  **12 files / 42 tests** in the focused unit controls.
+- C1–C8 cover flat/grouped layouts and Expand/Collapse All transitions,
+  scrollable and deeply nested chooser hit areas, locked-row focus, and chooser
+  boundary arrows. K1–K8 cover disabled root/child/hover paths, sticky
+  action+subMenu behavior, short hover transfer and child reopen navigation.
+  R1–R8 cover hide/replacement APIs, already-satisfied sort/pin tokens, nested
+  move tokens, keyboard token activation and compound chooser state changes.
+- E1–E8 and S1–S6 cover empty-id behavior, title/Close focus, Shift+Tab and
+  separator ownership, chooser params and header-suppress precedence, disabled
+  checked ARIA, nested chooser/custom metadata, replacement layout, outside
+  click and keyboard search Clear.
+- Probe4 remains a superseded probe artifact: D1's `col-id || null`
+  serialization turned the same empty id into `null` on REF versus `""` on OG,
+  and D2 used a REF-absent `.ag-dialog-title` selector and timed out. The
+  unchanged E1 clean control matches. No product or test file changed.
+- Round205's complete M7 therefore remains the latest full verification:
+  **1437/1437** column-menu specs, Vitest **211 files / 1751 tests**, product
+  browser **139/139**, wire **1756/1756**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round205 product/test commit:
+  `ca1ef6513b25140a5dfce427c67847427ae58e47`. Round205 docs and the round206
+  review baseline is `7ac1e0c404cad25d35bbed14a725bf4e9e02067b`. The round206
+  outcome and main-session recheck logs remain under ignored `artifacts/`.
