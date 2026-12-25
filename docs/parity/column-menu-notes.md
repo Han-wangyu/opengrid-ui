@@ -7782,3 +7782,34 @@ an intentional implementation difference.
   `8323ab66dd41688ea070999d0cdfcab6eba2346a`, pushed normally with matching
   local and remote full hashes. Outcome and before/after probe logs remain
   under ignored `artifacts/reviews/m7/column-menu/`.
+
+## 208. Round-200 independent review PASS
+
+- AGY round200 returned `PASS` with no confirmed product defect. The main
+  session sequentially reran all five unchanged probes and reproduced the
+  same matched/non-defect classifications. Focused Vitest passed
+  **8 files / 26 tests**.
+- Probe1 K1–K9, probe2 C1–C10 and probe5 E7a/E7b all matched. Probe3 R1–R4 and
+  R6–R9 matched; probe4 E1–E6 and E8 matched. These cover Space activation,
+  hover/click parent reopening, depth-2 ArrowLeft, same-parent grace with an
+  actual child-index change, context-menu separators, chooser tree arrows,
+  settled Tab and search Clear, Select All/Collapse All, blank-row double
+  click, compound layout invalidation, long labels, built-in capability
+  tokens, API replacement and header-close focus.
+- K10 is the carried REF uncancelled 80ms sibling-hover timer quirk: OG's
+  actual ArrowDown navigation clears the pending timer and settles on
+  ParentB, while REF returns to ActC. R5 lacks only the carried
+  `columnHeaderContextMenu` event-log entry while menus, focus and visibility
+  events match. R10 retains only the REF two-versus-one stacked-popup count;
+  default replacement and sticky focus match. Probe4 E7 used the old
+  drag-grip coordinate and hit OG's Move C1 button; probe5's real header-label
+  selectors matched both sides.
+- No product or test file changed, so the complete round199 M7 remains the
+  latest full verification: **1426/1426** column-menu specs, Vitest
+  **210 files / 1748 tests**, product browser **139/139**, wire
+  **1745/1745**, gzip **44998/9688 B** and parity **1034 / 101 active / 933
+  mapped-pending**, coverage **0.0977**, zero dirty ledgers and errors `[]`.
+  Mapped-pending `suppressMovableColumns`, `lockPosition` layout and
+  `GridApi.setFocusedCell`, plus all prior timer, stacking, event-log,
+  resize, suppressed-chooser focus and visual-highlight residuals, remain
+  excluded without a new distinct consequence.
