@@ -47,7 +47,7 @@ export function OgPopupLayer({
     }
     const focusFellToBody = document.activeElement === null || document.activeElement === document.body;
     const restoreChooser = previousKind.current === 'chooser' && !outsideClose.current && focusFellToBody;
-    const restore = previousKind.current === 'chooser' ? restoreChooser : gestureClose.current;
+    const restore = previousKind.current === 'chooser' ? restoreChooser : gestureClose.current && focusFellToBody;
     const originalTarget = restore ? restoreTarget.current : null;
     const columnId = originalTarget?.getAttribute('data-og-col-id');
     const liveTarget = previousKind.current === 'menu' && originalTarget && !originalTarget.isConnected
