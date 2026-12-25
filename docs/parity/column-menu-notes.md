@@ -7503,3 +7503,40 @@ an intentional implementation difference.
   a deeper layer longer while OG has already unmounted it; V2–V4 still match
   focus, intended action and final ownership. This transient layer-count
   difference has no distinct final-action consequence and is not copied.
+
+## 201. Round-193 action focus survives popup close
+
+- AGY round193 returned `CHANGES-NEEDED`: a root or submenu custom action that
+  explicitly focused an external input/button or another column header had its
+  focus stolen by the closing menu layer. Typing then went to the launching
+  header, and a following Enter could sort `c0` instead of activating the
+  external button. Main-session unchanged probe4 reproduced V1–V5; BlurOnly,
+  NormalAct and own-button toggle-close controls matched and still required
+  launcher restoration. Probe3's R3 uses mapped-pending `setFocusedCell` and is
+  outside active M7 parity.
+- `OgPopupLayer` now restores the menu launcher only when the gesture close
+  leaves focus on BODY (`gestureClose && focusFellToBody`), matching the
+  existing chooser guard. An `action()` that synchronously moves focus keeps
+  that target; ordinary activation, explicit blur and own-button close still
+  restore the original or live-rebound header. `popup-layer.tsx` remains 110
+  lines and the change is in the independent menu chunk.
+- The new dual-host spec has **16 cases**: five focus-transfer paths plus
+  blur-only, ordinary-action and own-button controls. Before the edit all REF
+  cases and the three OG controls passed, while the five OG transfer cases
+  failed (**5 failed / 11 passed**); after the edit it passed **16/16** and
+  original probe4 **V1–V8 all MATCH**. Focused Vitest passed **7 files /
+  21 tests**, historical controls **191/191**, wildcard column-menu specs
+  **1388/1388** plus base **12/12**, total **1400/1400**.
+- Complete M7 passed `ok:true`; complete Vitest **209 files / 1743 tests**,
+  coverage **99.2/97.23/98.85/99.2%**, product browser **139/139** in 30.7s,
+  vendor provenance **2/2**, differential **1719/1719** with zero
+  failed/flaky/skipped in **16.2m**, and wire duration **972168ms**. Gzip
+  remains **44998/9688 B**; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, zero dirty ledgers and errors `[]`.
+- Product/test commit:
+  `2d0790aec5b78dc1ef7d8afba2becee699085439`, pushed normally with local and
+  remote full hashes matched. Round193 K1/K2/K7 retain only the known
+  visual-active highlight difference, and C3/C5/C6 only the Collapse All
+  `DIV`-versus-`BUTTON` tag difference; logical focus, tree state, visibility
+  and actions match. Do not refile those details or mapped-pending
+  `setFocusedCell` without a new observable consequence.
