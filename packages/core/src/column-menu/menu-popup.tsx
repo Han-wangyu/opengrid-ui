@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInGrandchildSubmenu, isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreActiveOnDisabledFocus, shouldRestoreParentFocus } from './submenu-focus';
+import { isFocusInGrandchildSubmenu, isFocusInSameLayer, isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreActiveOnDisabledFocus, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -104,7 +104,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       focusAt(active + 1);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      focusAt(active - 1);
+      focusAt(active < 0 ? focusable.length - 1 : active - 1);
     } else if (event.key === 'Home') {
       event.preventDefault();
       focusAt(0);
@@ -157,7 +157,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       <MenuList depth={depth}>
       {items.map((item) => {
         if (item.role === 'separator') {
-          return <div key={item.key} className="og-menu-separator" aria-hidden="true" onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
+          return <div key={item.key} className="og-menu-separator" aria-hidden="true" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); const focused = document.activeElement; if (isFocusInSubmenu(ref.current, focused)) setOpenSub(null); else if (depth > 0 && !isFocusInSameLayer(ref.current, focused)) onCloseSelf(); (document.activeElement as HTMLElement | null)?.blur(); }} onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
         }
         const itemIndex = items.indexOf(item); const activeIndex = focusable.findIndex(focused => focused.key === item.key);
         const isActive = activeIndex === active;
@@ -188,7 +188,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-checked={checked as boolean | 'mixed'}
             aria-label={item.ariaLabel}
             data-tooltip={item.tooltip}
-            onFocus={(event) => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); else if (shouldRestoreActiveOnDisabledFocus(active, ref.current?.contains(event.relatedTarget as Node | null) ?? false, focusable[active]?.disabled === false) && focusable[active]) optionRefs.current.get(focusable[active].key)?.focus(); }}
+            onFocus={(event) => { if (item.disabled && isFocusInSubmenu(ref.current, event.relatedTarget as Element | null)) setOpenSub(null); if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); else if (shouldRestoreActiveOnDisabledFocus(active, isFocusInSameLayer(ref.current, event.relatedTarget as Element | null), focusable[active]?.disabled === false) && focusable[active]) optionRefs.current.get(focusable[active].key)?.focus(); }}
             onMouseDown={(event) => { if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);

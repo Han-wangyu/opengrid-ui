@@ -10,6 +10,10 @@ interface FocusLayer extends FocusContainer {
   parentElement: { closest(selectors: string): FocusContainer | null } | null;
 }
 
+interface FocusTarget {
+  closest?(selectors: string): FocusContainer | null;
+}
+
 export function isFocusInSubmenu(root: FocusRoot | null, active: Element | null): boolean {
   return root?.querySelector('.og-column-menu')?.contains(active) ?? false;
 }
@@ -20,6 +24,10 @@ export function shouldCloseSubmenuOnParentHover(openSub: number | null, focusInS
 
 export function isFocusInGrandchildSubmenu(root: FocusRoot | null, active: Element | null): boolean {
   return root?.querySelector(':scope > .og-column-menu > .og-column-menu')?.contains(active) ?? false;
+}
+
+export function isFocusInSameLayer(root: FocusContainer | null, target: FocusTarget | null): boolean {
+  return root !== null && target?.closest?.('.og-column-menu') === root;
 }
 
 export function shouldDeferSiblingHover(openSub: number | null, hovered: number, disabled: boolean): boolean {
@@ -34,8 +42,8 @@ export function shouldInitializeActiveOnDisabledFocus(active: number, first: num
   return active < 0 && first >= 0;
 }
 
-export function shouldRestoreActiveOnDisabledFocus(active: number, focusInside: boolean, activeEnabled: boolean): boolean {
-  return active >= 0 && !focusInside && activeEnabled;
+export function shouldRestoreActiveOnDisabledFocus(active: number, focusInSameLayer: boolean, activeEnabled: boolean): boolean {
+  return active >= 0 && !focusInSameLayer && activeEnabled;
 }
 
 export function shouldRestoreParentFocus(root: FocusLayer | null, active: Node | null): boolean {
