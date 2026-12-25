@@ -7588,3 +7588,47 @@ an intentional implementation difference.
   **209 files / 1743 tests**, column-menu specs **1400/1400**, gzip
   **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
   coverage **0.0977**, zero dirty ledgers and errors `[]`.
+
+## 204. Round-196 separator-only root no-op and button focus
+
+- AGY round196 found that root custom item arrays containing only
+  `'separator'` opened a spurious empty OG popup, emitted visible and
+  `postProcessPopup`, stole focus and could replace another column's open menu.
+  REF 37.0.0 treats those root lists like `[]`: no popup or callback events,
+  and no replacement of an existing menu. `buildMenuRequest` now applies the
+  no-op guard to empty and pure-separator raw lists for both
+  `getColumnMenuItems` and `colDef.columnMenuItems`.
+- This refines the old §6/§11 wording that grouped unknown tokens and
+  separators together. The accurate v37 distinction is: **unknown-token-only
+  or separator-plus-unknown-token lists still open the zero-option surface**,
+  while **pure-separator root lists are silent no-ops**. Separator-only
+  `subMenu` arrays still open their nested surface; `['separator', 'pinLeft',
+  'separator']` still renders its real token. Those controls are covered by
+  the new regression.
+- A real menu-button click whose open becomes a no-op also exposed a focus
+  difference: OG left focus on BODY and Enter no longer sorted. The opener now
+  restores the header when the button anchor differs from the header restore
+  target. API and contextmenu paths have identical anchor/restore targets and
+  receive no extra focus call. Explicit `[]` from the button uses the same
+  corrected path.
+- Legacy `mainMenuItems` and `getMainMenuItems` were separately checked because
+  probe5 S6 uses `mainMenuItems`. For both legacy sources, REF and OG fall back
+  to the full default menu for pure separators and emit c1 visible/processing;
+  there is no precedence difference. S6's remaining two-versus-one popup count
+  is the carried REF stacked-popup behavior, with c1 default-menu focus,
+  events and processing matched.
+- New dual-side regression: **8 tests / 16 host scenarios**, all passing.
+  Focused Vitest passed **7 files / 21 tests**; wildcard column-menu specs
+  **1396/1396** plus base `column-menu.spec.ts` **12/12**, for **1408/1408**.
+  Complete M7 is `ok:true`: Vitest **209 files / 1743 tests**, wire conformance
+  **1727/1727** with zero skipped/unexpected/flaky, coverage
+  **99.2/97.23/98.85/99.2** statements/branches/functions/lines, gzip
+  **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, zero dirty ledgers and errors `[]`.
+- Product/test commit:
+  `6d9a82d29a88fb36409e89ce6631669d383fd9b2`. K3/K7 remain REF uncancelled
+  hover/remount timer quirks; R1 remains the intentional §13/§111
+  menu-to-chooser restore boundary; R4/S6 retain the REF stacked-popup count;
+  R7/H2 retain probe geometry or contextmenu event-log boundaries. None is a
+  new product defect without a distinct downstream action, visibility or
+  reachability consequence.
