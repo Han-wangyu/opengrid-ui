@@ -7242,3 +7242,52 @@ an intentional implementation difference.
 - Product/test commit:
   `ff469aa882d439099b291723aa2024d278d9c6b4`. No historical assertion,
   fixture, timeout or limit was relaxed.
+
+## 193. Round-185 action-plus-submenu clicks retain deferred focus
+
+- AGY round185 returned `CHANGES-NEEDED` against `95bb610`, reporting that
+  an item defining both `action` and `subMenu` took native mousedown focus
+  during an open sibling's 80ms deferred hover transition. Unchanged probe4
+  reproduced V1a/V1b/V1c and probe5 V1e in two and three levels: the click
+  invoked the item's action but moved focus from A1/AA1 or ParentA to the
+  clicked ParentAct/SubAct. Pointer leave then dismissed the original child
+  and restored its parent, while immediate Enter could activate ParentAct a
+  second time instead of A1.
+- Enabled-item `onMouseDown` now uses the same click-opens-submenu predicate
+  as `activate()`: deferred focus prevention applies only when
+  `item.custom?.action === undefined && item.subMenu !== undefined`.
+  Pure submenu parents retain immediate focus; ordinary action items,
+  including sticky items with an unused `subMenu`, retain the prior deferred
+  behavior. Disabled pointer handling and all hover/keyboard timers are
+  unchanged. `menu-popup.tsx` remains **350 lines**.
+- Added an **8-case dual-host** browser spec for L1 and L2 focused children,
+  pointer leave after click, immediate Enter, hover-open parent focus and
+  single activation of the original child item. Each click verifies its real
+  `elementFromPoint` target 20ms after pointer entry. Before the edit the
+  spec was **4 failed / 4 passed**, with every reference case passing and
+  every OpenGrid case failing at the reported focus/action assertion; after
+  the edit it passed **8/8**.
+- Historical rounds115/116/117/119/120 and 176–184 plus the new spec passed
+  **145/145** in **1.3m**. Focused round178–182 Vitest passed **5 files /
+  14 tests**; focused ESLint and `git diff --check` passed. All column-menu
+  Playwright specifications passed **1350/1350** in **13.7m**.
+- After rebuilding, unchanged probe4 V1a/V1b/V1c and probe5 V1e are MATCH;
+  probe4 V2a/V2b real-Tab chooser controls remain MATCH. V1d retains the
+  known REF transient third menu and stale hover remount, with matching
+  settled ParentB/B1 focus and Enter behavior. C5 was a synthetic-focus
+  probe artifact, not a product difference. No AGY probe was edited.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**, and `git diff --check`
+  passed. All column-menu Playwright specifications passed **1350/1350** in
+  **13.7m**.
+- Final complete M7 passed with `ok:true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139** in **32.4s**, vendor
+  provenance **2/2**, and differential **1669 passed / 0 failed / 0 flaky /
+  0 skipped** in **15.4m**; wire duration **932851ms**. All build, coverage,
+  lint, dependency, dead-code, isolated-pack, compat-dist and parity stages
+  passed. Complete Vitest remained **209 files / 1742 tests** because this
+  round added browser coverage only.
+- Product/test commit:
+  `b15323c571b15bd9c5dfdabe87507fa634bc680c`. No historical assertion,
+  fixture, timeout or limit was relaxed.
