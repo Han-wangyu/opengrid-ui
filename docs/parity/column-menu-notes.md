@@ -6990,3 +6990,46 @@ an intentional implementation difference.
   `decf5454e5e547bb475ea6ea01d201e41dd80015`, pushed normally with matching
   local and remote full hashes. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 188. Round-180 uninitialized hover-submenu active state
+
+- AGY round180 returned `CHANGES-NEEDED` against `10758cc7`, reporting a
+  disabled-click focus failure in hover-opened children and a Home/End
+  difference. Unchanged probe4 reproduced D1b/D2/H1 and probe1 reproduced
+  K1/K8. The disabled-child defect was confirmed and fixed; Home/End was not
+  changed because rounds102, 158, 168 and 174 explicitly classify menu
+  Home/End navigation as an intentional OG ARIA extension. The resulting
+  action differences are not a new finding.
+- A hover-opened child mounts with `focusOnMount=false`, leaving logical
+  `active=-1` while the parent retains DOM focus. Clicking a disabled child
+  after round179 no longer hijacked active, but also left the child
+  uninitialized. ArrowDown from `-1` could select the disabled index, ArrowUp
+  wrapped incorrectly, and Enter either stalled or activated the wrong item.
+  `shouldInitializeActiveOnDisabledFocus` now initializes `active` to `first`
+  only for `active < 0 && first >= 0`; the existing layout effect focuses the
+  first enabled child. Settled layers and all-disabled layers are unchanged.
+- Added **2 unit cases** and an **8-case dual-host** browser spec covering
+  leading and middle disabled children, ArrowDown/ArrowUp/Enter sequences and
+  the hover-only control. The new spec plus round179 passed **24/24** in
+  19.4s; focused rounds178–180 unit tests passed **8/8**. Complete Vitest passed
+  **207 files / 1736 tests**. `menu-popup.tsx` remains **349 lines** and
+  `submenu-focus.ts` is **35 lines**.
+- Unchanged probe4 D1a/D1b/D2/D3 all matched after rebuilding; probe1 K8,
+  K5b, K6 and K7 matched. H1/K1 retain only the documented Home/End extension.
+  K5a/K5c/K5d remain the sibling-hover counterpart of the deliberately
+  unreproduced REF stale-timer quirk. K2/K4 are known disabled visual-focus
+  differences, and K9 is same-tick hide/show replacement under a stationary
+  pointer rather than a newly established action-dispatch defect.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**.
+- All column-menu Playwright specifications passed **1292/1292** in 12.9m.
+  Final complete M7 passed with `ok: true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139**, vendor provenance
+  **2/2**, and differential **1611 passed / 0 failed / 0 flaky / 0 skipped**
+  in 14.6m; wire duration **876759ms**. All build, coverage, lint, dependency,
+  dead-code, isolated-pack, compat-dist and parity stages passed.
+- Product/test commit:
+  `b9ffdda2263c4b7cbbb84806a247fbcd900d0e74`, pushed normally with matching
+  local and remote full hashes. No historical assertion, fixture, timeout or
+  limit was relaxed.
