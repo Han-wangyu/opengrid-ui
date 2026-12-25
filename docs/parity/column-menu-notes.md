@@ -7342,3 +7342,26 @@ an intentional implementation difference.
 - Product/test commit:
   `9712b7c9ec2c21407bd4d723cbd4e532d1e4f62a`, pushed normally with local and
   remote full hashes matched.
+
+## 195. Round-187 independent review PASS
+
+- AGY round187 returned `PASS` against `4b0403a`; it found no confirmed product
+  defect in the new keyboard/disabled/timer, chooser compound-invalidation and
+  replacement/teardown sequences. Five focused Vitest files passed **14/14**.
+- The main session sequentially reran all seven unchanged AGY probes.
+  K1/K2a/K2b/K3/K5/K7/K8/K9, C2/C3/C4/C5, R1/R2/R4/R5, E1/E2/E3/E4/E6/E7,
+  V2/V4 and P2/P3/P5/P6/P7 matched. V1/V3/V5/V6 differed only in REF clearing
+  the visual active highlight while focus, submenu and final actions matched.
+  K4 stale `aria-expanded`, K6 REF's uncancelled 80ms hover timer, C1 detached
+  `columnLayout` mutation, R3 Escape focus restoration and R6 REF stacked
+  popup remain carried residuals. R7 was the REF header drag/reorder artifact;
+  P1 is OG's intentional empty-menu container focus.
+- P4's two ArrowDown presses without an inter-key wait exposed REF timing;
+  probe7's 60ms-separated sequence matched through Space and real visibility.
+  No new live toggle-effect or action mismatch was established.
+- No product source, test, fixture, timeout or limit changed in round187, so
+  the round186 verification baseline remains current: **1362/1362**
+  column-menu specs, **209 files / 1742 tests**, **1681/1681** differential
+  cases, full M7 `ok:true`, gzip **44998/9688 B** and parity coverage
+  **0.0977** with zero dirty ledgers. The complete M7 gate was not rerun for
+  this review-only round.
