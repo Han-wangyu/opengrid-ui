@@ -6941,3 +6941,52 @@ an intentional implementation difference.
   `a4fb5c46aa21eec0939b457c97ada8537a59fe23`, pushed with matching local and
   remote hashes. Docs commit is recorded in the round178 outcome report. No
   historical assertion, fixture, timeout or limit was relaxed.
+
+## 187. Round-179 deferred-click focus ownership and disabled activation
+
+- AGY round179 returned `CHANGES-NEEDED` against `33a20c37`, reporting two
+  Medium findings in clicks during the 80ms sibling-hover grace window.
+  Unchanged probe4 reproduced B1–B6 and probe3 reproduced S1/S2: deferred
+  `closeSubmenu` bounced DOM focus back to ParentA, native mousedown moved
+  logical active to StickyAct/DisabledTop before the transition completed,
+  ArrowDown cancelled the dismissal timer while retaining stale A1, and Enter
+  could activate the wrong item. B7 was the settled-click control.
+- The deferred timer now clears `openSub` without restoring focus to the old
+  parent, then sets active to the hovered item. Ordinary siblings without a
+  submenu prevent premature mousedown focus transfer through
+  `shouldPreventDeferredItemFocus`; submenu parents keep immediate focus so
+  ParentB's matched ArrowRight/Enter path is preserved. Disabled items no
+  longer overwrite logical active on focus, and Enter/Space checks the actual
+  event target's `aria-disabled` before activation.
+- An attempted unconditional `setOpenSub(null)` in `focusAt` caused the
+  existing round115 keyboard test to close the Pin child during Sort
+  Ascending→Descending navigation (two menus expected, one observed). The
+  historical conditional close was restored: closing is needed when navigating
+  from the open parent or another submenu-bearing item, while ordinary
+  navigation elsewhere can preserve the child. The deferred pointer/disabled
+  guards prevent the stale-child state without changing that keyboard case.
+- Added **2 unit cases** and a **16-case dual-host** browser spec for StickyAct
+  clicks with parent/child focus, stale A1 clicks, child-focused ArrowDown and
+  Enter, disabled-click navigation and activation, and ParentB keyboard entry.
+  Round115 plus the new spec passed **18/18** in 20.8s; round116/117/119/120
+  passed **27/27** in 32.0s. Complete Vitest passed
+  **206 files / 1734 tests**. `menu-popup.tsx` is **349 lines** and
+  `submenu-focus.ts` **32 lines**.
+- After rebuilding, unchanged AGY probe4 B1–B7 all matched and probe1 P1–P9
+  matched except known P10 `PC3`/`PC6` stacking. Probe3 S1/S2/C5/T1/T2/T5/T7
+  matched, with only known T3 chooser-to-menu Escape restoration remaining.
+  The first broad mousedown prevention had regressed P1/P2 and was narrowed
+  before these final checks.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active / 933
+  mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**.
+- All column-menu Playwright specifications passed **1284/1284** in 12.9m.
+  Final complete M7 passed with `ok: true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139**, vendor provenance
+  **2/2**, and differential **1603 passed / 0 failed / 0 flaky / 0 skipped**
+  in 14.6m; wire duration **881038ms**. All build, coverage, lint, dependency,
+  dead-code, isolated-pack, compat-dist and parity stages passed.
+- Product/test commit:
+  `decf5454e5e547bb475ea6ea01d201e41dd80015`, pushed normally with matching
+  local and remote full hashes. No historical assertion, fixture, timeout or
+  limit was relaxed.
