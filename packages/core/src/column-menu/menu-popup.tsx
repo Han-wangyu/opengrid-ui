@@ -129,6 +129,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
     } else if (event.key === 'Tab') {
       event.preventDefault();
       event.stopPropagation();
+      if (event.shiftKey && depth > 0) onCloseSelf();
     }
   }, [active, focusable, focusAt, activate, items, openSubmenu, depth, onCloseSelf, onCloseAll]);
   const subItem = openSub !== null ? items[openSub] : undefined;
