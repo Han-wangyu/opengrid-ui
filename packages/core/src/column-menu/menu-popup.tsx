@@ -51,7 +51,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   const ref = useRef<HTMLDivElement | null>(null);
   const focusable = useMemo(() => items.filter(item => item.role !== 'separator'), [items]);
   const first = focusable.findIndex(item => !item.disabled);
-  const [active, setActive] = useState(focusOnMount ? (depth && first < 0 ? -1 : Math.max(0, first)) : -1);
+  const [active, setActive] = useState(focusOnMount ? first : -1);
   const [openSub, setOpenSub] = useState<number | null>(null); const [subRun, setSubRun] = useState(0);
   const [openWithKeyboard, setOpenWithKeyboard] = useState(true);
   const optionRefs = useRef(new Map<string, HTMLDivElement>());
@@ -63,14 +63,14 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
   useFixedViewportPosition(ref, childPosition?.left ?? 0, childPosition?.top ?? 0, childPosition !== null, 0, true);
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const focusAt = useCallback((index: number) => {
-    clearTimeout(hoverTimer.current);
-    if (first < 0) return;
-    setActive((index + focusable.length) % focusable.length);
+    if (!focusable.length) return; const next = (index + focusable.length) % focusable.length;
+    if (next === active) return; clearTimeout(hoverTimer.current);
+    setActive(next);
     const current = focusable[active];
     setOpenSub(open => open === items.indexOf(current!) || current?.subMenu !== undefined ? null : open);
-  }, [first, active, items, focusable]);
+  }, [active, items, focusable]);
   useLayoutEffect(() => {
-    if (active < 0) return;
+    if (active < 0) { if (!depth) (focusable[0] ? optionRefs.current.get(focusable[0].key) : ref.current)?.focus(); return; }
     if (!focusable.length && depth > 0) return;
     const current = focusable[active];
     const node = current ? optionRefs.current.get(current.key) : undefined;
