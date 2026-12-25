@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldDeferSiblingHover, shouldRestoreParentFocus } from './submenu-focus';
+import { shouldDeferOpenParentHover, shouldDeferSiblingHover, shouldRestoreParentFocus } from './submenu-focus';
 
 describe('shouldDeferSiblingHover', () => {
   it('activates a hovered item immediately when no other submenu is open', () => {
@@ -15,6 +15,14 @@ describe('shouldDeferSiblingHover', () => {
     expect(shouldDeferSiblingHover(0, 2, false)).toBe(true);
     expect(shouldDeferSiblingHover(2, 0, false)).toBe(true);
     expect(shouldDeferSiblingHover(0, 2, true)).toBe(false);
+  });
+
+  it('defers an already-open parent only while focus remains in its submenu', () => {
+    expect(shouldDeferOpenParentHover(1, 1, false, true)).toBe(true);
+    expect(shouldDeferOpenParentHover(1, 1, false, false)).toBe(false);
+    expect(shouldDeferOpenParentHover(1, 1, true, true)).toBe(false);
+    expect(shouldDeferOpenParentHover(0, 1, false, true)).toBe(false);
+    expect(shouldDeferOpenParentHover(null, 1, false, true)).toBe(false);
   });
 
   it('does not steal focus from an ancestor menu after pointer transition', () => {

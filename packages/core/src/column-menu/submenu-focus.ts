@@ -34,6 +34,10 @@ export function shouldDeferSiblingHover(openSub: number | null, hovered: number,
   return !disabled && openSub !== null && openSub !== hovered;
 }
 
+export function shouldDeferOpenParentHover(openSub: number | null, hovered: number, disabled: boolean, focusInSubmenu: boolean): boolean {
+  return !disabled && openSub === hovered && focusInSubmenu;
+}
+
 export function shouldPreventDeferredItemFocus(openSub: number | null, hovered: number, disabled: boolean, hasSubmenu: boolean): boolean {
   return !hasSubmenu && shouldDeferSiblingHover(openSub, hovered, disabled);
 }
