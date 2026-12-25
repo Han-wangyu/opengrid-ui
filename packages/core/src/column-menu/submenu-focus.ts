@@ -26,6 +26,10 @@ export function shouldPreventDeferredItemFocus(openSub: number | null, hovered: 
   return !hasSubmenu && shouldDeferSiblingHover(openSub, hovered, disabled);
 }
 
+export function shouldInitializeActiveOnDisabledFocus(active: number, first: number): boolean {
+  return active < 0 && first >= 0;
+}
+
 export function shouldRestoreParentFocus(root: FocusLayer | null, active: Node | null): boolean {
   return root?.contains(active) === true || root?.parentElement?.closest('.og-column-menu')?.contains(active) !== true;
 }

@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldPreventDeferredItemFocus, shouldRestoreParentFocus } from './submenu-focus';
+import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -188,7 +188,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-checked={checked as boolean | 'mixed'}
             aria-label={item.ariaLabel}
             data-tooltip={item.tooltip}
-            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); }}
+            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); }}
             onMouseDown={(event) => { if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
