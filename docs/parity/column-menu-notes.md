@@ -7540,3 +7540,25 @@ an intentional implementation difference.
   `DIV`-versus-`BUTTON` tag difference; logical focus, tree state, visibility
   and actions match. Do not refile those details or mapped-pending
   `setFocusedCell` without a new observable consequence.
+
+## 202. Round-194 review PASS
+
+- AGY round194 returned `PASS`; no new confirmed product defect or source change
+  resulted. Main-session sequential recheck of all six unchanged probes agreed
+  with the report, and focused Vitest passed **7 files / 21 tests**.
+- Keyboard, chooser, replacement and built-in action matrices matched except
+  bounded known details. R194_K6 / K6a / K6c / K6e reproduce REF's uncancelled
+  80ms dismiss timer: both sides initially focus A1, then REF can lose focus to
+  BODY when the stale timer fires while OG clears it. K6b differs only in the
+  visual-active highlight; K6d matches exactly.
+- R194_C7 keeps identical real visibility after A1 and G1 clicks and differs
+  only in the carried round172 D3 unlocked-to-locked uncontrolled-checkbox
+  visual flip. Probe3 R4 stops on the REF `.ag-dialog-button` selector timeout;
+  probe5 covers R4–R8 and all five pass. Probe6 E1–E8 all match, including
+  built-in pin/reset/move focus restoration and chooser keyboard/search paths.
+- Product/test baseline remains `2d0790aec5b78dc1ef7d8afba2becee699085439`;
+  no full gate was rerun because no product files changed. The latest complete
+  M7 remains `ok:true` with differential **1719/1719**, complete Vitest
+  **209 files / 1743 tests**, column-menu specs **1400/1400**, gzip
+  **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, zero dirty ledgers and errors `[]`.
