@@ -145,7 +145,7 @@ export function createColumnMenuHarness(
             projectColumnDefs(committedDefs, current.store.getOrder(), new Map(), groupIds, new Map(), columnIds);
           }
         }
-        if (current && menuColumnId && dismissRemovedMenu && !current.store.has(menuColumnId)) {
+        if (current && menuColumnId !== null && dismissRemovedMenu && !current.store.has(menuColumnId)) {
           current.feature.dismissPopup();
         }
       }
