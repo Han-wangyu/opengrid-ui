@@ -8101,3 +8101,34 @@ an intentional implementation difference.
   Round207 docs and the round208 review baseline:
   `0d5af96e2e13a947ff61ce2cb9f3e3e8845dc0da`. The detailed outcome and pre/post
   probe logs remain under ignored `artifacts/`.
+
+## 217. Round-209 review PASS with no product changes
+
+- AGY round209 returned `PASS` with no confirmed product defect. The main
+  session reran all six unchanged probes and focused Vitest, reproducing the
+  same classifications: K1–K8 **8/8**, C1–C8 **8/8**, R1–R8 **7/8**, and
+  E1–E8 **6/8** exact JSON matches; D1–D5 and D7 also matched.
+- R7 retains the synchronous `postProcessPopup` hide-reentrancy boundary:
+  events and absence of errors match, while REF leaves the new child layer
+  orphaned and OG closes all layers. E7 differs only in the escaped `col-id`
+  attribute used by focus serialization; actual event ids, menu/chooser state
+  and restoration match. E8 lacks only the carried contextmenu event-log
+  entry. D6 is the documented zero-option unknown-token and root-focus
+  boundary, with selector-dependent layer counts.
+- D8 did not establish a product difference: its `.og-scroll`/`.og-grid`
+  lookup failed on the selected fixture and crashed both probe variants.
+  The existing round100 test covering menu wheel locking and chooser
+  non-locking passed **1/1**, so the supported behavior remains covered.
+- Focused Vitest passed **12 files / 42 tests**. New coverage includes
+  sticky-action and hover-grace keyboard compounds, eight live chooser
+  invalidation/layout transitions, replacement while another surface is open,
+  action-driven pin/move, live hide/pin/empty defs, empty-id chooser handoff,
+  chooser search/focus and `contractColumnSelection`.
+- No product or tracked test file changed. Round208's complete M7 therefore
+  remains the latest full verification: **1445/1445** column-menu coverage in
+  the successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round208 docs and the round209 review baseline:
+  `cb7ef67b9ab650642bfa9b74a512a11f474b36d2`. The round209 outcome, unchanged
+  probe rechecks and wheel-control log remain under ignored `artifacts/`.
