@@ -7365,3 +7365,23 @@ an intentional implementation difference.
   cases, full M7 `ok:true`, gzip **44998/9688 B** and parity coverage
   **0.0977** with zero dirty ledgers. The complete M7 gate was not rerun for
   this review-only round.
+
+## 196. Round-188 independent review PASS
+
+- AGY round188 returned `PASS` against `766251e`, reporting **34/34** clean
+  differential scenario matches across keyboard/timer, chooser and
+  replacement/teardown groups. Focused Vitest passed **7 files / 20 tests**.
+- The main session reran all six unchanged probes. KT1–KT9, CH1–CH4/CH7,
+  RT1–RT7, H1–H3, E1/E2/E4/E5/E7/E8 and F2–F6 matched. CH5 again failed only
+  because its REF expand-icon selector did not collapse G1 while OG did; the
+  clean H3 keyboard-driven version matched through definition replacement,
+  search clearing and the next real group toggle.
+- H4 stopped the original probe4 script with a Playwright function
+  serialization error before executing its case. This was a probe setup
+  failure, not a product difference; E1 in probe5 covered the same deep-focus
+  click/navigation hypothesis and matched.
+- No product source, test, fixture, timeout or limit changed in round188, so
+  the round186 full-gate baseline remains current: **1362/1362** column-menu
+  specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
+  `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
+  ledgers. The complete M7 gate was not rerun for this review-only round.
