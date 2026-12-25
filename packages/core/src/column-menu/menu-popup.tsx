@@ -189,7 +189,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-label={item.ariaLabel}
             data-tooltip={item.tooltip}
             onFocus={(event) => { if (item.disabled && isFocusInSubmenu(ref.current, event.relatedTarget as Element | null)) setOpenSub(null); if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); else if (shouldRestoreActiveOnDisabledFocus(active, isFocusInSameLayer(ref.current, event.relatedTarget as Element | null), focusable[active]?.disabled === false) && focusable[active]) optionRefs.current.get(focusable[active].key)?.focus(); }}
-            onMouseDown={(event) => { if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
+            onMouseDown={(event) => { if (item.disabled) { clearTimeout(hoverTimer.current); if (openSub !== null) setOpenSub(null); } else if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
               if (openSub === itemIndex && isFocusInGrandchildSubmenu(ref.current, document.activeElement)) return;
