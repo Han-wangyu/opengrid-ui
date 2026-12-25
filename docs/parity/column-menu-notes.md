@@ -8294,3 +8294,40 @@ an intentional implementation difference.
 - Round213 docs and the round214 review baseline:
   `8ebe62648bbfbfb811f96d95cd03b58c8b01939a`. The round214 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 223. Round-215 fixes for chooser dialog focus and custom action value
+
+- AGY round215 returned `CHANGES-NEEDED` for two REF-confirmed differences.
+  First, clicking empty space inside the chooser moved focus to `BODY`, so the
+  dialog-level Escape handler did not run. The dialog now has `tabIndex={-1}`,
+  matching REF's `tabindex="-1"`; the existing row-focus clearing and popup
+  close/restoration paths are unchanged. Second, root and nested-submenu custom
+  actions received `value: undefined`; the compat action params now use
+  `value: null`, as REF does alongside null `node` and `columnGroup`.
+- The new six-test dual-host spec was **3 failed / 3 passed** before the edits
+  and **6/6 passed** afterward. The round159 unit expectation was corrected to
+  the REF value; focused Vitest passed **12 files / 42 tests**. `chooser.tsx` is
+  349 lines and the new spec 155 lines, both below the 350-line ceiling.
+- All six unchanged AGY probes were reproduced before the fixes and rerun after
+  them. V1–V6 and P6_1/P6_2 are exact. Probe1/2/4/5/6 total **25/30 exact JSON
+  MATCH**; the remaining differences are classified rather than new defects.
+  B3 focuses a concrete treeitem in REF versus the dialog container in OG after
+  the empty-area click, but Escape closure, true/false events and final BODY
+  focus now match. B6 is submenu-overlap hit-testing with the same eventual
+  `LeafC` action, closure and header focus. B7 reaches REF's excluded enterprise
+  cell context menu after identical column-menu closure. C7 retains the Expand
+  All `DIV` versus `BUTTON` tag, and M2 only duplicates a nested child in OG's
+  querySelectorAll serialization while actions, roles, state and events match.
+- All standalone column-menu controls passed: **1439/1439** round specs and
+  **12/12** base specs. The first complete M7 had only a REF-side round120
+  hover/ArrowDown timing failure; that exact test then passed **6/6** across
+  three repetitions per host with one worker. The unchanged full retry passed
+  **12/12**: Vitest **211 files / 1751 tests**, coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139**, wire **1770/1770**
+  with zero failed/flaky/skipped, gzip **44998/9688 B**, parity-ledger and
+  isolated npm-pack pass, and vendor provenance **2/2**.
+- Round215 product/test commit:
+  `03c37c1450b99ad50b9571b09a9e46f7fe64a32d`; ordinary push matched the remote.
+  Round214 docs and the round215 review baseline were
+  `950321ca5040cc9ea8605d1d916522355508b699`. The outcome and all main-session
+  pre/post verification logs remain under ignored `artifacts/`.
