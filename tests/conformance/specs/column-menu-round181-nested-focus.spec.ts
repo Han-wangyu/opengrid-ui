@@ -73,8 +73,18 @@ async function center(page: Page, name: string) {
   return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
 }
 
-async function moveTo(page: Page, name: string, settle = 100): Promise<void> {
-  const point = await center(page, name);
+async function moveTo(page: Page, name: string, settle = 100, uncoveredRightEdge = false): Promise<void> {
+  const box = await item(page, name).boundingBox();
+  expect(box).not.toBeNull();
+  const point = {
+    x: box!.x + (uncoveredRightEdge ? box!.width - 10 : box!.width / 2),
+    y: box!.y + box!.height / 2,
+  };
+  if (uncoveredRightEdge) {
+    const hit = await page.evaluate(({ x, y, text }) => document.elementFromPoint(x, y)
+      ?.closest('[role^="menuitem"]')?.textContent?.includes(text) ?? false, { ...point, text: name });
+    expect(hit, `uncovered pointer target for ${name}`).toBe(true);
+  }
   await page.mouse.move(point.x, point.y);
   await page.waitForTimeout(settle);
 }
@@ -106,28 +116,32 @@ async function openThreeLevelsWithKeyboard(page: Page): Promise<void> {
 
 test.describe('M7 round-181 nested hover and focus ownership', () => {
   for (const side of ['reference', 'opengrid'] as Side[]) {
-    test(`L0 re-hover preserves a keyboard-opened L2 and AA1 activation (${side})`, async ({ page }) => {
+    test(`uncovered L0 re-hover transfers focus and collapses L2 from keyboard opening (${side})`, async ({ page }) => {
       await openMenu(page, side, threeLevels);
       await openThreeLevelsWithKeyboard(page);
-      await moveTo(page, 'ParentA', 400);
-      await expect(menus(page)).toHaveCount(3);
-      expect(await activeText(page)).toBe('AA1');
+      await moveTo(page, 'ParentA', 400, true);
+      await expect(menus(page)).toHaveCount(2);
+      expect(await activeText(page)).toBe('ParentA');
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(40);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(100);
-      await expectActions(page, ['AA1']);
+      await expectActions(page, ['BottomAct']);
     });
 
-    test(`L0 re-hover preserves a hover-opened L2 and AA1 activation (${side})`, async ({ page }) => {
+    test(`uncovered L0 re-hover transfers focus and collapses L2 from pointer opening (${side})`, async ({ page }) => {
       await openMenu(page, side, threeLevels);
       await moveTo(page, 'ParentA', 400);
       await moveTo(page, 'SubA', 400);
       await moveTo(page, 'AA1', 80);
-      await moveTo(page, 'ParentA', 400);
-      await expect(menus(page)).toHaveCount(3);
-      expect(await activeText(page)).toBe('AA1');
+      await moveTo(page, 'ParentA', 400, true);
+      await expect(menus(page)).toHaveCount(2);
+      expect(await activeText(page)).toBe('ParentA');
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(40);
       await page.keyboard.press('Enter');
       await page.waitForTimeout(100);
-      await expectActions(page, ['AA1']);
+      await expectActions(page, ['BottomAct']);
     });
 
     test(`two-level L0 re-hover still remounts the direct child (${side})`, async ({ page }) => {

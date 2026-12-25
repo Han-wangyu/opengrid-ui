@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInGrandchildSubmenu, isFocusInSameLayer, isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferOpenParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreActiveOnDisabledFocus, shouldRestoreParentFocus } from './submenu-focus';
+import { isFocusInSameLayer, isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferOpenParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreActiveOnDisabledFocus, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -192,7 +192,6 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             onMouseDown={(event) => { if (item.disabled) { clearTimeout(hoverTimer.current); if (openSub !== null) setOpenSub(null); } else if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.custom?.action === undefined && item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
-              if (openSub === itemIndex && isFocusInGrandchildSubmenu(ref.current, document.activeElement)) return;
               setOpenWithKeyboard(false);
               if (shouldDeferSiblingHover(openSub, itemIndex, item.disabled) || shouldDeferOpenParentHover(openSub, itemIndex, item.disabled, isFocusInSubmenu(ref.current, document.activeElement))) {
                 hoverTimer.current = setTimeout(() => { if (openSub !== itemIndex) setOpenSub(null); setActive(activeIndex); optionRefs.current.get(item.key)?.focus(); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);

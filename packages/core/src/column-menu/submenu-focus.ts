@@ -22,10 +22,6 @@ export function shouldCloseSubmenuOnParentHover(openSub: number | null, focusInS
   return openSub !== null && !focusInSubmenu;
 }
 
-export function isFocusInGrandchildSubmenu(root: FocusRoot | null, active: Element | null): boolean {
-  return root?.querySelector(':scope > .og-column-menu > .og-column-menu')?.contains(active) ?? false;
-}
-
 export function isFocusInSameLayer(root: FocusContainer | null, target: FocusTarget | null): boolean {
   return root !== null && target?.closest?.('.og-column-menu') === root;
 }

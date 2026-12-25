@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isFocusInGrandchildSubmenu, shouldRestoreActiveOnDisabledFocus } from './submenu-focus';
+import { isFocusInSubmenu, shouldRestoreActiveOnDisabledFocus } from './submenu-focus';
 
-describe('isFocusInGrandchildSubmenu', () => {
-  it('checks the active element inside a direct grandchild layer', () => {
+describe('isFocusInSubmenu', () => {
+  it('checks the active element inside the direct child subtree', () => {
     const contains = vi.fn().mockReturnValue(false);
     const querySelector = vi.fn().mockReturnValue({ contains });
-    expect(isFocusInGrandchildSubmenu({ querySelector }, null)).toBe(false);
-    expect(querySelector).toHaveBeenCalledWith(':scope > .og-column-menu > .og-column-menu');
+    expect(isFocusInSubmenu({ querySelector }, null)).toBe(false);
+    expect(querySelector).toHaveBeenCalledWith('.og-column-menu');
     expect(contains).toHaveBeenCalledWith(null);
   });
 
-  it('accepts focus in the grandchild and handles missing layers or roots', () => {
-    expect(isFocusInGrandchildSubmenu({ querySelector: () => ({ contains: () => true }) }, null)).toBe(true);
-    expect(isFocusInGrandchildSubmenu({ querySelector: () => null }, null)).toBe(false);
-    expect(isFocusInGrandchildSubmenu(null, null)).toBe(false);
+  it('accepts focus in direct or deeper descendants and handles missing layers', () => {
+    expect(isFocusInSubmenu({ querySelector: () => ({ contains: () => true }) }, null)).toBe(true);
+    expect(isFocusInSubmenu({ querySelector: () => null }, null)).toBe(false);
+    expect(isFocusInSubmenu(null, null)).toBe(false);
   });
 });
 
