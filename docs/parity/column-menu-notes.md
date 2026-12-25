@@ -8331,3 +8331,38 @@ an intentional implementation difference.
   Round214 docs and the round215 review baseline were
   `950321ca5040cc9ea8605d1d916522355508b699`. The outcome and all main-session
   pre/post verification logs remain under ignored `artifacts/`.
+
+## 224. Round-216 review PASS with no product changes
+
+- AGY round216 returned `PASS`; the main session reran all six unchanged probes
+  and focused Vitest **12 files / 42 tests**. Clean completed scenarios gave
+  **36/39 exact JSON matches** and **39/39 behavioral MATCH**: F2/F4/F6–F8,
+  K1–K6, C1–C7, R1–R5/R7–R11 and E1–E8 matched apart from the listed cases.
+- F3 retains only the Collapse All `DIV` versus `BUTTON` tag. R6 retains the
+  §13/§111 menu-to-chooser Escape restore target (`BODY` in REF, `HDR:c0` in
+  OG) with identical open state and visibility events. F1/F5 add a precisely
+  bounded dialog-container Tab difference: after clicking empty dialog space,
+  REF's top tab guard ejects forward Tab to `GRIDCELL` and Shift+Tab reaches the
+  last treeitem, while OG forward Tab enters Close and Shift+Tab exits. Normal
+  control-to-control traversal in F3/F4 matches; this REF focus-exit quirk is
+  not to be copied without a new distinct reachability or activation effect.
+- Probe2 K7 stopped after K1–K6 because its `.og-header-label` selector does
+  not exist; probe4 R1 is the clean replacement and matches. Probe4's first R4
+  script likewise used a null hover box after its earlier Escape closed the
+  root menu; probe5's independent click/hover/keyboard popup-envelope matrix
+  matches. These are probe artifacts, not product defects.
+- New coverage includes quick sticky-sibling clicks inside the 80ms grace,
+  child navigation during root-hover and parent-reentry timers, disabled and
+  all-disabled navigation, seven compound chooser invalidations, header-sort
+  and menu-button right-click teardown, popup mouse-event envelopes, switching
+  menus/choosers from custom actions, depth-2 chooser handoff, live capability
+  and owner-hide changes, `subMenu: null/[]`, chooser params and search text
+  edges, empty header names, custom metadata and mixed locked group toggles.
+- No product or tracked test file changed. Round215's complete M7 remains the
+  latest full verification: Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1770/1770** with zero failed/flaky/skipped, gzip
+  **44998/9688 B**, coverage **99.2/97.23/98.85/99.2%**, parity-ledger pass and
+  vendor provenance **2/2**.
+- Round215 docs and the round216 review baseline:
+  `149e640d3b43d53a977d4e866f937f9b382cf226`. The round216 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
