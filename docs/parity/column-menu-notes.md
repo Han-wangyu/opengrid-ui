@@ -7735,3 +7735,50 @@ an intentional implementation difference.
   `6aba71ecc9918857763fb76eb84d5d51c2aa9b45`, pushed with matching local and
   remote full hashes. Outcome, race traces and verification logs remain under
   ignored `artifacts/reviews/m7/column-menu/` and `artifacts/probes/`.
+
+## 207. Round-199 dismissed-parent hover and chooser blank-row clicks
+
+- AGY round199 found two reproducible pointer/keyboard compound defects.
+  Re-entering the same open parent scheduled the 80ms grace callback; closing
+  the child with ArrowLeft, Escape or Shift+Tab during that window did not
+  cancel the callback, which then scheduled a 220ms reopen. The child remounted
+  and emitted a duplicate `postProcessPopup({type:'subMenu'})`. Depth-2 SubB,
+  keyboard- and hover-entered children and the built-in Pin submenu were all
+  affected. A different hovered sibling must retain the original delayed
+  transfer, so clearing every hover timer in `closeSubmenu` was not valid.
+- The 80ms callback now returns only when the captured `openSub` equals that
+  same `itemIndex` and focus has left the child subtree. The existing sibling
+  collapse/focus/open path is otherwise unchanged. `menu-popup.tsx` remains
+  exactly **350 lines**.
+- The chooser label's `flex:1` made its visibility-toggle onClick cover the
+  empty right side of the row. REF toggles only from the checkbox or label
+  text; blank-row clicking focuses the treeitem and preserves visibility for
+  both leaves and groups. The label now uses
+  `flex:0 1 auto;min-width:0`, retaining ellipsis for long constrained labels.
+  `popup-style.ts` remains **50 lines**.
+- The new seven-test dual-side spec covers all three dismissal keys, depth-2
+  ArrowLeft, the sibling-hover/Enter control, leaf blank/label clicks and
+  group blank click followed by Space. Before the fix it was **6 failed /
+  1 passed in 17.8s**; afterward **7 passed in 16.1s** with one worker.
+  Focused Vitest passed **8 files / 26 tests**, ESLint and diff checks passed.
+  Unchanged AGY probe1 now matches **K1–K10**; probe4 K1/K4a–K4f and C5b match,
+  and probe5 K4g–K4i/C5c/C5d match. C5a has identical focus, visibility and
+  toggle effects, with only **14px OG versus 16px REF** short-label text
+  width. Probe2 C3/C8 and probe5 C3 are the established zero-wait Tab-read
+  artifact; settled Tab order matches. R199_R1 `suppressMovableColumns` stays
+  mapped-pending, and prior timer/stacking/event-log/focus/`lockPosition`
+  classifications are unchanged.
+- Final wildcard column-menu specs were **1414/1414 in 14.2m** and base
+  `column-menu.spec.ts` **12/12 in 13.7s**, for **1426/1426**. Complete M7
+  passed `ok:true` with all **12/12 checks**: Vitest
+  **210 files / 1748 tests**, product browser **139/139 in 30.2s**, coverage
+  **99.2/97.23/98.85/99.2** statements/branches/functions/lines, gzip
+  **44998/9688 B**, **476 modules / 1781 dependencies** with no violations,
+  parity **1034 total / 101 active / 933 mapped-pending / 0 excluded**,
+  coverage **0.0977**, zero dirty ledgers and errors `[]`, vendor provenance
+  **2/2**, and wire **1745/1745** with zero failed/flaky/skipped in **16.0m**.
+  Wire gate duration was **960437ms**.
+- Product/test commit:
+  `8323ab66dd41688ea070999d0cdfcab6eba2346a`, pushed normally with matching
+  local and remote full hashes. Outcome and before/after probe logs remain
+  under ignored `artifacts/reviews/m7/column-menu/`.
