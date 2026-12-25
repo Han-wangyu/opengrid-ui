@@ -35,6 +35,24 @@ export interface OgMenuAssemblyContext {
   openChooser(launcherId: string | undefined): void;
 }
 
+export function omitImmovableMoves(items: OgMenuItemInput[]): OgMenuItemInput[] {
+  const filtered: OgMenuItemInput[] = [];
+  let changed = false;
+  for (const item of items) {
+    if (item === 'moveLeft' || item === 'moveRight') { changed = true; continue; }
+    if (typeof item !== 'string' && Array.isArray(item?.subMenu)) {
+      const subMenu = omitImmovableMoves(item.subMenu);
+      if (subMenu !== item.subMenu) {
+        changed = true;
+        filtered.push({ ...item, subMenu });
+        continue;
+      }
+    }
+    filtered.push(item);
+  }
+  return changed ? filtered : items;
+}
+
 function tokenAction(
   token: string,
   id: string,
@@ -115,7 +133,7 @@ export function buildMenuRequest(
   const items = resolveOgColumnMenu({
     // undefined (no custom list) falls back to defaults inside the engine;
     // an explicit empty array resolves to zero items and opens no menu.
-    items: rawItems,
+    items: rawItems && !menuState.movable ? omitImmovableMoves(rawItems) : rawItems,
     state: menuState,
   });
   // Unknown-token lists still open the empty surface in v37; empty and
