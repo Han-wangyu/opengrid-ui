@@ -7887,3 +7887,37 @@ an intentional implementation difference.
   `a40b7df213a62793c31b57fa9a39bead2ee7bc7d`. Round201 docs and the round202
   review baseline is `65a6e059c63d9698d36cb0809ef1371346e6818a`; the round202
   outcome and main-session recheck logs remain under ignored `artifacts/`.
+
+## 211. Round-203 independent review PASS with a stale-timer action divergence
+
+- AGY round203 returned `PASS` with no new confirmed product defect. The main
+  session sequentially reran all five unchanged probes and obtained **36/40
+  exact JSON matches**; focused Vitest passed **12 files / 42 tests**.
+- Probe1 K2–K6/K8, probe2 C1–C6/C8, probe3 R1–R3/R5–R8, probe4 D1/D2/D3a/D3b/
+  D4–D8 and probe5 E1–E7 matched. Coverage includes all-disabled navigation,
+  Space on sticky and non-sticky action+submenu items, root ArrowLeft/Escape
+  with a hover child, empty and separator-only child lists, checked submenu
+  ARIA, chooser group/leaf Enter and boundary arrows, zero-search and
+  suppressed-header-control Tab sequences, layout movement, three-level
+  groups, mixed `lockVisible` tri-state state, nested empty layout groups,
+  built-in pin/auto-size/nested tokens, live column removal, empty header
+  names, dynamic popupParent and resetColumns.
+- K1 differs only in an intermediate `postProcessPopup(subMenu)` remount count
+  and has the same A1 action/focus result. C7 differs only in REF's stacked
+  prior-menu retention and R4 only in the carried contextmenu event-log entry.
+- K7 needs an explicit qualification to the reviewer's aggregate “behavioral
+  match” wording. After hover transfer to ParentB and ArrowRight during the
+  220ms sibling-open window, both sides initially focus B1. REF's uncancelled
+  timer then remounts ParentB and drops focus to BODY; the following Enter does
+  nothing. OG cancels the stale pending timer, retains B1 and executes it once,
+  restoring `HDR:c0`. This is the established REF stale-hover-timer quirk, not
+  a reason to reintroduce a timer that steals focus or suppresses the intended
+  action. No source change was made.
+- No product or test file changed, so round201's complete M7 remains the latest
+  full verification: **1431/1431** column-menu specs, Vitest
+  **211 files / 1751 tests**, product browser **139/139**, wire
+  **1750/1750**, gzip **44998/9688 B**, parity-ledger pass and vendor
+  provenance **2/2**.
+- Round202 docs and the round203 review baseline is
+  `5f8b50d19939a9283ea8c2dd482896eb0cef0b5b`. The round203 outcome and
+  main-session recheck logs remain under ignored `artifacts/`.
