@@ -7291,3 +7291,54 @@ an intentional implementation difference.
 - Product/test commit:
   `b15323c571b15bd9c5dfdabe87507fa634bc680c`. No historical assertion,
   fixture, timeout or limit was relaxed.
+
+## 194. Round-186 disabled-layer navigation and unchanged-index arrows
+
+- AGY round186 returned `CHANGES-NEEDED` against `da718a0`, reporting two
+  related keyboard defects. Unchanged probes reproduced that
+  `if (first < 0) return` trapped focus in all-disabled root and L1 layers:
+  later disabled items and their enabled submenus were unreachable by
+  ArrowUp/Down. Separately, in a single-option layer, ArrowDown/Up computed
+  `next === active` but still cleared hover timers and closed `openSub`,
+  cancelling a pending 300ms open or unmounting an existing child.
+- Mount-focused layers now initialize `active` to `first`, including `-1`
+  for all-disabled lists. The `active < 0` layout-effect branch supplies
+  initial DOM focus only for the root layer, retaining the first disabled
+  item's DOM focus and round117's first-ArrowDown behavior without visual
+  active state. Pointer-opened child layers do not run that root fallback.
+  `focusAt` handles an empty focusable list, computes `next` first, and
+  returns when `next === active` before clearing timers or changing
+  `openSub`. Actual index changes retain the historical conditional close;
+  round115 and the two-option E2 control still close on real navigation.
+- An initial version added `focusOnMount` to the layout-effect dependencies
+  and caused two round181 hover-remount failures by refocusing a child when
+  its keyboard-open mode changed to pointer. The final root-only fallback
+  with the original dependencies passed those controls unchanged.
+  `menu-popup.tsx` remains **350 lines**.
+- Added a **12-case dual-host** spec covering six scenarios: initial
+  all-disabled root state and immediate ArrowRight; ArrowUp to DisSub then
+  ArrowRight/Enter on A1; two ArrowDown commands to DisSub; real pointer
+  down on disabled L1 Dis1 followed by ArrowDown/ArrowRight/Enter on AA1;
+  single-option root/L1 ArrowDown/Up with real A1 activation; pending hover
+  open preservation; and the multi-option close control. Before the edit
+  it was **5 failed / 7 passed**, with all six reference scenarios passing
+  and five OpenGrid scenarios failing; after the final edit **12/12**.
+- Round181 plus the new spec passed **28/28**; rounds115/116/117/119/120 and
+  176–186 passed **157/157**. Focused submenu Vitest passed **7 files /
+  20 tests**, focused ESLint and `git diff --check` passed. Unchanged
+  probe3/4/5/6 finished **24/24 MATCH**, including V_K7a–c, T1–T6, D1–D4,
+  E1–E3 and R1/C1–C5. No AGY probe was edited.
+- All column-menu Playwright specifications passed **1362/1362** in
+  **13.5m**. Main-entry gzip remains **44998/9688 B**. Parity remains
+  **1034 total / 101 active / 933 mapped-pending**, coverage **0.0977**,
+  dirty ledgers **0**, errors `[]`.
+- Final complete M7 passed with `ok:true`: coverage
+  **99.2/97.23/98.85/99.2%**, complete Vitest **209 files / 1742 tests**,
+  product browser **139 passed in 28.3s**, vendor provenance **2/2**, and
+  differential **1681 passed / 0 failed / 0 flaky / 0 skipped** in
+  **15.1m**; wire duration **910371ms**. All build, coverage, lint,
+  dependency, dead-code, isolated-pack, compat-dist-smoke and parity stages
+  passed. No historical assertion, fixture, timeout or limit was relaxed.
+- Product/test commit:
+  `9712b7c9ec2c21407bd4d723cbd4e532d1e4f62a`, pushed normally with local and
+  remote full hashes matched.
