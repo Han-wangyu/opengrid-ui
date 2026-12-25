@@ -7632,3 +7632,56 @@ an intentional implementation difference.
   R7/H2 retain probe geometry or contextmenu event-log boundaries. None is a
   new product defect without a distinct downstream action, visibility or
   reachability consequence.
+
+## 205. Round-197 immovable explicit move tokens
+
+- AGY round197 found that custom root and nested item lists still displayed
+  explicit `'moveLeft'` and `'moveRight'` tokens on immovable columns, even
+  though the default item builder already omitted its move group. REF 37.0.0
+  removes those explicit tokens for `suppressMovable: true` and for
+  `lockPosition: true | 'left' | 'right'`, then normalizes separators around
+  the removed entries. Activating the OG items could reorder a column that the
+  user had marked immovable.
+- `buildMenuRequest` now recursively filters move tokens from custom
+  resolution input when `menuState.movable` is false. The filter also copies
+  and recurses through array-valued `subMenu` definitions without mutating the
+  provider's objects; nullish entries and non-array submenu shapes remain for
+  the existing engine normalization. Movable columns keep both tokens and
+  their established first/last disabled state.
+- The root no-op guard still inspects the **raw** list before resolution.
+  Consequently, a list containing only move tokens and separators opens the
+  zero-option surface with visible/`postProcessPopup` events, whereas a raw
+  pure-separator list remains the silent no-op from §204. This distinction is
+  covered by the new dual-side regression, as are `getColumnMenuItems`,
+  `colDef.columnMenuItems`, Enter activation, nested lists and a movable
+  control. Explicit `'pinLeft'` under `lockPinned` is intentionally not gated
+  like movement and remains an observable no-op when already pinned.
+- The filtering lives in the independent column-menu assembly chunk rather
+  than the main-entry engine. An engine implementation increased core gzip
+  from **44998 B** to **45008 B**, over the **45000 B** budget, and was
+  reverted; the final assembly implementation keeps the main-entry size at
+  **44998 B** with compat **9688 B**.
+- Original AGY probes now match M1/M2/M4–M7, MC1–MC3 and E3. M3's menu content
+  matches, but REF's `lockPosition: true` initial automatic ordering remains
+  `['c1','c0','c2']` versus OG `['c0','c1','c2']`. MC4 differs only in Move
+  Left enablement and the resulting order beside `lockPosition: 'left'`.
+  These are the mapped-pending `lockPosition` automatic-layout and adjacent
+  movement constraints, not the fixed token-visibility/execution bug. K5 is
+  REF's uncancelled 80ms hover timer; R1/R2 retain only the carried
+  contextmenu event-log difference, R8 the stacked-popup count, E1 the
+  suppressed-menu Alt+ArrowDown focus target and E8 synchronous
+  `postProcessPopup` reentrancy.
+- New dual-side regression: **5 tests**, all passing; together with round196
+  the focused browser control passed **13/13**. Final wildcard column-menu
+  specs were **1401/1401** in 14.4m and base `column-menu.spec.ts` **12/12**,
+  for **1413/1413**. The new Vitest file passed **5/5**, and complete M7 is
+  `ok:true`: Vitest **210 files / 1748 tests**, wire conformance
+  **1732/1732** with zero skipped/unexpected/flaky, product browser
+  **139/139**, coverage **99.2/97.23/98.85/99.2**
+  statements/branches/functions/lines, gzip **44998/9688 B**, parity
+  **1034 total / 101 active / 933 mapped-pending**, coverage **0.0977**, zero
+  dirty ledgers and errors `[]`.
+- Product/test commit:
+  `1ff283827dd1e92aedf56b9702910d1307d8a748`, pushed with matching local and
+  remote full hashes. The outcome and probe logs remain under ignored
+  `artifacts/reviews/m7/column-menu/`.
