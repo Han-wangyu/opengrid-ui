@@ -8232,3 +8232,32 @@ an intentional implementation difference.
 - Round211 docs and the round212 review baseline:
   `f2c2208b4ab8e2658c68a0d3b9e73650b14babd6`. The round212 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 221. Round-213 review PASS with no product changes
+
+- AGY round213 returned `PASS`; the main session reran all five unchanged probes
+  and focused Vitest. Exact matching was **36/39**, with **39/39 behavioral
+  MATCH**: K1–K8 **8/8**, C1–C8 **6/8**, R1–R8 **7/8**, P4_1–P4_8 **8/8**, and
+  P5_1–P5_7 **7/7**. Focused Vitest passed **12 files / 42 tests**.
+- C1/C7 differ only in active-element serialization for Expand/Collapse All:
+  REF uses `DIV` and OG `BUTTON`. Rows, expansion and search state, visibility,
+  later group toggles and errors match, retaining the round193 C3/C5/C6 tag
+  exclusion. R6 retains only the carried retained-chooser-under-replacement-menu
+  dialog and visibility-event boundary; menu state, Escape focus restoration
+  and final column state match.
+- New coverage includes hover-child separator/disabled input, disabled-parent
+  keyboard rejection, depth-1 leaf/disabled ArrowRight, all-disabled depth-2
+  navigation, sticky action-plus-submenu compounds, empty/restored defs with an
+  open chooser, locked search and live layout/rename/duplicate/ancestry changes,
+  direct chooser params and Search Clear, owner move/resize/pin/sort/action or
+  removal while open, id-versus-field collisions, nested tokens and popup
+  envelopes, nullish checked metadata, custom item metadata, empty submenus,
+  chooser End/Home, nested empty groups and Select All after hiding all columns.
+- No product or tracked test file changed. Round208's complete M7 remains the
+  latest full verification: **1445/1445** column-menu coverage in the
+  successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round212 docs and the round213 review baseline:
+  `6df7a876ffe3b3e00ab11085a447b987f9c080a6`. The round213 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
