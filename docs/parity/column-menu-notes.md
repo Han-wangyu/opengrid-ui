@@ -8054,3 +8054,50 @@ an intentional implementation difference.
 - Round206 docs and the round207 review baseline:
   `523f42a942555aa043b484cc5af055c791d6ce18`. The round207 outcome, hit-path
   probe and main-session logs remain under ignored `artifacts/`.
+
+## 216. Round-208 empty-string column id removal dismissal fixed
+
+- AGY round208 returned `CHANGES-NEEDED` for one reproducible teardown defect.
+  Removing a visible column whose valid `colId` is `""` left its menu, and any
+  open child layer, mounted. OG emitted no `columnMenuVisibleChanged(false)`,
+  retained focus on the stale item and allowed Enter to invoke its old action.
+  The same removal with a non-empty id matched REF.
+- `create-feature.ts` already used `menuColumnId !== null` to compute whether
+  the removed column had been visible, but the final dismissal guard used the
+  truthiness of `menuColumnId`. The empty string therefore skipped
+  `dismissPopup()`. The guard now uses `menuColumnId !== null`, preserving the
+  preceding visible-before-removal condition and the hidden-then-removed
+  contract. No timer, focus or store logic changed.
+- The new dual-host spec covers API and header-button opens,
+  `setGridOption`/`updateGridOptions` removal, an open submenu and the
+  hidden-then-removed control. On the old implementation it was
+  **3 failed / 5 passed**; all three failures were the active OG empty-id
+  cases and included stale `StaleAct`/`SubAct` execution. After the fix, the new
+  spec plus round152 removal/focus controls passed **28/28**.
+- Unchanged AGY probe5 matched **7/7**, including both empty-id positions and
+  all five non-empty controls. Probe6 matched **5/5 exact**: V1–V3 closed all
+  layers, emitted the false event and executed no stale action; V4 and V5
+  retained their control behavior. Focused Vitest passed
+  **12 files / 42 tests**, and gzip remains **44998/9688 B**.
+- Other r208 raw differences remain classified rather than refiled: K4's REF
+  stale `aria-expanded`, C2's round172 D3 visual checkbox flip with identical
+  visibility, C4's tab-guard class name, and R3's too-short 80ms removal wait.
+  Probe4 was an initial settle diagnostic. Earlier timer, stacking, event-log,
+  restore-target, suppressed-chooser, resize and round192 race exclusions stay
+  unchanged.
+- Complete M7 passed `ok:true`, **12/12**: Vitest
+  **211 files / 1751 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, wire **1764/1764** with zero failed/flaky/skipped,
+  gzip **44998/9688 B**, isolated npm-pack and parity-ledger pass, and vendor
+  provenance **2/2**. Final column-menu coverage including the new eight tests
+  and base controls is **1445/1445** in that successful wire run.
+- The first wildcard run had only the known round192 20ms race on both REF and
+  OG, and its isolated rerun again failed only OG while all 12 base controls
+  passed. The standalone full Vitest run also had one concurrent
+  `mount-legacy` 5000ms timeout; that file passed **6/6 alone**, and M7's
+  coverage run passed all tests. No assertion, timeout or timer was changed.
+- Round208 product/test commit:
+  `5fdd7e258adcc30de75c41a143dd50b038272be6`.
+  Round207 docs and the round208 review baseline:
+  `0d5af96e2e13a947ff61ce2cb9f3e3e8845dc0da`. The detailed outcome and pre/post
+  probe logs remain under ignored `artifacts/`.
