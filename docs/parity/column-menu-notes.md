@@ -7950,3 +7950,48 @@ an intentional implementation difference.
 - Round203 docs and the round204 review baseline is
   `e49053419ef06734a84799411e087f7c91f29736`. The round204 outcome and
   main-session recheck logs remain under ignored `artifacts/`.
+
+## 213. Round-205 review finds and fixes chooser row-center hit area
+
+- AGY round205 returned `PASS` with **30/39 raw exact JSON matches** and no
+  reported product defect. The main session reproduced its probe results, then
+  investigated C6/C7's raw row-center clicks instead of classifying them solely
+  as probe artifacts. This established a real pointer activation-width
+  difference in grouped and leaf chooser rows.
+- With row bounds `142–440`, REF's label occupied `238–428` (190px), while OG's
+  label initially occupied only `182.67–222` (39.33px). At row center `x=291`,
+  REF hit the label and hid the group or leaf; OG hit the blank row and only
+  focused it. At `x=430` (`row.right - 10`), both sides preserved visibility
+  and focused the treeitem. Thus round199's rightmost-blank control remains
+  valid, but the label's actual activation box extends through the row center.
+- `popup-style.ts` now uses `flex:1` for `.og-chooser-row-label` and
+  `padding-right:12px` for the row; `min-width:0`, ellipsis and nowrap remain.
+  The OG label right edge became `428`, matching REF in the measured fixture,
+  and `x=430` remained non-toggling. No event handler, visibility state or
+  keyboard behavior changed.
+- The new six-case group/leaf label-center-right spec failed **2/6** before the
+  edit, exactly the G1 and C2 center scenarios on OG, and passed **6/6** after.
+  Together with round199's seven controls it passed **13/13**. Unchanged AGY
+  probe2 then reached **7/8**, with C6/C7 matching; C1 remains the hidden
+  closed-icon selector artifact. Focused Vitest passed **12 files / 42 tests**.
+- Full round-prefixed column-menu specs passed **1425/1425** and base
+  `column-menu.spec.ts` **12/12**, for **1437/1437**. The first complete M7 run
+  had only the known round192 20ms immediate-keyboard failure on OG, with
+  **1755 passed / 1 failed**. Unchanged three-repeat controls failed all three
+  REF runs and two of three OG runs with the same missing action; one OG run
+  passed. No test, timeout or timer was changed.
+- The complete M7 retry passed `ok:true`, **12/12**: Vitest
+  **211 files / 1751 tests**, coverage **99.2/97.23/98.85/99.2%**, product
+  browser **139/139**, wire **1756/1756** with zero failed/flaky/skipped,
+  gzip **44998/9688 B**, isolated npm-pack and parity-ledger pass, and vendor
+  provenance **2/2**.
+- Other r205 classifications stay unchanged: D6's reused-id/raw-coordinate
+  artifact was superseded by F1/F2; K3 is stale `aria-expanded`; R3 lacks only
+  the contextmenu event-log entry; R5/R8 retain stacked-popup, restore-target
+  and synchronous hide-reentrancy boundaries; F7 is mapped-pending
+  column-group header context menu. Earlier timer, focus, event-log, resize,
+  suppressed-chooser and round192 race exclusions remain in force.
+- Round205 product/test commit:
+  `ca1ef6513b25140a5dfce427c67847427ae58e47`. Round204 docs and review baseline:
+  `ae4a8683d0971b832f474c5f7d56589eee3b2002`. The detailed outcome, pre/post
+  coordinate maps and verification logs remain under ignored `artifacts/`.
