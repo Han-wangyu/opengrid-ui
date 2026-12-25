@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldRestoreParentFocus } from './submenu-focus';
+import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldPreventDeferredItemFocus, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -121,7 +121,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       onCloseSelf();
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (current) activate(current);
+      if (current && (event.target as Element).getAttribute('aria-disabled') !== 'true') activate(current);
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -159,7 +159,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
         if (item.role === 'separator') {
           return <div key={item.key} className="og-menu-separator" aria-hidden="true" onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
         }
-        const activeIndex = focusable.findIndex(focused => focused.key === item.key);
+        const itemIndex = items.indexOf(item); const activeIndex = focusable.findIndex(focused => focused.key === item.key);
         const isActive = activeIndex === active;
         const checked = item.role === 'menuitemradio' || item.role === 'menuitemcheckbox'
           ? item.checked
@@ -188,13 +188,13 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-checked={checked as boolean | 'mixed'}
             aria-label={item.ariaLabel}
             data-tooltip={item.tooltip}
-            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; setActive(activeIndex); }}
+            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); }}
+            onMouseDown={(event) => { if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
               setOpenWithKeyboard(false);
-              const itemIndex = items.indexOf(item);
               if (shouldDeferSiblingHover(openSub, itemIndex, item.disabled)) {
-                hoverTimer.current = setTimeout(() => { closeSubmenu(); setActive(activeIndex); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
+                hoverTimer.current = setTimeout(() => { setOpenSub(null); setActive(activeIndex); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
                 return;
               }
               if (!item.disabled) event.currentTarget.focus();

@@ -22,6 +22,10 @@ export function shouldDeferSiblingHover(openSub: number | null, hovered: number,
   return !disabled && openSub !== null && openSub !== hovered;
 }
 
+export function shouldPreventDeferredItemFocus(openSub: number | null, hovered: number, disabled: boolean, hasSubmenu: boolean): boolean {
+  return !hasSubmenu && shouldDeferSiblingHover(openSub, hovered, disabled);
+}
+
 export function shouldRestoreParentFocus(root: FocusLayer | null, active: Node | null): boolean {
   return root?.contains(active) === true || root?.parentElement?.closest('.og-column-menu')?.contains(active) !== true;
 }
