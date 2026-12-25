@@ -195,7 +195,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
               clearTimeout(hoverTimer.current);
               setOpenWithKeyboard(false);
               if (shouldDeferSiblingHover(openSub, itemIndex, item.disabled) || shouldDeferOpenParentHover(openSub, itemIndex, item.disabled, isFocusInSubmenu(ref.current, document.activeElement))) {
-                hoverTimer.current = setTimeout(() => { if (openSub !== itemIndex) setOpenSub(null); setActive(activeIndex); optionRefs.current.get(item.key)?.focus(); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
+                hoverTimer.current = setTimeout(() => { if (openSub === itemIndex && !isFocusInSubmenu(ref.current, document.activeElement)) return; if (openSub !== itemIndex) setOpenSub(null); setActive(activeIndex); optionRefs.current.get(item.key)?.focus(); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
                 return;
               }
               if (!item.disabled) event.currentTarget.focus();
