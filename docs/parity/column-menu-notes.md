@@ -8170,3 +8170,36 @@ an intentional implementation difference.
 - Round209 docs and the round210 review baseline:
   `846d7f67581d656ef94cbd5df647fee4201ef006`. The round210 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 219. Round-211 review PASS with no product changes
+
+- AGY round211 returned `PASS`; the main session reran all six unchanged probes
+  and focused Vitest. The five JSON-comparison probes yielded **36/39 exact
+  matches**: C1–C8 **8/8**, K1–K7 **7/7**, R1–R8 **6/8**, D1–D8 **8/8**, and
+  E1–E8 **7/8**. Focused Vitest passed **12 files / 42 tests**.
+- R4/R5 differ only in REF's `columnHeaderContextMenu` event-log entry for
+  suppressed-contextmenu and empty-menu targets. Both hosts close c0's menu,
+  emit the same visibility transition and restore `HDR:c1`. E7 retains the
+  §13/§111 menu-to-chooser Escape restore target: chooser opening, search
+  focus, closing and column state match, then REF leaves `BODY` focus while OG
+  restores `HDR:c0`.
+- E1's initial 120ms post-`Move Right` raw-coordinate difference did not recur
+  in the main rerun. Probe6's 500ms inspection shows the same final
+  sort/order/pin state and `columnheader` focus; only header rectangles and
+  the normal submenu-arrow text differ in that diagnostic output.
+- New coverage includes flat/grouped definitions versus layouts, chooser Tab
+  loops, nested search expansion and unknown-only groups, select/filter
+  suppression, locked visibility and shared leaves, nested group-name search,
+  disabled-click arrows and disabled-sibling hover timers, custom roles and
+  checked values, empty-menu replacement, sticky defs replacement,
+  pinned-header remount, non-owner removal, move-left across hidden columns,
+  sticky/depth-2 activation, contextmenu reopen, auto-size suppression and
+  empty-id sort/move/pin/reset/keyboard paths.
+- No product or tracked test file changed. Round208's complete M7 remains the
+  latest full verification: **1445/1445** column-menu coverage in the
+  successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round210 docs and the round211 review baseline:
+  `cddc843737194d151b0253332d9a679420e7c3bb`. The round211 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
