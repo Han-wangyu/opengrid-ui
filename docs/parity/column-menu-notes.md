@@ -7033,3 +7033,54 @@ an intentional implementation difference.
   `b9ffdda2263c4b7cbbb84806a247fbcd900d0e74`, pushed normally with matching
   local and remote full hashes. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 189. Round-181 nested-ancestor, deferred-teardown and disabled-click focus
+
+- AGY round181 returned `CHANGES-NEEDED` against `84015cbd`, reporting three
+  Medium focus-ownership defects. Unchanged probe4 reproduced V1a/V2a/V2b/
+  V3a and probe1 reproduced KT2/KT4/KT5 before editing; V2c/V2d/V3b and
+  KT1a/KT1b/KT3/KT6/KT7 served as controls. All three findings were confirmed
+  independently and fixed. Home/End remained the documented intentional OG
+  ARIA extension and was not refiled or removed.
+- Re-hovering L0 while L2 is focused no longer steals focus to ParentA or
+  remounts L1, so Enter activates the focused `AA1` in both keyboard- and
+  hover-opened trees. The guard does not test mere grandchild existence:
+  that broader first version incorrectly preserved descendants in round119/
+  120, where REF collapses them after returning pointer focus to L1 without
+  focus inside L2. `isFocusInGrandchildSubmenu` checks the actual active
+  element inside the direct grandchild layer. Two-level L0 re-hover, L1
+  re-hover while L2 exists, and keyboard-driven already-open ancestor reopen
+  retain their historical remount and post-process behavior.
+- The 80ms deferred sibling transition now explicitly focuses its target.
+  This prevents BODY focus when old child unmount happens after `active` has
+  already reached the target and React bails out of the layout effect. The
+  callback still avoids `closeSubmenu()`'s old-parent focus restoration and
+  retains the subsequent 220ms nested-parent opening delay.
+- For a disabled item receiving focus from outside its current layer, an
+  initialized layer with an enabled active item now returns DOM focus to that
+  active item. Same-layer disabled clicks keep disabled focus and the
+  Enter/Space target guard. Uninitialized hover children retain round180
+  initialization; all-disabled layers and root-menu behavior are unchanged.
+- Added **4 unit cases** and a **16-case dual-host** browser spec covering
+  keyboard/hover L2 preservation, direct-child remount controls, deferred
+  Escape and ArrowRight+Enter, outside-layer disabled restoration and the
+  same-layer control. The new spec passed **16/16**; refined round119/120 plus
+  new-spec controls passed **32/32**. Unchanged probe4 passed **7/7** and
+  probe1 passed **8/8** after rebuilding. Complete Vitest passed
+  **208 files / 1740 tests**. `menu-popup.tsx` is **350 lines**, exactly at the
+  existing ceiling, and `submenu-focus.ts` is **43 lines**.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**, and `git diff --check`
+  passed. All column-menu Playwright specifications passed **1308/1308** in
+  **13.0m**.
+- Final complete M7 passed with `ok: true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139** in **27.5s**, vendor
+  provenance **2/2**, and differential **1627 passed / 0 failed / 0 flaky /
+  0 skipped** in **14.7m**; wire duration **885199ms**. All build, coverage,
+  lint, dependency, dead-code, isolated-pack, compat-dist and parity stages
+  passed.
+- Product/test commit:
+  `d02675eb6b1293dd4cbcc1d9eade279cf8ef127c`, pushed normally with matching
+  local and remote full hashes. No historical assertion, fixture, timeout or
+  limit was relaxed.
