@@ -118,9 +118,10 @@ export function buildMenuRequest(
     items: rawItems,
     state: menuState,
   });
-  // A non-empty but unrecognized/separator-only custom list still opens the
-  // empty surface in v37; only an explicitly empty list is a silent no-op.
-  if (!items.length && (!rawItems || rawItems.length === 0)) return undefined;
+  // Unknown-token lists still open the empty surface in v37; empty and
+  // separator-only lists are silent no-ops.
+  if (!items.length && (!rawItems || rawItems.length === 0
+    || rawItems.every(item => item === 'separator'))) return undefined;
   const onActivate = (item: OgResolvedMenuItem): void => {
     if (item.kind === 'token' && item.token) {
       tokenAction(item.token, id, context);

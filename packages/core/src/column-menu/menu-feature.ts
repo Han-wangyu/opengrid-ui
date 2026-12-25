@@ -274,7 +274,7 @@ export class OgColumnMenuFeature {
       skipHeaderOnAutoSize: readOptions().skipHeaderOnAutoSize,
       openChooser: launcherId => this.showChooser(undefined, launcherId),
     });
-    if (!request) { if (replacedColumn !== undefined && this.openKind === 'menu') this.dismissPopup(); return; }
+    if (!request) { if (anchor !== restoreTarget) restoreTarget.focus(); if (replacedColumn !== undefined && this.openKind === 'menu') this.dismissPopup(); return; }
     const activate = request.onActivate; request.onActivate = item => { this.menuAction = true; try { activate(item); } finally { this.menuAction = false; } };
     const mouseEvent = toNativeMouseEvent(event); const popupEventSource = mouseEvent ? null : (eventSource ?? anchor);
     request.eventSource = popupEventSource;
