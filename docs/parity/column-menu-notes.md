@@ -7143,3 +7143,54 @@ an intentional implementation difference.
   `83776812cb0b33bd6af7e06b4eec5c0195132c24`, pushed normally with matching
   local and remote full hashes. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 191. Round-183 separator clicks cancel descendant hover dismissal
+
+- AGY round183 returned `CHANGES-NEEDED` against `0187c037`, reporting that a
+  separator click in a layer with a hover-opened child left the child mounted
+  during the 80ms grace period. The surviving parent-owned hover timer then
+  called `closeSubmenu()` and restored focus from BODY to ParentA/SubA, so
+  Enter and ArrowDown+Enter could reopen the child or activate an item.
+  Unchanged probe4 reproduced V1a/V1b/V1c and probe1 reproduced K2 before the
+  edit. V1d confirmed that separator hover without click must retain delayed
+  dismissal and parent-focus restoration.
+- Separator `mousedown` now clears `hoverTimer.current` and closes the layer's
+  direct `openSub` whenever that layer itself remains mounted, including
+  focus already in the same layer or on BODY. The round182 descendant-focus
+  and depth>0 outside-focus branches are unchanged, followed by the explicit
+  active-element blur. Real clicks therefore dismiss descendants immediately
+  and leave BODY focus, while hover-only behavior remains as before.
+- The chooser V2b/C6 difference was reviewed with AGY probe2/probe4/probe5:
+  `defaultColDef` resync changes a locked-only search group's transient
+  `aria-checked` override in REF but not OG, with identical real column
+  visibility. It remains within the accepted locked-only search boundary and
+  was not changed.
+- Added an **8-case dual-host** browser spec covering root and L1 separator
+  clicks with hover-open descendants, root separator after a BODY-focused
+  child separator, post-timer keyboard inactivity, and the hover-only
+  control. Pointer targets are scrolled into view and verified with
+  `elementFromPoint().closest(...)` before real mouse clicks. New spec passed
+  **8/8**; rounds115/116/117/119/120 and 176–182 plus the new spec passed
+  **129/129**. Focused round178–182 Vitest passed **5 files / 14 tests**.
+  `menu-popup.tsx` remains **350 lines**.
+- After rebuilding, unchanged probe4 V1a/V1b match completely; V1c differs
+  only in REF's stale `aria-expanded="true"` after descendant dismissal,
+  with matching menus, BODY focus, mounts, actions and subsequent keys.
+  V1d/V2a remain MATCH. Unchanged probe1 K2 now matches; K10 has only that
+  stale-expanded difference. K8 retains the known PC3/PC6 stacked-popup
+  boundary. No AGY probe was edited.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**, and `git diff --check`
+  passed. All column-menu Playwright specifications passed **1334/1334** in
+  **13.3m**.
+- Final complete M7 passed with `ok:true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139** in **29.5s**, vendor
+  provenance **2/2**, and differential **1653 passed / 0 failed / 0 flaky /
+  0 skipped** in **15.2m**; wire duration **914111ms**. All build, coverage,
+  lint, dependency, dead-code, isolated-pack, compat-dist and parity stages
+  passed. Complete Vitest remained **209 files / 1742 tests** because this
+  round added browser coverage only.
+- Product/test commit:
+  `bbff8e52f5e4459032860dcf35b40a375b4bf4d0`. No historical assertion,
+  fixture, timeout or limit was relaxed.
