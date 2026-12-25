@@ -8024,3 +8024,33 @@ an intentional implementation difference.
   `ca1ef6513b25140a5dfce427c67847427ae58e47`. Round205 docs and the round206
   review baseline is `7ac1e0c404cad25d35bbed14a725bf4e9e02067b`. The round206
   outcome and main-session recheck logs remain under ignored `artifacts/`.
+
+## 215. Round-207 review PASS with probe-coordinate controls
+
+- AGY round207 returned `PASS` with no confirmed product defect. The main
+  session reran all five unchanged probes and focused Vitest, obtaining
+  **26/37 raw exact JSON matches** and **12 files / 42 tests**. Every raw
+  difference was classified by the original values and targeted controls.
+- K1/K3/K4/K6/K7 differ only in `layerCount`: the probe's
+  `offsetParent !== null` visibility filter omits OG `position:fixed` child
+  layers. Active item, actions and item state match. C3/C6 used
+  `row.right - 4`; INV2 proved that this hits REF's right resizer while hitting
+  the OG row, and the clean real-Tab controls match.
+- R1 retains only the §13/§111 chooser Escape restore-target boundary. R5/M1's
+  raw Move Right center was clipped on both sides and hit outside the menu.
+  REF then received the press on `HTML` and retained its menu, while OG received
+  it inside the grid and closed; this is a coordinate/surface artifact. After
+  scrolling the option into view, both sides hit its label, closed the menu,
+  restored the header and produced the same column order.
+- Other matched coverage includes action+subMenu grace clicks, checked and
+  disabled keyboard paths, live chooser layout/ancestry/search/lock changes,
+  replacement and popup envelopes, reset state, provider inheritance, radio
+  roles, empty and duplicate labels, live pinning and custom popupParent.
+  No product or test file changed.
+- Round205's complete M7 remains the latest full verification:
+  **1437/1437** column-menu specs, Vitest **211 files / 1751 tests**, product
+  browser **139/139**, wire **1756/1756**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round206 docs and the round207 review baseline:
+  `523f42a942555aa043b484cc5af055c791d6ce18`. The round207 outcome, hit-path
+  probe and main-session logs remain under ignored `artifacts/`.
