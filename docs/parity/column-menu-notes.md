@@ -7427,3 +7427,39 @@ an intentional implementation difference.
   specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
   `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
   ledgers. The complete M7 gate was not rerun for this review-only round.
+
+## 199. Round-191 open-parent hover grace fix
+
+- AGY round191 returned `CHANGES-NEEDED`: re-hovering an already-open parent
+  immediately moved DOM focus from its focused direct child to the parent,
+  whereas REF preserved child ownership for an 80ms grace interval. Early
+  ArrowDown/Enter/Space/ArrowLeft therefore executed in the wrong layer.
+- The main session reproduced V1–V5/V7 with the unchanged probes; V6's 130ms
+  control matched. R4 remained the carried chooser-to-menu Escape-focus
+  boundary, R5/R8 the stacked-popup/retained-dialog boundary, and K7's
+  leave-to-BODY observation a REF focus-loss quirk. Chooser C1–C8 matched.
+- `shouldDeferOpenParentHover` now extends the existing deferred-hover path to
+  an enabled open parent when focus is inside its direct submenu. At 80ms OG
+  transfers focus/active state without clearing `openSub`; the existing 220ms
+  follow-up preserves descendant collapse and remount behavior.
+- A new **10-case dual-host** spec covers direct-child ArrowDown/Enter/
+  ArrowLeft, keyboard-opened third-layer ArrowDown/Enter and the post-grace
+  control. Four stable defect scenarios were RED on OG and green on REF before
+  the edit; an unstable extra hover-only standard-fixture case was removed,
+  while AGY's original c0-fixture V7 remained the independent three-level
+  hover evidence. One focused unit test was added.
+- Verification after the fix: new spec **10/10**, original V1–V7 **all MATCH**,
+  focused Vitest **7 files / 21 tests**, historical rounds115–120 and 176–186
+  controls **167/167**, and all column-menu specs **1372/1372**. Complete M7
+  passed `ok:true`; complete Vitest **209 files / 1743 tests**, coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139**, differential
+  **1691/1691** with zero failed/flaky/skipped in **15.2m**, and wire duration
+  **915088ms**. Gzip remains **44998/9688 B**; parity remains
+  **1034 total / 101 active / 933 mapped-pending**, coverage **0.0977**, zero
+  dirty ledgers and errors `[]`.
+- Product/test commit:
+  `8de0f55128e797d093d52f0db70c8344f939f3e3`, pushed normally with local and
+  remote full hashes matched. The simple two-level K7 timeline can still show
+  an additional OG submenu notification/remount count without a distinct final
+  action mismatch; it remains bounded evidence for later review, not a reason
+  to alter the verified focus path.
