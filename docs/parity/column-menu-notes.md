@@ -8132,3 +8132,41 @@ an intentional implementation difference.
 - Round208 docs and the round209 review baseline:
   `cb7ef67b9ab650642bfa9b74a512a11f474b36d2`. The round209 outcome, unchanged
   probe rechecks and wheel-control log remain under ignored `artifacts/`.
+
+## 218. Round-210 review PASS with no product changes
+
+- AGY round210 returned `PASS`; the main session reran all seven unchanged
+  probes and focused Vitest. Of 41 scenarios, **31 were exact JSON matches**:
+  probe1 **6/7**, probe2 **6/8**, probe3 **3/6**, probe4 **5/8**, probe5
+  **6/6**, probe6 **4/5**, and probe7 **1/1**. Focused Vitest passed
+  **12 files / 42 tests**.
+- C4 remains the carried detached `columnLayout` old-column boundary. Both
+  hosts retain the checked detached leaf while `vis.c0 === false`, and the
+  group toggle produces the same visibility result; only OG refreshes the
+  detached label to `AlphaReborn Column` instead of `Alpha Column`. The extra
+  post-leaf-click active-item delta is not a valid same-input comparison: the
+  helper searches for `AlphaReborn`, finds no REF row, and skips the click.
+- K1/K2 and INV_K2b/INV_K2c confirm a REF focus-loss quirk after ArrowRight
+  followed by hover or click back to the parent. Settled menus and parent focus
+  match first; REF then falls to `BODY` and stalls, while OG enters `A1`,
+  executes it once and restores `HDR:c0`. OG's behavior is correct and must not
+  be regressed to copy REF.
+- R1/R4/R6 retain only repeated-API stacked-popup, action-driven
+  hidden-column/retained-chooser lifecycle and contextmenu event-log
+  differences; actions, column state and final header focus match. D5 and S4
+  were raw clicks on clipped bottom items, and clean keyboard controls
+  D5_clean and S4_keyboard matched exactly.
+- Coverage includes empty-id `columnLayout`, real-Tab tree navigation, live
+  flat/grouped and lockVisible transitions, contracted search, empty groups,
+  long labels and duplicate leaves, disabled/hover submenus, sticky checkbox
+  and custom item attributes, pin/reset and multi-sort, explicit actions under
+  capability suppressions, header drag/reopen, Alt+ArrowDown and
+  contextmenu-to-chooser keyboard handoff.
+- No product or tracked test file changed. Round208's complete M7 remains the
+  latest full verification: **1445/1445** column-menu coverage in the
+  successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round209 docs and the round210 review baseline:
+  `846d7f67581d656ef94cbd5df647fee4201ef006`. The round210 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
