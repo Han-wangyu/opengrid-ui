@@ -8203,3 +8203,32 @@ an intentional implementation difference.
 - Round210 docs and the round211 review baseline:
   `cddc843737194d151b0253332d9a679420e7c3bb`. The round211 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 220. Round-212 review PASS with no product changes
+
+- AGY round212 returned `PASS`; the main session reran all six unchanged probes
+  and focused Vitest. Raw exact matching was **39/41**: K1–K8 **8/8**, C1–C8
+  **8/8**, R1–R8 **8/8**, P4 **6/8**, P5_1–P5_7 **7/7**, and clean P6_1–P6_2
+  **2/2**. Focused Vitest passed **12 files / 42 tests**.
+- P4_2 used nonexistent REF `.ag-dialog-title-bar` and crashed on a null click
+  box; P6_1 with the real `.ag-panel-title-bar` matched exactly, including
+  chooser persistence and search focus. P4_3 used the raw clipped Move Right
+  center and retained only the different outside-press/menu-count snapshot,
+  with matching pinned state and edge flags. P6_2 scrolled the item into view
+  and matched exactly. This remains the round207 R5/M1 hit-target class, not a
+  clean move-token defect.
+- New coverage includes separator/pointer ownership, disabled and quick-reentry
+  keyboard paths, chooser group/leaf Enter and ArrowLeft, search with expansion
+  and Select All, external visibility/reset, grouped move synchronization,
+  hidden/unknown API opens, cross-surface/idempotent hides, owner hiding and
+  suppressed headers, Alt+ArrowDown variants, pin/reset while open, sticky
+  owner teardown and single false events, empty-id Column-object opens, plain
+  items, nested popup envelopes and dynamic chooser params.
+- No product or tracked test file changed. Round208's complete M7 remains the
+  latest full verification: **1445/1445** column-menu coverage in the
+  successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round211 docs and the round212 review baseline:
+  `f2c2208b4ab8e2658c68a0d3b9e73650b14babd6`. The round212 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
