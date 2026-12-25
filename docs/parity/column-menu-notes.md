@@ -7685,3 +7685,53 @@ an intentional implementation difference.
   `1ff283827dd1e92aedf56b9702910d1307d8a748`, pushed with matching local and
   remote full hashes. The outcome and probe logs remain under ignored
   `artifacts/reviews/m7/column-menu/`.
+
+## 206. Round-198 nested Shift+Tab steps out one submenu
+
+- AGY round198 found that OG swallowed `Shift+Tab` at every menu depth. REF
+  37.0.0 keeps root `Shift+Tab` and forward `Tab` trapped, but at `depth > 0`
+  closes the active child layer and restores focus to its parent option.
+  This applies to keyboard- and hover-entered children, enabled and disabled
+  child options, custom nested lists and the built-in Pin submenu. Repeated
+  presses step out one depth at a time; without this transition, OG could
+  leave focus in the child and execute the wrong leaf or pin action.
+- The existing Tab branch now calls `onCloseSelf()` only for
+  `event.shiftKey && depth > 0`, after preventing and stopping propagation.
+  It reuses the established parent `closeSubmenu` focus-restoration path and
+  does not dismiss the root popup. Root Tab behavior, forward Tab at every
+  depth, ArrowLeft/Escape and empty or all-disabled children whose focus
+  remains on the depth-0 parent are unchanged. `menu-popup.tsx` is exactly
+  **350 lines** and remains in the independent column-menu chunk.
+- The new six-test dual-side spec covers nested, Pin and disabled-child
+  closure; depth-2 backtracking followed by the correct root action; Pin
+  backtracking followed by Sort Ascending; and root/forward-Tab controls.
+  Before the fix it was **5 failed / 1 passed in 27.1s**; afterward
+  **6 passed in 15.5s**. Original AGY probes now show K1–K10 and ST1–ST12 all
+  `MATCH`, and focused Vitest passed **8 files / 26 tests**.
+- Probe2 C5 remains the excluded suppressed-chooser initial-focus residual
+  `R190_C8`. Probe3 R3 differs only in the internal `postProcessPopup`
+  eventSource presentation wrapper versus `columnheader` under a suppressed
+  header button; R10 used the old drag-grip coordinate and is a probe
+  artifact. Previously classified timer, stacked-popup, contextmenu
+  event-log, visual-focus and `lockPosition` boundaries remain unchanged.
+- Final wildcard column-menu specs were **1407/1407 in 14.8m** and base
+  `column-menu.spec.ts` **12/12**, for **1419/1419**. The passing complete
+  M7 run is `ok:true` with all **12/12 checks**: Vitest
+  **210 files / 1748 tests**, product browser **139/139 in 30.0s**, coverage
+  **99.2/97.23/98.85/99.2** statements/branches/functions/lines, gzip
+  **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, zero dirty ledgers and errors `[]`, vendor provenance
+  **2/2**, and wire **1738/1738** with zero skipped/unexpected/flaky in
+  **15.8m**.
+- Two earlier M7 attempts encountered machine-load and wall-clock browser
+  races. The first had 25 failures, mostly launch/input timeouts, and its
+  sequential rerun passed 24/25. The second had only the round192
+  20ms-hover/immediate-ArrowDown/Enter case fail. A new main-session trace
+  showed the ancestor-hover task returning focus to `L0P` before Enter;
+  reference repetitions also failed the same assertion, and the scenario had
+  passed in the full column-menu run. No historical test or timer semantics
+  were relaxed. The third complete run passed as recorded above.
+- Product/test commit:
+  `6aba71ecc9918857763fb76eb84d5d51c2aa9b45`, pushed with matching local and
+  remote full hashes. Outcome, race traces and verification logs remain under
+  ignored `artifacts/reviews/m7/column-menu/` and `artifacts/probes/`.
