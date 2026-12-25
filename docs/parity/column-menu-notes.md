@@ -7463,3 +7463,43 @@ an intentional implementation difference.
   an additional OG submenu notification/remount count without a distinct final
   action mismatch; it remains bounded evidence for later review, not a reason
   to alter the verified focus path.
+
+## 200. Round-192 deep-ancestor hover ownership fix
+
+- AGY round192 returned `CHANGES-NEEDED`: the round181 direct-grandchild early
+  return prevented an uncovered open ancestor from regaining focus when focus
+  was in L2 or deeper. Subsequent keys therefore activated a stale deep item
+  instead of the hovered ancestor. The main session reproduced V1–V5 with the
+  unchanged probes; V6's 20ms control matched. K1–K10, C1–C7 and the valid
+  replacement/deep-edge cases otherwise matched.
+- Probe7 established that round181's standard `name`-fixture ParentA center is
+  physically covered by REF's AA1 item. The old REF "preserve AA1" assertion
+  therefore recorded a missed ParentA pointerenter, not an ancestor-focus
+  rule. On ParentA's verified uncovered right edge, REF transferred focus by
+  120ms, collapsed L2 by 400ms and activated BottomAct after ArrowDown/Enter.
+- Removed the grandchild-only early return and its unused helper. The round191
+  `shouldDeferOpenParentHover` path already tests focus anywhere in the direct
+  child subtree, so the same 80ms grace and 220ms descendant-collapse sequence
+  now applies at every depth. The two round181 tests use a hit-checked
+  uncovered right edge and assert the REF transfer/collapse/action behavior;
+  their unit coverage now targets `isFocusInSubmenu` without dropping query or
+  containment assertions.
+- New c0-fixture spec has **12 dual-host cases** covering three/four levels,
+  keyboard and pointer opening, post-grace transfer, collapse-then-Enter and
+  the 20ms control. Before the edit all six REF cases passed, five OG defect
+  cases were RED and the grace control passed on both sides. After the edit
+  the new spec passed **12/12**, focused Vitest **7 files / 21 tests**,
+  historical rounds115–120 and 176–186 plus 191–192 controls **179/179**.
+- All `column-menu-*.spec.ts` passed **1372/1372** and the base spec **12/12**.
+  Complete M7 passed `ok:true`; complete Vitest **209 files / 1743 tests**,
+  coverage **99.2/97.23/98.85/99.2%**, product browser **139/139**, differential
+  **1703/1703** with zero failed/flaky/skipped in **15.3m**, and wire duration
+  **922525ms**. Gzip remains **44998/9688 B**; parity remains
+  **1034 total / 101 active / 933 mapped-pending**, coverage **0.0977**, zero
+  dirty ledgers and errors `[]`.
+- Product/test commit:
+  `91d43b548cb8d0eef6e2e0de05e45499913c7493`, pushed normally with local and
+  remote full hashes matched. At probe8's exact 380ms snapshot REF may retain
+  a deeper layer longer while OG has already unmounted it; V2–V4 still match
+  focus, intended action and final ownership. This transient layer-count
+  difference has no distinct final-action consequence and is not copied.
