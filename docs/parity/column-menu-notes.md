@@ -7084,3 +7084,62 @@ an intentional implementation difference.
   `d02675eb6b1293dd4cbcc1d9eade279cf8ef127c`, pushed normally with matching
   local and remote full hashes. No historical assertion, fixture, timeout or
   limit was relaxed.
+
+## 190. Round-182 ancestor-layer disabled focus and separator blur
+
+- AGY round182 returned `CHANGES-NEEDED` against `cf5b93aa`, reporting an
+  ancestor-layer disabled-click focus failure and an ArrowUp wrap error from
+  `active=-1`. Unchanged probe4 reproduced V1a/V1b/V2/V3 and V5a; probe1
+  reproduced T1/T2/T8 before editing. V4 was the same-layer control. V5b/V5c
+  and main-session pointer-focused variants additionally established the
+  separator-click focus/close distinction and were fixed in the same path.
+  T3/T10 on the AGY `c1` fixture had overlapping popups and were not separate
+  findings. Home/End remained the intentional OG ARIA extension.
+- Focus containment now compares the target's closest `.og-column-menu` with
+  the actual layer via `isFocusInSameLayer`; `root.contains` was incorrect
+  for OG because descendant layers are nested in their parent's DOM subtree.
+  A disabled option receiving focus from a descendant clears its layer's
+  direct `openSub`, and an initialized layer with an enabled active item
+  restores focus to that item. Same-layer disabled clicks retain disabled
+  focus and the Enter/Space target guard. Uninitialized hover layers and
+  all-disabled layers are unchanged.
+- ArrowUp from `active<0` now selects the last focusable item rather than
+  computing `active-1`, which skipped the final item. Separator mousedown
+  prevents native focus, clears the descendant subtree when previous focus
+  belongs to a descendant, closes a depth>0 layer when focus came from
+  outside that layer, and blurs the active element. Same-layer separator
+  clicks keep the current layer mounted; ancestor clicks collapse the
+  relevant descendants. Root `tabIndex={-1}` remains necessary for initial
+  and all-disabled behavior and was not removed.
+- REF leaves stale `aria-expanded="true"` after the descendant-to-ancestor
+  disabled dismissal even though its descendant menus are unmounted. OG
+  keeps the normal `false`; the new browser spec records this narrow stale
+  attribute difference while matching menus, focus, Enter and reopen actions.
+- Added **2 unit cases** and an **18-case dual-host** browser spec covering
+  L1→L0, L2→L1 and L2→L0 disabled clicks, same-layer control, hover-opened
+  and focused-child separator behavior, root separator with and without a
+  child, and subsequent keyboard actions. The L2→L0 test scrolls the root
+  target into view and verifies its actual pointer hit instead of clicking
+  clipped or overlapping coordinates. New spec passed **18/18**; historical
+  rounds115/116/117/119/120 and 176–181 plus the new spec passed **121/121**.
+  Complete Vitest passed **209 files / 1742 tests**. `menu-popup.tsx` remains
+  **350 lines**; `submenu-focus.ts` is **51 lines**.
+- Unchanged probe4 V5a/V5b/V5c and V6 now match, with V4 still matching;
+  V1a/V1b/V2/V3 differ only in the stale REF `aria-expanded` value described
+  above. Unchanged probe1 T8 matches and T1/T2 have only that same attribute
+  difference. No AGY probe was edited.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**, and `git diff --check`
+  passed. All column-menu Playwright specifications passed **1326/1326** in
+  **13.1m**.
+- Final complete M7 passed with `ok:true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139** in **28.8s**, vendor
+  provenance **2/2**, and differential **1645 passed / 0 failed / 0 flaky /
+  0 skipped** in **15.1m**; wire duration **911266ms**. All build, coverage,
+  lint, dependency, dead-code, isolated-pack, compat-dist and parity stages
+  passed.
+- Product/test commit:
+  `83776812cb0b33bd6af7e06b4eec5c0195132c24`, pushed normally with matching
+  local and remote full hashes. No historical assertion, fixture, timeout or
+  limit was relaxed.
