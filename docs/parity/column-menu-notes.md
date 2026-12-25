@@ -7562,3 +7562,29 @@ an intentional implementation difference.
   **209 files / 1743 tests**, column-menu specs **1400/1400**, gzip
   **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
   coverage **0.0977**, zero dirty ledgers and errors `[]`.
+
+## 203. Round-195 review PASS
+
+- AGY round195 returned `PASS`; no new confirmed product defect or source change
+  resulted. Main-session sequential recheck of all four unchanged probes agreed
+  with the report, and focused Vitest passed **7 files / 21 tests**.
+- Chooser invalidation C1–C8 and deep-edge cases E1–E7 all matched. Keyboard
+  K1–K7, K9 and K10 matched. K8 differs only at the intermediate 180ms snapshot:
+  REF can retain an already-open child because its earlier hover timer was not
+  cancelled, while OG collapsed it; both then settled to the same ParentA state,
+  and ArrowRight/Enter produced one `A1` action and restored `HDR:c0`. This is
+  the carried stale-timer/transient-layer boundary, not a reason to restore the
+  REF timer.
+- Replacement R2–R6 and R8 matched. R1's direct `showColumnChooser()` handoff
+  restores the original `HDR:c0` on chooser Escape in OG, whereas REF falls back
+  to BODY after its transient menuitem detaches; the following Enter therefore
+  sorts only in OG. This remains the intentional §13/§111 menu-to-chooser policy
+  of retaining the prior launcher target. Open/focus/action/event behavior
+  matched. R7 matches final focus and c1 sorting, with only the carried stacked
+  c0 popup and contextmenu event-log differences.
+- Product/test baseline remains `2d0790aec5b78dc1ef7d8afba2becee699085439`;
+  no full gate was rerun because no product files changed. The latest complete
+  M7 remains `ok:true` with differential **1719/1719**, complete Vitest
+  **209 files / 1743 tests**, column-menu specs **1400/1400**, gzip
+  **44998/9688 B**, parity **1034 total / 101 active / 933 mapped-pending**,
+  coverage **0.0977**, zero dirty ledgers and errors `[]`.
