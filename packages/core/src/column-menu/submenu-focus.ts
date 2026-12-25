@@ -18,6 +18,10 @@ export function shouldCloseSubmenuOnParentHover(openSub: number | null, focusInS
   return openSub !== null && !focusInSubmenu;
 }
 
+export function isFocusInGrandchildSubmenu(root: FocusRoot | null, active: Element | null): boolean {
+  return root?.querySelector(':scope > .og-column-menu > .og-column-menu')?.contains(active) ?? false;
+}
+
 export function shouldDeferSiblingHover(openSub: number | null, hovered: number, disabled: boolean): boolean {
   return !disabled && openSub !== null && openSub !== hovered;
 }
@@ -28,6 +32,10 @@ export function shouldPreventDeferredItemFocus(openSub: number | null, hovered: 
 
 export function shouldInitializeActiveOnDisabledFocus(active: number, first: number): boolean {
   return active < 0 && first >= 0;
+}
+
+export function shouldRestoreActiveOnDisabledFocus(active: number, focusInside: boolean, activeEnabled: boolean): boolean {
+  return active >= 0 && !focusInside && activeEnabled;
 }
 
 export function shouldRestoreParentFocus(root: FocusLayer | null, active: Node | null): boolean {

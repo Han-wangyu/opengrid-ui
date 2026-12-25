@@ -4,7 +4,7 @@ import type { OgResolvedMenuItem } from '../engine/column-menu';
 import type { OgMenuRequest } from './popup-controller';
 import { isOwnHeaderButton } from './popup-anchor-identity';
 import { ensurePopupStyles } from './popup-style';
-import { isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreParentFocus } from './submenu-focus';
+import { isFocusInGrandchildSubmenu, isFocusInSubmenu, shouldCloseSubmenuOnParentHover, shouldDeferSiblingHover, shouldInitializeActiveOnDisabledFocus, shouldPreventDeferredItemFocus, shouldRestoreActiveOnDisabledFocus, shouldRestoreParentFocus } from './submenu-focus';
 import { useFixedViewportPosition } from './viewport-position';
 
 interface MenuLayerProps {
@@ -188,13 +188,14 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
             aria-checked={checked as boolean | 'mixed'}
             aria-label={item.ariaLabel}
             data-tooltip={item.tooltip}
-            onFocus={() => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); }}
+            onFocus={(event) => { if (activeIndex !== active) keyboardNavigation.current = false; if (!item.disabled) setActive(activeIndex); else if (shouldInitializeActiveOnDisabledFocus(active, first)) setActive(first); else if (shouldRestoreActiveOnDisabledFocus(active, ref.current?.contains(event.relatedTarget as Node | null) ?? false, focusable[active]?.disabled === false) && focusable[active]) optionRefs.current.get(focusable[active].key)?.focus(); }}
             onMouseDown={(event) => { if (shouldPreventDeferredItemFocus(openSub, itemIndex, item.disabled, item.subMenu !== undefined)) event.preventDefault(); }}
             onPointerEnter={(event) => {
               clearTimeout(hoverTimer.current);
+              if (openSub === itemIndex && isFocusInGrandchildSubmenu(ref.current, document.activeElement)) return;
               setOpenWithKeyboard(false);
               if (shouldDeferSiblingHover(openSub, itemIndex, item.disabled)) {
-                hoverTimer.current = setTimeout(() => { setOpenSub(null); setActive(activeIndex); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
+                hoverTimer.current = setTimeout(() => { setOpenSub(null); setActive(activeIndex); optionRefs.current.get(item.key)?.focus(); if (item.subMenu !== undefined) hoverTimer.current = setTimeout(() => openSubmenu(itemIndex, false), 220); }, 80);
                 return;
               }
               if (!item.disabled) event.currentTarget.focus();
