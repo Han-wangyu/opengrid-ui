@@ -67,10 +67,10 @@ export function createMenuDialect(
       });
       const resolve = (value: unknown, callbackParams: unknown) =>
         customItems(value, callbackParams, actionParams);
-      if (def.columnMenuItems !== undefined) return resolve(def.columnMenuItems, columnParams);
-      if (live.getColumnMenuItems !== undefined) return resolve(live.getColumnMenuItems, columnParams);
-      if (def.mainMenuItems !== undefined) return resolve(def.mainMenuItems, mainParams);
-      if (live.getMainMenuItems !== undefined) return resolve(live.getMainMenuItems, mainParams);
+      if (def.columnMenuItems !== undefined && def.columnMenuItems !== null) return resolve(def.columnMenuItems, columnParams);
+      if (live.getColumnMenuItems !== undefined && live.getColumnMenuItems !== null) return resolve(live.getColumnMenuItems, columnParams);
+      if (def.mainMenuItems !== undefined && def.mainMenuItems !== null) return resolve(def.mainMenuItems, mainParams);
+      if (live.getMainMenuItems !== undefined && live.getMainMenuItems !== null) return resolve(live.getMainMenuItems, mainParams);
       return undefined;
     },
   };
