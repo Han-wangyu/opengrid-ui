@@ -157,7 +157,7 @@ function MenuLayer({ items, parentRect, depth, onCloseSelf, onCloseAll, onActiva
       <MenuList depth={depth}>
       {items.map((item) => {
         if (item.role === 'separator') {
-          return <div key={item.key} className="og-menu-separator" aria-hidden="true" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); const focused = document.activeElement; if (isFocusInSubmenu(ref.current, focused)) setOpenSub(null); else if (depth > 0 && !isFocusInSameLayer(ref.current, focused)) onCloseSelf(); (document.activeElement as HTMLElement | null)?.blur(); }} onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
+          return <div key={item.key} className="og-menu-separator" aria-hidden="true" onMouseDown={(event) => { event.preventDefault(); event.stopPropagation(); clearTimeout(hoverTimer.current); const focused = document.activeElement; if (isFocusInSubmenu(ref.current, focused)) setOpenSub(null); else if (depth > 0 && !isFocusInSameLayer(ref.current, focused)) onCloseSelf(); else if (openSub !== null) setOpenSub(null); (document.activeElement as HTMLElement | null)?.blur(); }} onPointerEnter={() => { clearTimeout(hoverTimer.current); dismissParentOwnedSubmenu(); }} />;
         }
         const itemIndex = items.indexOf(item); const activeIndex = focusable.findIndex(focused => focused.key === item.key);
         const isActive = activeIndex === active;
