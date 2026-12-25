@@ -8261,3 +8261,36 @@ an intentional implementation difference.
 - Round212 docs and the round213 review baseline:
   `6df7a876ffe3b3e00ab11085a447b987f9c080a6`. The round213 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 222. Round-214 review PASS with no product changes
+
+- AGY round214 returned `PASS`; the main session reran all six unchanged probes
+  and focused Vitest. Raw exact matching was **41/44**: E1–E7 **7/8**, C1–C8
+  **7/8**, K1–K8 **8/8**, S1–S8 **7/8**, F1–F6 **6/6**, and P6_1–P6_6 **6/6**.
+  Excluding the zero-wait S6 timing artifact gives **41/43 exact** and **43/43
+  behavioral MATCH**. Focused Vitest passed **12 files / 42 tests**.
+- C2 differs only in the bottom tab-guard class string, with identical
+  zero-match rows, Select All state, Clear-button traversal and guard focus. E8
+  retains only the carried chooser-under-replacement-menu dialog/visibility
+  event boundary; its direct `hideColumnChooser()` branch and all menu state
+  match. S6 sent Tab/Tab/ArrowDown/ArrowDown without settling: REF stayed on
+  Alpha before movement while OG reached Gamma, so later focus snapshots are
+  not comparable. F1–F6 use 80ms key intervals and matched exactly across
+  reorder, shrink, grouped removal, empty defs and same-length replacement.
+- New coverage includes empty/separator/hidden/unknown targets during another
+  open surface, restricted sortingOrder and defaultItems params, synchronous
+  hidePopupMenu from root/sticky/depth-1 actions, Reset Columns with an
+  initially hidden owner, capability-disabled tokens, checked parent activation,
+  disabled/timer pointer compounds, multi-sort clear/sort, chooser tree Enter and
+  ArrowLeft, flat/grouped layout crossings, locked search and live lockVisible,
+  grouped move/collapse, settled row-focus invalidation, expand-all suppression,
+  pinned Move Right across a hidden column, no-op hide events and per-column
+  header suppression overrides.
+- No product or tracked test file changed. Round208's complete M7 remains the
+  latest full verification: **1445/1445** column-menu coverage in the
+  successful wire run, Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1764/1764**, gzip **44998/9688 B**, coverage
+  **99.2/97.23/98.85/99.2%**, parity-ledger pass and vendor provenance **2/2**.
+- Round213 docs and the round214 review baseline:
+  `8ebe62648bbfbfb811f96d95cd03b58c8b01939a`. The round214 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
