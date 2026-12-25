@@ -163,6 +163,7 @@ export function OgColumnChooser({
     <div className="og-popup-layer" ref={layerRef}>
       <div
         ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-label={labels.chooseColumns}
         className="og-chooser-dialog"

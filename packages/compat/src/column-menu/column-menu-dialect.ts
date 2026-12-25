@@ -63,7 +63,7 @@ export function createMenuDialect(
         columnGroup: null,
         context: options().context,
         node: null,
-        value: undefined,
+        value: null,
       });
       const resolve = (value: unknown, callbackParams: unknown) =>
         customItems(value, callbackParams, actionParams);

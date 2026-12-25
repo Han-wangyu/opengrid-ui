@@ -41,7 +41,7 @@ describe('round159 withActionParams nullish custom entries', () => {
       columnGroup: null,
       context: undefined,
       node: null,
-      value: undefined,
+      value: null,
     });
     expect(childAction.mock.calls[0]![0].column.getId()).toBe('a');
   });
