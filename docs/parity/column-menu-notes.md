@@ -7385,3 +7385,24 @@ an intentional implementation difference.
   specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
   `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
   ledgers. The complete M7 gate was not rerun for this review-only round.
+
+## 197. Round-189 independent review PASS
+
+- AGY round189 returned `PASS` against `da858c6`, with **39/39** clean
+  differential scenario matches across keyboard/Tab/disabled/timer, chooser
+  compound state and replacement/teardown sequences. Focused Vitest passed
+  **7 files / 20 tests**.
+- The main session reran all five unchanged probes. All P2 and P5 cases
+  matched, as did the valid P1/P3/P4 cases. P1_2/P1_7b differed only in OG's
+  restored header text including the menu-button glyph; focus target, layers
+  and actions matched.
+- P3_4 and P3_7 reproduced the carried chooser-to-menu Escape-focus and REF
+  stacked-popup boundaries. P3_3/P3_9's target interactions were superseded by
+  clean P4_1/P4_2 controls. P4_4 opened no menu in either host; the remaining
+  REF header-to-gridcell ArrowDown fallthrough is outside column-menu open and
+  close behavior.
+- No product source, test, fixture, timeout or limit changed in round189, so
+  the round186 full-gate baseline remains current: **1362/1362** column-menu
+  specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
+  `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
+  ledgers. The complete M7 gate was not rerun for this review-only round.
