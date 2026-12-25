@@ -7813,3 +7813,46 @@ an intentional implementation difference.
   `GridApi.setFocusedCell`, plus all prior timer, stacking, event-log,
   resize, suppressed-chooser focus and visual-highlight residuals, remain
   excluded without a new distinct consequence.
+
+## 209. Round-201 null menu-item provider properties fall through
+
+- AGY round201 found that explicit `null` in any of the four provider
+  properties suppressed the menu: `colDef.columnMenuItems`,
+  `gridOptions.getColumnMenuItems`, `colDef.mainMenuItems` and
+  `gridOptions.getMainMenuItems`. OG treated `null` as selected, normalized the
+  non-array value to an empty custom list, and emitted no popup visibility or
+  `postProcessPopup` transition. REF treats these **property values** like
+  absent settings and continues down the normal provider precedence.
+- Resolution now checks both `!== undefined` and `!== null` at those four
+  slots. A selected callback's **result** is a separate case: a function
+  returning `null`/`undefined`, another non-array value, or an explicit `[]`
+  still means an empty custom menu and suppresses the popup. Leaf-level null
+  also continues to shadow an inherited `defaultColDef` provider before the
+  grid, legacy and built-in-default fallback stages.
+- The new focused Vitest file failed **3/3** before and passed **3/3** after.
+  The new five-test dual-side spec failed **4/5** before and passed **5/5**
+  afterward with one worker. It covers grid-provider fallback and Enter
+  activation, `defaultColDef` shadowing, legacy precedence, null main/grid
+  providers, runtime clearing, callback-returned null and explicit `[]`.
+  Focused dialect/submenu Vitest passed **12 files / 42 tests**.
+- All unchanged AGY null probes now match: probe7 V1–V10, probe5 N1–N10 and
+  probe6 P6_1–P6_7. Probe4 E3 was the same column-provider null defect and
+  also now matches; its other settled cases match. K3/E7 retain the classified
+  two-layer remount count and REF stale-timer focus loss, C6 the menu-to-chooser
+  retention/focus boundary, R4 the REF stacked-popup count, R5/R7 the
+  contextmenu event-log boundary and R6 the retained-chooser boundary.
+- Final wildcard column-menu specs were **1419/1419 in 14.1m** and base
+  `column-menu.spec.ts` **12/12**, for **1431/1431**. The first complete M7
+  attempt had only the known round192 20ms hover/immediate-keyboard wire
+  failure; a focused three-repeat run had both REF and OG fail once and pass
+  twice. The test and timer were not changed. The final complete M7 is
+  `ok:true` with all **12/12 checks**: Vitest **211 files / 1751 tests**,
+  product browser **139/139 in 31.2s**, coverage
+  **99.2/97.23/98.85/99.2** statements/branches/functions/lines, gzip
+  **44998/9688 B**, isolated npm-pack on all three hosts, parity-ledger pass,
+  vendor provenance **2/2**, and wire **1750/1750** with zero
+  failed/flaky/skipped in **16.1m**. Wire gate duration was **966851ms**.
+- Product/test commit:
+  `a40b7df213a62793c31b57fa9a39bead2ee7bc7d`, pushed normally with matching
+  local and remote full hashes. The outcome, unchanged AGY probes and
+  before/after verification logs remain under ignored `artifacts/`.
