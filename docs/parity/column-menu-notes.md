@@ -7406,3 +7406,24 @@ an intentional implementation difference.
   specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
   `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
   ledgers. The complete M7 gate was not rerun for this review-only round.
+
+## 198. Round-190 independent review PASS
+
+- AGY round190 returned `PASS` against `b34cb22`, with **41/41** clean
+  behavioral matches across 42 differential scenarios covering keyboard and
+  timer ownership, chooser keyboard/compound invalidation, replacement and
+  teardown. Focused Vitest passed **7 files / 20 tests**.
+- The main session reran all five unchanged probes. K1–K10, C1–C7,
+  R1/R2/R5–R8, P4_1–P4_8 and P5_1–P5_8 matched. C8 reproduced the carried
+  suppressed-chooser initial-focus boundary; its subsequent key sequence
+  starts from different focus positions and establishes no independent new
+  toggle or action defect.
+- R3/R4 matched on menu/dialog counts, BODY focus, order, actions, events and
+  errors. The raw JSON differences were solely the probe reading
+  `document.body.textContent` for BODY focus, including REF's inline setup
+  script; this was serialization noise rather than behavior.
+- No product source, test, fixture, timeout or limit changed in round190, so
+  the round186 full-gate baseline remains current: **1362/1362** column-menu
+  specs, **209 files / 1742 tests**, **1681/1681** differential cases, M7
+  `ok:true`, gzip **44998/9688 B**, parity coverage **0.0977** and zero dirty
+  ledgers. The complete M7 gate was not rerun for this review-only round.
