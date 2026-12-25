@@ -7921,3 +7921,32 @@ an intentional implementation difference.
 - Round202 docs and the round203 review baseline is
   `5f8b50d19939a9283ea8c2dd482896eb0cef0b5b`. The round203 outcome and
   main-session recheck logs remain under ignored `artifacts/`.
+
+## 212. Round-204 independent review PASS
+
+- AGY round204 returned `PASS` with no new confirmed product defect. The main
+  session sequentially reran all five unchanged probes and obtained **28/37
+  raw exact JSON matches**; focused Vitest passed **12 files / 42 tests**.
+- Probe1 K1–K8 and probe3 T1–T7 matched. Other matched coverage includes
+  chooser ArrowLeft/search Enter/ArrowDown, zero-match and locked-visible
+  Select All behavior, live rename and flat/grouped layout transitions,
+  unknown/duplicate `columnLayout` ids, `contractColumnSelection`, sticky
+  checked items, capability-disabled sort/pin/autoSize tokens, `sortingOrder`,
+  popup envelopes, live pin/def mutation, empty-menu header clicks, API
+  hide/reopen and pinned-zone move execution.
+- C6 and P5_1–P5_3 reproduce `R190_C8` suppressed-chooser initial focus and the
+  different key sequences downstream of that starting point; selection,
+  visibility and chooser content otherwise match. T8 lacks only the carried
+  `columnHeaderContextMenu` event-log entry. D4 differs only in REF's retained
+  stacked popup, and P5_5 matches after closing the first menu.
+- D1a/D1b/D6 were raw-coordinate misses in the 40-row layout rather than evidence
+  of a product defect: D1a/D1b opened no chooser on either host, and direct
+  locator handoff in probe5 removed the coordinate problem. No new product or
+  test change was made.
+- Round201's complete M7 therefore remains the latest full verification:
+  **1431/1431** column-menu specs, Vitest **211 files / 1751 tests**, product
+  browser **139/139**, wire **1750/1750**, gzip **44998/9688 B**, parity-ledger
+  pass and vendor provenance **2/2**.
+- Round203 docs and the round204 review baseline is
+  `e49053419ef06734a84799411e087f7c91f29736`. The round204 outcome and
+  main-session recheck logs remain under ignored `artifacts/`.
