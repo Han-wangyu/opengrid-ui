@@ -7194,3 +7194,51 @@ an intentional implementation difference.
 - Product/test commit:
   `bbff8e52f5e4459032860dcf35b40a375b4bf4d0`. No historical assertion,
   fixture, timeout or limit was relaxed.
+
+## 192. Round-184 disabled clicks cancel descendant hover timers
+
+- AGY round184 returned `CHANGES-NEEDED` against `422548b`, reporting the
+  disabled-item counterpart of the round183 separator timer defect.
+  Unchanged probe4 reproduced V1a/V1b/V1c and probe1 reproduced D1/D2/D3:
+  clicking DisRoot/DisL1 left the hover-open child mounted, then the surviving
+  80ms timer moved focus back to ParentA/SubA and allowed Enter to reopen the
+  child or activate its actions. V1d/D10 confirmed that hover without click
+  must still use delayed dismissal and ParentA focus restoration.
+- Disabled item `onMouseDown` now clears `hoverTimer.current` and the layer's
+  direct `openSub`; it does not prevent native focus. Existing `onFocus`
+  rules therefore retain DisRoot/DisL1 for same-layer clicks and restore the
+  ancestor item for descendant/BODY-originated focus. Enabled-item deferred
+  focus prevention is unchanged. `menu-popup.tsx` remains **350 lines**.
+- CH3/V2a/V2c were checked as the carried `columnLayout` detached old-column
+  mutation boundary: REF's detached old column and re-added live column can
+  hold different checkbox/visibility state. V2b group reveal matched; no new
+  chooser behavior was changed.
+- Added an **8-case dual-host** browser spec covering root and L1 disabled
+  clicks with hover-open descendants, a BODY-focused child separator followed
+  by ancestor disabled click, post-timer keyboard behavior, and the hover-only
+  control. Every item click verifies its actual `elementFromPoint` target.
+  New spec passed **8/8**; rounds115/116/117/119/120 and 176–183 plus the new
+  spec passed **137/137**. Focused round178–182 Vitest passed **5 files /
+  14 tests**.
+- After rebuilding, unchanged probe4 V1a–c and probe1 D1–D3 match in menu
+  count, DOM focus, mounts, actions and subsequent keys. Their only remaining
+  difference is REF's stale `aria-expanded="true"` after disabled dismissal;
+  OG reports `false`. The new spec records that side-specific attribute while
+  asserting matching interactive behavior. V1d/D10 and D4–D8 remain MATCH;
+  D9 retains the known REF transient stacked submenu and stale hover-remount
+  timer with matching settled Enter behavior. No AGY probe was edited.
+- Full ESLint and parity passed; parity remains **1034 total / 101 active /
+  933 mapped-pending**, coverage **0.0977**, dirty ledgers **0**, errors `[]`.
+  Exact main-entry gzip remains **44998/9688 B**, and `git diff --check`
+  passed. All column-menu Playwright specifications passed **1342/1342** in
+  **13.4m**.
+- Final complete M7 passed with `ok:true`: coverage
+  **99.2/97.23/98.85/99.2%**, product browser **139/139** in **31.1s**, vendor
+  provenance **2/2**, and differential **1661 passed / 0 failed / 0 flaky /
+  0 skipped** in **15.2m**; wire duration **913701ms**. All build, coverage,
+  lint, dependency, dead-code, isolated-pack, compat-dist and parity stages
+  passed. Complete Vitest remained **209 files / 1742 tests** because this
+  round added browser coverage only.
+- Product/test commit:
+  `ff469aa882d439099b291723aa2024d278d9c6b4`. No historical assertion,
+  fixture, timeout or limit was relaxed.
