@@ -7856,3 +7856,34 @@ an intentional implementation difference.
   `a40b7df213a62793c31b57fa9a39bead2ee7bc7d`, pushed normally with matching
   local and remote full hashes. The outcome, unchanged AGY probes and
   before/after verification logs remain under ignored `artifacts/`.
+
+## 210. Round-202 independent review PASS
+
+- AGY round202 returned `PASS` with no confirmed product defect. The main
+  session sequentially reran all five unchanged probes and independently
+  obtained **40/42 exact JSON matches** and **42/42 behavioral matches**.
+  Focused Vitest passed **12 files / 42 tests**.
+- Probe1 K1–K5/K7/K8, probe2 C1–C8, probe3 R1–R8, probe4 D1–D6/D8–D10 and
+  probe5 E1–E8 matched. Coverage includes sticky action+submenu activation,
+  grace-window sibling clicks and child keyboard input, disabled wraparound,
+  submenu separator normalization, empty-search chooser controls, chooser
+  Home/End, `contractColumnSelection`, locked visibility and live pinning,
+  chooser params and live definitions, explicit tokens on restricted columns,
+  cross-surface hide isolation, special-character column ids, live action
+  context, provider callback params, resetColumns, Column-object API opens,
+  depth-2 Pin/chooser behavior and popup envelopes.
+- K6 matches active item, expansion, the single `Act1` action and final
+  `HDR:c1` focus, with only REF's carried two-versus-one stacked-popup count.
+  D7 matches closure, visibility events and zero errors; only the carried
+  `columnHeaderContextMenu` event-log entry is absent on OG. These are not new
+  defects, and all prior mapped-pending and timer/focus/resize residuals stay
+  excluded.
+- No product or test file changed, so round201's complete M7 remains the latest
+  full verification: **1431/1431** column-menu specs, Vitest
+  **211 files / 1751 tests**, product browser **139/139**, wire
+  **1750/1750**, gzip **44998/9688 B**, parity-ledger pass and vendor
+  provenance **2/2**.
+- Round201 product/test commit:
+  `a40b7df213a62793c31b57fa9a39bead2ee7bc7d`. Round201 docs and the round202
+  review baseline is `65a6e059c63d9698d36cb0809ef1371346e6818a`; the round202
+  outcome and main-session recheck logs remain under ignored `artifacts/`.
