@@ -8396,3 +8396,50 @@ an intentional implementation difference.
 - Round216 docs and the round217 review baseline:
   `2a30ea311c91cd986c813804c0c4d6d3081d80b4`. The round217 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 226. Round-218 fixes for live focus, restore target and chooser event source
+
+- AGY round218 found that direct `showColumnChooser()` reused the previous
+  menu's restore target and event source even after focus moved to a newly
+  focused external input, button or header. The first fix made live external
+  focus win and limited the old menu anchor to the built-in Choose Columns
+  handoff. Main-session V11/V12 and repeated-chooser V4 evidence then showed
+  that restore target and `postProcessPopup.eventSource` need separate rules.
+- `resolvePopupRestoreTarget` now uses a live non-body element outside
+  `.og-column-menu, .og-chooser-dialog`, otherwise the prior restore target.
+  `resolvePopupEventSource` returns that external element, or the active menu
+  item for a direct menu-to-chooser API call. Chooser self-replacement while
+  focus remains in the old chooser falls back to BODY for event source while
+  retaining the prior launcher for restoration. Only a handoff with
+  `launcherId !== undefined` keeps the old menu anchor. `menu-feature.ts`
+  remains exactly 350 lines; no gate limit was changed.
+- The new six-scenario dual-host spec was **3 failed / 5 passed** for the
+  initial four scenarios, then **2 failed / 10 passed** after the two
+  event-source cases were added with only the first fix. Final result was
+  **12/12 passed**. The new unit file passed **7/7**, all column-menu Vitest
+  passed **98 files / 591 tests**, and historical focus/handoff specs passed
+  **33/33**. Changed-file ESLint and `git diff --check` passed.
+- After the fixes, V4's second-chooser event source and restore target match;
+  V1 and V4 retain only chooser initial-focus placement before closing or
+  reopening. V11/V12 emit the active menu item on both hosts, with only class
+  serialization and the carried §13/§111 menu-to-chooser Escape restore
+  difference. K5/K7/K8, C1/C2 and R7 retain only their previously classified
+  REF timer, locked-search transient `aria-checked` and unknown-token
+  root-focus details.
+- The standalone wildcard/base run finished **1462 passed / 1 failed**; the
+  only failure was round192's REF-side 20ms grace case. An unchanged isolated
+  three-repeat run gave REF one pass/two failures and OG three failures, all
+  with the same empty action array on failure, confirming the known
+  host-independent timing race rather than a new restore regression.
+- The first complete M7 passed **11/12** checks. Vitest passed **212 files /
+  1758 tests**, coverage remained **99.2/97.23/98.85/99.2%**, product browser
+  passed **139/139**, size-budget reported **44998 / 9688 B**, and TypeScript,
+  ESLint, dependency DAG, dead-code, isolated npm-pack, compat smoke and
+  parity-ledger passed. Wire finished **1781 passed / 1 failed**, with only the
+  OG round192 20ms case. The unchanged complete M7 retry passed **12/12**:
+  wire **1782/1782** with zero failed/flaky/skipped in **16.4m**, vendor
+  provenance **2/2**, isolated npm-pack on all three hosts, and parity
+  **0 dirty ledgers / 0 errors**. Round218 product/test commit:
+  `044d5c697481f5ee99686b5467fb2ab9af5d25f8`; ordinary push matched the remote.
+  The round218 outcome and all main-session verification logs remain under
+  ignored `artifacts/`.
