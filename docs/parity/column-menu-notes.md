@@ -8443,3 +8443,39 @@ an intentional implementation difference.
   `044d5c697481f5ee99686b5467fb2ab9af5d25f8`; ordinary push matched the remote.
   The round218 outcome and all main-session verification logs remain under
   ignored `artifacts/`.
+
+## 227. Round-219 review PASS with no product changes
+
+- AGY round219 returned `PASS`; the main session reran all six unchanged
+  probes sequentially and the same focused Vitest set, **13 files / 49 tests**.
+  The five comparator probes gave **28/35 exact JSON matches** on the main
+  rerun (AGY reported 27/35 because C6 was non-exact in its run), with every
+  primary scenario either exact or covered by an existing classification.
+- K2 retains REF's uncancelled hover/remount timer and BODY focus loss. C4
+  differs only in a detached/locked no-op group's transient `aria-checked`;
+  real `colState` and zero visibility events match. R3 is the §13/§111
+  menu-to-chooser replacement/restoration boundary. R4/R5 and D1–D3 are REF
+  chooser-reopen or cell-click replacement focus-loss quirks; OG correctly
+  focuses the new chooser and preserves the live restore target. E4 differs
+  only in activeElement on a non-focusable outside sibling.
+- P6_1's original center click left REF on `DIV:row` and OG on
+  `GRIDCELL:c0`; both restored their own pre-open element after Escape, but
+  the following ArrowRight therefore started from different targets. A
+  main-only direct-gridcell-focus control matched exactly, and the copied
+  probe finished **3/3 exact**, so this is not a new chooser-close keyboard
+  defect.
+- New coverage includes sticky/hover/depth-2 keyboard compounds,
+  disabled-sibling timers and wraparound, duplicate/ancestry/locked/search
+  chooser invalidation, API hide/replace/owner-hide/reopen,
+  reset/applyColumnState order sync, field-based `showColumnMenu`, restricted
+  sort tokens, minWidth/resizable autosize, pinned-owner reset, custom
+  popupParent, empty/separator Alt+ArrowDown and field humanization.
+- No product or tracked test file changed. Round218's complete M7 remains the
+  latest full verification: **12/12**, Vitest **212 files / 1758 tests**,
+  browser **139/139**, wire **1782/1782** with zero failed/flaky/skipped, gzip
+  **44998/9688 B**, coverage **99.2/97.23/98.85/99.2%**, parity **0 dirty
+  ledgers / 0 errors**, and vendor provenance **2/2**.
+- Round218 docs and the round219 review baseline:
+  `a1ceff585d7763b2adc4ca6120e9182844e0ec1e`. The round219 outcome, unchanged
+  probe recheck logs and gridcell-focus control remain under ignored
+  `artifacts/`.
