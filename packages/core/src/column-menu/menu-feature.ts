@@ -17,7 +17,7 @@ import {
 import {
   headerSelector,
   resolveChooserParams,
-  resolvePopupRestoreTarget,
+  resolvePopupEventSource, resolvePopupRestoreTarget,
   toNativeMouseEvent,
 } from './popup-open-utils';
 import type { OgColumnStateStore } from './column-state-store';
@@ -166,7 +166,8 @@ export class OgColumnMenuFeature {
     const body = typeof document === 'undefined' ? null : document.body;
     // Repeated choosers must not capture their own search input as restore target.
     const restoreTarget = resolvePopupRestoreTarget(activeRequest);
-    const handoffAnchor = hadMenuOpen && activeRequest?.kind === 'menu'
+    const directEventSource = resolvePopupEventSource(activeRequest);
+    const handoffAnchor = launcherId !== undefined && hadMenuOpen && activeRequest?.kind === 'menu'
       ? activeRequest.eventSource
         ?? activeRequest.anchor.querySelector<HTMLElement>('.og-header-label, .og-sort')
         ?? activeRequest.anchor
@@ -216,9 +217,8 @@ export class OgColumnMenuFeature {
             kind: 'chooser',
             column,
             element,
-            // Handoff keeps the menu source; direct APIs use the prior restore
-            // target or current focus, then body.
-            eventSource: handoffAnchor ?? restoreTarget ?? body,
+            // Handoff keeps the menu source; direct APIs use live focus or body.
+            eventSource: handoffAnchor ?? directEventSource ?? body,
           });
         } finally {
           this.popupMountDepth -= 1; this.chooserMountActive = false;

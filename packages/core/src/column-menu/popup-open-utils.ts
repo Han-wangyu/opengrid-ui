@@ -14,13 +14,28 @@ export function resolveChooserParams(apiArg: unknown, seedValue: unknown): OgCho
   return { ...pick(seedValue), ...pick(apiArg) } as OgChooserParams;
 }
 
+function activeHtmlElement(): HTMLElement | undefined {
+  if (typeof document === 'undefined' || typeof HTMLElement === 'undefined') return undefined;
+  const active = document.activeElement;
+  return active instanceof HTMLElement ? active : undefined;
+}
+
 export function resolvePopupRestoreTarget(
   activeRequest: OgPopupRequest | null | undefined,
 ): HTMLElement | undefined {
-  if (activeRequest?.restoreTarget) return activeRequest.restoreTarget;
-  if (typeof document === 'undefined' || typeof HTMLElement === 'undefined') return undefined;
-  const active = document.activeElement;
-  return active instanceof HTMLElement && active !== document.body ? active : undefined;
+  const active = activeHtmlElement();
+  if (active && active !== document.body
+    && !active.closest('.og-column-menu, .og-chooser-dialog')) return active;
+  return activeRequest?.restoreTarget;
+}
+
+export function resolvePopupEventSource(
+  activeRequest: OgPopupRequest | null | undefined,
+): HTMLElement | undefined {
+  const active = activeHtmlElement();
+  if (!active || active === document.body) return undefined;
+  if (!active.closest('.og-column-menu, .og-chooser-dialog')) return active;
+  return activeRequest?.kind === 'menu' ? active : undefined;
 }
 
 export function headerSelector(id: string): string {
