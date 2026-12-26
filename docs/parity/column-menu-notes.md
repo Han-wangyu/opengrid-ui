@@ -8366,3 +8366,33 @@ an intentional implementation difference.
 - Round215 docs and the round216 review baseline:
   `149e640d3b43d53a977d4e866f937f9b382cf226`. The round216 outcome and unchanged
   probe recheck logs remain under ignored `artifacts/`.
+
+## 225. Round-217 review PASS with no product changes
+
+- AGY round217 returned `PASS`; the main session reran all six unchanged probes
+  and focused Vitest **12 files / 42 tests**. Clean completed scenarios gave
+  **37/39 exact JSON matches** and **39/39 behavioral MATCH**: K1–K8, C1–C8,
+  S1–S6, R2/R4–R8, E2–E8 and the clean E1/E9 controls matched.
+- R1/R3 retain only the carried PC3/PC6 REF stacked-popup boundary when a
+  sticky custom action calls `showColumnMenu`. REF keeps the prior layer and
+  emits no false event for it; OG replaces its single popup slot. Active item,
+  executed action, final header focus and `postProcessPopup` envelopes match.
+  Probe5 E1 used clipped raw Choose Columns coordinates and opened no chooser
+  on either host; probe6's locator-based E1_clean and E9 matched exactly.
+- New coverage includes disabled-parent keyboard paths, depth-2 hover
+  navigation, ArrowUp cancellation during the sibling-open timer, sticky
+  action+subMenu and Enter/Space/repeated-click activation, grouped/flat chooser
+  transitions, empty definitions and all-locked visibility, same-tick
+  visibility/rename/add and search invalidation, repeated chooser params,
+  no-op Autosize All, brief pointer exit, declarative checked items, nested
+  ArrowLeft, special-character ids and HTML-like names, depth-1 reset, depth-2
+  hidePopupMenu, contracted expansion state, pinned-right movement and chooser
+  order-sync parameter precedence.
+- No product or tracked test file changed. Round215's complete M7 remains the
+  latest full verification: Vitest **211 files / 1751 tests**, product browser
+  **139/139**, wire **1770/1770** with zero failed/flaky/skipped, gzip
+  **44998/9688 B**, coverage **99.2/97.23/98.85/99.2%**, parity-ledger pass and
+  vendor provenance **2/2**.
+- Round216 docs and the round217 review baseline:
+  `2a30ea311c91cd986c813804c0c4d6d3081d80b4`. The round217 outcome and unchanged
+  probe recheck logs remain under ignored `artifacts/`.
